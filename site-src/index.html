@@ -30,9 +30,11 @@
         <select id="f-stato"><option value="">Tutti gli stati</option></select>
         <select id="f-extra" class="hidden"></select>
         <button id="btn-csv" type="button" title="Esporta la vista corrente (righe filtrate e ordinate) in CSV">⬇ CSV</button>
+      </div>
+      <div class="topbar-right">
+        <button id="btn-chat" type="button" title="Assistente: cerca e confronta annunci in linguaggio naturale" aria-expanded="false">💬</button>
         <select id="f-tema" title="Tema grafico (dal chiaro allo scuro)" aria-label="Tema grafico"></select>
       </div>
-      <button id="btn-chat" type="button" title="Assistente: cerca e confronta annunci in linguaggio naturale" aria-expanded="false">💬</button>
     </header>
     <section id="dashboard" class="hidden"></section>
     <section id="table-wrap">
@@ -40,6 +42,22 @@
       <div class="table-scroll"><table id="tbl"><thead></thead><tbody></tbody></table></div>
     </section>
   </main>
+  <div id="mapview" class="mapview hidden">
+    <div id="mapview-canvas"></div>
+    <div class="mapview-ctrls">
+      <button id="mapview-back" type="button" class="mapview-btn">← Dashboard</button>
+      <div class="mapview-info">
+        <div id="mapview-counts" class="mapview-counts"></div>
+        <div class="mapview-legend">
+          <span><i class="dot dot-big"></i>BIG</span>
+          <span><i class="dot dot-sma"></i>SMA</span>
+          <span><i class="dot dot-reno"></i>ROI% FLIP RENO</span>
+          <span class="mapview-hint">Clic = dettaglio · Ctrl+rotella = zoom</span>
+        </div>
+      </div>
+    </div>
+    <aside id="mapview-side" class="mapview-side" aria-label="Dettaglio immobile selezionato"></aside>
+  </div>
   <aside id="chat-panel" class="chat-panel" aria-label="Assistente radar">
     <div id="chat-resizer" class="chat-resizer" title="Trascina per ridimensionare" role="separator" aria-orientation="vertical" aria-label="Ridimensiona il pannello assistente" tabindex="0"></div>
     <div class="chat-head">

@@ -106,7 +106,11 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
   const failedPath = path.join(OUTPUT_DIR, `falliti-${stamp}.json`);
   const summaryPath = path.join(OUTPUT_DIR, `run-summary-${stamp}.json`);
   const failed = [];
+  const scarti = [];
   let blocked = null;
+  // E1: errore NON BlockedError in raccolta → run abortito ma dati salvati.
+  // Il campo `error` finisce nel summary del finally (i campi esistenti restano).
+  let collectError = null;
   const startedAt = Date.now();
   const ads = [];
   if (RESUME_FILE) {
@@ -170,7 +174,15 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
           save();
           return;
         }
-        throw e;
+        // E1 crash-safe: un errore generico (es. TypeError in page.evaluate)
+        // non deve ammazzare il processo perdendo il run. Si salvano gli ads
+        // già in memoria (con --resume ci sono annunci pregressi), si registra
+        // l'errore nel summary e si esce puliti: il finally scrive summary/coda.
+        collectError = String(e.message).slice(0, 200);
+        log(`ERRORE in raccolta: ${e.message} — salvo i dati parziali (${ads.length} annunci). Usa --resume per completare.`);
+        try { save(); } catch (e2) { log(`Salvataggio parziale fallito: ${e2.message}`); }
+        process.exitCode = 1;
+        return;
       }
     }
     const targets = cards.filter((c) => !doneIds.has(String(c.id))).slice(0, MAX_ADS);
@@ -191,7 +203,12 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
         save();
         log(`  ✓ ${ad.comune || '?'} — ${ad.prezzo ?? '?'} € — ${ad.superficieMq ?? '?'} m²`);
       } else {
-        log('  Annuncio non più disponibile, salto.');
+        // Scarto DECISO dall'adapter (dettaglio vuoto, annuncio rimosso, post non
+        // pertinente): non è un errore di rete, quindi NON va in coda falliti —
+        // riaprire la stessa pagina ridà lo stesso null. Fine in scarti-*.json,
+        // per il bilancio quantitativo del run.
+        scarti.push({ id: card.id, url: card.url || null, motivo: 'senza testo leggibile / non pertinente', scartatoAt: new Date().toISOString() });
+        log('  Scartato dall\'adapter (nessun testo leggibile o non pertinente).');
       }
     };
     for (const card of targets) {
@@ -258,6 +275,9 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
     try {
       fs.writeFileSync(failedPath, JSON.stringify(failed, null, 2));
       if (failed.length) log(`[${adapter.id}] ${failed.length} annunci in coda falliti → ${path.basename(failedPath)} (riprova: --retry-failed --resume <json>)`);
+      const scartiPath = path.join(OUTPUT_DIR, `scarti-${stamp}.json`);
+      fs.writeFileSync(scartiPath, JSON.stringify(scarti, null, 2));
+      if (scarti.length) log(`[${adapter.id}] ${scarti.length} scarti motivati dell'adapter → ${path.basename(scartiPath)}`);
       const summary = {
         id: adapter.id,
         startedAt: new Date(startedAt).toISOString(),
@@ -268,9 +288,11 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
         sma: ads.filter((a) => a.esito !== 'Selezionato' && a.esitoSma === 'Selezionato').length,
         resumed: adsAtStart,
         failed: failed.length,
+        scartati: scarti.length,
         blocked,
         retryFailed: RETRY_FAILED,
         json: path.basename(jsonPath),
+        ...(collectError ? { error: collectError } : {}),
       };
       fs.writeFileSync(summaryPath, JSON.stringify(summary, null, 2));
     } catch (e) { log(`Summary/coda falliti non scritti: ${e.message}`); }

@@ -168,7 +168,9 @@ check('55dcdce1 escluso anche senza verifica origine', rGran.esito !== 'Selezion
 console.log('— Affitti nelle ricerche di vendita (Subito, casi reali) —');
 // 667199615: "si affitta… canone mensile 1.100 €" a 1.100 € → era BIG-Selezionato.
 // 666969652: "€ 800 AL MESE… proponiamo in affitto" a 800 € → era SMA-Selezionato.
-const subFile = fs.readdirSync('subito/output').filter((f) => f.startsWith('annunci-')).sort().pop();
+// Fixture STORICA: 667199615 è sparito dai run recenti (rimosso dal portale);
+// come per flatsearch si usa il dataset che contiene TUTTI i casi, non l'ultimo.
+const subFile = 'annunci-2026-11-23-11-35.json';
 const subAds = JSON.parse(fs.readFileSync(path.join('subito/output', subFile), 'utf8'));
 const subById = (id) => subAds.find((a) => String(a.id) === id);
 for (const id of ['667199615', '666969652']) {

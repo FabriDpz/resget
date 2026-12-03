@@ -11,8 +11,9 @@
 //   sparizioni (probabile vendita/rimozione) e riapparizioni,
 //   ripubblicazioni con ID nuovo (conservative: solo su match univoco).
 //
-// Idempotente: più build nello stesso giorno aggiornano la voce di giornata
-// senza duplicare punti né diff. Nessun dato viene inventato: prezzo null non
+// Idempotente: più build nello stesso giorno FONDONO la voce di giornata
+// (somma dei diff, che non duplicano perché gli id sono già in memoria) senza
+// duplicare punti serie. Nessun dato viene inventato: prezzo null non
 // entra nelle serie, la sparizione è "non più visibile", non "venduto".
 // ---------------------------------------------------------------------------
 
@@ -196,13 +197,14 @@ function findRepost(ledger, cluster, today) {
 
 // ---------------------------------------------------------------------------
 // Aggiornamento principale. clusters = output di deduplicate().
-// Ritorna il diff del run: {nuovi, ribassati, spariti, riapparsi, ripubblicati,
-// fusi, guardAttivo}. Muta ledger; il chiamante salva con saveLedger.
+// Ritorna il diff del run: {nuovi, ribassati, spariti, sparitiConfermati,
+// riapparsi, ripubblicati, fusi, guardAttivo}. Muta ledger; il chiamante salva
+// con saveLedger.
 // ---------------------------------------------------------------------------
 export function updateLedger(ledger, clusters, { now = new Date(), guard = true } = {}) {
   const today = isoDay(now);
   const idx = buildKeyIndex(ledger);
-  const diff = { data: today, nuovi: [], ribassati: [], spariti: [], riapparsi: [], ripubblicati: [], fusi: [], guardAttivo: false };
+  const diff = { data: today, nuovi: [], ribassati: [], spariti: [], sparitiConfermati: [], riapparsi: [], ripubblicati: [], fusi: [], guardAttivo: false };
   const seen = new Set();
 
   for (const cluster of clusters) {
@@ -288,12 +290,28 @@ export function updateLedger(ledger, clusters, { now = new Date(), guard = true 
   }
 
   // Sparizioni: solo voci attive non viste oggi. Guard anti-run-rotto: se la
-  // copertura crolla (>50% delle voci attive assenti, su >20 voci), NON marcare
-  // sparito nessuno — più probabile un portale rotto che 100 vendite insieme.
+  // copertura crolla (>50% delle voci attive assenti, su >20 voci), congela le
+  // sparizioni NUOVE — più probabile un portale rotto che 100 vendite insieme.
+  // Eccezione pausa lunga: una voce assente da >= 2 run (oggi + almeno un run
+  // registrato dopo il suo lastSeen) era già sparita PRIMA del crollo di
+  // copertura → sparizione confermata, marcata comunque (sparitiConfermati).
   const activeBefore = Object.entries(ledger.entries).filter(([id, e]) => e.stato === 'attivo' && !seen.has(id));
   const activeTotal = seen.size + activeBefore.length;
   if (guard && activeTotal > 20 && activeBefore.length > activeTotal * 0.5) {
     diff.guardAttivo = true;
+    for (const [id, e] of activeBefore) {
+      if (e.lastSeen === today) continue; // già aggiornata oggi da un altro cluster: non toccare
+      // Run registrati dopo l'ultima osservazione, escluso oggi (il run di
+      // oggi non è ancora in ledger.runs; un eventuale re-run non si conta due
+      // volte), + il run corrente.
+      const assenze = ledger.runs.filter((r) => r.data > e.lastSeen && r.data !== today).length + 1;
+      if (assenze >= 2) {
+        e.stato = 'sparito';
+        e.sparitoIl = today;
+        diff.spariti.push(id);
+        diff.sparitiConfermati.push(id);
+      }
+    }
   } else {
     for (const [id, e] of activeBefore) {
       if (e.lastSeen === today) continue; // già aggiornata oggi da un altro cluster: non toccare
@@ -303,15 +321,35 @@ export function updateLedger(ledger, clusters, { now = new Date(), guard = true 
     }
   }
 
-  // Registro dei run (una voce per giorno; re-run nello stesso giorno sostituisce).
+  // Registro dei run: una voce per giorno. Re-run nello stesso giorno FONDA
+  // la voce (E13): i diff della seconda build non duplicano quelli della prima
+  // (gli id sono già nel ledger), quindi sommare conserva i "nuovi di oggi"
+  // anche dopo build ripetute. unici = copertura corrente, guard = OR.
   const run = {
     data: today, unici: seen.size,
     nuovi: diff.nuovi.length, ribassati: diff.ribassati.length,
     spariti: diff.spariti.length, guardAttivo: diff.guardAttivo,
   };
   const lastRun = ledger.runs[ledger.runs.length - 1];
-  if (lastRun && lastRun.data === today) ledger.runs[ledger.runs.length - 1] = run;
-  else ledger.runs.push(run);
+  if (lastRun && lastRun.data === today) {
+    // Fusione = UNIONE degli id evento, non somma di conteggi: un re-run con
+    // dati identici ripete gli stessi diff (ribassati/spariti non sono
+    // idempotenti come i nuovi) e sommarli li conterebbe due volte.
+    lastRun.nuoviIds = [...new Set([...(lastRun.nuoviIds || []), ...diff.nuovi])];
+    lastRun.ribassatiIds = [...new Set([...(lastRun.ribassatiIds || []), ...diff.ribassati.map((r) => r.id)])];
+    lastRun.sparitiIds = [...new Set([...(lastRun.sparitiIds || []), ...diff.spariti])];
+    // Vecchie voci senza liste id (pre-E13): conserva il massimo storico.
+    lastRun.nuovi = Math.max(lastRun.nuovi || 0, lastRun.nuoviIds.length);
+    lastRun.ribassati = Math.max(lastRun.ribassati || 0, lastRun.ribassatiIds.length);
+    lastRun.spariti = Math.max(lastRun.spariti || 0, lastRun.sparitiIds.length);
+    lastRun.unici = run.unici;
+    lastRun.guardAttivo = lastRun.guardAttivo || run.guardAttivo;
+  } else {
+    run.nuoviIds = [...diff.nuovi];
+    run.ribassatiIds = diff.ribassati.map((r) => r.id);
+    run.sparitiIds = [...diff.spariti];
+    ledger.runs.push(run);
+  }
   if (ledger.runs.length > 400) ledger.runs = ledger.runs.slice(-400);
 
   return diff;

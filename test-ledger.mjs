@@ -67,6 +67,31 @@ console.log('\n[2] Re-run nello stesso giorno');
   check('una sola voce in runs per giorno', l.runs.length === 1);
 }
 
+// --- 2b. E13: build ripetute FONDONO la voce runs (non la sostituiscono) -----
+console.log('\n[2b] Fusione runs nello stesso giorno (E13)');
+{
+  const l = emptyLedger();
+  const c1 = cluster(ad('immobiliare', 'A1', 200000));
+  const c2 = cluster(ad('immobiliare', 'A2', 300000, { indirizzo: 'Via Rizzoli 5' }));
+  updateLedger(l, [c1], { now: day(1) });
+  // seconda build con dati identici: diff vuoto, la somma non cambia
+  updateLedger(l, [c1], { now: day(1) });
+  check('idempotente: nuovi invariato dopo re-run identico', l.runs[0].nuovi === 1);
+  // terza build con una voce nuova: nuovi = prima + 1 (non solo l\'ultima build)
+  updateLedger(l, [c1, c2], { now: day(1) });
+  check('nuovi sommati tra build', l.runs[0].nuovi === 2);
+  check('unici = copertura corrente', l.runs[0].unici === 2);
+  check('sempre una sola voce runs per giorno', l.runs.length === 1);
+  // ribassati sommati: ribasso in una build successiva dello stesso giorno
+  updateLedger(l, [cluster(ad('immobiliare', 'A1', 190000)), c2], { now: day(1) });
+  check('ribassati sommati tra build', l.runs[0].ribassati === 1);
+  // re-run IDENTICO dopo il ribasso: il diff ripete lo stesso ribasso (il
+  // confronto è con la serie di ieri) — l'unione per id non deve raddoppiarlo.
+  updateLedger(l, [cluster(ad('immobiliare', 'A1', 190000)), c2], { now: day(1) });
+  check('ribassati non duplicati al re-run identico', l.runs[0].ribassati === 1);
+  check('nuovi non duplicati al re-run identico', l.runs[0].nuovi === 2);
+}
+
 // --- 3. ribasso reale --------------------------------------------------------
 console.log('\n[3] Ribasso cross-run');
 {
@@ -112,6 +137,45 @@ console.log('\n[4] Sparizioni e guard anti-run-rotto');
   check('voci assenti restano attive', Object.values(l.entries).filter((e) => e.stato === 'sparito').length === 0);
   const dNoGuard = updateLedger(l, many.slice(0, 5), { now: day(3), guard: false });
   check('guard disattivabile', dNoGuard.spariti.length === 25);
+}
+{
+  // E10c: pausa lunga — la guard scatta ma le voci assenti da >= 2 run
+  // registrati (già sparite prima del crollo di copertura) vengono confermate.
+  const l = emptyLedger();
+  const many = Array.from({ length: 30 }, (_, i) =>
+    cluster(ad('immobiliare', `P${i}`, 100000 + i * 1000, { indirizzo: `Via Pausa ${i}`, superficieMq: 50 + i })));
+  updateLedger(l, many, { now: day(1) });
+  // giorno 2: P0 già assente (run parziale, guard non scatta: 1/30 < 50%)
+  updateLedger(l, many.slice(1), { now: day(2) });
+  const [, eP0] = entryOf(l, many[0].winner);
+  check('setup: P0 sparita al giorno 2', eP0.stato === 'sparito');
+  // riattivo P0 per simulare la pausa: torna attiva con lastSeen giorno 1
+  // (scenario reale: vista giorno 1, assente nei run dei giorni 2 e 3)
+  const l2 = emptyLedger();
+  updateLedger(l2, many, { now: day(1) });
+  // giorno 2: run registrato con P0 e P1 assenti ma guard NON scatta?
+  // 2/30 < 50% → verrebbero marcate. Per avere assenze congelate serve una
+  // pausa: giorno 2 run quasi vuoto con guard attiva (28/30 assenti).
+  const d2 = updateLedger(l2, many.slice(0, 2), { now: day(2) });
+  check('pausa giorno 2: guard attiva', d2.guardAttivo === true);
+  check('pausa giorno 2: assenti solo da oggi → congelati', d2.spariti.length === 0 && d2.sparitiConfermati.length === 0);
+  // giorno 3: stessa copertura ridotta. P2..P29 assenti dal giorno 1 →
+  // run registrati dopo lastSeen (giorno 2) + oggi = 2 → sparizione confermata.
+  const d3 = updateLedger(l2, many.slice(0, 2), { now: day(3) });
+  check('pausa giorno 3: guard ancora attiva', d3.guardAttivo === true);
+  check('assenze >= 2 run → spariti confermati', d3.sparitiConfermati.length === 28);
+  check('spariti include i confermati', d3.spariti.length === 28);
+  const sparite = Object.values(l2.entries).filter((e) => e.stato === 'sparito');
+  check('28 voci marcate sparite nonostante la guard', sparite.length === 28 && sparite.every((e) => e.sparitoIl === iso(3)));
+  check('P0/P1 (visti oggi) restano attivi', l2.entries[Object.keys(l2.entries)[0]].stato === 'attivo');
+  // E13 + guard: re-run stesso giorno senza guard (assenze già marcate) →
+  // la voce runs fusa mantiene guardAttivo=true (OR, non sostituzione).
+  const d3bis = updateLedger(l2, many.slice(0, 2), { now: day(3) });
+  check('re-run giorno 3: guard non scatta più', d3bis.guardAttivo === false);
+  check('guard OR nella voce runs fusa', l2.runs[2].guardAttivo === true);
+  // giorno 4: copertura sempre ridotta, nessuna nuova assenza → nessun nuovo sparito
+  const d4 = updateLedger(l2, many.slice(0, 2), { now: day(4) });
+  check('nessuna doppia marcatura nei run successivi', d4.spariti.length === 0 && d4.sparitiConfermati.length === 0);
 }
 
 // --- 5. ripubblicazione con ID nuovo -----------------------------------------

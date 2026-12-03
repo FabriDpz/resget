@@ -14,6 +14,7 @@ import {
 import { applyProfiles } from './filters.mjs';
 import { detectNonResidential } from './filters.mjs';
 import { analyzeFlip, loadPriceHistory, updatePriceHistory } from './flip.mjs';
+import { readJson, withFileLockAsync, writeJsonAtomic } from './json-store.mjs';
 
 const UA = 'PersonalHousingSearch/1.0 (local research script; contact: local user)';
 const log = (m) => console.log(`[${new Date().toLocaleTimeString('it-IT')}] ${m}`);
@@ -84,28 +85,54 @@ function normalizePois(elements) {
   return pois;
 }
 
+// Cache valida (TTL + bbox coprente) o null.
+function cacheValida(c) {
+  if (!c || !Array.isArray(c.pois) || !c.fetchedAt) return null;
+  const ageDays = (Date.now() - new Date(c.fetchedAt).getTime()) / 86400000;
+  const b = c.bbox;
+  const bboxOk = b && b.south <= POI_BBOX.south && b.west <= POI_BBOX.west &&
+    b.north >= POI_BBOX.north && b.east >= POI_BBOX.east;
+  return ageDays <= CACHE_TTL_DAYS && bboxOk ? c : null;
+}
+
 // Carica la cache (TTL + validità bbox) o scarica da Overpass.
+// E7: cache scaduta → lock cross-processo e rilettura DOPO il lock: se un
+// altro processo ha già riscaricato, si usa la sua cache fresca (niente
+// doppio download da Overpass). Scrittura atomica tmp+rename.
 export async function ensurePois(cacheFile, { refresh = false } = {}) {
-  if (!refresh && fs.existsSync(cacheFile)) {
-    try {
-      const c = JSON.parse(fs.readFileSync(cacheFile, 'utf8'));
-      const ageDays = (Date.now() - new Date(c.fetchedAt).getTime()) / 86400000;
-      const b = c.bbox;
-      const bboxOk = b && b.south <= POI_BBOX.south && b.west <= POI_BBOX.west &&
-        b.north >= POI_BBOX.north && b.east >= POI_BBOX.east;
-      if (ageDays <= CACHE_TTL_DAYS && bboxOk) {
-        log(`Cache POI: ${c.pois.length} POI del ${c.fetchedAt.slice(0, 10)}.`);
-        return c.pois;
-      }
-      log('Cache POI scaduta o bbox non valida: riscarico.');
-    } catch { /* cache corrotta */ }
+  if (!refresh) {
+    const c = cacheValida(readJson(cacheFile, null));
+    if (c) {
+      log(`Cache POI: ${c.pois.length} POI del ${c.fetchedAt.slice(0, 10)}.`);
+      return c.pois;
+    }
+    if (fs.existsSync(cacheFile)) log('Cache POI scaduta o bbox non valida: riscarico.');
   }
-  const elements = await fetchOverpass();
-  const pois = normalizePois(elements);
-  fs.mkdirSync(path.dirname(cacheFile), { recursive: true });
-  fs.writeFileSync(cacheFile, JSON.stringify({ fetchedAt: new Date().toISOString(), bbox: POI_BBOX, pois }, null, 1));
-  log(`Scaricati ${elements.length} elementi → ${pois.length} POI unici.`);
-  return pois;
+  // Timeout ampio: il titolare del lock può stare scaricando da Overpass
+  // (fino a ~10 min con i retry); gli altri processi attendono la sua cache.
+  return withFileLockAsync(cacheFile, async () => {
+    if (!refresh) {
+      const fresh = cacheValida(readJson(cacheFile, null));
+      if (fresh) {
+        log(`Cache POI aggiornata da un altro processo: ${fresh.pois.length} POI del ${fresh.fetchedAt.slice(0, 10)}.`);
+        return fresh.pois;
+      }
+    }
+    // Heartbeat: un download Overpass legittimo può durare minuti; senza
+    // toccare l'mtime del lock un altro processo lo crederebbe stale (>60s)
+    // e farebbe takeover → doppio download. Il touch periodico lo evita.
+    const lockDir = `${cacheFile}.lock`;
+    const beat = setInterval(() => {
+      try { const t = new Date(); fs.utimesSync(lockDir, t, t); } catch { /* lock già rilasciato */ }
+    }, 20000);
+    try {
+      const elements = await fetchOverpass();
+      const pois = normalizePois(elements);
+      writeJsonAtomic(cacheFile, { fetchedAt: new Date().toISOString(), bbox: POI_BBOX, pois }, { indent: 1 });
+      log(`Scaricati ${elements.length} elementi → ${pois.length} POI unici.`);
+      return pois;
+    } finally { clearInterval(beat); }
+  }, { timeoutMs: 12 * 60 * 1000, staleMs: 120000 });
 }
 
 // Per un annuncio: POI più vicino per categoria + rank pesato 0-100.

@@ -1,0 +1,58 @@
+{
+  "id": "facebook",
+  "name": "Facebook Marketplace e gruppi",
+  "category": "social",
+  "probedAt": "2026-11-26T17:57:46.046Z",
+  "steps": [
+    {
+      "step": "gruppi-iscritti",
+      "status": 200,
+      "finalUrl": "https://www.facebook.com/groups/feed/?joined=1",
+      "title": "Gruppi di cui fai parte",
+      "url": "https://www.facebook.com/groups/feed/?joined=1",
+      "hasNextData": false,
+      "hasNuxt": false,
+      "jsonLdTypes": [],
+      "cardSelectors": {
+        "a[href*=\"/groups/\"]": 16
+      },
+      "topLinkPatterns": [
+        "/groups/<gid>/"
+      ],
+      "sampleLinks": [
+        "https://www.facebook.com/groups/109764239152/",
+        "https://www.facebook.com/groups/284161977732/",
+        "https://www.facebook.com/groups/759807580808725/",
+        "https://www.facebook.com/groups/1040514266398439/",
+        "https://www.facebook.com/groups/1100942967322001/"
+      ],
+      "blocked": false,
+      "loginWall": false
+    },
+    {
+      "step": "listing",
+      "status": 200,
+      "finalUrl": "https://www.facebook.com/groups/109764239152/",
+      "title": "vendita case tra privati",
+      "url": "https://www.facebook.com/groups/109764239152/",
+      "hasNextData": false,
+      "hasNuxt": false,
+      "jsonLdTypes": [],
+      "cardSelectors": {
+        "article": 0,
+        "[role=\"article\"]": 3,
+        "div[dir=\"auto\"]": 21
+      },
+      "topLinkPatterns": [
+        "/groups/<gid>/posts/<pid>/",
+        "/commerce/listing/<pid>"
+      ],
+      "sampleLinks": [
+        "https://www.facebook.com/groups/109764239152/",
+        "https://www.facebook.com/groups/778236132285506/"
+      ],
+      "blocked": false,
+      "loginWall": false
+    }
+  ]
+}

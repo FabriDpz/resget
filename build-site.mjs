@@ -87,6 +87,8 @@ const ACTIVE = [
   { dir: 'trovacasa', id: 'trovacasa', name: 'Trovacasa' },
   { dir: 'casadaprivato', id: 'casadaprivato', name: 'CasaDaPrivato' },
   { dir: 'flatsearch', id: 'flatsearch', name: 'FlatSearch' },
+  // Gruppi Facebook (annunci tra privati, adapter validato 26/11/2026).
+  { dir: 'facebook', id: 'facebook', name: 'Facebook' },
   // Siti proprietari di agenzie locali/affiliate (censimento 22/11/2026).
   { dir: 'gabetti', id: 'gabetti', name: 'Gabetti' },
   { dir: 'toscano', id: 'toscano', name: 'Toscano' },
@@ -111,7 +113,6 @@ const ACTIVE = [
 // Portali differiti: sezione informativa con motivazione (correggibili in DECISIONI.md).
 const DEFERRED = [
   { id: 'casaclick', name: 'CasaClick', motivo: 'Alias Wikicasa (redirect): stessi annunci, già coperti.' },
-  { id: 'facebook', name: 'Facebook Marketplace', motivo: 'Login fatto (+2FA). Bologna·20km impostato: 589 card esaminate, 0 BIG/SMA. Card inaffidabili (affitti e auto nel mix, città = sede venditore) → verifica del dettaglio obbligatoria. Fonte P2P complementare.' },
   { id: 'nextdoor', name: 'Nextdoor', motivo: 'Login wall, ma la fonte non è immobiliare: "For Sale & Free" è la bacheca dell\'usato (mobili, auto). 107 quartieri coperti su 6 comuni, 0 immobili in vendita → login non richiesto.' },
   { id: 'dovalue', name: 'doValue', motivo: 'Corporate NPL/credit servicing: nessuna ricerca annunci residenziali pubblica.' },
   { id: 'intesasanpaolo', name: 'Intesa Sanpaolo Proprietà', motivo: 'Vendita diretta di patrimonio dismesso (non aste giudiziarie), tecnicamente scrapeable e adapter pronto: ma in provincia di Bologna gli 8 annunci sono solo filiali bancarie, uffici e depositi. Nei 6 comuni target 5 annunci, 0 residenziali → 0 BIG/SMA. Limite di contenuto, non di accesso.' },
@@ -225,8 +226,10 @@ if (ledger) {
       timeline: entryTimeline(e, 6), ...(e.ultimaIstantanea || {}),
     };
   });
-  const guardMsg = diff.guardAttivo ? ' — GUARD: copertura crollata, sparizioni NON marcate' : '';
-  console.log(`[ledger] ${Object.keys(ledger.entries).length} voci in memoria: +${diff.nuovi.length} nuovi, ${diff.ribassati.length} ribassati, ${diff.spariti.length} spariti, ${diff.ripubblicati.length} ripubblicati, ${diff.fusi.length} fusi${guardMsg}`);
+  const guardMsg = diff.guardAttivo
+    ? ` — GUARD: copertura crollata, sparizioni nuove congelate (${diff.sparitiConfermati.length} confermate da assenze >= 2 run)`
+    : '';
+  console.log(`[ledger] ${Object.keys(ledger.entries).length} voci in memoria: +${diff.nuovi.length} nuovi, ${diff.ribassati.length} ribassati, ${diff.spariti.length} spariti (${diff.sparitiConfermati.length} confermati), ${diff.ripubblicati.length} ripubblicati, ${diff.fusi.length} fusi${guardMsg}`);
 }
 
 const payload = {
@@ -242,6 +245,8 @@ const payload = {
     nuovi: diff.nuovi.length,
     ribassati: diff.ribassati,
     spariti: gone,
+    sparitiCount: diff.spariti.length,
+    sparitiConfermati: diff.sparitiConfermati.length,
     riapparsi: diff.riapparsi.length,
     ripubblicati: diff.ripubblicati.length,
     fusi: diff.fusi.length,

@@ -67,23 +67,48 @@ export default {
         await dismissCookies(page);
         await humanPause(2000, 4000);
         await checkBlocked(page, resp);
+        // E8: oltre all'href si legge il testo della card per un pre-filtro
+        // prezzo (nel run 03/12: 55 card → 0 annunci utili, 10.6 min di dettagli
+        // fuori target). LIMITE: struttura card RealHomes non verificata da
+        // probe (nessun archivio disponibile) → risalita GENERICA al primo
+        // antenato il cui testo contiene '€' (max 6 livelli, pattern flatsearch).
+        // FAIL-CLOSED: se il prezzo non è leggibile dalla card, la card passa
+        // e decide il dettaglio (comportamento precedente invariato).
         const links = await page.evaluate((reSrc) => {
           const re = new RegExp(reSrc);
-          return [...document.querySelectorAll('a[href*="/immobile/"]')]
-            .map((a) => a.href.split('#')[0].split('?')[0])
-            .filter((h) => re.test(h));
+          const out = [];
+          for (const a of document.querySelectorAll('a[href*="/immobile/"]')) {
+            const h = a.href.split('#')[0].split('?')[0];
+            if (!re.test(h)) continue;
+            let box = a;
+            for (let i = 0; i < 6 && box.parentElement; i++) {
+              box = box.parentElement;
+              if (/€/.test(box.innerText || '')) break;
+            }
+            const txt = (box.innerText || '').replace(/\s+/g, ' ').slice(0, 300);
+            out.push({ href: h, txt });
+          }
+          return out;
         }, LINK_RE.source);
-        let added = 0;
-        for (const h of links) {
-          const slug = h.match(/\/immobile\/([^/]+)\/?$/)?.[1];
+        let added = 0, skipPrice = 0;
+        let sawLinks = false;
+        for (const r of links) {
+          const slug = r.href.match(/\/immobile\/([^/]+)\/?$/)?.[1];
           if (!slug || seen.has(slug)) continue;
           seen.add(slug);
-          cards.push({ id: slug, url: h, area: c.name });
+          sawLinks = true;
+          // parsePrice già esistente: "€390,000" (virgola migliaia) o "390.000 €".
+          const price = parsePrice(r.txt);
+          if (price !== null && price > MAX_PREZZO) { skipPrice++; continue; }
+          cards.push({ id: slug, url: r.href, area: c.name });
           added++;
           if (cards.length >= maxAds) break;
         }
-        log(`[immobiliaresanlazzaro] ${c.name} pag ${pageNum}: +${added} (tot ${cards.length})`);
-        if (added === 0) break;
+        log(`[immobiliaresanlazzaro] ${c.name} pag ${pageNum}: +${added} (tot ${cards.length}, ${skipPrice} >${MAX_PREZZO / 1000}k)`);
+        // stop solo se la pagina non ha link NUOVI: una pagina interamente
+        // fuori prezzo non deve fermare la paginazione (le successive possono
+        // avere annunci in target).
+        if (!sawLinks) break;
         const hasNext = await page.evaluate((n) =>
           [...document.querySelectorAll('a[href]')].some((a) => a.href.includes(`/ricerca-immobili/page/${n}/`)), pageNum + 1);
         if (!hasNext) break;

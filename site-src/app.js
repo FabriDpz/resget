@@ -48,6 +48,9 @@
   const targetAds = () => rawAds().filter((a) => inTarget(a) && !isAffitto(a));
   // Liste operative del flip: oltre al comune, escludono gli stati senza margine.
   const flipAds = () => targetAds().filter((a) => !statoFlipInutile(a));
+  // Selezionati della vista corrente: BIG per esito, SMA per esitoSma.
+  const selBigAds = () => flipAds().filter((a) => a.esito === 'Selezionato');
+  const selSmaAds = () => flipAds().filter((a) => a.esito !== 'Selezionato' && a.esitoSma === 'Selezionato');
 
   // ------------------------------------------------------------- colonne
   function col(key, label, render, sortVal, numeric) { return { key, label, render, sortVal, numeric }; }
@@ -88,6 +91,12 @@
   // ------------------------------------------------------------- viste
   const VIEWS = {
     dashboard: { title: 'Dashboard' },
+        // Vista Mappa: selezionati BIG/SMA su mappa full screen (stessa regola
+        // della dashboard). rows() serve all'hash routing (open=<id>).
+        mappa: {
+          title: 'Mappa — selezionati BIG/SMA',
+          rows: () => [...selBigAds(), ...selSmaAds()],
+        },
     big: {
       title: 'BIG — ≤160k, ≥2 camere',
       rows: () => flipAds(),
@@ -218,7 +227,7 @@
       ],
     },
   };
-  const VIEW_LABELS = { dashboard: 'Dashboard', novita: 'Novità', big: 'BIG', sma: 'SMA', reno: 'FLIP RENO', stale: 'FLIP STALE', lead: 'Lead privati', tutti: 'Tutti', multi: 'Multi-portale' };
+  const VIEW_LABELS = { dashboard: 'Dashboard', mappa: 'Mappa', novita: 'Novità', big: 'BIG', sma: 'SMA', reno: 'FLIP RENO', stale: 'FLIP STALE', lead: 'Lead privati', tutti: 'Tutti', multi: 'Multi-portale' };
 
   // ------------------------------------------------------------- sidebar
   function navButton(portalId, viewId, label, count) {
@@ -232,11 +241,11 @@
     // Sezione GLOBAL (deduplicata).
     const g = D.global || { ads: [] };
     const saved = state.portal; state.portal = 'global';
-    const gc = { big: VIEWS.big.rows().length, sma: VIEWS.sma.rows().length, reno: VIEWS.reno.rows().length, stale: VIEWS.stale.rows().length, lead: VIEWS.lead.rows().length, tutti: VIEWS.tutti.rows().length, multi: VIEWS.multi.rows().length };
+    const gc = { mappa: VIEWS.mappa.rows().length, big: VIEWS.big.rows().length, sma: VIEWS.sma.rows().length, reno: VIEWS.reno.rows().length, stale: VIEWS.stale.rows().length, lead: VIEWS.lead.rows().length, tutti: VIEWS.tutti.rows().length, multi: VIEWS.multi.rows().length };
     state.portal = saved;
     html += '<div class="portal global-portal"><div class="portal-name">🌐 GLOBAL<span class="soon">dedup</span></div>';
     const novitaCount = D.novita ? (D.novita.nuovi + D.novita.ribassati.length) : null;
-    for (const id of ['dashboard', 'novita', 'big', 'sma', 'reno', 'stale', 'lead', 'multi', 'tutti']) {
+    for (const id of ['dashboard', 'mappa', 'novita', 'big', 'sma', 'reno', 'stale', 'lead', 'multi', 'tutti']) {
       const count = id === 'dashboard' ? '' : id === 'novita' ? (novitaCount ?? '') : gc[id];
       html += navButton('global', id, VIEW_LABELS[id], count);
     }
@@ -246,10 +255,10 @@
     for (const p of D.portals) {
       if (!p.active) continue;
       const sv = state.portal; state.portal = p.id;
-      const c = { big: VIEWS.big.rows().length, sma: VIEWS.sma.rows().length, reno: VIEWS.reno.rows().length, stale: VIEWS.stale.rows().length, lead: VIEWS.lead.rows().length, tutti: VIEWS.tutti.rows().length };
+      const c = { mappa: VIEWS.mappa.rows().length, big: VIEWS.big.rows().length, sma: VIEWS.sma.rows().length, reno: VIEWS.reno.rows().length, stale: VIEWS.stale.rows().length, lead: VIEWS.lead.rows().length, tutti: VIEWS.tutti.rows().length };
       state.portal = sv;
       html += `<div class="portal"><div class="portal-name">${esc(p.name)}</div>`;
-      for (const id of ['dashboard', 'novita', 'big', 'sma', 'reno', 'stale', ...(c.lead ? ['lead'] : []), 'tutti']) {
+      for (const id of ['dashboard', 'mappa', 'novita', 'big', 'sma', 'reno', 'stale', ...(c.lead ? ['lead'] : []), 'tutti']) {
         const count = id === 'dashboard' ? '' : id === 'novita' ? VIEWS.novita.rows().length : c[id];
         html += navButton(p.id, id, VIEW_LABELS[id], count);
       }
@@ -326,7 +335,9 @@
   }
 
   // ------------------------------------------------------------- dettaglio
-  function detailHtml(a) {
+  // Corpo del dettaglio: serve sia alla riga espansa della tabella sia al
+  // pannello destro della vista Mappa (nessuna duplicazione di markup).
+  function detailBody(a) {
     const chips = [];
     for (const [k, label] of [['locali', 'locali'], ['bagni', 'bagni'], ['pianiEdificio', 'piani edificio'], ['cucina', 'cucina'], ['ascensore', 'ascensore'], ['arredato', 'arredato'], ['balcone', 'balcone'], ['terrazzo', 'terrazzo'], ['cantina', 'cantina'], ['riscaldamento', 'riscaldamento'], ['ape', 'APE']]) {
       if (a[k]) chips.push(`<span class="badge info">${esc(label)}: ${esc(a[k])}</span>`);
@@ -412,7 +423,7 @@
     if (a.altreCaratteristiche) motiv.push(`Altre caratteristiche: ${esc(a.altreCaratteristiche)}`);
     if (a.dettaglioSuperficie) motiv.push(`Dettaglio superficie: ${esc(a.dettaglioSuperficie)}`);
 
-    return `<td colspan="99"><div class="detail"><div class="detail-grid">
+    return `<div class="detail"><div class="detail-grid">
       <div class="detail-imgs">${imgsHtml}<div class="motiv">${esc(a.indirizzo || '')} — ${esc(a.comune || '')}<br>${a.agenzia ? 'Agenzia: ' + esc(a.agenzia) : 'Privato'}<br>Pubblicato: ${esc((a.pubblicatoIl || '').slice(0, 10))} · Aggiornato: ${esc((a.aggiornatoIl || '').slice(0, 10))}</div></div>
       <div>
         <div class="chips">${chips.join('')}</div>
@@ -423,12 +434,338 @@
         <h4>Descrizione</h4><div class="desc">${esc(a.descrizione || 'n/d')}</div>
         <a href="${esc(a.url)}" target="_blank" rel="noopener">Apri l'annuncio su ${esc(portalName(a.portale))} ↗</a>
       </div>
-    </div></div></td>`;
+        </div></div>`;
   }
+  // Riga espansa della tabella: stesso corpo, avvolto nella cella.
+  function detailHtml(a) { return `<td colspan="99">${detailBody(a)}</td>`; }
 
   // ------------------------------------------------------------- dashboard
   function kpi(v, l, view) { return `<div class="kpi${view ? ' clickable' : ''}" ${view ? `data-view="${view}"` : ''}><div class="v">${v}</div><div class="l">${l}</div></div>`; }
   function mini(a, right, view) { return `<div class="mini-row" data-view="${view}" data-id="${esc(a.id)}"><span class="t">${esc(a.id)} — ${esc(subzona(a.zona) || a.comune)} · ${eur(a.prezzo)}</span><span class="v">${right}</span></div>`; }
+
+  // ------------------------------------------------------------- vista Mappa
+  // Leaflet è caricato lazy dal CDN solo quando la vista Mappa ha selezionati
+  // con coordinate. Promise cachata (idempotente); se window.L esiste già non
+  // si ricarica nulla.
+  let leafletPromise = null;
+  let selMap = null;          // istanza L.map corrente (una sola, vista Mappa)
+  let mapToken = 0;           // token di render: invalida i load async superati
+  let mapSignature = null;    // firma dei gruppi montati: cambia => rimonta
+  let mapMarkers = new Map(); // id annuncio -> marker (segnaposto del gruppo)
+  let mapHighlighted = null;  // marker evidenziato dalla selezione corrente
+  let mapResizeHandler = null;
+  let mapWheelHandlers = null;  // { onCtrl, onBlur } per lo zoom Ctrl+rotella
+
+  function loadLeaflet() {
+    if (window.L) return Promise.resolve(window.L);
+    if (leafletPromise) return leafletPromise;
+    leafletPromise = new Promise((resolve, reject) => {
+      if (!document.querySelector('link[data-leaflet]')) {
+        const css = document.createElement('link');
+        css.rel = 'stylesheet';
+        css.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+        css.integrity = 'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=';
+        css.crossOrigin = '';
+        css.dataset.leaflet = '1';
+        document.head.appendChild(css);
+      }
+      const s = document.createElement('script');
+      s.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+      s.integrity = 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=';
+      s.crossOrigin = '';
+      s.onload = () => window.L ? resolve(window.L) : reject(new Error('Leaflet non disponibile'));
+      // CDN irraggiungibile (offline/file://): reset per ritentare al render dopo.
+      s.onerror = () => { leafletPromise = null; reject(new Error('CDN Leaflet non raggiungibile')); };
+      document.head.appendChild(s);
+    });
+    return leafletPromise;
+  }
+  // Distrugge l'istanza (uscita dalla vista Mappa o dati diversi) e invalida
+  // eventuali load async in corso: niente istanze orfane né listener appesi.
+  function destroySelMap() {
+    mapToken++;
+    mapSignature = null;
+    mapMarkers = new Map();
+    mapHighlighted = null;
+    if (mapResizeHandler) { window.removeEventListener('resize', mapResizeHandler); mapResizeHandler = null; }
+    if (mapWheelHandlers) {
+      window.removeEventListener('keydown', mapWheelHandlers.onCtrl);
+      window.removeEventListener('keyup', mapWheelHandlers.onCtrlUp);
+      window.removeEventListener('blur', mapWheelHandlers.onBlur);
+      mapWheelHandlers = null;
+    }
+    if (selMap) { try { selMap.remove(); } catch { /* già rimossa */ } selMap = null; window.__radarMap = null; }
+  }
+
+  const hasCoord = (a) => typeof a.lat === 'number' && typeof a.lon === 'number' &&
+    isFinite(a.lat) && isFinite(a.lon) && Math.abs(a.lat) <= 90 && Math.abs(a.lon) <= 180;
+  // Più annunci possono condividere coordinate identiche (arrotondate dal
+  // portale): un solo marker per punto, dettaglio del gruppo nella barra destra.
+  function mapGroups(selBig, selSma) {
+    const groups = new Map();
+    for (const [list, cat] of [[selBig, 'BIG'], [selSma, 'SMA']]) {
+      for (const a of list) {
+        if (!hasCoord(a)) continue;
+        const key = `${a.lat},${a.lon}`;
+        if (!groups.has(key)) groups.set(key, { lat: a.lat, lon: a.lon, items: [] });
+        groups.get(key).items.push({ a, cat });
+      }
+    }
+    return [...groups.values()];
+  }
+  // -------------------------------------------------- vista Mappa (overlay)
+  const MAP_SIDE_EMPTY = '<div class="map-side-empty motiv">Clicca un immobile sulla mappa</div>';
+  let mapGroupsCache = [];  // gruppi dell'ultimo render (evita ricalcoli nei click)
+
+  // Gruppo (coordinate identiche) che contiene l'annuncio indicato.
+  function mapGroupById(groups, id) {
+    if (id == null) return null;
+    return groups.find((g) => g.items.some((it) => String(it.a.id) === String(id))) || null;
+  }
+
+  // Riquadro di un annuncio del gruppo: id + prezzo + badge BIG/SMA.
+  function mapTabHtml(it) {
+    const a = it.a;
+    const sel = String(a.id) === String(state.expanded) ? ' is-sel' : '';
+    return `<button type="button" class="map-tab${sel}" data-id="${esc(a.id)}">
+      <span class="map-tab-id">${esc(a.id)}</span>
+      <span class="map-tab-price">${eur(a.prezzo)}</span>
+      ${badge(it.cat, it.cat === 'BIG' ? 'verde' : 'info')}
+    </button>`;
+  }
+
+  // Scrive la barra destra in base a state.expanded (unico stato di selezione).
+  function renderMapSide(groups) {
+    const side = $('#mapview-side');
+    if (!side) return;
+    const g = mapGroupById(groups, state.expanded);
+    if (!g) { side.innerHTML = MAP_SIDE_EMPTY; return; }
+    // Il primo annuncio del gruppo fa da default quando l'id non è nel gruppo.
+    const cur = g.items.find((it) => String(it.a.id) === String(state.expanded)) || g.items[0];
+    const a = cur.a;
+    const list = g.items.length > 1
+      ? `<div class="map-tabs">${g.items.map(mapTabHtml).join('')}</div>`
+      : '';
+    side.innerHTML = `<div class="map-side-head">
+      <span class="map-side-title">${esc(a.id)}${g.items.length > 1 ? ` · ${g.items.length} annunci` : ''}</span>
+      <button type="button" class="map-side-close" title="Chiudi dettaglio">✕</button>
+    </div>
+    ${list}
+    <div class="map-detail">
+      <a class="map-detail-open" href="${esc(a.url)}" target="_blank" rel="noopener">Apri annuncio su ${esc(portalName(a.portale))} ↗</a>
+      ${detailBody(a)}
+    </div>`;
+    // Click sulle tab del gruppo: cambia solo il dettaglio, non la mappa.
+    side.querySelectorAll('.map-tab').forEach((btn) => {
+      btn.addEventListener('click', () => selectMapAd(btn.dataset.id));
+    });
+    const close = side.querySelector('.map-side-close');
+    if (close) close.addEventListener('click', () => clearMapDetail());
+  }
+
+  // Pin HTML al posto dei circleMarker: dentro, ben leggibile, lo score FLIP
+  // RENO (ROI% arrotondato) o, per i gruppi senza RENO, il numero di annunci.
+  const mapReno = (it) => (it.a.flip?.reno?.candidato ? it.a.flip.reno : null);
+  function mapPinLabel(g) {
+    const rois = g.items.map(mapReno).filter(Boolean).map((r) => r.roi).filter((v) => typeof v === 'number' && isFinite(v));
+    if (rois.length) return `${Math.round(Math.max(...rois))}%`;
+    return g.items.length > 1 ? String(g.items.length) : '';
+  }
+
+  // Evidenzia il pin selezionato (anello ambra via CSS + z-index alto);
+  // ripristina il precedente. L.marker non ha bringToFront: si usa
+  // setZIndexOffset (base salvata in marker.__baseZ alla creazione).
+  function mapHighlight(group) {
+    if (mapHighlighted) {
+      const { el, marker } = mapHighlighted;
+      el.classList.remove('is-sel');
+      marker.setZIndexOffset(marker.__baseZ || 0);
+      mapHighlighted = null;
+    }
+    if (!group) return;
+    for (const it of group.items) {
+      const m = mapMarkers.get(String(it.a.id));
+      const el = m && m.getElement();
+      if (!el) continue;
+      el.classList.add('is-sel');
+      m.setZIndexOffset((m.__baseZ || 0) + 1000);
+      mapHighlighted = { el, marker: m };
+      break;
+    }
+  }
+
+  // Selezione da click su marker/tab: aggiorna barra + hash, NON rimonta la mappa.
+  function selectMapAd(id, groups) {
+    state.expanded = id == null ? null : String(id);
+    const gs = groups || mapGroupsCache;
+    renderMapSide(gs);
+    mapHighlight(mapGroupById(gs, state.expanded));
+    syncHash();
+  }
+  function clearMapDetail() {
+    state.expanded = null;
+    renderMapSide(mapGroupsCache);
+    mapHighlight(null);
+    syncHash();
+  }
+
+  // Tooltip hover: tutti i dati sintetici dell'annuncio + descrizione + link.
+  // interactive:true è necessario per poter cliccare il link nel tooltip.
+  // Per i gruppi a coordinate identiche elenca una riga per annuncio.
+  function mapTipRow(it) {
+    const a = it.a;
+    const bits = [];
+    const r = mapReno(it);
+    if (r) bits.push(`RENO ${badge(r.semaforo.toUpperCase(), r.semaforo)} ROI ${num(r.roi, 1)}%`);
+    const s = a.flip?.stale;
+    if (s) bits.push(`STALE ${badge(s.fascia, s.fascia)} score ${num(s.score)}`);
+    return `<div class="tip-row"><span class="tip-id">${esc(a.id)}</span> ${badge(it.cat, it.cat === 'BIG' ? 'verde' : 'info')}
+      <div class="tip-main">${eur(a.prezzo)}${a.superficieMq != null ? ` · ${num(a.superficieMq)} m²` : ''}${pmq(a) != null ? ` · ${num(pmq(a))} €/m²` : ''}${(a.camere ?? a.camereAI) != null ? ` · ${num(a.camere ?? a.camereAI)} cam` : ''}</div>
+      ${r ? `<div class="motiv">margine netto ${eur(r.margineNetto)} · offerta max ${eur(r.maxOffer)}</div>` : ''}
+      ${s ? `<div class="motiv">online ${num(s.giorniOnline)} gg · target ${eur(s.prezzoTarget)}</div>` : ''}
+      ${bits.length ? `<div class="tip-badges">${bits.join(' ')}</div>` : ''}
+    </div>`;
+  }
+  function mapTooltipHtml(g) {
+    const rows = g.items.map(mapTipRow).join('');
+    const a = g.items[0].a;  // dati comuni: zona, descrizione, link del gruppo
+    const desc = String(a.descrizione || '').trim();
+    const descHtml = desc
+      ? `<div class="tip-sect">Descrizione</div><div class="tip-desc">${esc(desc.length > 420 ? desc.slice(0, 420).trimEnd() + '…' : desc)}</div>`
+      : '';
+    return `<div class="flip-tip-in">
+      <div class="tip-head"><strong>${esc(subzona(a.zona) || a.comune || a.titolo || a.id)}</strong>${g.items.length > 1 ? ` <span class="badge info">${g.items.length} annunci</span>` : ''}</div>
+      ${a.indirizzo ? `<div class="motiv">${esc(a.indirizzo)}</div>` : ''}
+      ${rows}
+      ${descHtml}
+      <div class="tip-foot"><a href="${esc(a.url)}" target="_blank" rel="noopener">Apri annuncio ↗</a>${g.items.length > 1 ? ' <span class="motiv">· clic = dettaglio nella barra</span>' : ''}</div>
+    </div>`;
+  }
+
+  // Monta Leaflet dentro #mapview-canvas (una sola istanza per vista).
+  function initMapView(groups) {
+    const token = mapToken;
+    loadLeaflet().then((L) => {
+      // Guard contro render concorrenti: il contenitore deve essere ancora
+      // nel DOM e appartenere al render che ha lanciato il load.
+      if (token !== mapToken) return;
+      const el = $('#mapview-canvas');
+      if (!el || !el.isConnected) return;
+      const map = L.map(el, { scrollWheelZoom: false, zoomControl: false });
+      // Zoom in basso a sinistra: il pulsante "← Dashboard" (.mapview-ctrls,
+      // top-left) non si sovrappone più al "+".
+      L.control.zoom({ position: 'bottomleft' }).addTo(map);
+      selMap = map;
+      window.__radarMap = map;  // handle per smoke test/debug
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      }).addTo(map);
+      const pts = groups.map((g) => [g.lat, g.lon]);
+            // Container appena reso visibile: dimensioni allineate subito, o
+            // fitBounds userebbe una size 0 e non centrerebbe nulla.
+            map.invalidateSize();
+            // Selezione da URL (?open=<id>): centra sul gruppo dell'annuncio scelto.
+            const selGroup = mapGroupById(groups, state.expanded);
+            if (selGroup) map.setView([selGroup.lat, selGroup.lon], 15);
+            else if (pts.length === 1) map.setView(pts[0], 15);
+            else if (pts.length) map.fitBounds(L.latLngBounds(pts), { padding: [30, 30] });
+      for (const g of groups) {
+        // Pin HTML: dentro il cerchio lo score FLIP RENO (ROI%) ben leggibile,
+        // o il numero di annunci per i gruppi senza candidati RENO.
+        const label = mapPinLabel(g);
+        const multi = g.items.length > 1;
+        const size = label.length >= 4 ? (multi ? 54 : 48) : (multi ? 46 : 40);
+        // Gruppo misto BIG+SMA: prevale il verde BIG; il tooltip distingue per badge.
+        const cat = g.items.some((it) => it.cat === 'BIG') ? 'big' : 'sma';
+        const icon = L.divIcon({
+          className: 'map-pin-wrap',
+          html: `<div class="map-pin ${cat}${multi ? ' multi' : ''}" style="width:${size}px;height:${size}px">` +
+            (label ? `<span class="map-pin-label"${label.length >= 4 ? ' style="font-size:12px"' : ''}>${esc(label)}</span>` : '') + '</div>',
+          iconSize: [size, size],
+          iconAnchor: [size / 2, size / 2],
+        });
+        const marker = L.marker([g.lat, g.lon], { icon, riseOnHover: true, zIndexOffset: multi ? 400 : 0 }).addTo(map);
+        marker.__baseZ = multi ? 400 : 0;
+        // Nessun bindPopup: al click il dettaglio va nella barra destra.
+        marker.bindTooltip(mapTooltipHtml(g), { direction: 'top', interactive: true, opacity: 1, className: 'flip-tip', offset: [0, -size / 2 - 4] });
+        const el = marker.getElement();
+        if (el) {
+          el.setAttribute('role', 'button');
+          el.setAttribute('aria-label', `Immobile ${g.items.map((it) => it.a.id).join(', ')}`);
+          marker.on('mouseover', () => el.classList.add('is-hover'));
+          marker.on('mouseout', () => el.classList.remove('is-hover'));
+        }
+        marker.on('click', () => {
+          // Gruppo multiplo: default il primo annuncio, se non già selezionato.
+          const already = g.items.some((it) => String(it.a.id) === String(state.expanded));
+          if (!already) state.expanded = String(g.items[0].a.id);
+          selectMapAd(state.expanded, groups);
+        });
+        for (const it of g.items) mapMarkers.set(String(it.a.id), marker);
+      }
+      mapHighlight(selGroup);
+      // Zoom solo con Ctrl (o Meta) + rotella: la rotella senza modificatore
+      // scorre la pagina, niente zoom accidentale durante il pan.
+      const isMod = (ev) => ev.key === 'Control' || ev.key === 'Meta';
+      const onCtrlDown = (ev) => {
+        const tag = (ev.target && ev.target.tagName || '').toLowerCase();
+        if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+        if (isMod(ev)) map.scrollWheelZoom.enable();
+      };
+      const onCtrlUp = (ev) => { if (isMod(ev)) map.scrollWheelZoom.disable(); };
+      const onBlur = () => map.scrollWheelZoom.disable();
+      mapWheelHandlers = { onCtrl: onCtrlDown, onCtrlUp, onBlur };
+      window.addEventListener('keydown', onCtrlDown);
+      window.addEventListener('keyup', onCtrlUp);
+      window.addEventListener('blur', onBlur);
+      // Contenitore appena visibile: ricalcola le dimensioni al frame dopo.
+            requestAnimationFrame(() => { if (selMap) { selMap.invalidateSize(); } });
+      // Resize: un solo listener, rimosso in destroySelMap().
+      mapResizeHandler = () => { if (state.view === 'mappa' && selMap) { updateMapTop(); selMap.invalidateSize(); } };
+      window.addEventListener('resize', mapResizeHandler);
+    }).catch(() => {
+      if (token !== mapToken) return;
+      const el = $('#mapview-canvas');
+      if (el && el.isConnected) el.innerHTML = '<div class="map-fallback motiv">Mappa non disponibile offline</div>';
+    });
+  }
+
+  // Vista Mappa: altezza reale della topbar (dipende dal viewport) in --map-top.
+    function updateMapTop() {
+      const tb = document.querySelector('.topbar');
+      if (tb) document.body.style.setProperty('--map-top', `${Math.round(tb.getBoundingClientRect().height)}px`);
+    }
+
+    // Vista Mappa: overlay full screen + barra dettaglio a destra.
+  function renderMapView() {
+    const groups = mapGroups(selBigAds(), selSmaAds());
+    mapGroupsCache = groups;
+    const nBig = groups.reduce((n, g) => n + g.items.filter((it) => it.cat === 'BIG').length, 0);
+    const nSma = groups.reduce((n, g) => n + g.items.filter((it) => it.cat === 'SMA').length, 0);
+    const senzaCoord = (selBigAds().length + selSmaAds().length) - (nBig + nSma);
+    const counts = $('#mapview-counts');
+    if (counts) counts.innerHTML = `${nBig} BIG · ${nSma} SMA${senzaCoord > 0 ? `<span class="mapview-note"> · ${senzaCoord} senza coordinate</span>` : ''}`;
+    // Firma dei gruppi: se identica la mappa esistente resta (nessun rimontaggio).
+    const sig = groups.map((g) => `${g.lat},${g.lon}:${g.items.map((it) => it.a.id).join('|')}`).join(';');
+    const el = $('#mapview-canvas');
+    if (el && selMap && mapSignature === sig && el.isConnected) {
+      mapHighlight(mapGroupById(groups, state.expanded));
+      renderMapSide(groups);
+      requestAnimationFrame(() => { if (selMap) selMap.invalidateSize(); });
+      return;
+    }
+    // Serve montare: distruggi l'eventuale istanza precedente e pulisci il canvas.
+    destroySelMap();
+    mapSignature = sig;
+    if (el) el.innerHTML = '';
+    renderMapSide(groups);
+    if (!groups.length) {
+      if (el) el.innerHTML = '<div class="map-fallback motiv">Nessun selezionato con coordinate</div>';
+      return;
+    }
+    initMapView(groups);
+  }
 
   function renderDashboard() {
     const ads = targetAds();
@@ -473,7 +810,7 @@
         ${kpi(nv.ripubblicati, 'Ripubblicazioni rilevate')}
         ${kpi(nv.vociTotali, 'Voci in memoria radar')}
       </div>
-      ${nv.guardAttivo ? '<div class="card" style="margin-bottom:14px"><div class="motiv">⚠️ Guard attivo: più della metà degli annunci in memoria non è comparsa nell\'ultimo run — probabile portale fuori uso, le sparizioni NON sono state marcate.</div></div>' : ''}
+      ${nv.guardAttivo ? `<div class="card" style="margin-bottom:14px"><div class="motiv">⚠️ GUARD attiva: copertura del run ridotta (pausa lunga o portale rotto) — le sparizioni non sono marcate finché la copertura non risale.${nv.sparitiConfermati ? ` Eccezione: ${nv.sparitiConfermati} sparizioni confermate (assenti da almeno 2 run) marcate comunque.` : ''}</div></div>` : ''}
       <div class="dash-grid" style="margin-bottom:14px">
         <div class="card"><h3>Ribassi osservati</h3>${ribRows || '<div class="motiv">Nessun ribasso rilevato</div>'}</div>
         <div class="card"><h3>Spariti dal mercato — probabili vendite</h3>${sparitiRows || '<div class="motiv">Nessuna sparizione recente</div>'}</div>
@@ -515,6 +852,7 @@
         </div>
       </div>`;
 
+    // La mappa non è più nella dashboard: vive solo nella vista "mappa".
     $('#dashboard').innerHTML = `
       ${focusBlock}
       ${globalBlock}`;
@@ -541,6 +879,11 @@
     $('#dashboard').classList.add('hidden');
     $('#table-wrap').classList.add('hidden');
     document.querySelector('.controls').classList.add('hidden');
+        // Uscita dalla mappa: nascondi l'overlay e ripristina lo scroll.
+        const mv = $('#mapview');
+        if (mv) mv.classList.add('hidden');
+        document.body.classList.remove('map-mode');
+        destroySelMap();
     let sec = $('#info-section');
     if (!sec) {
       sec = document.createElement('section');
@@ -695,8 +1038,25 @@
     if (state.view === 'info') { renderInfo(); return; }
     if (infoSec) infoSec.classList.add('hidden');
     const v = VIEWS[state.view];
-    $('#view-title').textContent = (isGlobal() ? 'GLOBAL · ' : portalName(state.portal) + ' · ') + v.title;
+    const isMap = state.view === 'mappa';
     const isDash = state.view === 'dashboard';
+    $('#view-title').textContent = (isGlobal() ? 'GLOBAL · ' : portalName(state.portal) + ' · ') + v.title;
+    // Vista Mappa: overlay a tutto schermo, la pagina sotto non scorre.
+    const mapview = $('#mapview');
+    if (mapview) mapview.classList.toggle('hidden', !isMap);
+    document.body.classList.toggle('map-mode', isMap);
+    // Fuori dalla mappa l'istanza Leaflet viene distrutta (niente leak).
+    if (!isMap) destroySelMap();
+    if (isMap) {
+      $('#dashboard').classList.add('hidden');
+      $('#table-wrap').classList.add('hidden');
+      document.querySelector('.controls').classList.add('hidden');
+          // L'altezza della barra varia col viewport: l'overlay parte sotto quella reale.
+          updateMapTop();
+      renderMapView();
+      return;
+    }
+        document.body.style.removeProperty('--map-top');
     $('#dashboard').classList.toggle('hidden', !isDash);
     $('#table-wrap').classList.toggle('hidden', isDash);
     document.querySelector('.controls').classList.toggle('hidden', isDash);
@@ -760,7 +1120,7 @@
   // ------------------------------------------------------------- export CSV
   function exportCsv() {
     const v = VIEWS[state.view];
-    if (!v || !v.rows) return;
+    if (!v || !v.rows || !v.cols) return;
     const rows = currentRows();
     const cols = v.cols();
     const cell = (x) => {
@@ -781,6 +1141,14 @@
     setTimeout(() => URL.revokeObjectURL(link.href), 5000);
   }
   $('#btn-csv').addEventListener('click', exportCsv);
+
+  // Vista Mappa: ritorno alla dashboard (la mappa viene distrutta da render()).
+  const mapBack = $('#mapview-back');
+  if (mapBack) mapBack.addEventListener('click', () => {
+    state.view = 'dashboard';
+    state.expanded = null;
+    render();
+  });
 
   // Selettore tema (5 palette chiaro→scuro, persistite da theme.js).
   const temaSel = $('#f-tema');

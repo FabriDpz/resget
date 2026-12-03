@@ -85,6 +85,18 @@ function isEscluso(txt) {
   return '';
 }
 
+// E12: pre-filtro sulle card — motivo di esclusione o ''. Funzione pura
+// esportata per i test (test-collect-crash.mjs). CONSERVATIVO: il seminterrato
+// si scarta qui SOLO se il pattern matcha il testo card; il check sul dettaglio
+// (pianoRaw + semiTesto) resta invariato come rete fail-closed.
+export function esclusioneCard(title, txt) {
+  const s = `${title || ''} ${txt || ''}`;
+  const why = isEscluso(s);
+  if (why) return why;
+  if (/seminterrato|sotterraneo/i.test(s)) return 'seminterrato';
+  return '';
+}
+
 const NON_RESIDENZIALI = /box\s*auto|garage|posto\s*auto|capannone|negozio|ufficio\s*\/|terreno|magazzino|licenza|attività\s+commerciale|immobile\s+commerciale/i;
 
 // Camere dalla tipologia quando il campo non è esposto: la nomenclatura italiana
@@ -147,12 +159,15 @@ export default {
             const title = box.querySelector('h3')?.textContent?.replace(/\s+/g, ' ').trim() || '';
             out.push({ id, txt: txt.slice(0, 400), title });
           }
-          const counter = (document.body.innerText.match(/Risultati\s*[\d.-]+\s*di\s*([\d.]+)/i) || [])[1] || '';
-          return { out, counter, empty: /nessun\s+(?:annuncio|risultato)/i.test(document.body.innerText) };
+          // E1: body può essere null (pagina non renderizzata) → accesso difensivo,
+          // un TypeError qui ammazzava il processo senza salvare il run.
+          const bodyTxt = document.body?.innerText || '';
+          const counter = (bodyTxt.match(/Risultati\s*[\d.-]+\s*di\s*([\d.]+)/i) || [])[1] || '';
+          return { out, counter, empty: /nessun\s+(?:annuncio|risultato)/i.test(bodyTxt) };
         });
 
         if (rows.counter) declaredTotal = parseNum(rows.counter);
-        let added = 0, skipPrice = 0, skipExcl = 0, skipType = 0, skipMq = 0;
+        let added = 0, skipPrice = 0, skipExcl = 0, skipSemi = 0, skipType = 0, skipMq = 0;
         for (const r of rows.out) {
           if (seen.has(r.id)) continue;
           seen.add(r.id);
@@ -160,7 +175,11 @@ export default {
           // fail-closed: prezzo assente o implausibile per una vendita ⇒ fuori
           if (price === null || price < 15000) { skipPrice++; continue; }
           if (price > MAX_PREZZO) { skipPrice++; continue; }
-          const why = isEscluso(`${r.title} ${r.txt}`);
+          // E12: seminterrato già scartato sul dettaglio (~30 scarti/run):
+          // se la card lo dichiara, si evita di aprire il dettaglio.
+          // esclusioneCard = isEscluso + check seminterrato, contatori distinti.
+          const why = esclusioneCard(r.title, r.txt);
+          if (why === 'seminterrato') { skipSemi++; continue; }
           if (why) { skipExcl++; continue; }
           if (NON_RESIDENZIALI.test(r.title)) { skipType++; continue; }
           // Pre-filtro §2: superficie minima 55 m² per entrambi i profili. La card
@@ -179,7 +198,7 @@ export default {
           added++;
           if (cards.length >= maxAds) break;
         }
-        log(`[flatsearch] ${c.name} pag ${pageNum}: +${added} (tot ${cards.length}/${declaredTotal ?? '?'}, ${skipPrice} prezzo, ${skipMq} <55m², ${skipExcl} esclusi, ${skipType} non res.)`);
+        log(`[flatsearch] ${c.name} pag ${pageNum}: +${added} (tot ${cards.length}/${declaredTotal ?? '?'}, ${skipPrice} prezzo, ${skipMq} <55m², ${skipExcl} esclusi, ${skipSemi} semint., ${skipType} non res.)`);
         if (rows.out.length === 0 || rows.empty) break;
         // ci si ferma quando il contatore dichiara di aver visto tutto
         if (declaredTotal !== null && pageNum * 20 >= declaredTotal) break;

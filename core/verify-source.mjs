@@ -24,6 +24,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { humanPause } from './human.mjs';
+import { readJson, updateJson } from './json-store.mjs';
 
 const CACHE_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'origini-cache.json');
 const CACHE_TTL_DAYS = 7;
@@ -46,11 +47,25 @@ const ORIGIN_BASE = [
 ];
 
 function loadCache() {
-  try { return JSON.parse(fs.readFileSync(CACHE_FILE, 'utf8')); } catch { return {}; }
+  return readJson(CACHE_FILE, {});
 }
 
+// E9: il save finale fa MERGE per chiave con il contenuto fresco su disco
+// (dentro il lock): le verifiche scritte da altri processi nel frattempo non
+// vengono sovrascritte. A parità di chiave vince la verifica più recente.
 function saveCache(cache) {
-  try { fs.writeFileSync(CACHE_FILE, JSON.stringify(cache, null, 2)); } catch { /* best effort */ }
+  try {
+    updateJson(CACHE_FILE, (disk) => {
+      const merged = { ...disk };
+      for (const [k, v] of Object.entries(cache)) {
+        const cur = merged[k];
+        if (!cur || String(v.verificatoIl || '') >= String(cur.verificatoIl || '')) {
+          merged[k] = v;
+        }
+      }
+      return merged;
+    }, { default: {} });
+  } catch { /* best effort */ }
 }
 
 function cacheFresh(entry) {

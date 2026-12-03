@@ -136,10 +136,15 @@ body { margin: 0; font: 14px/1.45 "Segoe UI", system-ui, sans-serif; background:
 .nav-toggle:hover { border-color: var(--accent); background: var(--accent-soft); }
 .nav-backdrop { display: none; }
 .controls { display: flex; gap: 8px; flex-wrap: wrap; }
-.controls input, .controls select, .controls button { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); font: inherit; color: var(--ink); }
+.controls input, .controls select, .controls button, .topbar-right select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); font: inherit; color: var(--ink); }
 .controls input { width: 260px; }
 .controls button { cursor: pointer; white-space: nowrap; }
 .controls button:hover { background: var(--accent-soft); border-color: var(--accent); }
+/* Gruppo sempre visibile dell'header: chat + selettore tema. Fuori da
+   .controls, che viene nascosto in dashboard, info e mappa. */
+.topbar-right { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+.topbar-right select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); font: inherit; color: var(--ink); cursor: pointer; }
+.topbar-right select:hover { border-color: var(--accent); background: var(--accent-soft); }
 .hidden { display: none !important; }
 .count { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
 
@@ -159,6 +164,96 @@ body { margin: 0; font: 14px/1.45 "Segoe UI", system-ui, sans-serif; background:
 .mini-row:hover { background: var(--accent-soft); }
 .mini-row .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1 1 auto; }
 .mini-row .v { flex: 0 0 auto; font-weight: 600; white-space: nowrap; }
+
+/* Mappa selezionati (Leaflet + OpenStreetMap): vista full screen dedicata */
+.map-fallback { display: flex; align-items: center; justify-content: center; height: 100%; }
+/* Popup e tooltip Leaflet seguono il tema (niente bianco fisso sul buio) */
+.leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--panel); color: var(--ink); box-shadow: 0 3px 14px var(--backdrop); }
+.leaflet-popup-content { margin: 10px 14px; }
+.leaflet-container a.leaflet-popup-close-button { color: var(--muted); }
+.leaflet-container { font: inherit; }
+.leaflet-control-attribution { background: var(--panel); color: var(--muted); font-size: 10px; }
+.leaflet-control-attribution a { color: var(--accent); }
+.leaflet-bar a { background: var(--panel); color: var(--ink); border-bottom-color: var(--line); }
+.leaflet-bar a:hover { background: var(--accent-soft); }
+/* Tooltip hover mappa: larghezza fissa (con overflow-wrap:anywhere collassava
+   a colonna), scroll interno se il contenuto è lungo. */
+.leaflet-tooltip.flip-tip { background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 4px 16px var(--backdrop); width: min(360px, calc(100vw - 32px)); max-width: none; white-space: normal; padding: 10px 12px; font-size: 12.5px; line-height: 1.45; max-height: 70vh; overflow-y: auto; }
+.leaflet-tooltip-top.flip-tip::before { border-top-color: var(--line); }
+.flip-tip-in > div { margin-top: 4px; }
+.flip-tip-in > div:first-child { margin-top: 0; }
+.flip-tip-in a, .flip-tip-in strong { overflow-wrap: break-word; }
+.flip-tip-in .tip-head { font-size: 13px; }
+.flip-tip-in .tip-row { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 6px; }
+.flip-tip-in .tip-id { font-weight: 700; }
+.flip-tip-in .tip-main { font-variant-numeric: tabular-nums; }
+.flip-tip-in .tip-sect { font-weight: 700; margin-top: 8px; }
+.flip-tip-in .tip-desc { max-height: 8.5em; overflow-y: auto; }
+.flip-tip-in .tip-foot { margin-top: 8px; }
+
+/* ---------------------------------------------------------------- vista Mappa */
+/* Overlay a tutto schermo sopra sidebar e contenuto: canvas flessibile a
+   sinistra, pannello dettaglio a destra. */
+.mapview { position: fixed; inset: 0; z-index: 500; display: flex; background: var(--bg); }
+body.map-mode { overflow: hidden; }
+/* In vista mappa l'header resta sopra l'overlay: la barra del tema deve
+   rimanere raggiungibile. L'overlay parte sotto l'header (56px). */
+body.map-mode .topbar { position: fixed; top: 0; left: 230px; right: 0; z-index: 600; background: var(--bg); padding: 8px 22px; border-bottom: 1px solid var(--line); margin-bottom: 0; }
+/* --map-top è misurato in JS (altezza reale della barra, che varia con il
+   viewport): l'overlay parte subito sotto, senza sovrapposizioni. */
+body.map-mode #mapview { top: var(--map-top, 54px); }
+/* Assistente e suoi strati sopra l'overlay mappa (z-index 500). */
+body.map-mode .chat-panel { z-index: 700; }
+body.map-mode .chat-backdrop { z-index: 650; }
+@media (max-width: 760px) { body.map-mode .topbar { left: 0; } }
+#mapview-canvas { flex: 1; min-width: 0; height: 100%; background: var(--bg); }
+#mapview-side { flex: 0 0 420px; width: 420px; border-left: 1px solid var(--line); background: var(--panel); overflow-y: auto; padding: 14px 16px 40px; }
+.mapview-side .map-side-empty { padding: 28px 4px; text-align: center; }
+.mapview-side .map-side-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.mapview-side .map-side-title { font-weight: 700; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mapview-side .map-side-close { cursor: pointer; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 8px; padding: 2px 9px; font-size: 13px; line-height: 1.4; }
+.mapview-side .map-side-close:hover { background: var(--accent-soft); border-color: var(--accent); }
+/* Elenco annunci del gruppo a coordinate identiche */
+.mapview-side .map-tabs { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; max-height: 190px; overflow-y: auto; }
+.mapview-side .map-tab { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; cursor: pointer; font: inherit; font-size: 12px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); }
+.mapview-side .map-tab:hover { background: var(--accent-soft); }
+.mapview-side .map-tab.is-sel { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+.mapview-side .map-tab-id { flex: 0 0 auto; font-weight: 600; }
+.mapview-side .map-tab-price { flex: 1 1 auto; text-align: right; font-variant-numeric: tabular-nums; }
+.mapview-side .map-detail-open { display: inline-block; margin-bottom: 10px; padding: 6px 12px; border-radius: 8px; background: var(--accent); color: #fff; font-weight: 600; font-size: 12.5px; text-decoration: none; }
+.mapview-side .map-detail-open:hover { text-decoration: none; filter: brightness(1.08); }
+/* Il dettaglio riusato dalla tabella vive in una colonna stretta: una sola. */
+.mapview-side .detail-grid { display: block; }
+.mapview-side .detail-imgs { margin-bottom: 10px; }
+/* Controlli flottanti sopra la mappa (z-index sopra i pannelli Leaflet) */
+.mapview-ctrls { position: absolute; top: 12px; left: 12px; z-index: 1200; display: flex; align-items: flex-start; gap: 10px; pointer-events: none; }
+.mapview-ctrls > * { pointer-events: auto; }
+.mapview-btn { cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; padding: 7px 13px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); box-shadow: 0 2px 10px var(--backdrop); }
+.mapview-btn:hover { background: var(--accent-soft); border-color: var(--accent); }
+.mapview-info { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 7px 12px; box-shadow: 0 2px 10px var(--backdrop); max-width: 60vw; }
+.mapview-counts { font-weight: 700; font-size: 13px; }
+.mapview-counts .mapview-note { color: var(--muted); font-weight: 400; }
+.mapview-legend { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 3px; font-size: 11.5px; color: var(--muted); }
+.mapview-legend .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: middle; border: 2px solid transparent; box-sizing: border-box; }
+.mapview-legend .dot-big { background: #16a34a; border-color: #0b3d20; }
+.mapview-legend .dot-sma { background: #2563eb; border-color: #10275e; }
+.mapview-legend .dot-reno { background: #fff; border-color: #333; color: #16a34a; font-size: 7px; font-weight: 800; text-align: center; line-height: 6px; font-style: normal; }
+.mapview-legend .dot-reno::after { content: '%'; }
+.mapview-hint { opacity: .8; }
+/* Pin HTML: cerchio colorato con dentro lo score FLIP RENO (ROI%) o il numero
+   di annunci del gruppo. Hover = leggero ingrandimento; selezione = anello ambra. */
+.map-pin { display: flex; align-items: center; justify-content: center; box-sizing: border-box; border-radius: 50%; border: 2.5px solid; color: #fff; font-weight: 800; font-size: 14px; line-height: 1; cursor: pointer; user-select: none; box-shadow: 0 2px 8px var(--backdrop); transition: transform .12s ease, box-shadow .12s ease; }
+.map-pin.big { background: #16a34a; border-color: #0b3d20; }
+.map-pin.sma { background: #2563eb; border-color: #10275e; }
+.map-pin.multi { border-width: 3.5px; }
+.map-pin-label { text-shadow: 0 1px 2px rgba(0, 0, 0, .6); pointer-events: none; }
+.map-pin-wrap.is-hover .map-pin { transform: scale(1.12); }
+.map-pin-wrap.is-sel .map-pin { border-color: #f59e0b; box-shadow: 0 0 0 4px rgba(245, 158, 11, .95), 0 0 14px rgba(245, 158, 11, .8); }
+/* Mobile: pannello destro come bottom sheet */
+@media (max-width: 900px) {
+  #mapview { flex-direction: column; }
+  #mapview-side { flex: 0 0 45vh; width: auto; border-left: 0; border-top: 1px solid var(--line); }
+}
 
 /* Table */
 .table-scroll { overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; max-height: calc(100vh - 170px); }

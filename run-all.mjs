@@ -35,7 +35,9 @@ const PORTALS = [
   'ars', 'kapitalre', 'limmobiliare', 'giacopini', 'abitarebologna',
   'millecase', 'cavallo', 'alfaeomega',
 ];
-const OPT_IN = ['casait'];
+// Facebook: opt-in — richiede la sessione autenticata nel profilo persistente
+// (node facebook/probe/login-wait.mjs) e ha il ritmo più lento (D4).
+const OPT_IN = ['casait', 'facebook'];
 
 const argv = process.argv.slice(2);
 const hasFlag = (f) => argv.includes(f);
@@ -142,6 +144,7 @@ async function main() {
 
   const results = [];
   const skipped = [];
+  let reportFile = null;
   if (!SITE_ONLY && targets.length) {
     // Cooldown anti-ban (miglioria A): salta i portali bloccati nelle ultime 24h.
     if (!hasFlag('--force')) {
@@ -177,12 +180,16 @@ async function main() {
         resume: RESUME,
         portals: results.map((r) => ({
           portal: r.portal, exit: r.code, blocked: r.blocked,
+          // newAds = delta del resume dello scraper (ads.length - adsAtStart):
+          // senza --resume coincide con ads e NON sono i "nuovi veri". I nuovi
+          // reali (dedup cross-run) stanno nel blocco `ledger` aggiunto sotto.
           ...(r.summary ? { ads: r.summary.ads, newAds: r.summary.newAds, big: r.summary.big, sma: r.summary.sma, failed: r.summary.failed, durationMin: r.summary.durationMin, blockReason: r.summary.blocked } : {}),
         })),
         skippedCooldown: skipped,
       };
-      fs.writeFileSync(path.join(logDir, 'report.json'), JSON.stringify(report, null, 2));
-      log(`Report: ${path.relative(ROOT, path.join(logDir, 'report.json'))}`);
+      reportFile = path.join(logDir, 'report.json');
+      fs.writeFileSync(reportFile, JSON.stringify(report, null, 2));
+      log(`Report: ${path.relative(ROOT, reportFile)}`);
     } catch (e) { log(`Report non scritto: ${e.message}`); }
   }
 
@@ -191,6 +198,30 @@ async function main() {
   log('Rigenero il sito globale…');
   const built = await runScript('build-site.mjs');
   if (!built) { log('build-site fallito.'); process.exit(1); }
+
+  // E4: il ledger viene aggiornato da build-site (che gira DOPO la prima
+  // scrittura del report): qui, a build riuscita e prima della validazione,
+  // arricchisco report.json con i conteggi REALI dell'ultima voce di
+  // ledger.runs (nuovi/ribassati/spariti cross-run, non il delta del resume).
+  if (reportFile) {
+    try {
+      const ledger = JSON.parse(fs.readFileSync(path.join(ROOT, 'ledger.json'), 'utf8'));
+      const lastRun = ledger.runs && ledger.runs[ledger.runs.length - 1];
+      // E13: la voce di giornata è FUSA tra build (totali cumulati in place):
+      // lastRun contiene già i conteggi dell'intera giornata, non solo
+      // dell'ultima build. Il report mostra quei totali.
+      if (lastRun) {
+        const report = JSON.parse(fs.readFileSync(reportFile, 'utf8'));
+        report.ledger = {
+          data: lastRun.data, unici: lastRun.unici, nuovi: lastRun.nuovi,
+          ribassati: lastRun.ribassati, spariti: lastRun.spariti, guardAttivo: lastRun.guardAttivo,
+        };
+        fs.writeFileSync(reportFile, JSON.stringify(report, null, 2));
+        log(`Ledger ${lastRun.data}: ${lastRun.unici} unici, +${lastRun.nuovi} nuovi, ${lastRun.ribassati} ribassati, ${lastRun.spariti} spariti${lastRun.guardAttivo ? ' (GUARD attiva)' : ''}`);
+      }
+    } catch (e) { log(`Blocco ledger non aggiunto al report: ${e.message}`); }
+  }
+
   const valid = await runScript('validate-site.mjs');
   log(valid ? '✔ Run globale completata: site/index.html aggiornato e validato.' : '⚠ Sito generato ma validazione con errori.');
   process.exit(valid ? 0 : 1);

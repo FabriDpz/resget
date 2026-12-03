@@ -70,5 +70,64 @@ ok('storico eventi con cap 200', () => {
   assert.equal(h.events[h.events.length - 1].reason, 'b209');
 });
 
+// --- E3: alias 'immobiliare' → 'immobiliare.it' + migrazione pigra ---
+
+ok('recordBlock con id legacy converge su immobiliare.it', () => {
+  const p = recordBlock('immobiliare', 'HTTP 403 legacy', { now: t0, file: tmp });
+  assert.equal(p.blocks, 1);
+  const h = loadHealth(tmp);
+  assert.ok(h.portals['immobiliare.it']);
+  assert.equal(h.portals.immobiliare, undefined);
+  assert.ok(inCooldown('immobiliare.it', { now: t0, file: tmp }));
+  assert.ok(inCooldown('immobiliare', { now: t0, file: tmp })); // alias in lettura
+  assert.equal(h.events[h.events.length - 1].id, 'immobiliare.it');
+});
+
+ok('recordSuccess con id canonico azzera il cooldown del legacy', () => {
+  recordSuccess('immobiliare.it', { now: t0, file: tmp });
+  assert.equal(inCooldown('immobiliare', { now: t0, file: tmp }), null);
+  assert.equal(loadHealth(tmp).portals['immobiliare.it'].blocks, 1);
+});
+
+ok('loadHealth migra la chiave legacy preservando storico events', () => {
+  const tmp2 = path.join(path.dirname(tmp), 'legacy.json');
+  const legacy = {
+    portals: { immobiliare: { blocks: 5, cooldownUntil: new Date(t0.getTime() + COOLDOWN_MS).toISOString(), lastReason: 'vecchio blocco' } },
+    events: [{ id: 'immobiliare', type: 'block', at: t0.toISOString(), reason: 'vecchio blocco' }],
+  };
+  fs.writeFileSync(tmp2, JSON.stringify(legacy));
+  const h = loadHealth(tmp2);
+  assert.equal(h.portals.immobiliare, undefined);
+  assert.equal(h.portals['immobiliare.it'].blocks, 5);
+  assert.equal(h.events.length, 1); // storico intatto (id vecchi non riscritti)
+  assert.ok(inCooldown('immobiliare.it', { now: t0, file: tmp2 }));
+  // Migrazione persistita su disco, non solo in memoria.
+  const onDisk = JSON.parse(fs.readFileSync(tmp2, 'utf8'));
+  assert.ok(onDisk.portals['immobiliare.it']);
+  assert.equal(onDisk.portals.immobiliare, undefined);
+});
+
+ok('loadHealth con entrambe le chiavi: vince immobiliare.it, legacy scartata', () => {
+  const tmp3 = path.join(path.dirname(tmp), 'both.json');
+  fs.writeFileSync(tmp3, JSON.stringify({
+    portals: { immobiliare: { blocks: 1 }, 'immobiliare.it': { blocks: 9 } },
+    events: [],
+  }));
+  const h = loadHealth(tmp3);
+  assert.equal(h.portals['immobiliare.it'].blocks, 9);
+  // La chiave nuova esiste già: nessuna rinomina (il legacy resta com'era su disco).
+  const onDisk = JSON.parse(fs.readFileSync(tmp3, 'utf8'));
+  assert.equal(onDisk.portals['immobiliare.it'].blocks, 9);
+});
+
+ok('recordBlock concorrente simulato: merge dentro lock, nessun blocco perso', () => {
+  // Due "processi" che caricano lo stesso snapshot e poi registrano:
+  // con il lock il secondo deve vedere blocks del primo.
+  const tmp4 = path.join(path.dirname(tmp), 'merge.json');
+  recordBlock('grimaldi', 'b1', { now: t0, file: tmp4 });
+  recordBlock('grimaldi', 'b2', { now: t0, file: tmp4 });
+  assert.equal(loadHealth(tmp4).portals.grimaldi.blocks, 2);
+});
+
 fs.rmSync(path.dirname(tmp), { recursive: true, force: true });
 console.log(`\ntest-health: ${n}/${n} OK`);

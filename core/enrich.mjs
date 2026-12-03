@@ -5,8 +5,8 @@ import path from 'node:path';
 import { ensurePois, computePoi } from './poi.mjs';
 import { nearestCenter } from './geo.mjs';
 import { frazioneCentro } from './frazione-centri.mjs';
+import { nominatimSearch } from './nominatim.mjs';
 
-const UA = 'PersonalHousingSearch/1.0 (local research script; contact: local user)';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // Un risultato Nominatim è plausibile solo se cade entro ~12 km dai centri target:
 // scarta omònimi (es. "Santo Stefano" frazione remota invece del quartiere di Bologna).
@@ -16,12 +16,10 @@ function plausible(lat, lon) {
   return nearestCenter(lat, lon).km <= MAX_GEOCODE_KM;
 }
 
-async function nominatim(q) {
-  const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=3&countrycodes=it&q=${encodeURIComponent(q)}`;
-  const res = await fetch(url, { headers: { 'User-Agent': UA, 'Accept-Language': 'it' } });
-  if (!res.ok) throw new Error(`Nominatim HTTP ${res.status}`);
-  return res.json();
-}
+// E6: trasporto spostato in core/nominatim.mjs (cache persistente 30gg +
+// rate-limit 1 req/s globale cross-processo). Qui restano solo i filtri
+// di accettazione/plausibilità dei risultati.
+const nominatim = (q) => nominatimSearch(q);
 function acceptable(r) {
   if (r.category === 'boundary') return false;
   return ['place', 'building', 'highway'].includes(r.category) || r.addresstype === 'house';

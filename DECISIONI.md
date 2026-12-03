@@ -28,7 +28,7 @@ Esiti reali dei probe in `probe-archive/probe-report.json` e nelle `strategia.md
 | Aggregatori                  | trovacasa, trovit, mitula, casaclick(?), flatsearch(?) | scraping se accessibili; in dedup la fonte primaria vince sempre                                                                                                                                               |
 | Reti di agenzie              | tecnocasa, tecnorete, tempocasa, remax                 | scraping se accessibili; alto tasso di duplicati atteso                                                                                                                                                        |
 | Privati/P2P                  | casadaprivato, bakeca                                  | scraping se accessibili; interessanti per STALE (no provvigione)                                                                                                                                               |
-| Login obbligatorio           | facebook marketplace, nextdoor                         | DIFFERITI: nessun aggiramento. Facebook: login fatto → Marketplace scrapeable ma **0 BIG/SMA**. Nextdoor: login **non richiesto**, la fonte è una bacheca di oggetti usati (0 immobili).         |
+| Login obbligatorio           | facebook marketplace, nextdoor                         | Facebook: login fatto → Marketplace **0 BIG/SMA** (fonte primaria differita); **26/11: adapter GRUPPI costruito** (`facebook/adapter.mjs`, OPT-IN, canale listing embedded + post di testo, tetto per gruppo, fail-open sui campi mancanti) → fonte P2P complementare. Nextdoor: login **non richiesto**, la fonte è una bacheca di oggetti usati (0 immobili).         |
 | Aste/NPL/enti                | prelios, dovalue, agenziademanio, invimit              | fuori dai criteri standard (noAste): sezione dedicata "ASTE & NPL", non entrano in BIG/SMA/RENO/STALE standard                                                                                                 |
 | Patrimonio bancario dismesso | proprieta.intesasanpaolo                               | **NON aste giudiziarie** (vendita diretta, "manifestazione di interesse"): entrerebbe nei criteri standard, ma a Bologna il patrimonio è **solo non residenziale** → DEFERRED con adapter pronto |
 | Rent-to-buy                  | caasa                                                  | verifica: se non ha listing di vendita, sezione informativa                                                                                                                                                    |
@@ -445,7 +445,7 @@ Esito della ricognizione di TUTTI i 25 portali col browser agent-controlled (via
 | ------------------------- | ----------------------------------------------------------------------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **casaclick**       | alias di wikicasa (redirect)                                            | pubblico                                     | un solo adapter wikicasa; sezione alias informativa                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | ~~**flatsearch**~~ | ~~assistente AI, no listing pubblico~~                                 | ~~login obbligatorio~~                      | **PROMOSSO AD ATTIVO**: verdetto errato, listing pubblico con 344 annunci ≤160k. Vedi sezione dedicata.                                                                                                                                                                                                                                                                                                                                                                                        |
-| **facebook**        | Marketplace P2P geolocalizzato                                          | **login fatto** (+2FA manuale)         | **Bologna · 20 km impostato e persistente**; URL `/marketplace/110340245656034/search/?query=…&maxPrice=160000`; `maxPrice` server-side; categoria "Vendite di case" **vuota** su Bologna → query testuale; card strutturate + `item_id`; **card inaffidabili** (città = sede venditore, affitti con layout identico alle vendite) → **verifica del dettaglio obbligatoria**; 589 card → **0 BIG/SMA** → fonte complementare                               |
+| **facebook**        | Marketplace P2P geolocalizzato + **gruppi immobiliari**                 | **login fatto** (+2FA manuale)         | **Bologna · 20 km impostato e persistente**; Marketplace: URL `/marketplace/110340245656034/search/?query=…&maxPrice=160000`, `maxPrice` server-side, categoria "Vendite di case" **vuota** su Bologna → query testuale, card strutturate + `item_id`, ma **card inaffidabili** (città = sede venditore, affitti con layout identico alle vendite) → verifica dettaglio obbligatoria; 589 card → **0 BIG/SMA**. **Adapter GRUPPI attivo (OPT-IN, 26/11)** su 12 gruppi con profilo autenticato: doppio canale listing embedded + post di testo, **27/11 Fix A/B/C** → `comune` derivato dal testo (geocoding possibile), permalink del post come unico dettaglio vitale, gate di rilevanza immobiliare, ripartenza automatica a +24h su tetto giornaliero                               |
 | **nextdoor**        | social di quartiere, **bacheca oggetti usati**                    | **login obbligatorio** (non richiesto) | `/for_sale_and_free/` e `/choose_address/` → login wall (status **200** ma pagina login); selettori `#id_email`/`#id_password`/`#signin_button` confermati; pagine SEO pubbliche `/citta/<slug>--emr/` e `/quartiere/<slug>--<citta>--emr/`; **107 quartieri su tutti e 6 i comuni target**, 119 gruppi a Bologna; ma "For sale and free items nearby" contiene **solo mobili/usato** → **0 immobili in vendita su ~36 listing campionati** → nessun adapter |
 | **dovalue**         | corporate NPL/credit servicing                                          | listing non pubblici                         | sezione ASTE/NPL informativa; no scraping standard                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | **intesasanpaolo**  | **vetrina pubblica** vendita diretta gruppo (patrimonio dismesso) | pubblico, **scrapeable**               | `/immobili` 850 annunci nazionali; **URL diretti** `?comune=<ISTAT>` / `?provincia=037`; **8 annunci in provincia BO, 5 nei comuni target, 0 residenziali**; adapter scritto e testato → **DEFERRED per contenuto** (vedi sezione dedicata)                                                                                                                                                                                                                                  |
@@ -875,3 +875,268 @@ nell'header di probe-verify.
 più stretti (minSuperficie 55) e si applicano a valle, invariati (D2).
 Atteso: il ~50% di volume fuori budget sparisce a monte; primo run di conferma
 al prossimo `npm run radar` (4 portali saltati per cooldown fino al 22/11).
+
+### 2026-11-26 — Facebook GRUPPI: adapter costruito (fonte P2P complementare, OPT-IN)
+
+Richiesta del PO: passare al vaglio **tutti** i gruppi immobiliari, accettare annunci con
+**campi mancanti** purché i dati presenti rispettino i parametri.
+
+**Scelte di design**
+- **Doppio canale** in `collectListings`: ① listing Marketplace embedded nel gruppo (`product_id`
+  da `/commerce/listing/<id>` o `?product_id=` → ID stabile `L<pid>`, prezzo/luogo strutturati);
+  ② **post di testo libero** (ID `P<pid>` o hash del testo) con parsing regex (prezzo, mq, locali,
+  camere, bagni, tipologia, piano, stato, APE, via, zona).
+- **Fail-open in adapter, fail-closed nel core**: l'adapter **non scarta mai** per campo mancante;
+  produce l'annuncio e lascia decidere a `applyProfiles`, che motiva l'esclusione ("Prezzo non
+  dichiarato", "Coordinate non disponibili"). Così il dataset mostra **cosa c'è** senza falsi
+  positivi nei BIG/SMA. È l'effetto voluto dalla regola del PO.
+- **`comune` lasciato vuoto di proposito**: la città della card è la **sede del venditore**, non la
+  posizione dell'immobile (gotcha 15/11). Sono `via`/`zona` + geocoding di `core/enrich.mjs` a rendere
+  selezionabili gli annunci FB.
+- **Tetto per gruppo** `max(5, ceil(maxAds / GROUPS.length))`: senza, il primo gruppo esaurirebbe il
+  budget e gli altri non verrebbero mai vagliati (bug scoperto dallo smoke test).
+- **Gruppo non accessibile** (privato/non iscritto) → `salto`, non errore. **Login wall** ≠ blocco
+  anti-bot → messaggio operativo (`node facebook/probe/login-wait.mjs`), nessun `BlockedError`, quindi
+  **nessun cooldown immeritato** (D4).
+- **Portale OPT-IN**: `facebook` in `OPT_IN` (non `PORTALS`) in `run-all.mjs`: serve la sessione
+  autenticata e il ritmo lento (`pace.minMs 5000`).
+- **Ritmo D4**: max 8 scroll/gruppo (env `FB_MAX_SCROLLS`), pause 2,5–5s, feed virtualizzato harvestato
+  in modo incrementale (`Set` di ID già visti), click su "Altro…" **prima** della lettura, sanificazione
+  zero-width + rimozione del rumore `<span>Facebook</span>`.
+
+**Validazione**
+- `node facebook/probe/adapter-smoke.mjs`: harness **offline** con pagina mockata (dispatch sul
+  `.toString()` delle funzioni iniettate). Ha smascherato **3 bug di parsing**: `matchAll` con regex non
+  global, moltiplicatore `000` applicato ai numeri già completi, "euro 590k" non matchato (vinceva
+  l'"anticipo 30.000"). Riscritto `extractPrezzo` con blocchi condivisi (`NUM`/`SCALE`/`UNITS`) +
+  `toNumber`/`scaleOf`; plausibilità 15k–2M e **massimo nel range** (i valori minori sono caparra/spese).
+- `probe:verify --id facebook --from-archive` → **exit 0** (3/3 asserzioni). Archivio:
+  `probe-archive/probe-agent-facebook.json` (step `gruppi-iscritti` + `listing`).
+- Esito ricognizione gruppi iscritti (26/11, `facebook/probe/joined-groups.mjs`): **16 gruppi, solo 1
+  immobiliare** (`109764239152` "vendita case tra privati") → il grosso del vaglio sono gruppi **censiti
+  pubblici** in `strategia.md`, non iscritti.
+
+### 2026-11-27 — Facebook GRUPPI: tre correttivi (geocoding, canale dettaglio, rilevanza)
+
+Bilancio del pilota 26/11: 26 annunci, **0 BIG / 0 SMA, geocoding 0/26**, `indirizzo` 0/26, `zona` 2/26.
+Diagnosi con `facebook/probe/inspect-run.mjs` + `diag-geocode.mjs` e tre probe dedicati. Correttivi in
+`facebook/adapter.mjs` (dettaglio in `facebook/strategia.md`):
+
+- **Fix A — `comune` derivato (era la causa strutturale dei 0/26)**: `core/enrich.mjs geocodeAds` costruisce
+  **ogni** query Nominatim solo `if (ad.comune)`; l'adapter 26/11 lasciava `comune=''` di proposito →
+  **nessun annuncio FB era geocodabile** e `core/filters.mjs:362` li escludeva tutti con
+  "Coordinate non disponibili", indipendentemente da prezzo/mq. `derivaLuogo(testo)` esporta ora la
+  derivazione a quattro livelli (toponimi di `FRAZIONI_NOTE` → `COMUNI_FUORI` con preposizione di luogo →
+  `card.cityHint` se in whitelist → nome del gruppo), con anestetizzazione delle stringhe di via, scelta del
+  toponimo più vicino all'inizio della riga, righe `NON_LUOGO` (agenzia/sede/confronti) ignorate e
+  `escludeToponimo()` sui falsi amici. **Invariata la regola del progetto**: l'adapter deriva solo ciò che la
+  pagina dichiara, il giudizio resta ai filtri centrali (casing innocuo: `filters.mjs:329` e
+  `frazioneCentro` lowerizzano).
+- **Fix B — il canale di dettaglio era morto, in silenzio**: `L 0, P 26` nel pilota.
+  `probe-listing-detail.mjs` e `probe-card-anchor.mjs` provano che `/marketplace/listing/<pid>` reindirizza a
+  `partner_listing/` e `/marketplace/profile/<uid>/?product_id=<pid>` apre una pagina "selezioni partner"
+  vuota: **entrambi HTTP 200, senza banner né login wall**, quindi lo scraper li interpretava come
+  "annuncio non più disponibile". Unico canale vitale = permalink `/groups/<gid>/posts/<pid>/`; `HARVEST_FN`
+  lo risale dal DOM (`climb()`), e se non c'è si usa il **solo testo della card** senza navigare (`url:''`).
+- **Fix C — gate di rilevanza**: `eAnnuncioImmobiliare()` + `eOfferta()` scartano post non immobiliari e
+  richieste d'acquisto ("cerco casa", "affittasi"), **non** i parametri flip (quelli restano al core).
+  Gli scarti `null` dell'adapter finiscono in `output/scarti-<stamp>.json` con motivazione reale: prima
+  `core/runner.mjs` alimentava la coda `falliti` solo su eccezione, quindi gli scarti logici erano
+  invisibili e non riprovabili.
+- **Scroll robusto** `SCROLL_FN`: `window.scrollBy` montava in 3 gruppi su 4 → escalation su window e
+  contenitori scrollabili, con log diagnostico per gruppo.
+- **Ripartenza programmata** (`facebook/scheduler.mjs`, `scrape.mjs --auto-restart`): il marketplace dei
+  gruppi ha un tetto giornaliero; a 0 annunci nuovi senza blocco lo scheduler pianifica `+24h` in
+  `output/schedule.json` e il processo resta vivo fino alla finestra (scelta del PO).
+- Validazione: smoke test offline **7/7** sulla tabella assertiva di `derivaLuogo` e 3/3 card rumorate
+  (oroscopo e "cerco affitto" esclusi); run headed reale 27/11 su 12 gruppi: **30 card → 25 annunci,
+  geocoding 5/25 (era 0/26), `zona` 8/25, `indirizzo` 8/25, 0 BLOCKED, 0 errori**, 0 BIG/0 SMA.
+
+### 2026-11-27 (sera) — Facebook: Fix D, la sanitizzazione del testo è il collo di bottiglia
+
+Il run 27/11 ha provato i Fix A/B/C ma ha lasciato 20/25 annunci senza coordinate. Analizzando i testi con
+`probe/inspect-run.mjs` la causa non è la logica di derivazione: è che **Meta consegna il testo lordo**, e
+ogni estrazione lavora su spazzatura. Misura in `facebook/adapter.mjs`, asserzioni in
+`facebook/probe/clean-cromo.mjs` (**8/8 verdi**):
+
+- **`spogliaCromo()`**: toglie la cornice del feed (`ha pubblicato qualcosa su…`, `risposto su Messenger`,
+  `N giorni fa`, `N foto`, `Scopri +`, `Facebook`) e i **nomi dei gruppi**. Due dettagli non ovvi:
+  `\bFacebook\b` **non matcha mai** la stringa reale `FacebookFacebookFacebook…` (dopo la parola c'è una
+  lettera, non un word boundary) → serve `(?:Facebook\s*)+`; e il nome del gruppo contiene
+  "casa/vendita/immobiliari", quindi un repost vuoto superava il gate di rilevanza (3 card nel run).
+- **`desincolla()`**: Meta incolla i token (`Bologna3 camere`, `Piazza MaggiorePrivilegiamo`), e il match
+  dei toponimi di `derivaLuogo` è `(?:^| )nome(?: |$)` → senza spezzare, il comune **non esiste** e
+  l'annuncio non è geocodabile. È la causa residua dei 20/25 senza coordinate.
+- **`eOfferta()` a forma debole**: 6/25 erano richieste d'acquisto scritte **a metà** testo, invisibili a un
+  regex ancorato a inizio stringa. Ora `RE_DOMANDA` è libera e cede solo davanti a un **verbo di vendita in
+  prima persona** (`vendo/vendiamo/cedo/propongo/offro`) — non alla parola "vendita": "stiamo cercando una
+  villetta in vendita" è una domanda.
+- **Estrattori**: `extractMq` rigetta `0 mq` (era `superficieMq=0`, un dato falso, non assente) e ammette
+  10–2000; la regex *via* accetta solo token maiuscoli (max 4 parole + civico) invece di divorare la frase
+  ("via Benedetto Marcello sono disponibili 3"); `FUORI_EXTRA` estende `TOPONIMI_FUORI` alle città fuori
+  area realmente presenti (Milano, Roma, Reggio Calabria, Aprilia, Arona) così l'esclusione diventa
+  **"Comune non ammesso"** invece del fuorviante "Coordinate non disponibili".
+- Il gate di `collectListings` e `scrapeDetail` valutano il testo **spogliato e desincollato**, non il lordo.
+- Limite operativo: `probe:verify -- --live` apre un browser sullo **stesso profilo** `facebook/profile/`
+  dello scraper → non eseguibile durante un run (lock del profilo).
+
+### 2026-11-27 (sera tardi) — Facebook: Fix E2, la storia del permalink è nel dialog, non nel feed
+
+Terzo run headed `fb-run-27b`: **22 card → 12 annunci, 10 scarti, geocoding 1/12, 0 BIG / 0 SMA, 0 blocchi**
+(`facebook/output/pilot-2026-11-27b.log`). Restavano 4 annunci con **titolo e dati incoerenti**: la
+diagnosi iniziale ("prezzo rubato dai commenti") era **falsa**. Tre probe Playwright
+(`probe-detail-dom` → `-scope` → `-dialog`) hanno mostrato la struttura reale:
+
+| Verità verificata | Evidenza |
+| --- | --- |
+| Il permalink apre un `[role="dialog"]` **sopra** il feed, ma `[role="main"]` resta il feed con **altre storie** | `main` = 1 elemento, 4 paragrafi non-commento: "Cerco badante convivente…" |
+| La storia richiesta è l'unico paragrafo non-commento del dialog | `dialog` = 2 (doppiati), 1 storia ciascuno: "Vendo trilocale mq. 104 a Buccinasco… 455.000" |
+| I commenti hanno un marcatore strutturale | 22 `role=article` con `aria-label="Commento di …"` (11 commenti doppiati) |
+| I DOM FB superano i 25 livelli | serve `el.closest(marker)`, non una camminata di `parentElement` |
+| Il `<title>` è un'ancora | `"<gruppo> | <incipit storia> | Facebook"` |
+
+Quindi "prendi il `div[dir="auto"]` più lungo della pagina" **eleggeva un annuncio diverso**: il prezzo
+455000 era corretto, il `titolo` proveniva dalla storia sbagliata.
+
+**Decisione**: `DETAIL_FN` riscritta con raccolta **per contenitore** (dialog prima del feed), esclusione
+strutturale dei commenti, ancoraggio al `<title>` (segmento centrale, normalizzato, primi 28 caratteri) e
+campo diagnostico `scope`. `extra` (i commenti) **non viene mai sommata** al corpo.
+**Vincolo tecnico scoperto**: `page.evaluate` serializza solo il *corpo* della funzione → ogni funzione o
+costante di modulo referenziata dentro `*_FN` genera `ReferenceError` nel browser. La logica di isolamento
+è quindi **duplicata** (inline in `DETAIL_FN` + `isolaStoria()` esportata e testabile offline), con commento
+che impone di tenere allineate le due copie.
+
+Correttivi collegati: `extractVia` riconosce il **chip autore** (`RE_CHIP_AUTORE`, rimuove la coda maiuscola
+solo se ricompare subito dopo come `Nome … ·`); `tagliaCommenti` è declassato a **guardia** sul testo già
+isolato (serve per i repost, dove il corpo arriva come stringa unica).
+
+**Verifica**: `facebook/probe/clean-cromo.mjs` **11/11 verdi** (caso 9 riscritto, caso 10 nuovo su
+`isolaStoria`); probe live sui 5 permalink inquinati (`facebook/output/probe-detail-fix.txt`) →
+`P10165303131334153` = "Vendo trilocale mq. 104 a Buccinasco… Euro 455.000", prezzo 455000, privato true;
+`P10165294624009153` = "Vendesi piccolo appartamento… Piansano (VT)", 30000. Gli altri tre permalink sono
+**scarti corretti** (dump in `facebook/output/probe-scarti.txt`): due richieste d'acquisto ("Cerco casa da
+3 locali in poi, minimo 60mq. Budget 230k" / "Siamo una famiglia alla ricerca di una casa di grandi
+dimensioni…", dove 70/400 mq sono **requisiti**, non dati) e uno con la sola riga titolo "Vendo garage
+Bologna" (<40 caratteri dopo la sanificazione). Procedura rimessa in `facebook/probe/PROBE-E2.md`.
+
+**Non è un bug il geocoding 1/12**: `core/enrich.mjs` pone `MAX_GEOCODE_KM = 12`, `plausible()` respinge
+fuori area, `raggioComuneKm` 30 km solo con `place:true`, e ogni query richiede `comune`. I post dei gruppi
+citano raramente un comune dell'area → la maggioranza **deve** cadere. La guardia resta (D4), va
+documentata, non aggirata. `probeChecks` aggiornato al double shape dei link
+(`/(?:\/groups\/[0-9A-Za-z._-]+\/|\/marketplace\/)`, prima il solo `\/groups\/\d+\/` non trovava nulla con
+i link campionati dai gruppi a slug: `bolognacasavendo`, `appartamento.a.costa`).
+
+
+### 2026-11-28 — Facebook: Fix F, il testo del feed non si somma più alla storia del permalink
+
+Quarto run headed con la `DETAIL_FN` di Fix E2: i 4 titoli inquinati erano spariti, ma dai 17 annunci di
+`annunci-2026-11-26-21-50.json` restava sporcizia: `P10165303131334153` si trascinava la coda del feed
+("Kevin Alvin · 1 g Ciao, il prezzo segnato è in euro?Mi piace Rispondi Condividi 48"), la card-only
+`L1878792209963236` era ridotta a chip Meta, e tre richieste d'acquisto passavano il gate
+(`P29786046840981678` 230k, `P26399019719717474` 320k, `P994323553263570` 400 mq).
+
+Causa unica, nel codice di `scrapeDetail`: `tagliaCommenti([data.main, card.hint].join('\n\n'))`. La storia
+del permalink (ormai corretta) veniva **concatenata** al testo della card del feed, così in un unico blocco
+convivevano l'annuncio vero e quello del vicino; `extractPrezzo` prende il **massimo** dei candidati e
+`extractMq` accetta 10–2000 → un prezzo più alto nel blocco sbagliato **sbatteva fuori** quello giusto.
+
+**Decisione**: `corpo = storia`, punto. Il `hint` del feed non si usa mai per una card navigata, nemmeno
+come riserva quando la storia è breve. L'eccezione è solo la **card listing senza `postHref`** (canale
+morto, Fix B), dove non c'è pagina da aprire e il feed è l'unica fonte.
+
+Perché la riserva "storia corta → usa il feed" è stata scartata dopo averla scritta: il dump
+`facebook/output/probe-scarti.txt` mostra che per `P2301328293982742` il dialog contiene
+`[S] Vendo garage Bologna` + `[C] Vendo posto auto … mq 18 … € 89.000 … Piazza San Francesco`. Il paragrafo
+ricco è un **commento di un altro utente che pubblicizza un altro annuncio**. Ripescarlo dal `hint` (dove
+Facebook mostra il commento più rilevante sotto la card) avrebbe riabilitato esattamente il difetto di Fix
+E2: dati attribuiti al proprietario sbagliato. `data.extra` non entra **mai** nel corpo. Fall-open sui
+campi mancanti, fall-closed sull'attribuzione.
+
+**Verifica**: `node --check` OK; `facebook/probe/clean-cromo.mjs` **11/11 verdi**;
+`facebook/probe/adapter-smoke.mjs` con due casi di regressione dedicati (`HINT_SPORCO`/`HINT_GARAGE`,
+asserzione "il feed non contamina la card navigata" + "storia illeggibile su card navigata → scarto").
+Il caso di regressione ha inoltre scoperchiato un secondo difetto, indipendentemente da Fix F: la storia
+buona dice **"Vendo trilocale mq. 104"** e `MQ_RE` riconosce solo la forma "104 mq" → la superficie restava
+`null` anche su testo pulito. Aggiunta `MQ_RE_ETICHETTA` (etichetta prima del numero, `mq 104`, `mq. 104`,
+`Superficie mq: 120`), con lo stesso range 10–2000. Smoke 28/11: **2/2 casi Fix F verdi**
+(`facebook/output/smoke-fixf2.txt`), `clean-cromo.mjs` 11/11.
+Run 28/11 headed, 19.5 min, **25 card → 13 annunci, 12 scarti, geocoding 3/13, 0 BIG / 0 SMA, 0 blocchi**
+(`annunci-2026-11-26-22-24.json`, `run-summary-2026-11-26-22-24.json`): **0/13** testi contengono ancora la
+coda "Mi piace / Rispondi / Condividi" (baseline 21:50: presente) e `P10165303131334153` riporta soltanto
+"Vendo trilocale mq. 104 a Buccinasco … Euro 455.000". Le richieste d'acquisto escono scartate
+(`P29786046840981678`, `P994323553263570` → "post non immobiliare").
+
+### 2026-11-28 — Facebook: run di conferma #5 e gate sulle offerte di terzi
+
+Il run 28/11 22:45 (21.4 min) conferma Fix F sul dato reale: **29 card → 17 annunci, 12 scarti,
+geocoding 4/17, 0 BIG / 0 SMA, 0 blocchi** (`annunci-2026-11-26-22-45.json`,
+`run-summary-2026-11-26-22-45.json`). Bilancio offline: **0/17** testi contengono la coda commenti
+(baseline 26/11 21:50: presente in 4 annunci) e `P10165303131334153` riporta `superficieMq = 104`,
+quindi anche `MQ_RE_ETICHETTA` funziona. I numeri del paragrafo precedente (25 card → 13 annunci,
+19.5 min) erano del run intermedio 22:24, non di questo.
+
+Due difetti residui scoperchiati dall'ispezione, entrambi corretti lo stesso giorno.
+
+**1) Falso positivo di offerta — `eOfferta` riscritta.** `P26399019719717474` ("CERCHIAMO CASA –
+BOLOGNA E PROVINCIA … budget massimo 320.000 €") era entrato tra gli annunci con `prezzo = 320000`,
+che nel post è il **budget**, non una richiesta. Root cause: la frase "*se conoscete qualcuno **che
+vende***" conteneva un verbo di vendita, e `RE_OFFERTA` lo leggeva come offerta del poster annullando
+il filtro domande.
+
+**Decisione**: `RE_OFFERTA_DI_TERZI` neutralizza i verbi di vendita attribuiti a terzi
+(`che/cui/qualcuno/chi/persone/agenzie/privati … vendono*) prima di ogni valutazione, e il verdetto si
+basa sull'**apertura** (primi 200 caratteri, `LUNGHEZZA_APERTURA`): chi apre con una richiesta sta
+cercando anche se poi cita vendite altrui, chi apre con "Vendo trilocale … cerco solo persone serie"
+resta un annuncio perché il verbo del poster è nell'apertura. `RE_CONTRODOMANDA` mantiene priorità
+assoluta.
+Replay offline sui 17 annunci del run #5: respinge **solo** `P26399019719717474`, nessun danno
+collaterale (le 3 offerte legittime restano).
+
+**2) Cromo delle card-only.** Le 5 card listing senza `postHref` (Fix B: il `hint` del feed è l'unica
+fonte) mostravano: chip autore in testa ("Elena Ferrante 9 ore fa …"), che finiva nel **titolo** perché
+`titoloSrc = desc.split('\n')[0]`; il plurale "**9 ore** fa" (il pattern usava `orar\w*`, che non copre
+`ore`); "Messaggio" incollato alla fine del titolo (`BORZONASCAMessaggiob`, `\b` non scatta a metà
+parola); i token aleatori dell'alt-text delle foto ("4.com", "AS.com"); la coda "Vedi meno", assente da
+`RE_INIZIO_COMMENTI`.
+
+**Decisione**: nuova `tagliaChipApertura`, applicata al solo `card.hint` (mai alla storia del
+permalink): stacca il prefisso fino al primo `·` **solo se** contiene una traccia temporale e **non**
+dati d'annuncio (`€`, mq, locali, camere) — così un titolo legittimo tipo "Vendo appartamento 90 mq … ·
+libero subito" non viene tagliato. Il chip può essere incollato al tempo (`Angela Todeschinicirca
+un'ora fa`), quindi si scorre a caratteri, non a parole. In `CROMO_FB`: plurali dei tempi espliciti,
+pattern `circa un'ora fa`, `\bMessaggi\w*` + lookbehind per la forma incollata, `[A-Za-z0-9]{1,8}\.com`.
+In `RE_INIZIO_COMMENTI`: `Vedi meno` e `Scrivi un commento`. I chip Marketplace `+N € · Città`
+restano per scelta: sono l'unico prezzo/luogo disponibile su quelle card, rimuoverli lascerebbe il
+testo vuoto (il gate di rilevanza centrale li scarta comunque se fuori zona).
+
+**Verifica**: `node --check` OK; `facebook/probe/clean-cromo.mjs` **14/14 verdi** (nuovi test 9b
+"chip autore in testa e coda Marketplace" e 9c "domini di spurio dell'alt-text", più 7b sull'apertura e
+un 4° caso nell'8); `adapter-smoke.mjs` invariato. Replay offline sui 5 testi card-only reali:
+`L1770279457374314` 944→673 caratteri partendo da "Vendo a Porto Garibaldi", `L1457496425858603`
+916→397 partendo da "Si affittano due stanze", `L1618322076171675` 1205→969 partendo da "NUOVA
+COSTRUZIONE IN VENDITA".
+
+**Aperto**: `eOfferta` e i pattern cromo di oggi non sono ancora passati da un run headed (#6).
+Due card-only (`L1878792209963236`, `L1443849687371928`) restano sporche per natura: sono solo chip
+Meta senza testo d'autore, e `extractPrezzo` prende il **max** dei candidati 15k–2M (per questo
+`L1443849687371928` dà 47000 contro il "7000 €" del testo).
+
+### 2026-11-28 — Facebook entra nel sito locale (build-site.mjs)
+
+Il portale `facebook` passa da *differito* ad **attivo** in `build-site.mjs`: la voce `DEFERRED`
+("Facebook Marketplace", motivazione scritta quando l'adapter non esisteva) è stata sostituita dalla
+riga `{ dir: 'facebook', id: 'facebook', name: 'Facebook' }` in `ACTIVE`, quindi il generatore legge
+l'ultimo `facebook/output/annunci-*.json` (`annunci-2026-11-26-22-45.json`) come tutti gli altri portali:
+dedup cross-portale, riapplicazione dei profili BIG/SMA correnti, `analyzeFlip`, ledger e mappa.
+
+Build risultata: **933 annunci → 372 unici** (561 duplicati, 124 multi-portale), **36 portali attivi**,
+`facebook` = 17 annunci, tutti e 17 presenti anche in GLOBAL, **4 con coordinate** (gli unici geocodati
+dal run #5), esiti BIG/SMA 0/0 come nel JSON. Nessun errore JS nel render della pagina.
+
+**Ledger**: i 17 annunci Facebook sono entrati come `+17 nuovi` e il log riporta
+`GUARD: copertura crollata, sparizioni NON marcate` — è la protezione già nota del ledger quando un
+run copre una frazione piccola del mercato; non è un effetto di questa modifica.
+
+**Servito**: `node chat-server.mjs` era già in ascolto su http://localhost:8787 (pid attivo dal 25/11)
+e ricarica `data.js` dalla mtime a ogni richiesta, quindi la nuova build è visibile senza riavvio
+(verificato: payload da 5.390.110 byte identico al file su disco, `"id":"facebook"` presente).
