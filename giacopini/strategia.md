@@ -41,3 +41,13 @@ minLinks 1, minCards 0.
   Comune=764, Zona[] (1=Centro storico, 4=Massarenti, 5=Mazzini, 24=S.Orsola, 10=San Donato).
   Nessun campo mq/vani/stato.
 - Adapter gia' ottimale; Prezzo_a omesso intenzionalmente (0 risultati oggi, scelta probe documentata).
+
+## Verifica filtri nativi (08/12/2026) — Prezzo_a FUNZIONA, non usato (listing piccola)
+Probe headed (profilo persistente, 2 URL):
+- Base `cf=yes&Motivazione[]=1&Tipologia[]=1&Comune=764`: "Sono presenti **3 soluzioni**
+  compatibili", prezzi card 220.000 / 280.000 / 345.000 € (tutti >160k).
+- `&Prezzo_a=160000`: HTTP 200, "**Nessun risultato trovato in base alla ricerca
+  effettuata!**" → filtro applicato server-side, 0 risultati **legittimo**.
+- Parametro **supportato ma non usato (listing piccola: 3 annunci, base ≤10)**:
+  la query di raccolta resta SENZA Prezzo_a così il probe vede link reali e il
+  radar raccoglie automaticamente se i prezzi scendono. Nessuna modifica all'adapter.

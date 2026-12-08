@@ -43,6 +43,7 @@ export function emptyAd(portal) {
     pubblicatoIl: '',       // YYYY-MM-DD
     descrizione: '',
     foto: '',
+    fotoLista: [],           // max 3 URL foto (vision affitto); [] = usa solo foto
     planimetrie: [],         // [{url, caption}]
     planimetriaUrl: '',
     camerePlanimetria: null, // verifica visiva a valle
@@ -57,6 +58,11 @@ export function normalizeAd(portal, partial) {
   ad.id = String(ad.id ?? '');
   ad.zona = sanitizeZona(ad.zona);
   ad.planimetriaUrl = ad.planimetriaUrl || ad.planimetrie?.[0]?.url || '';
+  // fotoLista: max 5 URL distinti, solo http(s); fallback sulla copertina.
+  // 5 (non 3): la vision notturna sceglie fino a 4 foto interne + planimetrie.
+  ad.fotoLista = [...new Set((Array.isArray(ad.fotoLista) ? ad.fotoLista : [])
+    .filter((u) => typeof u === 'string' && /^https?:\/\//i.test(u)))].slice(0, 5);
+  if (!ad.fotoLista.length && ad.foto) ad.fotoLista = [ad.foto];
   if (ad.prezzoMq === '' && ad.prezzo != null && ad.superficieMq) {
     ad.prezzoMq = `${Math.round(ad.prezzo / ad.superficieMq)} €/m²`;
   }

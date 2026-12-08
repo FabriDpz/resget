@@ -134,6 +134,9 @@ export default {
       }
       // Foto principale
       const foto = document.querySelector('.main-image img, picture img, .detail-multimedia img')?.src || '';
+      // Prime foto della galleria già nel DOM (vision affitto): nessuna pagina extra.
+      const fotoLista = [...new Set([...document.querySelectorAll('.main-image img, picture img, .detail-multimedia img')]
+        .map((el) => el.src || '').filter((u) => /^https?:/i.test(u)))].slice(0, 3);
       // Planimetrie inline (rare): alt/caption le marca come "planimetria".
       // Quelle nella galleria multimedia si raccolgono dopo il click sul
       // bottone "N planimetrie" (vedi sotto, fuori dall'evaluate).
@@ -146,7 +149,7 @@ export default {
         .filter((p, i, arr) => arr.findIndex((x) => x.url === p.url) === i);
       // Zona dal breadcrumb / sottotitolo
       const sub = document.querySelector('.main-info__title-minor, .header-map-list, [class*="subtitle"]')?.textContent?.replace(/\s+/g, ' ').trim() || '';
-      return { title, priceTxt, priceMqTxt, features, descrizione, agenzia, lat, lon, foto, sub, planimetrie, body: body.slice(0, 6000) };
+      return { title, priceTxt, priceMqTxt, features, descrizione, agenzia, lat, lon, foto, fotoLista, sub, planimetrie, body: body.slice(0, 6000) };
     });
 
     // Planimetrie dalla galleria multimedia: il bottone "N planimetrie" apre
@@ -264,6 +267,7 @@ export default {
       privato: card.privato ?? false,
       descrizione: desc,
       foto: data.foto || '',
+      fotoLista: data.fotoLista || [],
       planimetrie: data.planimetrie || [],
       planimetriaUrl: data.planimetrie?.[0]?.url || '',
     };

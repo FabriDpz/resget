@@ -297,7 +297,10 @@ export function updateLedger(ledger, clusters, { now = new Date(), guard = true 
   // copertura → sparizione confermata, marcata comunque (sparitiConfermati).
   const activeBefore = Object.entries(ledger.entries).filter(([id, e]) => e.stato === 'attivo' && !seen.has(id));
   const activeTotal = seen.size + activeBefore.length;
-  if (guard && activeTotal > 20 && activeBefore.length > activeTotal * 0.5) {
+  // Guard anti-run-rotto SOLO sulle vendite: se i cluster passati sono tutti
+  // affitti (memoria dedicata), un "crollo" è normale e non va congelato.
+  const soloAffitti = clusters.length > 0 && clusters.every((c) => c.affitto === true);
+  if (guard && !soloAffitti && activeTotal > 20 && activeBefore.length > activeTotal * 0.5) {
     diff.guardAttivo = true;
     for (const [id, e] of activeBefore) {
       if (e.lastSeen === today) continue; // già aggiornata oggi da un altro cluster: non toccare

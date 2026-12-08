@@ -62,3 +62,13 @@ Flusso adottato (verificato 22/11):
   com_property (37006 BO / 37047 Pianoro / 37054 SL). GET ignorato: nessuna URL filtrata
   condivisibile. La POST form-encoded dell'adapter e' gia' la soluzione ottimale.
   Nessun filtro mq/locali/stato (availability_property: Libero/Affittato/Nuda proprieta').
+
+## Verifica filtri nativi (08/12/2026) — nessuna modifica
+Probe headed su `/ricerca/` (1 pagina): HTTP 200, la pagina espone l'intero
+portfolio non filtrato (198 link `/focus/`, mix affitto/vendita/venduti) + la form
+`id=realestate_search` (action `/ricerca/?&do=1`, method POST). Dump campi conferma
+quelli già usati dall'adapter: `public_price`/`lower_price` sono input **number**
+(160000 libero, non preset), `categoria_rem` 1=Appartamento 2=Casa indipendente,
+comuni via AJAX. **Nessun campo mq** nella form → mq solo client-side, come già
+implementato. La POST form-encoded con public_price=160000 resta la soluzione
+ottimale; GET con querystring ignorata (invariato). Nessuna modifica.

@@ -36,6 +36,18 @@ linkPattern `/property/<slug>/`, minLinks 1, minCards 0.
   sopra soglia → scarto corretto), 1 a 280.000 €, 1 posto auto 5.000 €. Bolzano non
   compare nella query location=bologna ma il filtro resta attivo.
 
+## Verifica filtri nativi (08/12/2026) — max-price non adottato (listing piccola)
+Probe headed (profilo persistente, 2 URL):
+- `?status=vendita&location=bologna&max-price=160000` → HTTP 200, **0 card**.
+- `…&type=appartamento&max-price=160000` → HTTP 200, **0 card**.
+- 0 risultati coerente con la baseline documentata (portfolio Bologna: 165k×2,
+  280k, posto auto 5k → nessun residenziale ≤160k), ma senza una query di controllo
+  con preset alto non è distinguibile con certezza da un preset ignorato/azzerante.
+- Decisione: **max-price supportato (form RealHomes) ma non usato — listing piccola
+  (4 annunci ≤10)**. Query di raccolta invariata (senza prezzo), filtro client-side
+  invariato: se i 165k scendono sotto soglia il radar li raccoglie senza modifiche.
+  Nessuna modifica all'adapter.
+
 ## Esito validazione (22/11)
 - `node --check` adapter/scrape: OK
 - probe live headed: **exit 0** (13 anchor, 8 span.price, 4 link pattern match)

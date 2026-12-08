@@ -50,3 +50,33 @@ Aggiornato: 2026-11-22 (probe live Playwright headed, DOM verificato).
   (endpoint evidente nell'HTML inline, campi completaltform su altra pagina).
 - Valutabile in futuro ma richiede reverse dei campi: non adottato.
 - NB: TLS legacy risolvibile con curl -k --tls-max 1.2 (HTTP 200): fetch diretto possibile.
+
+## ⚠️⚠️ MIGRAZIONE SITO VERIFICATA (08/12/2026) — ADAPTER OBSOLETO, REWRITE NECESSARIO
+Probe headed (profilo persistente, 5 pagine tra diagnosi e verifica):
+- **Il WordPress/Realty NON esiste più**: `/property-status/residenziale-vendita/`
+  → **404 IIS** ("File or directory not found") sia senza sia con `www`. Anche
+  `/search-results/` → 404. L'adapter attuale (listing, card `.property-item`,
+  dettaglio `/property/<slug>/`, probeChecks minLinks 5) è interamente obsoleto.
+- Nuovo sito: **ASP classico su IIS** (`www.reportimmobiliare.it/web/*.asp`).
+  - Listing vendita: `/web/immobili.asp?tipo_contratto=V&language=ita&pagref=113949`
+    → HTTP 200, "**Sono stati trovati 23 immobili in elenco**", paginazione 1|2|3.
+  - Card SSR: titolo, zona, comune "(BO)", Rif., "150 mq 5 Vani 3 Camere 1 bagno",
+    prezzo "€ 535.000". Dettaglio: `/web/immobile_dettaglio.asp?cod_annuncio=<id>&language=ita`
+    (id numerico, es. 397855).
+  - Form ricerca (POST su immobili.asp, ma **i parametri funzionano anche in GET**):
+    `tipo_contratto` (V/A), `cod_categoria` (R/C/U), `cod_tipologia` (3=Appartamento,
+    10=Villa…), `cod_provincia` (14=Bologna), `cod_comune` (1247=Bologna; Pianoro e
+    San Lazzaro NON in elenco), `prezzo_min`/`prezzo_max` (preset: 200000="Fino a
+    €200.000", poi fasce), **`mq_min`/`mq_max` (testo libero!)**, `vani_min`,
+    `camere_min`, `cod_ordine` (O08=prezzo crescente).
+  - **Filtro GET verificato 08/12**: `?tipo_contratto=V&cod_categoria=R&cod_provincia=14&prezzo_max=200000&mq_min=40&language=ita`
+    → HTTP 200, titolo "Cerca case in vendita in provincia di Bologna",
+    "**Nessun immobile trovato** / Spiacenti, con i filtri impostati non è stato
+    possibile trovare alcun annuncio" → filtri applicati server-side; 0 risultati
+    **legittimo** (residenziale BO parte da 220k nella listing base).
+    ⚠️ prezzo_max è a fasce: 160000 non è un preset; il preset utile è 200000
+    ("Fino a") + filtro client-side ≤160k. mq_min=40 è testo libero.
+- **Nessuna modifica applicata all'adapter** in questo audit: il task era estendere
+  i filtri nativi, ma qui serve un **rewrite completo** (URL, selettori, id,
+  paginazione, probeChecks) — fuori scope, da pianificare come task dedicato.
+  Fino ad allora il run di reportimmobiliare fallirà/0 risultati sul 404.

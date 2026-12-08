@@ -113,14 +113,21 @@ export const AUTH = [
     dir: 'subito',
     type: 'optional',
     flow: 'manual',
-    loginUrl: 'https://www.subito.it/utente/login',
+    // /utente/login è 404 anche da loggato (probe 08/12): la home mostra il
+    // login nell'header e i marcatori di sessione (areariservata/logout).
+    loginUrl: 'https://www.subito.it/',
     envPrefix: 'SUBITO',
     needs2FA: false,
     oauthOnly: false,
     selectors: null, // form JS/SPA non ispezionato: login manuale
     sessionCheck: {
-      loggedInUrlNot: '/utente/login',
-      loggedInSelector: 'a[href*="/utente/"], [data-testid="user-menu"]',
+      // /utente/ da loggato mostra il profilo (NON è un URL "logged-out"):
+      // il vecchio loggedInUrlNot '/utente/login' dava falsi negativi dopo
+      // login riuscito (verificato 08/12: utente loggato, check logged-out).
+      loggedInUrlNot: null,
+      // Marcatori VERIFICATI col probe 08/12 (sessione reale): l'area riservata
+      // sta su areariservata.subito.it; "Esci" è il segnale inequivocabile.
+      loggedInSelector: 'a[href*="areariservata.subito.it/logout"], a[href*="areariservata.subito.it/annunci"], a[href*="areariservata.subito.it/messaggi"]',
     },
     notes:
       'Area riservata SPA (form renderizzato via JS). Annunci pubblici senza login. ' +

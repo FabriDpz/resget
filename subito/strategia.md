@@ -17,6 +17,11 @@
 ## Accesso
 - **URL ricerca**: `https://www.subito.it/annunci-emilia-romagna/vendita/appartamenti/bologna/?pe=160000&szs=40` (filtrata, vedi sopra).
 - **Anti-bot**: **SEMPRE headed**, profilo persistente, pause lunghe, backoff. Nessun aggiramento.
+- **Login (08/12/2026)**: sessione manuale attiva nel profilo (opzionale, annunci pubblici).
+  Gotcha verificati col probe: `/utente/login` è **404 anche da loggato** (la loginUrl del
+  registry è la home); i marcatori di sessione stanno su `areariservata.subito.it`
+  (logout/annunci/messaggi) in un **dropdown chiuso** → il check sessione usa
+  `waitFor attached`, non `isVisible` (fix in login-all.mjs + auth-registry.mjs).
 
 ## Dati (attesi)
 - `__NEXT_DATA__` JSON: prezzo, mq, locali, descrizione, foto, venditore (privato/agenzia), data pubblicazione.

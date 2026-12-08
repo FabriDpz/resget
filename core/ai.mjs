@@ -19,10 +19,11 @@ import { loadAiConfig } from './ai-config.mjs';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CACHE_FILE = path.join(__dirname, '..', 'ai-cache.json');
 
-function loadCache() {
+// Esportate per i consumatori esterni (vision); semantica invariata.
+export function loadCache() {
   try { return JSON.parse(fs.readFileSync(CACHE_FILE, 'utf8')); } catch { return {}; }
 }
-function saveCache(cache) {
+export function saveCache(cache) {
   fs.writeFileSync(CACHE_FILE, JSON.stringify(cache, null, 2));
 }
 // Il prompt entra nella chiave: un SYSTEM diverso è una domanda diversa e non
@@ -193,6 +194,110 @@ export async function aiBatch(items, { model = null, provider = null, log = cons
   saveCache(cache);
   log(`[ai] ${calls} chiamate (${hits} cache hit, ${errors} errori), token in/out: ${tokens.input}/${tokens.output}, provider: ${cfg.provider}, modello: ${cfg.model}`);
   return { results, cfg, calls, tokens, errors };
+}
+
+// Chiave cache vision: hash di system + URL immagini (NON del contenuto: le
+// foto non si riscaricano per decidere se pagare), portale:id, task, provider,
+// modello. Stesso ai-cache.json di cacheKey; prefisso "vision" per non collidere.
+export function visionCacheKey(ad, imageUrls, task, model, provider = '', system = '') {
+  const sh = crypto.createHash('sha1').update(system).digest('hex').slice(0, 8);
+  const ih = crypto.createHash('sha1').update((imageUrls || []).join('\n')).digest('hex').slice(0, 16);
+  return `vision|${ad.portale || '?'}:${ad.id}|${task}|${provider}|${model}|${sh}|${ih}`;
+}
+
+// Scarica una foto e la converte in data URL base64. Limiti: ~20s, ~2MB,
+// solo content-type image/*. Ritorna null su ogni fallimento: mai throw.
+async function fetchImageAsDataUrl(url, { timeoutMs = 20000, maxBytes = 2 * 1024 * 1024 } = {}) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const resp = await fetch(url, { signal: ctrl.signal });
+    if (!resp.ok) return null;
+    const ct = (resp.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+    if (!ct.startsWith('image/')) return null;
+    const buf = Buffer.from(await resp.arrayBuffer());
+    if (!buf.length || buf.length > maxBytes) return null;
+    return `data:${ct};base64,${buf.toString('base64')}`;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Immagine LOCALE (archivio media/) come data URL. Riusa i limiti di fetch.
+function localImageAsDataUrl(fileUrl) {
+  try {
+    const p = fileURLToPath(fileUrl);
+    const buf = fs.readFileSync(p);
+    if (!buf.length || buf.length > 15 * 1024 * 1024) return null;
+    const ext = path.extname(p).toLowerCase();
+    const ct = ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : 'image/jpeg';
+    return `data:${ct};base64,${buf.toString('base64')}`;
+  } catch {
+    return null;
+  }
+}
+
+// Analisi foto (vision) con output JSON vincolato. Stesso contratto di aiJson:
+// {ok, data, error, usage}, mai throw. Le immagini che non si scaricano si
+// saltano; se non ne resta nessuna → ok:false senza chiamare il modello.
+export async function aiVisionJson(cfg, system, userText, imageUrls, { log = () => {}, timeoutMs = 120000, maxImages = 3, maxTokens = null } = {}) {
+  try {
+    const urls = [...new Set((imageUrls || []).filter((u) => typeof u === 'string' && /^(https?:\/\/|file:\/\/)/i.test(u)))].slice(0, maxImages);
+    const images = [];
+    const usedUrls = [];
+    for (const u of urls) {
+      const dataUrl = /^file:\/\//i.test(u) ? localImageAsDataUrl(u) : await fetchImageAsDataUrl(u);
+      if (dataUrl) { images.push(dataUrl); usedUrls.push(u); }
+      else log(`[ai-vision] foto non scaricabile, salto: ${u}`);
+    }
+    if (!images.length) return { ok: false, error: 'nessuna immagine scaricabile' };
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      const headers = { 'Content-Type': 'application/json' };
+      if (cfg.apiKey) headers.Authorization = `Bearer ${cfg.apiKey}`;
+      // Messaggio user multipart OpenAI-compatibile: testo + immagini data URL.
+      const content = [
+        { type: 'text', text: userText },
+        ...images.map((d) => ({ type: 'image_url', image_url: { url: d } })),
+      ];
+      const body = {
+        model: cfg.model,
+        messages: [{ role: 'system', content: system }, { role: 'user', content }],
+        temperature: 0,
+        // I modelli cloud "thinking" (qwen4-max, glm, deepseek-v4.x) consumano
+        // max_tokens nel reasoning: 220 bastano solo al locale non-thinking.
+        max_tokens: maxTokens ?? (cfg.provider === 'ollama' ? 220 : 2048),
+        response_format: { type: 'json_object' },
+      };
+      if (cfg.provider === 'ollama') body.reasoning_effort = 'none';
+      const resp = await fetch(chatUrl(cfg), {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(body),
+        signal: ctrl.signal,
+      });
+      if (!resp.ok) {
+        const errBody = (await resp.text()).slice(0, 200);
+        return { ok: false, error: `HTTP ${resp.status}: ${errBody}`, imagesUsed: usedUrls };
+      }
+      const j = await resp.json();
+      const msg = j.choices?.[0]?.message?.content || '';
+      let data;
+      try { data = JSON.parse(msg); } catch {
+        const m = msg.match(/\{[\s\S]*\}/);
+        try { data = m ? JSON.parse(m[0]) : null; } catch { data = null; }
+        if (!data) return { ok: false, error: `JSON non valido: ${msg.slice(0, 120)}`, imagesUsed: usedUrls };
+      }
+      return { ok: true, data, usage: j.usage || null, imagesUsed: usedUrls };
+    } finally {
+      clearTimeout(timer);
+    }
+  } catch (e) {
+    return { ok: false, error: e.name === 'AbortError' ? 'timeout' : String(e.message || e) };
+  }
 }
 
 // Applica un risultato AI a un campo solo se la confidence è sufficiente.

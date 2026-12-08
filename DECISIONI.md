@@ -1140,3 +1140,193 @@ run copre una frazione piccola del mercato; non è un effetto di questa modifica
 **Servito**: `node chat-server.mjs` era già in ascolto su http://localhost:8787 (pid attivo dal 25/11)
 e ricarica `data.js` dalla mtime a ogni richiesta, quindi la nuova build è visibile senza riavvio
 (verificato: payload da 5.390.110 byte identico al file su disco, `"id":"facebook"` presente).
+
+
+### 2026-12-08 — Sezione "Affitti → acquisto": opportunità datate/sotto mercato (regola utente 08/12)
+
+Nuova sezione del sito, SEPARATA da "Lead privati" (decisione utente 08/12): individua gli affitti
+il cui aspetto o prezzo suggerisce un proprietario potenzialmente disposto a vendere. Include
+**privati E agenzie** (per le agenzie il contatto chiede di raggiungere il proprietario), nessuno
+vincolo BIG/SMA. Contatto solo MANUALE dal portale d'origine (D4 invariata). Tutti i segnali sono
+attivati insieme; la redditività informativa di ciascuno si valuterà dai dati raccolti.
+
+**Segnali e score 0–100** (`core/affitto.mjs` + `core/affitto-config.mjs`, modulo puro stile flip):
+- keyword "datato/da ristrutturare" nel testo (max 25 pt);
+- canone €/m² sotto la mediana di zona/comune calcolata sugli affitti stessi (max 30 pt, sconto
+  minimo 20%, pieno a 35%; ≥4 comparabili zona, ≥8 comune, altrimenti il segnale salta — fail-closed);
+- STALE da ledger affitti (max 20 pt: ≥120 giorni online + ribassi canone osservati);
+- vision foto (max 25 pt, solo `datato:true` con confidence ≥0.6);
+- keyword "proprietario motivato" (max 10 pt).
+Livelli: alto ≥50, medio ≥30, basso sotto. Ogni segnale espone l'evidenza nel dettaglio della scheda.
+
+**Memoria dedicata** `ledger-affitti.json`: gli affitti restano fuori dal dedup (il canone non si
+fonde con una vendita) ma entrano in un ledger separato come cluster singleton marcati `affitto:true`;
+il guard anti-crollo di `core/ledger.mjs` non si applica ai run di soli affitti (un crollo di copertura
+tra run di affitti è normale). Test in `test-ledger.mjs` (casi solo-affitti e mix).
+
+**Vision foto via Ollama locale** (scelta utente 08/12: gratis, più lento; nessuna chiamata cloud):
+- `core/ai.mjs`: nuovo `aiVisionJson` (download foto → base64 → messaggio multipart OpenAI-compatibile,
+  cache per URL in `ai-cache.json` con `visionCacheKey`); `aiJson`/`aiChat`/`aiBatch` invariati;
+- `ai-affitto-vision.mjs` (`npm run affitti:vision`): imbuto = affitto + foto + (keyword datato O
+  canone €/m² <9), max 2 foto, registro `affitti-vision.json` solo con confidence ≥0.6 (D2);
+  `--dry-run --id --provider --model --max`. Modelli suggeriti: `qwen2.5vl:7b`, `llava:7b`, `minicpm-v`
+  (`VISION_MODELS` in ai-config). **Verifica live differita**: Ollama non era in esecuzione sulla
+  macchina al momento dell'implementazione; test offline con fetch mockato (16 OK).
+- `fotoLista` (max 3 URL, niente pagine extra) aggiunto a `core/schema.mjs` (fallback su `foto`) e
+  popolato dagli adapter idealista, subito, wikicasa, attico e immobiliare.it. Gli altri portali
+  usano il fallback sulla copertina finché non vengono estesi.
+
+**Build e sito**: `build-site.mjs` calcola `opportunitaAffitti` (registro vision + ledger affitti),
+`site-src/app.js` aggiunge la vista `affitto` (score, segnali con evidenza, chi pubblica, canone €/m²,
+sconto zona) in GLOBAL e per portale, KPI in dashboard. Prima build: 17 affitti analizzati →
+8 opportunità (2 medio). Test: `test-affitto.mjs` (12), `test-ai-vision.mjs` (16), `test-ledger.mjs`
+(79), regressioni flip/qualita-dati/ai/dedup/health/json-store tutte verdi.
+### 2026-12-08 ? D14: Aggregatori sempre in run + lock per-portale
+
+Decisione utente (08/12, dopo run pulita 34 portali / 0 blocchi):
+
+- **Aggregatori (trovit, mitula, flatsearch, trovacasa) SEMPRE inclusi in `npm run radar`**, mai in --exclude di default: nella run 08/12 hanno prodotto la quota maggiore di candidati (trovit 21 BIG, mitula 9, flatsearch 6 su 13 selezionati post-dedup). Il dedup D5 (fonte primaria vince) neutralizza i duplicati: il costo di tenerli ? solo tempo di run, il beneficio ? copertura + ridondanza quando un portale diretto ? in cooldown.
+- **Lock per-portale** (`core/run-lock.mjs`, aggancio in `core/runner.mjs`): `<portale>/output/.run.lock` con pid+startedAt. Secondo scraper dello stesso portale ? **exit 4** (gi? in esecuzione), distinto da exit 3 (cooldown/blocco). Lock stale (pid morto) sovrascritto; release solo del proprietario, anche su exit. run-all mostra ? e non conta il portale come errore. Motivo: incidente 08/12, scraper manuale dell'utente + run globale scrivevano lo stesso `annunci-<stamp>.json` (profilo persistente condiviso). Test: `node test-run-lock.mjs` (7 casi).
+- **latestJson per mtime** (run-all.mjs, build-site.mjs): l'ordine lessicografico dei nomi poteva far vincere un run parziale con stamp pi? recente nel nome ma concluso prima. Ora vince il file modificato pi? di recente.
+
+
+### 2026-12-08 (sera) — Vision estesa a tutto il radar + processing notturno manuale (regola utente 08/12)
+
+La vision locale (Ollama, `qwen3.5:4b` — capability vision verificata LIVE, ~60-100 s/chiamata su
+Iris Xe, nessun monitor da staccare) non è più solo per gli affitti: estrae info da TUTTE le foto
+e dai documenti PDF degli annunci. ~~Avvio manuale la sera~~ **Correzione 08/12 sera (utente):
+"night" non c'entra** → rinominato `vision-run.mjs` / `npm run vision`, ed è la SECONDA FASE
+del pipeline: `run-all.mjs` la avvia in coda dopo build+validazione del sito, solo se Ollama
+risponde (skip silenzioso altrimenti); `--no-vision` la salta, `--vision-max-minutes N` ne
+fissa il budget (default 480). Dopo la vision il sito viene rigenerato per propagare i campi.
+
+**Pezzi nuovi**:
+- `core/media.mjs` + `media-config.mjs`: archivio foto/PDF su disco `media/<portale>/<id>/` con
+  manifest, cache permanente per URL (mai ri-download), pausa gentile e max 2 download paralleli.
+  Pulizia protetta: media non referenziati da 3 run consecutivi + orfani su disco da 30 giorni.
+- `core/media-normalize.mjs`: conversione AVIF→JPEG via `sharp` (i CDN come Subito servono AVIF,
+  che Ollama non decodifica); cache `<file>.vision.jpg`.
+- `core/pdf.mjs`: PDF→PNG via `pdf-to-img` (max 6 pagine, scala 1.6). Test live: brochure letta
+  correttamente (prezzo/mq estratti, conf 0.95).
+- `core/vision-tasks.mjs`: 6 task dichiarativi — **rendering** (CANCELLO: distingue foto autentiche
+  da rendering/stock; se rendering=true conf≥0.7 stato/camere/dotazioni non si pagano né applicano),
+  **stato** reale, **camere** da planimetria (fonte forte) o foto, **dotazioni** visibili,
+  **qualita** corredo fotografico, **pdf-brochure** (dati strutturati dalle pagine PDF).
+- `core/vision-apply.mjs`: applicazione fail-closed ai campi. Mai sovrascrittura del portale:
+  stato vuoto + conf≥0.8 → riempito con fonteStato; divergenza → `statoVision.discrepanza`;
+  camerePlanimetria solo da planimetria conf≥0.8; dotazioni solo su campi vuoti, discrepanze
+  tracciate; prezzo brochure → `prezzoVision` (mai ad.prezzo).
+- `vision-run.mjs` (`npm run vision`): tutti gli annunci (~995), priorità affitti → stati
+  datati → economici → resto; budget `--max-minutes` (default 480) e `--max-ads`; salvataggio
+  dopo ogni annuncio e dopo ogni chiamata (crash-safe, la cache non ripaga); opzioni `--id`,
+  `--tasks`, `--only-download`, `--purge-dry-run`, `--model`. Registro `vision-registro.json`.
+- `build-site.mjs` applica il registro PRIMA dei profili; il sito mostra chip con evidenza
+  (RENDERING rosso, stato foto, camere foto, qualità, discrepanze, prezzo brochure).
+- `core/affitto.mjs`: `statoVision` datato alimenta il segnale keyword delle opportunità affitto
+  (vince il punteggio maggiore foto/testo, mai somma doppia).
+
+**Fix raccolta foto Subito** (causa dei `foto:''` storici): il CDN è cambiato, `images[].urls.small`
+non esiste più → ora `cdnBaseUrl + ?rule=large-fixed-card-2x-auto&format=jpg` (probe live 08/12,
+`format=jpg` forza JPEG altrimenti il CDN negozia AVIF). Re-run: 56/60 annunci con foto,
+15/17 affitti con foto. `fotoLista` alzata a max 5 URL in schema (la vision sceglie fino a 4 foto).
+
+**Primo esito reale** (subito:668453390, lead privato BIG): rendering=false (foto autentiche),
+stato=datato conf 0.85 ("tinteggiatura vecchia, arredi anni '70-'80"), terrazzo e doppi vetri
+visibili → opportunità affitto salita da medio ad ALTO. Dipendenze nuove: `sharp`, `pdf-to-img`.
+Test: vision-tasks 54, media 15, ai-vision 16, affitto 13, ledger 79, regressioni tutte verdi.
+
+
+### 2026-12-08 (sera, 2) — Pilot decision-model Alibaba per il ranking annunci (regola utente)
+
+Domanda utente: usare `decision-model-preview` (preview fino al 14/12) per decidere gli annunci
+più promettenti. Risposta: SÌ come **ranking additivo complementare**, MAI come sostituto delle
+regole deterministiche BIG/SMA/RENO (D2: il modello dà score con probabilità, non verdetti).
+
+- **Trasporto**: `bl decision` (CLI Bailian). VERIFICATO LIVE: la chiave **Token Plan NON supporta
+  decision** (warning PROFILE_API_KEY_FALLBACK); serve API key DashScope STANDARD nel profilo
+  `default` (`bl auth login --api-key <key> --config default`). Profilo intl → HTTP 404 su entrambe
+  le region: senza chiave standard il pilot non parte. Scelta utente: **prima un pilot 30 annunci**.
+- **Formato API verificato**: `criteria` degli score è un ARRAY ordinato basso→alto (non oggetto);
+  choice è oggetto opzione→descrizione; max 16 domande/richiesta, latenza ~lineare.
+- `core/decision-config.mjs`: 3 domande (promettente score 3 livelli, trattabile noul,
+  contatto_prioritario choice), minProbability 0.6, bonus additivi (alto +15, medio +7,
+  trattabile +8, subito +5).
+- `core/decision.mjs`: buildDecisionState (state compatto: dati + esiti radar + vision, descrizione
+  ≤1200 char, NO url/contatti; affitti marcati col CANONE, mai EUR/mq di vendita), callDecision via
+  bl con attribution `script`, normalizeAnswers (value+probability, tollera probabilities/output),
+  applyDecisionRegistry (fail-closed: sotto soglia esclusa dal bonus, mai penalità né veto),
+  selectPilotAds (priorità opportunità affitto → RENO → BIG/SMA, max 30).
+- `decision-pilot.mjs` (`npm run decision`): legge ultimo run per portale + vision-registro +
+  storico per-portale, ricalcola flip/opportunità senza toccare i ledger; `--dry-run` (state
+  ispezionabile), `--id`, `--force`, `--max-ads`; registro `decision-registro.json` crash-safe,
+  stop su auth mancante o 3 errori consecutivi.
+- Build: `applyDecisionRegistry` dopo la vision; sito: chip `AI: alto +N` (verde/giallo) con
+  probabilità nel tooltip. `decision-registro.json` in .gitignore.
+- Test: test-decision.mjs 8/8 (trasporto mockato, nessuna chiamata live); regressioni verdi.
+- **Stato**: codice pronto e dry-run verificato su annunci reali; il pilot LIVE aspetta la chiave
+  standard dell'utente. Finestra preview: fino al 14/12/2026.
+
+**CORREZIONE 08/12 ore 21:20 (screenshot utente)**: `decision-model` (Qwen Domain Model, badge New)
+è INCLUSO nel Token Plan internazionale — nessuna chiave aggiuntiva, nessun costo extra. Il blocco
+precedente riguardava `decision-model-preview` sull'endpoint workspace standard, NON il modello del
+piano. Endpoint verificato live: `--config token-plan --base-url
+https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1 --model decision-model`.
+Formato risposta reale: score → {score 0..1, legend numerata, probabilities per indice} (valore =
+livello argmax, nome prima dei ":" della legend); noul → {noul: p} con p = probabilità di TRUE;
+choice → {choice, probabilities}. `normalizeAnswers` aggiornato + test col payload reale.
+**PILOT ESEGUITO (30/30 annunci, 0 errori, ~1-2 s/annuncio, ~200-600 token input/chiamata)**:
+5 alto, 12 medio, 6 basso, 7 sotto soglia 0.6 (registrati ma non applicati). Verdetti sensati:
+affitti cari → basso/osservare; RENO economici → alto/subito. Chip `AI: alto +20` verificato nel
+sito (attico:55336091, p 0.77). Config: `core/decision-config.mjs` punta al piano, profilo
+`token-plan`. Test 9/9.
+
+
+### 2026-12-08 (sera, 3) — Decision-model STRUTTURALE nel radar (regola utente)
+
+Dopo il pilot 30/30 riuscito, l'utente chiede: "estendi" e "l'utilizzo del decision model deve
+essere strutturale sul radar". Implementato:
+
+- **Tutti gli annunci**: `selectPilotAds(ads, {all:true})` — pool completo con prezzo, ordine
+  operativo preservato (affitti → RENO → BIG/SMA → resto). Niente più limite 30.
+- **Cache per STATE-HASH** (`decisionStateKey`): hash di state+domande+modello salvato nel
+  registro. Il run quotidiano rianalizza SOLO gli annunci nuovi o con dati cambiati (prezzo,
+  stato, vision, ribassi entrano nello state) → costo marginale quasi zero a regime.
+- **Fase fissa in run-all.mjs**: raccolta → build+validate → GPU vision → **decision-model**
+  → build+validate finale. `--no-decision` la salta, `--decision-max-minutes N` (default 60)
+  il budget. Se bl/auth non disponibili: skip con log, il radar non dipende dal decision.
+- `decision-pilot.mjs`: budget tempo (--max-minutes), exit 1 solo se 0 ok con errori;
+  --pilot rimosso (il comportamento pilot non serve più), --force per rianalizzare tutto.
+- Test: test-decision.mjs 10/10 (stateKey stabile/cambia, selectPilotAds all=true).
+- Prima run strutturale completa lanciata (995 annunci, ~1-2 s/annuncio).
+
+### 2026-12-08 (sera, 4) — Vision CLOUD di default (modelli Visual Understanding del piano)
+
+Domanda utente: perché Ollama locale e non qwen4-max / glm-5.4 / deepseek-v4.1-flash-1017
+del Token Plan (tutti "Visual Understanding")? Risposta: SI PUÒ, ed è meglio. Il suggerimento
+locale era nato quando l'unica via cloud sembrava a consumo; i modelli del piano hanno la
+vision inclusa. Test live sulla STESSA foto (subito:668453390, task stato):
+- deepseek-v4.1-flash-1017: 2.6 s, datato conf 0.72 (~450 in + 185 out, 50% off nights)
+- qwen4-max: 4.0 s, datato conf 0.60 (~450 in + 243 out)
+- glm-5.4: 9.8 s, datato conf 0.75 (~560 in + 250 out)
+- qwen3.5:4b locale: ~64-98 s, datato conf 0.85 (costo zero, offline)
+Fix necessario: `aiVisionJson` usava max_tokens 220 → i modelli cloud THINKING esaurivano
+il budget nel reasoning e restituivano content vuoto/troncato. Ora 2048 per il cloud
+(220 resta per ollama con reasoning_effort none). `VISION_CLOUD_MODELS` in ai-config.
+`vision-run.mjs`: DEFAULT `--provider token-plan`; `--provider ollama` per il locale
+gratuito/offline. run-all: `--vision-provider ollama` opzionale, budget cloud default
+120 min (locale 480). Cache per provider+modello: gli esiti locali già pagati restano
+validi, il cloud rianalizza dove serve.
+
+**REGOLA UTENTE 08/12 ore 22: "il visual più ACCURATO, non il più veloce od economico".**
+Benchmark su 3 annunci reali × 4 task × 3 modelli cloud (36 chiamate, esiti in
+files/bench-vision-results.json della sessione):
+- **qwen4-max → DEFAULT**: evidenze più specifiche (graniglia, elettrodomestici a incasso,
+  distorsione grandangolare reale), confidence meglio calibrata, ~2-10 s/chiamata.
+- deepseek-v4.1-flash-1017: veloce ma meno preciso (terrazzo scambiato per balcone nel lead
+  BIG subito:668453390 — errore che conta proprio dove contattiamo i privati).
+- glm-5.4: buona qualità ma 2× HTTP 400 su 12 chiamate e 12-35 s: meno affidabile.
+Difetto trovato in qwen4-max: camere=0 da foto parziali (una camera non fotografata ≠ assente)
+→ prompt del task camere irrigidito: conteggio PARZIALE va dichiarato, conf ≤0.6, camere=0
+solo da planimetria completa. Ritest: entrambi i modelli ora rispondono null/parziale correttamente.
+La corsa decision strutturale intanto COMPLETATA: 973/973 annunci, 0 errori (~17 min):
+80 alto, 374 medio, 101 basso, 418 sotto soglia; 77 "caldi" (alto + contatto subito, p≥0.6).

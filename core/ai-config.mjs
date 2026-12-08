@@ -29,6 +29,23 @@ export const AI_MODELS = [
 
 export const OLLAMA_DEFAULT_URL = 'http://localhost:11434/v1';
 
+// Modelli vision per Ollama locale (analisi foto affitti). Primo = default:
+// qwen3.5:4b è già installato, capability "vision" verificata live 08/12/2026
+// (JSON valido, ~64 s/foto su Iris Xe). Gli altri sono alternative da pullare.
+// loadAiConfig non valida i modelli ollama: questi tag passano senza modifiche.
+export const VISION_MODELS = ['qwen3.5:4b', 'qwen2.5vl:7b', 'llava:7b', 'minicpm-v'];
+
+// Modelli vision CLOUD del Token Plan (Visual Understanding). Benchmark
+// accuratezza 08/12 (3 annunci reali × 4 task, files/bench-vision-results.json):
+// qwen4-max il più accurato (evidenze specifiche: graniglia, elettrodomestici
+// a incasso, distorsione grandangolare; unico difetto camere=0 da foto parziale
+// corretto nel prompt del task). deepseek-flash veloce ma ha scambiato un
+// terrazzo per balcone; glm-5.4 buono ma 2× HTTP 400 e ~15-35 s/chiamata.
+// REGOLA UTENTE 08/12: "il visual più accurato, non il più veloce od economico"
+// → default qwen4-max. ~450-560 token in + ~200-250 out (thinking incluso:
+// aiVisionJson usa max_tokens 2048 per il cloud).
+export const VISION_CLOUD_MODELS = ['qwen4-max', 'deepseek-v4.1-flash-1017', 'glm-5.4'];
+
 // Modelli dell'API diretta Deepseek (key dedicata, distinta dal Token Plan).
 export const DEEPSEEK_MODELS = ['deepseek-chat', 'deepseek-reasoner'];
 export const DEEPSEEK_DEFAULT_URL = 'https://api.deepseek.com';

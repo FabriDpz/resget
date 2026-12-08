@@ -34,6 +34,13 @@ function parseIntOrNull(txt) {
   const m = String(txt || '').match(/(\d+)/);
   return m ? parseInt(m[1], 10) : null;
 }
+// URL immagine dal CDN di Subito: cdnBaseUrl (formato attuale) o urls/uri
+// (formato vecchio). Le rule senza formato negoziano avif: format=jpg forza jpeg.
+function subitoImg(im, rule) {
+  if (!im) return '';
+  if (im.cdnBaseUrl) return `${im.cdnBaseUrl}?rule=${rule}&format=jpg`;
+  return im.urls?.medium || im.urls?.small || im.uri || '';
+}
 function siNo(txt) {
   const s = String(txt || '').toLowerCase();
   if (/^s[iì]|presente|c'è|box|posto/.test(s)) return 'Sì';
@@ -145,7 +152,11 @@ export default {
             aggiornatoIl: date,
             pubblicatoIl: date,
             descrizione: desc,
-            foto: (it.images && it.images[0]?.urls?.small) || (it.images && it.images[0]?.uri) || '',
+            // CDN attuale (probe 08/12/2026): images[].cdnBaseUrl + ?rule=…
+            // (urls.small/uri sono il vecchio formato, tenuti come fallback).
+            // format=jpg: il CDN negozia avif di default, la vision vuole jpeg.
+            foto: subitoImg(it.images?.[0], 'large-fixed-card-2x-auto'),
+            fotoLista: (it.images || []).slice(0, 5).map((im) => subitoImg(im, 'large-fixed-card-2x-auto')).filter(Boolean),
           },
         });
         added++;

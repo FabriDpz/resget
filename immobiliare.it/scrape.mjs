@@ -17,6 +17,7 @@ import { analyzeFlip, loadPriceHistory, updatePriceHistory } from './flip.mjs';
 import { zonaEsclusa, comuneContraddetto } from '../core/geo.mjs';
 import { detectAffitto, detectNudaProprieta } from '../core/filters.mjs';
 import { recordBlock, recordSuccess, inCooldown } from '../core/health.mjs';
+import { attachResponseCapture } from '../core/response-capture.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PROFILE_DIR = path.join(__dirname, 'profile');
@@ -235,8 +236,42 @@ async function extractCards(page) {
   });
 }
 
+// Card dalla response JSON che la pagina già riceve (api-next/search-list/listings,
+// osservata sulla ricerca salvata /search-list/ — ricognizione 08/12/2026).
+// Cattura PASSIVA: nessuna richiesta extra. Stessa semantica del DOM: solo entry
+// con seo.url /annunci/{id}/, URL canonico identico a extractCards().
+// Ritorna [] se il capture non ha un payload per la pagina richiesta → fallback DOM.
+function cardsFromCapture(cap, pageNum) {
+  for (let i = cap.entries.length - 1; i >= 0; i--) {
+    const e = cap.entries[i];
+    let pag = 1;
+    try {
+      const u = new URL(e.url);
+      const p = u.searchParams.get('pag');
+      if (p == null && pageNum !== 1) continue; // pagina ignota: usa solo per pag 1
+      if (p != null) pag = parseInt(p, 10);
+    } catch { continue; }
+    if (pag !== pageNum) continue;
+    const results = e.body?.results;
+    if (!Array.isArray(results)) continue;
+    const out = [];
+    for (const r of results) {
+      const m = String(r?.seo?.url || '').match(/\/annunci\/(\d+)/);
+      if (!m) continue;
+      out.push({ id: m[1], url: `https://www.immobiliare.it/annunci/${m[1]}/` });
+    }
+    if (out.length) return out;
+  }
+  return [];
+}
+
 async function collectArea(page, area) {
   log(`Area "${area.name}": apro la ricerca…`);
+  // Capture additivo (policy D4): ascolto delle response listings già in volo.
+  const cap = attachResponseCapture(page, { urlPattern: /api-next\/search-list\/listings/i, maxEntries: 50, log });
+  // try/finally: il listener va rimosso anche se goto/checkBlocked throw
+  // (BlockedError): altrimenti si accumula un listener per area interrotta.
+  try {
   const resp = await page.goto(area.url, { waitUntil: 'domcontentloaded', timeout: 60000 });
   await checkBlocked(page, resp);
   await dismissCookies(page);
@@ -259,7 +294,10 @@ async function collectArea(page, area) {
   let prevFirstId = null;
   while (pageNum <= MAX_PAGES) {
     await humanScroll(page);
-    const cards = await extractCards(page);
+    // Fonte preferita: payload XHR catturato; fallback ESATTO al DOM se vuoto.
+    const xhrCards = cardsFromCapture(cap, pageNum);
+    const cards = xhrCards.length ? xhrCards : await extractCards(page);
+    if (xhrCards.length) log(`  Pagina ${pageNum}: ${xhrCards.length} card dal payload XHR catturato (fonte preferita)`);
     const firstId = cards[0]?.id;
     if (prevFirstId && firstId === prevFirstId) break; // pagina ripetuta: stop
     prevFirstId = firstId;
@@ -293,6 +331,9 @@ async function collectArea(page, area) {
     pageNum++;
   }
   return [...found.values()];
+  } finally {
+    cap.stop();
+  }
 }
 
 // ---------------------------------------------------------------- dettaglio annuncio
@@ -365,6 +406,9 @@ function mapDetail(re, url, areaName) {
     pubblicatoIl: epoch(re.createdAt),
     descrizione: p.description || '',
     foto: p.multimedia?.photos?.[0]?.urls?.large || '',
+    fotoLista: (p.multimedia?.photos || [])
+      .filter((f) => !/planimetria/i.test(f.caption || ''))
+      .slice(0, 3).map((f) => f.urls?.large || f.urls?.medium || '').filter(Boolean),
     // Planimetrie: fonte primaria multimedia.floorplans; fallback su foto con
     // caption "planimetria" (alcuni annunci la caricano tra le foto). Il conteggio
     // reale delle camere (camerePlanimetria) è una verifica visiva fatta a valle.

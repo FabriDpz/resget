@@ -46,7 +46,19 @@ Aggiornato: 2026-11-22 (probe live Playwright headed, DOM verificato).
   con `listing_type=2` (acquisto), `listing_status=1` (residenziale), `catid`
   (49=Bilocale, 48=Trilocale, 50=Mono, 47=Attico, 57=Quadrilocale), `pricefrom2/priceto2`.
   HTTP 200 verificato. Contraddice in parte il vecchio commento "ricerca inaffidabile".
-- NON ancora adottata: contenuto risultati non confermato dal fetch raw (0 link /view/:
-  portfolio oggi parte da 179k -> 0 target legittimo, oppure rendering JS).
-  Follow-up: prova col browser del runner prima di sostituire lo scan completo.
 - Nessun filtro mq/locali server-side (Bedrooms/Bathrooms solo hidden flag).
+
+## Verifica filtri nativi col browser (08/12/2026) — supportato ma NON adottato (listing piccola)
+Probe headed (profilo persistente, 2 URL):
+- Base `all_houses`: **8 annunci** (1 commerciale 129k, 7 residenziali 179k–680k;
+  nuovo ingresso: trilocale 80mq a 200k). Pagina unica, SSR completo.
+- `…/785/search?option=com_realestatemanager&task=search&Itemid=785&listing_type=2&listing_status=1&pricefrom2=0&priceto2=160000`:
+  HTTP 200, form di ricerca renderizzata + "**Dati non trovati.**" → 0 risultati
+  **legittimo** (nessun residenziale ≤160k; il commerciale 129k è escluso da
+  listing_status=1, coerente). Il follow-up del 23/11 è risolto: la search GET
+  risponde, ma con 0 target non è distinguibile da una search rotta senza un
+  controllo con prezzo alto (non eseguito per risparmiare pagine).
+- Decisione: **parametro supportato ma non usato (listing piccola: 8 annunci ≤10)**.
+  La listing completa in pagina unica costa 1 GET e il filtro client-side esistente
+  è sufficiente; adottare la search filtrata rischierebbe di perdere annunci se il
+  componente filtra in modo inatteso. Nessuna modifica all'adapter.

@@ -1,15 +1,28 @@
 # Immobiliare San Lazzaro — strategia di raccolta
 
-## ⚠️ Bug verificato (brief 22/11)
-`location` + `max-price` insieme → SEMPRE 0 risultati; `max-price` è una
-SELECT a preset (160000 non è un preset → 0 anche da solo con location).
+## ⚠️ Bug verificato (brief 22/11, riconfermato 08/12/2026)
+`location` + `max-price` insieme → SEMPRE 0 risultati, **anche con preset valido**:
+probe 08/12 SL + `max-price=200000&min-area=40` → "Nessun immobile trovato" (0),
+mentre la stessa query senza prezzo ne ha 33. `max-price` è una SELECT a preset
+(160000 non è un preset; preset disponibili 5k/10k/50k/100k/200k/300k/…).
+Prezzo: SOLO client-side, nessuna query di raccolta col prezzo.
 
-## Strategia adottata: per-comune SENZA prezzo + filtro client-side
-- `https://www.immobiliaresanlazzaro.it/ricerca-immobili/?status=vendita&location=bologna` → 18
-- `…&location=pianoro` → 5
-- `…&location=san-lazzaro-di-savena` → 33
+## ✅ Filtri nativi mq verificati (audit 08/12/2026) — ADOTTATO min-area=40
+La form espone `min-area`/`max-area` come **campi testo liberi** (non preset),
+applicati server-side. Evidenza probe headed su SL (`status=vendita&location=san-lazzaro-di-savena`):
+- base: contatore "1 a 20 su **33** immobili"
+- `&min-area=90`: "1 a 20 su **26** immobili" (le card <90mq spariscono) → filtro ATTIVO
+- `&min-area=500`: "1 a 1 su **1** immobili" (coerente: resta solo l'unità più grande)
+- `&min-area=40`: 33 invariati oggi (tutte le card SL ≥68mq) → legittimo, protegge
+  Bologna/Pianoro da box/sub-40mq senza perdere nulla.
 
-(Alternativa scartata: `max-price=200000` globale da solo → 2 risultati, troppo poco.)
+## Strategia adottata: per-comune SENZA prezzo + min-area=40 + filtro client-side
+- `https://www.immobiliaresanlazzaro.it/ricerca-immobili/?status=vendita&location=bologna&min-area=40`
+- `…&location=pianoro&min-area=40`
+- `…&location=san-lazzaro-di-savena&min-area=40` (33 annunci al 08/12)
+
+(Alternativa scartata: `max-price=200000` globale da solo → 2 risultati, troppo poco;
+con location → 0 per il bug sopra.)
 
 Paginazione RealHomes `/ricerca-immobili/page/N/?<stessi param>` (link next nel DOM).
 Link dettaglio `/immobile/<slug>/` (id = slug).
@@ -25,8 +38,9 @@ riscaldamento / Certificazione: Classe E / Spese condominio / Balcone.
 Indirizzo e comune dalla riga "Via X, Bologna, BO" sotto il titolo. Zona dal
 titolo ("Appartamento Toscana/S. Ruffillo"). APE anche da "APE "E"" in descrizione.
 
-## Client-side (OBBLIGATORIO qui)
-Prezzo ≤160000 e mq ≥40 sul dettaglio: il server non li supporta con location.
+## Client-side (OBBLIGATORIO qui per il prezzo)
+Prezzo ≤160000 sul dettaglio (il server non lo supporta con location) e mq ≥40
+(difesa ridondante: min-area=40 è già server-side dal 08/12/2026).
 Scarto loggato `return null` (modello tempocasa) PRIMA dell'arricchimento:
 ~56 annunci visitati, molti scartati → più pagine del solito (maxPages 12/comune,
 max 40 totali policy D4: 12×3=36 ≤40 ✅).

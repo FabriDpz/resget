@@ -4,6 +4,9 @@ node_modules/
 # Dati raccolti (annunci, falliti, storico prezzi) — rigenerabili con i run
 */output/
 
+# Archivio foto/PDF annunci — rigenerabile, mai su git
+media/
+
 # Profili browser Playwright (contengono cookie/sessioni di login: MAI su git)
 */profile/
 */profile-fresh/
@@ -49,6 +52,9 @@ ai-cache.json
 # Registri generati dagli script AI (dati dei lead)
 ai-residui.json
 lead-verifiche.json
+affitti-vision.json
+vision-registro.json
+ledger-affitti.json
 
 # Configurazione reale (credenziali/API key) — su git solo ai-config.example.json
 ai-config.json
@@ -68,3 +74,5 @@ immobiliare.it/site/
 Thumbs.db
 Desktop.ini
 .DS_Store
+
+decision-registro.json

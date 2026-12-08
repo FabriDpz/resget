@@ -34,3 +34,29 @@
 ## Dedup
 - **Fonte primaria, priorità massima** in GLOBAL. Vince su tutti gli altri portali a parità di immobile.
 - Il sito single-portal in `site/` resta come vista legacy; il punto d'ingresso principale è il sito unificato root.
+
+## Backend XHR — ricognizione 08/12/2026
+Probe passivi (`core/response-capture.mjs`, pattern `/api|graphql|search/i`,
+profilo persistente headed, HTTP 200 su entrambe le pagine, nessun blocco).
+
+Pagina `/vendita-case/pianoro/?{COMMON_FILTERS}` — endpoint JSON naturali:
+- `api-next/geography/geography-lists/` — geografia comune (centro, macrozone).
+- `api-next/listing/banners/` — banner pubblicitari.
+- `api-next/market-insights/prices/stats/` — serie storica prezzi zona (labels/values).
+- `api-next/listing/search-params/` — eco dei parametri di ricerca.
+- `api-next/property-map/markers/` — marker mappa (lat/lng, formattedPrice, idGH): incompleto (no mq/locali/titolo).
+- `api-next/property-map/agency-markers/` — marker agenzie.
+- SDK terzi (braze.eu, datadome): telemetria, ignorati.
+- **Nessun payload listing completo sulle pagine SEO `/vendita-case/`** (SSR).
+
+Pagina `/search-list/?…&vrt=…` (ricerca salvata Bologna) — endpoint chiave:
+- **`api-next/search-list/listings/?…&pag=N`** → `{ count, totalAds, isResultsLimitReached, results[25] }`
+  con `results[].realEstate` (id, uuid, price, title, typology, properties[], advertiser)
+  e `results[].seo.url` (`/annunci/{id}/`). Payload listing chiaramente mappabile.
+
+**Decisione: INTEGRATO (additivo, policy D4).** `collectArea()` in `scrape.mjs`
+attacca il capture su `/api-next/search-list/listings/i` e usa `cardsFromCapture()`
+come fonte preferita per le card (id+url, stessa semantica e stesso URL canonico
+del DOM); se il capture è vuoto per la pagina richiesta (tutte le pagine SEO
+`/vendita-case/`) fallback ESATTO a `extractCards()` DOM. Nessuna richiesta extra,
+navigazione/paging/pause invariati; dettaglio e filtri BIG/SMA invariati.

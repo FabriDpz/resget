@@ -44,5 +44,14 @@ linkPattern `/immobili/<slug>/`, minLinks 1, minCards 0.
 - **Adapter aggiornato**: query prezzo ora include `in_cat=41&custom_field[custom-number]=40-1000`
   (meno candidati server-side = meno dettagli visitati = meno token AI a valle).
 - Bug noto invariato: MAI `address` insieme a `price` (0 risultati).
-- Combinazione prezzo+in_cat+custom-number non ancora testata live insieme: primo run
-  da verificare (se 0 risultati inattesi, ritestare senza custom-number).
+
+## Verifica filtri nativi (08/12/2026) — CONFERMATO, nessuna modifica
+Probe headed (profilo persistente, 2 URL):
+- Base `/ricerca/?directory_type=immobili-vendita`: "Categoria 13 Immobili trovati",
+  6 link card unici, prezzi esposti 645k/460k/… (tutti >160k).
+- Query dell'adapter `price[1]=160000&in_cat=41&custom_field[custom-number]=40-1000`:
+  HTTP 200, chip categoria "Appartamento", contatore "**0 Immobili trovati** /
+  No listings found" → il filtro È applicato server-side; 0 risultati **legittimo**
+  (portfolio ≤160k vuoto, coerente con la base dove il minimo è 460k).
+- La combinazione prezzo+in_cat+custom-number è quindi verificata live: nessun
+  cambiamento all'adapter né a probeChecks (listingUrl address=Pianoro invariata).

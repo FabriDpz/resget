@@ -16,12 +16,17 @@
     "deploy": "node scripts/deploy.mjs",
     "cf:dev": "node scripts/build-cf.mjs --skip-build && wrangler pages dev dist-cf",
     "global": "node build-site.mjs",
+    "affitti:vision": "node ai-affitto-vision.mjs",
+    "vision": "node vision-run.mjs",
+    "decision": "node decision-pilot.mjs",
     "login": "node login-all.mjs",
     "login:check": "node login-all.mjs --check",
     "login:required": "node login-all.mjs --required"
   },
   "dependencies": {
-    "playwright": "^1.49.0"
+    "pdf-to-img": "^7.0.2",
+    "playwright": "^1.49.0",
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
     "wrangler": "^4.168.0"

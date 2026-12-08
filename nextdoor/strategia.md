@@ -124,3 +124,67 @@ Il valore residuo per STALE (privati senza provvigione) è **teorico**: i privat
 ## 9. Dedup
 
 Non applicabile: nessun annuncio da deduplicare. La fonte **non entra in GLOBAL**.
+
+## 10. Gruppi — ricognizione 08/12/2026
+
+Ricognizione con sessione autenticata (profilo persistente `nextdoor/profile`), probe
+[`probe/groups-recon.mjs`](./probe/groups-recon.mjs), ritmo D4 fail-closed.
+Evidenza: [`probe/groups-recon-2026-12-08-18-59.json`](./probe/groups-recon-2026-12-08-18-59.json).
+Nessun login wall, nessun CAPTCHA, nessun blocco.
+
+### Gotcha SPA scoperti (il probe originale non vedeva nulla)
+
+- I gruppi sono linkati come **`/g/<id>/`**, non `/groups/<id>/`. La discovery su
+  `https://nextdoor.it/groups/` funziona (36 gruppi visibili, senza scroll).
+- Il feed dei post sta in **`/g/<id>/?tab=posts`**: senza il parametro si vedono solo i
+  dettagli del gruppo ("Unisciti al gruppo", moderatori, statistiche).
+- I post del gruppo **NON sono link `<a href="/p/">`**: sono testo nel body. Il parsing
+  corretto è uno split del body sui marcatori temporali (`Autore Quartiere · 7 nov ·`,
+  `· 4 giorni fa ·`). Il probe è stato adattato di conseguenza.
+- La ricerca interna `https://nextdoor.it/search/?q=vendita%20case` → **"Sorry, nothing
+  matches your search"** (0 risultati, tab "Tutti"). Nessun canale di ricerca vendite.
+
+### Esito per gruppo (max 3 a tema, una pagina feed ciascuno)
+
+| Gruppo | Membri | Post campionati | Vendita | Affitto/domanda | Servizi | Altro |
+|---|---:|---:|---:|---:|---:|---:|
+| **affitti/case Bologna e zone limitrofe** (`/g/tstxo8w8m/`) | 469 | ~14 | **1** | 9 | 0 | 4 |
+| eseguo lavori in casa di ogni tipo (`/g/i5lg86lez/`) | 276 | ~23 | 0 | 0 | 22 | 1 |
+| Hai bisogno di comprare casa? (`/g/kuri1z1rj/`) | 29 | 2 | 0 | 1 domanda acquisto | 0 | 1 (autopromozione consulente) |
+
+(Il primo "post" contato dal parser è l'header della pagina: i conteggi reali sono ~14/~23/2.)
+
+**L'unico annuncio di vendita trovato** (gruppo affitti/case, 4 giorni fa ≈ 04/12/2026):
+
+> Jessica Martini, Saragozza Sud — "**PRIVATO vende appartamento** completamente
+> ristrutturato. **92 metri calpestabili** zona centrale, appena fuori dalla ZTL.
+> Per info e visite potete contattarmi direttamente 333…"
+
+Vendita reale da privato, ma **senza prezzo, senza vani, senza indirizzo**: lead STALE
+potenziale, non un annuncio strutturato BIG/SMA.
+
+Altri segnali nel gruppo affitti/case: prevalgono **stanze/camere in affitto** (450-480€/mese),
+richieste di affitto, 1 bilocale a Riccione **in affitto** (fuori zona), e domande d'acquisto
+("COMPRO casa a max 25 min da Bologna. Max 160mila" — è domanda, non offerta;
+"cerchiamo un trilocale … max 850/900 euro" — affitto). Il gruppo "Hai bisogno di comprare
+casa?" (29 utenti) è quasi morto: 2 post in anni, una domanda d'acquisto e l'autopromozione
+di un consulente all'acquisto. Il gruppo "eseguo lavori in casa" è **solo servizi**
+(pulizie ripetute dalla stessa utente, idraulici, imbianchini).
+
+### Verdetto: adapter NON giustificato (per ora)
+
+- La vendita immobiliare **esiste ma è marginale**: 1 annuncio su ~39 post campionati
+  in 3 gruppi (~3%), in un gruppo da 469 utenti con ~13 post/mese, per lo più affitti di stanze.
+- Resa attesa: **~1 lead vendita/mese**, senza prezzo né mq affidabili → non giustifica
+  un adapter dedicato con sessione autenticata e ritmo D4.
+- **DIFFERITO confermato** (§7), con nota aggiornata: il canale gruppi contiene vendite
+  occasionali da privato (interesse STALE), non un flusso di annunci.
+- **Rivalutare se**: emerge un gruppo dedicato "vendo casa" con volume, oppure l'utente
+  vuole comunque il monitoraggio del gruppo `/g/tstxo8w8m/?tab=posts` come sorgente
+  STALE a bassa frequenza (1 visita/settimana basterebbe a coprire il flusso).
+  Gruppi candidati per un eventuale futuro adapter:
+  - `https://it.nextdoor.com/g/tstxo8w8m/` — affitti/case Bologna e zone limitrofe (469 utenti)
+  - `https://it.nextdoor.com/g/kuri1z1rj/` — Hai bisogno di comprare casa? (29 utenti, quasi inattivo)
+- Nota: la discovery mostra solo i gruppi suggeriti/"i miei gruppi" della zona dell'account
+  (Bologna). Nessun gruppo a tema vendita è apparso per Pianoro/San Lazzaro; esistono
+  gruppi di quartiere (es. "quartiere Navile", "San Ruffo") non campionati perché non a tema.

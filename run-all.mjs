@@ -10,6 +10,10 @@
 //   node run-all.mjs --site-only         solo build-site + validate-site
 //   node run-all.mjs --headless          (sconsigliato: i WAF rilevano l'headless)
 //   node run-all.mjs --max-ads 50 --no-verify   (passati agli scraper)
+//   node run-all.mjs --no-vision         salta la fase vision a fine run
+//   node run-all.mjs --vision-provider ollama   vision locale invece del cloud
+//   node run-all.mjs --vision-max-minutes 120   budget della fase vision
+//   node run-all.mjs --no-decision       salta la fase decision-model a fine run
 //
 // Log per portale in logs/run-<data>.log; Ctrl+C ferma tutto (gli scraper
 // salvano i dati parziali: si riprende con --resume). Nessun aggiramento anti-bot.
@@ -53,11 +57,16 @@ const PASS_OPTS = ['--max-ads', '--max-km', '--min-poi'];
 
 const log = (...a) => console.log(`[${new Date().toLocaleTimeString('it-IT')}]`, ...a);
 
+// Ultimo JSON per mtime (non per nome): due run nello stesso giorno possono
+// avere stamp fuori ordine rispetto alla fine reale (incidente 08/12: un run
+// parziale più recente nel nome sovrascriveva il conteggio di quello completo).
 function latestJson(portal) {
   const dir = path.join(ROOT, portal, 'output');
   if (!fs.existsSync(dir)) return null;
-  const files = fs.readdirSync(dir).filter((f) => /^annunci-.*\.json$/.test(f)).sort();
-  return files.length ? path.join(dir, files[files.length - 1]) : null;
+  const files = fs.readdirSync(dir).filter((f) => /^annunci-.*\.json$/.test(f))
+    .map((f) => ({ f, m: fs.statSync(path.join(dir, f)).mtimeMs }))
+    .sort((a, b) => a.m - b.m);
+  return files.length ? path.join(dir, files[files.length - 1].f) : null;
 }
 
 function portalArgs(portal) {
@@ -116,7 +125,10 @@ function runPortal(portal, logDir) {
       } catch { /* summary assente */ }
       const ok = code === 0;
       const blockedRun = code === 3 || (summary && summary.blocked);
-      const icon = blockedRun ? '⛔' : ok ? '✔' : '✖';
+      // exit 4 = lock per-portale: un altro scraper dello stesso portale è vivo.
+      const busyRun = code === 4;
+      const icon = busyRun ? '⏭' : blockedRun ? '⛔' : ok ? '✔' : '✖';
+      if (busyRun) log(`⏭ ${portal}: già in esecuzione altrove (lock), saltato.`);
       const extra = summary && summary.failed ? `, ${summary.failed} falliti in coda` : '';
       log(`${icon} ${portal} (${mins} min, exit ${code})${counts}${extra}${blockedRun ? ' — BLOCCATO, cooldown 24h' : ''}`);
       resolve({ portal, ok, code, logFile, summary, blocked: !!blockedRun });
@@ -124,12 +136,49 @@ function runPortal(portal, logDir) {
   });
 }
 
-function runScript(name) {
+function runScript(name, extraArgs = []) {
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, [path.join(ROOT, name)], { cwd: ROOT, stdio: 'inherit' });
+    const child = spawn(process.execPath, [path.join(ROOT, name), ...extraArgs], { cwd: ROOT, stdio: 'inherit' });
     children.add(child);
     child.on('close', (code) => { children.delete(child); resolve(code === 0); });
   });
+}
+
+// Fase vision dopo la fase radar. Default: cloud Token Plan (veloce, ~2-4 s
+// a foto). --vision-provider ollama per il locale (richiede Ollama attivo).
+// Registro e cache crash-safe: il budget esaurito si riprende al run successivo.
+async function runVisionPhase() {
+  if (hasFlag('--no-vision')) { log('Fase vision saltata (--no-vision).'); return; }
+  const provider = getOpt('--vision-provider', 'token-plan');
+  if (provider === 'ollama') {
+    try {
+      const r = await fetch('http://localhost:11434/api/tags', { signal: AbortSignal.timeout(3000) });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    } catch {
+      log('Ollama non attivo: fase vision saltata (avvialo e lancia `npm run vision -- --provider ollama`).');
+      return;
+    }
+  }
+  const minutes = getOpt('--vision-max-minutes', provider === 'ollama' ? '480' : '120');
+  log(`Fase vision ${provider} (budget ${minutes} min)…`);
+  const ok = await runScript('vision-run.mjs', ['--max-minutes', minutes, '--provider', provider]);
+  if (ok) {
+    log('✔ Fase vision completata.');
+  } else {
+    log('⚠ Fase vision terminata con errori (il sito della fase radar resta valido).');
+  }
+}
+
+// Fase decision-model (STRUTTURALE): ranking additivo su tutti gli annunci,
+// cache per state-hash → ogni run paga solo gli annunci nuovi o cambiati.
+// Gira dopo la vision (lo state include gli esiti foto). Se bl/auth non sono
+// disponibili si salta senza errori: il radar non dipende dal decision.
+async function runDecisionPhase() {
+  if (hasFlag('--no-decision')) { log('Fase decision saltata (--no-decision).'); return; }
+  const minutes = getOpt('--decision-max-minutes', '60');
+  log(`Fase decision-model (budget ${minutes} min)…`);
+  const ok = await runScript('decision-pilot.mjs', ['--max-minutes', minutes]);
+  log(ok ? '✔ Fase decision completata.' : '⚠ Fase decision non riuscita (auth? `bl auth status --config token-plan`). Il resto del radar resta valido.');
 }
 
 async function main() {
@@ -223,7 +272,19 @@ async function main() {
   }
 
   const valid = await runScript('validate-site.mjs');
-  log(valid ? '✔ Run globale completata: site/index.html aggiornato e validato.' : '⚠ Sito generato ma validazione con errori.');
+  log(valid ? '✔ Fase radar completata: site/index.html aggiornato e validato.' : '⚠ Sito generato ma validazione con errori.');
+
+  // Fasi successive al radar, solo se la raccolta è andata a buon fine:
+  // GPU vision (locale) → decision-model (Token Plan) → sito rigenerato.
+  if (valid) {
+    await runVisionPhase();
+    await runDecisionPhase();
+    if (!hasFlag('--no-vision') || !hasFlag('--no-decision')) {
+      log('Rigenero il sito con gli esiti vision/decision…');
+      await runScript('build-site.mjs');
+      await runScript('validate-site.mjs');
+    }
+  }
   process.exit(valid ? 0 : 1);
 }
 

@@ -70,3 +70,12 @@ commerciali (ristorante/negozio/…) quando property_type è null.
   (select=id&limit=1 OK). Falso allarme, chiave dell'adapter valida. Se un run futuro
   da' 401 reale: estrarre nuova anon key dal bundle /assets/index-*.js del sito.
 - Valori effettivi di property_type/condition da campionare per eventuali filtri eq. aggiuntivi.
+
+## Verifica filtri nativi (08/12/2026) — CONFERMATO, nessuna modifica
+Probe REST (2 query GET, nessun browser — coerente con scraper API puro):
+- Base vendita whitelist senza price/mq: HTTP 200, **12 righe** (prezzi 250k–490k,
+  3 price null, 1 pentalocale a 500 € probabilmente nuda proprietà/errore dati).
+- `price=lte.160000&square_meters=gte.40`: HTTP 200, **2 righe** (500 €/145mq Bologna,
+  149.000 €/70mq San Lazzaro) → filtri server-side ATTIVI e già adottati dall'adapter
+  (query 1). Le query 2/3 (price null / mq null) restano per non perdere gli
+  "in valutazione". Nessun cambiamento.

@@ -10,6 +10,12 @@
 - **Paginazione `?p=N`** sul path SEO (link in pagina).
 - **Superficie: nessun filtro server-side** (nessun path SEO mq; la query è ignorata)
   → rete client-side ≥40 m² sulle card in collectListings, PRIMA del dettaglio.
+- **Buco trovato e fixato (08/12/2026)**: le card SENZA mq nel DOM (`r.mq null`)
+  passavano la rete client-side e il dettaglio raccoglieva annunci da 15-27 m².
+  Fix: `scrapeDetail` marca `fuoriTargetMq` quando `floorSize.value < 40` (dato
+  JSON-LD authoritative) e il runner condiviso lo scarta in `scarti-*.json`
+  (core/runner.mjs). Il dato mancante resta fail-open (D2), il dato presente
+  e fuori target è fail-closed.
 - ⚠️ **Prezzi barrati**: le card mostrano "€ 139.000" (corrente, € prima) e
   "142.000 €-2,1%" (pre-ribasso). Il filtro client-side usa solo il corrente.
 - Il pannello Filtri espone anche lo switch "Escludi aste" — non esprimibile via URL.

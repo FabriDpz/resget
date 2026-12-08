@@ -13,6 +13,9 @@ import { deduplicate } from './core/dedup.mjs';
 import { sanitizeZona, zonaFromDescrizione } from './core/schema.mjs';
 import { analyzeFlip, loadPriceHistory } from './core/flip.mjs';
 import { detectNonResidential, applyProfiles, detectAuction, detectAffitto, leadAffittoPrivato } from './core/filters.mjs';
+import { analyzeAffittiOpportunities } from './core/affitto.mjs';
+import { applyVisionRegistry } from './core/vision-apply.mjs';
+import { applyDecisionRegistry } from './core/decision.mjs';
 import {
   loadLedger, saveLedger, updateLedger, buildKeyIndex,
   ledgerObservations, adLedgerInfo, entryTimeline,
@@ -41,6 +44,29 @@ const osservazioni = ledger ? ledgerObservations(ledger) : null;
 const VERIFICHE_FILE = path.join(__dirname, 'lead-verifiche.json');
 let verificheLead = {};
 try { verificheLead = JSON.parse(fs.readFileSync(VERIFICHE_FILE, 'utf8')); } catch { /* registro assente = nessuna verifica */ }
+
+// Registro vision affitti (ai-affitto-vision.mjs, Ollama locale): esiti foto
+// con confidence ≥ soglia. {"<portale>:<id>": {datato, confidence, evidenza, ...}}.
+const VISION_FILE = path.join(__dirname, 'affitti-vision.json');
+let visionAffitti = {};
+try { visionAffitti = JSON.parse(fs.readFileSync(VISION_FILE, 'utf8')); } catch { /* registro assente = nessun esito foto */ }
+
+// Registro vision esteso (vision-run.mjs): rendering/stato/camere/dotazioni/
+// qualita/pdf per annuncio. Applicato fail-closed da core/vision-apply.mjs.
+const VISION_REG_FILE = path.join(__dirname, 'vision-registro.json');
+let visionRegistro = {};
+try { visionRegistro = JSON.parse(fs.readFileSync(VISION_REG_FILE, 'utf8')); } catch { /* registro assente */ }
+
+// Registro decision-model (decision-pilot.mjs, Alibaba preview): ranking
+// additivo con probabilità. Applicato fail-closed da core/decision.mjs.
+const DECISION_REG_FILE = path.join(__dirname, 'decision-registro.json');
+let decisionRegistro = {};
+try { decisionRegistro = JSON.parse(fs.readFileSync(DECISION_REG_FILE, 'utf8')); } catch { /* registro assente */ }
+
+// Memoria dedicata agli AFFITTI (singleton, niente dedup: il canone non si
+// fonde con una vendita). Alimenta il segnale STALE delle opportunità affitto.
+const LEDGER_AFFITTI_FILE = path.join(__dirname, 'ledger-affitti.json');
+const ledgerAffitti = NO_LEDGER ? null : loadLedger(LEDGER_AFFITTI_FILE);
 
 // Registro residui AI (Fase 2 imbuto, ai-residui.mjs): campi letto dal testo
 // con confidence ≥ soglia. Solo gli "accettato" entrano nei filtri; i rifiuti
@@ -124,8 +150,12 @@ const DEFERRED = [
 function latestJson(dir) {
   const out = path.join(__dirname, dir, 'output');
   if (!fs.existsSync(out)) return null;
-  const files = fs.readdirSync(out).filter((f) => /^annunci-.*\.json$/i.test(f)).sort();
-  return files.length ? path.join(out, files[files.length - 1]) : null;
+  // mtime, non ordine lessicografico: run paralleli/parziali possono avere
+  // stamp nel nome non allineati alla fine reale (vedi run-all.mjs, 08/12).
+  const files = fs.readdirSync(out).filter((f) => /^annunci-.*\.json$/i.test(f))
+    .map((f) => ({ f, m: fs.statSync(path.join(out, f)).mtimeMs }))
+    .sort((a, b) => a.m - b.m);
+  return files.length ? path.join(out, files[files.length - 1].f) : null;
 }
 
 const portals = [];
@@ -155,6 +185,10 @@ for (const p of ACTIVE) {
   let changed = 0;
   for (const a of ads) {
     applicaResiduiAI(a, `${p.id}:${a.id}`);
+    // Vision estesa PRIMA dei profili: può riempire stato/camere vuoti (conf alta).
+    applyVisionRegistry(a, visionRegistro);
+    // Decision-model: solo ranking additivo (ad.decision), mai sugli esiti.
+    applyDecisionRegistry(a, decisionRegistro);
     const next = applyProfiles(a, { maxKm: MAX_KM, minPoi: MIN_POI });
     if (next.esito !== a.esito || next.esitoSma !== a.esitoSma) changed++;
     Object.assign(a, next);
@@ -196,6 +230,29 @@ const multi = globalAds.filter((a) => a.multiPortale).length;
 console.log(`[GLOBAL] ${allAds.length} annunci → ${globalAds.length} unici (${removed} duplicati, ${multi} multi-portale, ${affittoAds.length} affitti fuori dedup)`);
 const leadAds = affittoAds.filter((a) => a.leadAffitto);
 if (leadAds.length) console.log(`[lead] ${leadAds.length} affitti da privato in scope BIG/SMA: ${leadAds.map((a) => `${a.portale}:${a.id} (${a.leadAffitto.profilo}, ${a.leadAffitto.statoPrivato})`).join(', ')}`);
+
+// Opportunità acquisto da affitti (sezione dedicata, include anche agenzie):
+// keyword datato + canone sotto mediana + STALE da ledger affitti + vision foto.
+// Il ledger affitti è separato da quello vendite: cluster singleton marcati
+// affitto:true (il guard anti-crollo non si applica, vedi core/ledger.mjs).
+let obsAffitti = null;
+if (ledgerAffitti) {
+  const affittoClusters = affittoAds.map((a) => ({ winner: a, annunci: [a], duplicati: 0, fonti: [], affitto: true }));
+  updateLedger(ledgerAffitti, affittoClusters);
+  saveLedger(ledgerAffitti, LEDGER_AFFITTI_FILE);
+  const idxA = buildKeyIndex(ledgerAffitti);
+  obsAffitti = {};
+  for (const a of affittoAds) {
+    const info = adLedgerInfo(ledgerAffitti, idxA, a, null);
+    if (info) {
+      a.ledger = info;
+      obsAffitti[`${a.portale}:${a.id}`] = { giorniOsservati: info.giorniOsservati, ribassiOsservati: info.ribassiOsservati };
+    }
+  }
+}
+const analisiAffitti = analyzeAffittiOpportunities(allAds, { osservazioni: obsAffitti, visionRegistry: visionAffitti });
+const opportunitaAds = affittoAds.filter((a) => a.opportunitaAffitto);
+console.log(`[affitti] ${analisiAffitti.analizzati} analizzati → ${analisiAffitti.opportunita} opportunità (${analisiAffitti.alto} alto, ${analisiAffitti.medio} medio)`);
 
 // Ledger temporale: aggiorna la memoria con i cluster di QUESTO run e produce
 // il diff (nuovi/ribassati/spariti/ripubblicati). Le aste restano fuori dalla
@@ -239,6 +296,8 @@ const payload = {
   global: { ads: globalAds, totaleLordo: allAds.length, duplicatiRimossi: removed, multiPortale: multi },
   // Lead privati da affitto: sezione dedicata (contatto manuale off-market).
   leadAffitti: leadAds,
+  // Opportunità acquisto da affitti (datato/sotto mercato, privati E agenzie).
+  opportunitaAffitti: opportunitaAds,
   deferred: DEFERRED,
   novita: diff ? {
     data: diff.data,

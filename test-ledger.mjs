@@ -139,6 +139,29 @@ console.log('\n[4] Sparizioni e guard anti-run-rotto');
   check('guard disattivabile', dNoGuard.spariti.length === 25);
 }
 {
+  // Memoria affitti dedicata (cluster affitto:true): un crollo di copertura
+  // tra run di soli affitti è normale → il guard non congela le sparizioni.
+  const l = emptyLedger();
+  const many = Array.from({ length: 30 }, (_, i) => {
+    const c = cluster(ad('subito', `F${i}`, 700 + i * 10, { indirizzo: `Via Affitto ${i}`, superficieMq: 50 + i }));
+    c.affitto = true;
+    return c;
+  });
+  updateLedger(l, many, { now: day(1) });
+  const d = updateLedger(l, many.slice(0, 5), { now: day(2) });
+  check('solo affitti: guard NON attiva sul crollo', d.guardAttivo === false);
+  check('solo affitti: sparizioni registrate normalmente', d.spariti.length === 25);
+  // Mix vendite+affitti: il guard resta protettivo (comportamento invariato).
+  const l2 = emptyLedger();
+  const many2 = Array.from({ length: 30 }, (_, i) =>
+    cluster(ad('immobiliare', `M${i}`, 100000 + i * 1000, { indirizzo: `Via Mix ${i}`, superficieMq: 50 + i })));
+  updateLedger(l2, many2, { now: day(1) });
+  const cAff = cluster(ad('subito', 'MX', 800, { indirizzo: 'Via Mix 99' }));
+  cAff.affitto = true;
+  const dMix = updateLedger(l2, [...many2.slice(0, 5), cAff], { now: day(2) });
+  check('mix vendite+affitti: guard ancora attiva', dMix.guardAttivo === true);
+}
+{
   // E10c: pausa lunga — la guard scatta ma le voci assenti da >= 2 run
   // registrati (già sparite prima del crollo di copertura) vengono confermate.
   const l = emptyLedger();

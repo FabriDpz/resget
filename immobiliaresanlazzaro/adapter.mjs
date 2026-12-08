@@ -1,8 +1,14 @@
 // Adattatore immobiliaresanlazzaro.it — RealHomes, Playwright headed.
-// ⚠️ BUG VERIFICATO 22/11: location + max-price insieme → SEMPRE 0 risultati;
-// max-price è una SELECT a preset (160000 non è un preset → 0!).
+// ⚠️ BUG VERIFICATO 22/11, RICONFERMATO 08/12: location + max-price insieme →
+// SEMPRE 0 risultati anche con preset valido (max-price=200000+min-area=40 → 0
+// su SL, che senza prezzo ne ha 33). max-price è una SELECT a preset
+// (160000 non è un preset). Prezzo: SOLO client-side.
+// ✅ min-area È un campo testo libero applicato server-side (verificato 08/12:
+// SL 33 → 26 con min-area=90; min-area=500 → 1 immobile, coerente). Adottato
+// min-area=40 su tutte le query: scarta i sub-40mq server-side (su SL oggi
+// identico perché tutte le card sono ≥68mq, ma protegge Bologna/Pianoro).
 // Strategia: una query per comune SENZA prezzo:
-//   /ricerca-immobili/?status=vendita&location={comune} (18/5/33 annunci)
+//   /ricerca-immobili/?status=vendita&location={comune}&min-area=40
 // + filtro CLIENT-SIDE prezzo≤160k e mq≥40 SUL DETTAGLIO (scarto loggato,
 // return null, come tempocasa). Paginazione RealHomes /page/N/ sui risultati.
 // Dettaglio /immobile/<slug>/ DOM VERIFICATO 22/11: prezzo "€390,000"
@@ -46,7 +52,7 @@ export default {
   name: 'Immobiliare San Lazzaro',
 
   probeChecks: {
-    listingUrl: `${RESULTS}?status=vendita&location=san-lazzaro-di-savena`,
+    listingUrl: `${RESULTS}?status=vendita&location=san-lazzaro-di-savena&min-area=40`,
     cardSelectors: ['a[href*="/immobile/"]'],
     linkPattern: '\\/immobile\\/[^/]+\\/?$',
     minLinks: 5, // 33 annunci a San Lazzaro verificati (nessun filtro prezzo)
@@ -57,7 +63,7 @@ export default {
     const cards = [];
     const seen = new Set();
     for (const c of COMUNI) {
-      const qs = `status=vendita&location=${c.slug}`;
+      const qs = `status=vendita&location=${c.slug}&min-area=${MIN_MQ}`;
       log(`[immobiliaresanlazzaro] Area ${c.name}: ${RESULTS}?${qs}`);
       let pageNum = 1;
       const maxPages = 12; // senza filtri prezzo: più pagine, tutte da visitare

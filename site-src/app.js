@@ -226,8 +226,42 @@
         col('pub', 'Pubblicato', (a) => esc((a.pubblicatoIl || '').slice(0, 10)), (a) => a.pubblicatoIl),
       ],
     },
+    affitto: {
+      title: 'AFFITTI → ACQUISTO — datati o sotto mercato, contatto manuale',
+      rows: () => {
+        if (isGlobal()) return (D.opportunitaAffitti || []).filter(inTarget);
+        return rawAds().filter((a) => inTarget(a) && a.opportunitaAffitto);
+      },
+      sortKey: 'scoreAff', sortDir: -1,
+      extra: { label: 'Livello', get: (a) => a.opportunitaAffitto?.livello, options: ['alto', 'medio', 'basso'] },
+      cols: () => [
+        col('scoreAff', 'Score', (a) => {
+          const o = a.opportunitaAffitto;
+          const cls = o?.livello === 'alto' ? 'verde' : o?.livello === 'medio' ? 'giallo' : 'info';
+          const tip = (o?.segnali || []).map((s) => `${s.tipo} (${s.punti} pt): ${s.evidenza}`).join('\n');
+          return `<span class="badge ${cls}" title="${esc(tip)}">${num(o?.score)}</span>`;
+        }, (a) => a.opportunitaAffitto?.score, true),
+        col('segnaliAff', 'Segnali', (a) => (a.opportunitaAffitto?.segnali || []).filter((s) => s.punti > 0)
+          .map((s) => `<span class="badge info" title="${esc(s.evidenza)}">${esc(s.tipo)} ${s.punti}</span>`).join(' '),
+        (a) => (a.opportunitaAffitto?.segnali || []).filter((s) => s.punti > 0).length, true),
+        col('inserzionista', 'Chi pubblica', (a) => {
+          if (a.privato === true) return a.leadAffitto?.statoPrivato === 'verificato' ? badge('privato ✓', 'verde') : badge('privato', 'info');
+          return badge(a.agenzia || 'agenzia', 'giallo');
+        }, (a) => a.privato === true ? 'privato' : (a.agenzia || 'agenzia')),
+        ...(isGlobal() ? [fonteCol()] : []),
+        col('id', 'Annuncio', (a) => `<a class="id-link" href="${esc(a.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="${esc(a.id)}">${esc(shortId(a.id))}</a>`, (a) => a.id),
+        col('titolo', 'Titolo', (a) => esc(a.titolo), (a) => a.titolo),
+        col('zona', 'Zona', (a) => esc(subzona(a.zona) || a.zona), (a) => subzona(a.zona)),
+        col('canone', 'Canone/mese', (a) => eur(a.prezzo), (a) => a.prezzo, true),
+        col('canoneMq', 'Canone €/m²', (a) => num(a.opportunitaAffitto?.canoneMq, 2), (a) => a.opportunitaAffitto?.canoneMq, true),
+        col('scontoCanone', 'Sconto zona', (a) => a.opportunitaAffitto?.scontoCanone == null ? '—' : num(a.opportunitaAffitto.scontoCanone * 100, 0) + '%', (a) => a.opportunitaAffitto?.scontoCanone, true),
+        col('mq', 'm²', (a) => num(a.superficieMq), (a) => a.superficieMq, true),
+        col('stato', 'Stato', (a) => esc(a.stato), (a) => a.stato),
+        col('pub', 'Pubblicato', (a) => esc((a.pubblicatoIl || '').slice(0, 10)), (a) => a.pubblicatoIl),
+      ],
+    },
   };
-  const VIEW_LABELS = { dashboard: 'Dashboard', mappa: 'Mappa', novita: 'Novità', big: 'BIG', sma: 'SMA', reno: 'FLIP RENO', stale: 'FLIP STALE', lead: 'Lead privati', tutti: 'Tutti', multi: 'Multi-portale' };
+  const VIEW_LABELS = { dashboard: 'Dashboard', mappa: 'Mappa', novita: 'Novità', big: 'BIG', sma: 'SMA', reno: 'FLIP RENO', stale: 'FLIP STALE', lead: 'Lead privati', affitto: 'Affitti → acquisto', tutti: 'Tutti', multi: 'Multi-portale' };
 
   // ------------------------------------------------------------- sidebar
   function navButton(portalId, viewId, label, count) {
@@ -241,11 +275,11 @@
     // Sezione GLOBAL (deduplicata).
     const g = D.global || { ads: [] };
     const saved = state.portal; state.portal = 'global';
-    const gc = { mappa: VIEWS.mappa.rows().length, big: VIEWS.big.rows().length, sma: VIEWS.sma.rows().length, reno: VIEWS.reno.rows().length, stale: VIEWS.stale.rows().length, lead: VIEWS.lead.rows().length, tutti: VIEWS.tutti.rows().length, multi: VIEWS.multi.rows().length };
+    const gc = { mappa: VIEWS.mappa.rows().length, big: VIEWS.big.rows().length, sma: VIEWS.sma.rows().length, reno: VIEWS.reno.rows().length, stale: VIEWS.stale.rows().length, lead: VIEWS.lead.rows().length, affitto: VIEWS.affitto.rows().length, tutti: VIEWS.tutti.rows().length, multi: VIEWS.multi.rows().length };
     state.portal = saved;
     html += '<div class="portal global-portal"><div class="portal-name">🌐 GLOBAL<span class="soon">dedup</span></div>';
     const novitaCount = D.novita ? (D.novita.nuovi + D.novita.ribassati.length) : null;
-    for (const id of ['dashboard', 'mappa', 'novita', 'big', 'sma', 'reno', 'stale', 'lead', 'multi', 'tutti']) {
+    for (const id of ['dashboard', 'mappa', 'novita', 'big', 'sma', 'reno', 'stale', 'lead', 'affitto', 'multi', 'tutti']) {
       const count = id === 'dashboard' ? '' : id === 'novita' ? (novitaCount ?? '') : gc[id];
       html += navButton('global', id, VIEW_LABELS[id], count);
     }
@@ -255,10 +289,10 @@
     for (const p of D.portals) {
       if (!p.active) continue;
       const sv = state.portal; state.portal = p.id;
-      const c = { mappa: VIEWS.mappa.rows().length, big: VIEWS.big.rows().length, sma: VIEWS.sma.rows().length, reno: VIEWS.reno.rows().length, stale: VIEWS.stale.rows().length, lead: VIEWS.lead.rows().length, tutti: VIEWS.tutti.rows().length };
+      const c = { mappa: VIEWS.mappa.rows().length, big: VIEWS.big.rows().length, sma: VIEWS.sma.rows().length, reno: VIEWS.reno.rows().length, stale: VIEWS.stale.rows().length, lead: VIEWS.lead.rows().length, affitto: VIEWS.affitto.rows().length, tutti: VIEWS.tutti.rows().length };
       state.portal = sv;
       html += `<div class="portal"><div class="portal-name">${esc(p.name)}</div>`;
-      for (const id of ['dashboard', 'mappa', 'novita', 'big', 'sma', 'reno', 'stale', ...(c.lead ? ['lead'] : []), 'tutti']) {
+      for (const id of ['dashboard', 'mappa', 'novita', 'big', 'sma', 'reno', 'stale', ...(c.lead ? ['lead'] : []), ...(c.affitto ? ['affitto'] : []), 'tutti']) {
         const count = id === 'dashboard' ? '' : id === 'novita' ? VIEWS.novita.rows().length : c[id];
         html += navButton(p.id, id, VIEW_LABELS[id], count);
       }
@@ -350,6 +384,21 @@
     if (a.poi?.rank != null) chips.push(`<span class="badge info">POI: ${num(a.poi.rank)} — ${esc(a.poi.etichetta || '')}</span>`);
     if (a.speseCondominio) chips.push(`<span class="badge info">condominio: ${esc(a.speseCondominio)}</span>`);
     if (a.fonteAggregata) chips.push(`<span class="badge info">fonte: ${esc(a.fonteAggregata)}</span>`);
+    // Decision-model (pilot Alibaba): ranking additivo con probabilità.
+    if (a.decision?.risposte?.promettente && !a.decision.risposte.promettente.sottoSoglia) {
+      const p = a.decision.risposte.promettente;
+      const cls = p.value === 'alto' ? 'verde' : p.value === 'medio' ? 'giallo' : 'info';
+      const t = a.decision.risposte.trattabile;
+      const tip = `Decision-model (p ${p.probability != null ? p.probability.toFixed(2) : '?'})${t && !t.sottoSoglia ? ` — trattabile: ${t.value ? 'sì' : 'no'} (p ${t.probability != null ? t.probability.toFixed(2) : '?'})` : ''}${a.decision.bonus ? ` — bonus +${a.decision.bonus}` : ''}`;
+      chips.push(`<span class="badge ${cls}" title="${esc(tip)}">AI: ${esc(p.value)}${a.decision.bonus ? ` +${a.decision.bonus}` : ''}</span>`);
+    }
+    // Vision estesa (vision-run.mjs, Ollama locale): campi additivi con evidenza.
+    if (a.visionSospetto) chips.push(`<span class="badge rosso" title="${esc(a.visionRendering?.evidenza || '')} — conf ${a.visionRendering?.confidence ?? '?'}">⚠️ RENDERING: foto non autentiche</span>`);
+    if (a.statoVision) chips.push(`<span class="badge ${a.statoVision.discrepanza ? 'giallo' : 'info'}" title="Vision foto (conf ${a.statoVision.confidence ?? '?'}): ${esc(a.statoVision.evidenza || '')}${a.statoVision.discrepanza ? ' — DISCREPANTE dal portale (' + esc(a.stato) + ')' : ''}">foto: ${esc(a.statoVision.stato)}${a.statoVision.discrepanza ? ' ⚠' : ''}</span>`);
+    if (a.camereVision?.camere != null) chips.push(`<span class="badge info" title="Vision ${esc(a.camereVision.fonte || '')} (conf ${a.camereVision.confidence ?? '?'}): ${esc(a.camereVision.evidenza || '')}">camere foto: ${num(a.camereVision.camere)}</span>`);
+    if (a.visionQualita) chips.push(`<span class="badge info" title="Vision (conf ${a.visionQualita.confidence ?? '?'}): ${esc(a.visionQualita.evidenza || '')}">foto: ${esc(a.visionQualita.nFoto || '?')}${a.visionQualita.soloEsterni ? ', solo esterni' : ''}${a.visionQualita.fotoBuie ? ', buie' : ''}</span>`);
+    if (a.dotazioniVision?.discrepanze?.length) chips.push(`<span class="badge giallo" title="${esc(a.dotazioniVision.discrepanze.map((d) => `${d.campo}: portale=${d.portale}, foto=${d.vision}`).join('; '))}">dotazioni: discrepanza foto/portale</span>`);
+    if (a.prezzoVision != null) chips.push(`<span class="badge info" title="Prezzo letto dalla brochure PDF (vision), non dichiarato dal portale">prezzo brochure: ${eur(a.prezzoVision)}</span>`);
 
     let fontiHtml = '';
     if (a.fonti?.length) {
@@ -407,6 +456,16 @@
     if (a.planimetriaUrl) imgs.push(`<img src="${esc(a.planimetriaUrl)}" alt="Planimetria" loading="lazy">`);
     const imgsHtml = imgs.length ? imgs.join('') : '<div class="ph">Nessuna immagine disponibile</div>';
 
+    let opportunitaHtml = '';
+    const oa = a.opportunitaAffitto;
+    if (oa) {
+      const cls = oa.livello === 'alto' ? 'verde' : oa.livello === 'medio' ? 'giallo' : 'info';
+      const righe = (oa.segnali || []).map((s) => `<div><span>${esc(s.tipo)}</span><span>${s.punti} pt — ${esc(s.evidenza)}</span></div>`).join('');
+      opportunitaHtml = `<h4>AFFITTI → ACQUISTO — ${badge(oa.livello.toUpperCase(), cls)} score ${num(oa.score)}/100</h4>
+      <div class="cost-table" style="margin-bottom:12px">${righe}</div>
+      <div class="motiv" style="margin-bottom:10px">Il canone non è un prezzo di vendita: contattare ${a.privato === true ? 'il privato' : "l'agenzia per raggiungere il proprietario"} dal portale d'origine e chiedere se è disposto a vendere.</div>`;
+    }
+
     const motiv = [];
     if (a.leadAffitto) {
       const sp = a.leadAffitto.statoPrivato;
@@ -430,7 +489,7 @@
         ${fontiHtml}
         ${poiHtml}
         ${motiv.length ? `<div class="motiv" style="margin-bottom:10px">${motiv.join('<br>')}</div>` : ''}
-        ${flipHtml}${staleHtml}${ledgerHtml}
+        ${opportunitaHtml}${flipHtml}${staleHtml}${ledgerHtml}
         <h4>Descrizione</h4><div class="desc">${esc(a.descrizione || 'n/d')}</div>
         <a href="${esc(a.url)}" target="_blank" rel="noopener">Apri l'annuncio su ${esc(portalName(a.portale))} ↗</a>
       </div>
@@ -775,6 +834,7 @@
     const reno = flip.filter((a) => a.flip?.reno?.candidato).sort((a, b) => b.flip.reno.roi - a.flip.reno.roi);
     const stale = flip.filter((a) => a.flip?.stale).sort((a, b) => b.flip.stale.score - a.flip.stale.score);
     const lead = VIEWS.lead.rows();
+    const oppAff = VIEWS.affitto.rows();
     const fuori = rawAds().filter((a) => !isAffitto(a)).length - ads.length;
 
     let globalBlock = '';
@@ -842,6 +902,7 @@
         ${kpi(reno.filter((a) => a.flip.reno.semaforo !== 'rosso').length, 'RENO verdi/gialli', 'reno')}
         ${kpi(stale.filter((a) => a.flip.stale.score >= 60).length, 'STALE negoziabilità alta', 'stale')}
         ${lead.length ? kpi(lead.length, 'Lead privati (affitti in scope)', 'lead') : ''}
+        ${oppAff.length ? kpi(oppAff.filter((a) => a.opportunitaAffitto?.livello !== 'basso').length, 'Affitti → acquisto (alto/medio)', 'affitto') : ''}
       </div>
       <div class="dash-grid" style="margin-bottom:18px">
         <div class="card"><h3>Migliori FLIP RENO (ROI netto)</h3>
@@ -1084,7 +1145,8 @@
     const sortDir = state.sortKey ? state.sortDir : (v.sortDir || 1);
     const chatNote = state.chatFilter ? ' · 💬 filtro chat attivo (cambia vista per azzerarlo)' : '';
     $('#count').textContent = `${rows.length} annunci${rows.length !== ads.length ? ` (filtrati da ${ads.length})` : ''}${chatNote} — clic su una riga per il dettaglio, clic sulle intestazioni per ordinare`
-      + (state.view === 'lead' ? ' · 💬 Affitti da privato in scope BIG/SMA: verificare CASO PER CASO chi pubblica (badge Privato), poi contattare MANUALMENTE dal portale per chiedere interesse alla vendita. Il canone non è un prezzo di vendita.' : '');
+      + (state.view === 'lead' ? ' · 💬 Affitti da privato in scope BIG/SMA: verificare CASO PER CASO chi pubblica (badge Privato), poi contattare MANUALMENTE dal portale per chiedere interesse alla vendita. Il canone non è un prezzo di vendita.' : '')
+      + (state.view === 'affitto' ? ' · 🏚 Affitti datati o sotto mercato (privati E agenzie): score da keyword testo, canone vs mediana zona, permanenza/ribassi e foto AI. Contatto MANUALMENTE dal portale per chiedere se il proprietario vende. Il canone non è un prezzo di vendita.' : '');
     $('#tbl thead').innerHTML = '<tr>' + cols.map((c) =>
       `<th data-key="${c.key}">${esc(c.label)}${c.key === sortKey ? ` <span class="arrow">${sortDir > 0 ? '▲' : '▼'}</span>` : ''}</th>`).join('') + '</tr>';
     const tb = $('#tbl tbody');

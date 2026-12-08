@@ -29,3 +29,19 @@
 ## BIG / SMA / FLIP / Dedup
 - Profili lato script. **RENO**: stato strutturato. **STALE**: storico prezzi esposto.
 - Fonte primaria, priorità alta (subito dopo immobiliare.it).
+
+## Backend XHR — ricognizione 08/12/2026
+Probe passivo (`core/response-capture.mjs`, pattern `/api|graphql|search|json/i`,
+profilo persistente headed, 1 listing URL `con-prezzo_160000,dimensione_40`, HTTP 200,
+nessun blocco). Endpoint JSON che la pagina chiama naturalmente:
+
+| Endpoint | Tipo | Contenuto |
+|---|---|---|
+| `st4.idealista.it/datalayers/idealista/portal/adResults/viewAdResults.json` | fetch | **Template** datalayer analytics: valori sono placeholder letterali `${resultsAdId}`, `${resultsAdPrice}`… NON dati reali. |
+| `st4.idealista.it/datalayers/idealista/portal/adResults/moduleAgency/viewModuleAgencyExpertZone.json` | fetch | Idem: template datalayer, placeholder. |
+| `www.idealista.it/menu-api?language=it&u=…` | fetch | Menu utente loggato (nome, avatar, link account/logout, voci menu). Nessun dato annuncio. |
+
+**Decisione: NON integrare.** Nessun endpoint listing con dati strutturati
+(prezzo/mq/id reali): il listing è server-rendered nel DOM; gli unici JSON sono
+template di telemetria e il menu utente. L'adapter resta DOM-based invariato.
+Il helper `core/response-capture.mjs` è disponibile per future ricognizioni.

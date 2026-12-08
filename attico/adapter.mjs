@@ -120,7 +120,10 @@ export default {
       const descrizione = (descEl?.textContent || '').replace(/\s+/g, ' ').trim();
       const agency = document.querySelector('[class*="agency"] a, [class*="agenzia"] a, .agency-name')?.textContent?.trim() || '';
       const foto = document.querySelector('.slider img, [class*="gallery"] img, picture img')?.src || '';
-      return { title, feats, descrizione, agency, foto, body: body.slice(0, 5000) };
+      // Prime foto già nel DOM per la vision affitto: nessuna pagina extra.
+      const fotoLista = [...new Set([...document.querySelectorAll('.slider img, [class*="gallery"] img, picture img')]
+        .map((el) => el.src || '').filter((u) => /^https?:/i.test(u)))].slice(0, 3);
+      return { title, feats, descrizione, agency, foto, fotoLista, body: body.slice(0, 5000) };
     });
 
     const f = data.feats;
@@ -169,6 +172,7 @@ export default {
       privato: false,
       descrizione: desc,
       foto: data.foto || '',
+      fotoLista: data.fotoLista || [],
     };
   },
 };

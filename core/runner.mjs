@@ -20,6 +20,7 @@ import { fillDates } from './dates.mjs';
 import { enrichAds } from './enrich.mjs';
 import { verifyOrigins } from './verify-source.mjs';
 import { recordBlock, recordSuccess, inCooldown } from './health.mjs';
+import { acquireRunLock } from './run-lock.mjs';
 
 export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)) {
   const dir = path.dirname(fileURLToPath(moduleUrl));
@@ -32,6 +33,32 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
     const i = argv.indexOf(name);
     return i >= 0 && argv[i + 1] ? argv[i + 1] : def;
   };
+
+  // --help/-h: mostra l'uso ed esce SENZA avviare una raccolta (incidente 08/12:
+  // scrape.mjs senza supporto --help avviava un run reale su flag sconosciuto).
+  if (hasFlag('--help') || hasFlag('-h')) {
+    console.log(`Uso: node <portale>/scrape.mjs [opzioni]
+  --max-ads N          tetto annunci (default 200)
+  --resume <json>      riprende da un file annunci esistente
+  --retry-failed       riprova la coda falliti dell'ultimo run
+  --reapply-filters --resume <json>   riapplica i filtri BIG/SMA offline
+  --verify-origins --resume <json>    verifica live le origini (aggregatori)
+  --headless           sconsigliato: i WAF rilevano l'headless
+  --force              ignora il cooldown 24h (mai i blocchi live, D4)
+  --no-verify --no-geocode --no-poi --refresh-poi
+  --max-km N --min-poi N              soglie dei filtri`);
+    return;
+  }
+  // Flag sconosciuti: avviso (non blocco, per compatibilità con flag futuri).
+  const KNOWN_FLAGS = new Set(['--headless', '--reapply-filters', '--verify-origins', '--no-verify', '--retry-failed', '--force', '--no-geocode', '--no-poi', '--refresh-poi']);
+  const KNOWN_OPTS = new Set(['--max-ads', '--resume', '--max-km', '--min-poi']);
+  for (let ai = 0; ai < argv.length; ai++) {
+    const a = argv[ai];
+    if (!a.startsWith('--')) continue;
+    if (KNOWN_FLAGS.has(a)) continue;
+    if (KNOWN_OPTS.has(a)) { ai++; continue; }
+    log(`⚠ Flag sconosciuto: ${a} (ignorato; --help per l'uso)`);
+  }
   const HEADLESS = hasFlag('--headless');
   const MAX_ADS = parseInt(getOpt('--max-ads', '200'), 10);
   const RESUME_FILE = getOpt('--resume', null);
@@ -98,6 +125,16 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
   if (cd && !FORCE) {
     log(`[${adapter.id}] In cooldown fino a ${cd.until} (${cd.hoursLeft}h) — ultimo blocco: ${cd.reason}. Salto (usa --force per ignorare).`);
     process.exitCode = 3;
+    return;
+  }
+
+  // Lock per-portale (08/12): due scraper dello stesso portale scriverebbero
+  // entrambi annunci-<stamp>.json e il profilo persistente è condiviso.
+  // Exit 4 = già in esecuzione (distinto da 3 = cooldown/blocco).
+  const lock = acquireRunLock(OUTPUT_DIR, { log });
+  if (!lock.ok) {
+    log(`[${adapter.id}] GIÀ IN ESECUZIONE (pid ${lock.holder.pid}, da ${lock.holder.startedAt}). Esco senza toccare nulla (exit 4).`);
+    process.exitCode = 4;
     return;
   }
 
@@ -194,8 +231,17 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
     let i = 0;
     const scrapeOne = async (card) => {
       const partial = await adapter.scrapeDetail(page, card, { log, dismissCookies });
+      // Rete post-dettaglio: l'adapter può marcare un annuncio fuori target con
+      // dati authoritative (es. wikicasa: card senza mq → floorSize 15-27 m²).
+      // Scarto qui = scarti-*.json, non coda falliti (riaprire ridà lo stesso dato).
+      if (partial && partial.fuoriTargetMq) {
+        scarti.push({ id: card.id, url: card.url || null, motivo: `superficie ${partial.superficieMq} m² < 40 (verificata sul dettaglio)`, scartatoAt: new Date().toISOString() });
+        log(`  Scartato: superficie ${partial.superficieMq} m² < 40 (dato del dettaglio).`);
+        return;
+      }
       if (partial) {
         const ad = normalizeAd(adapter.id, partial);
+        delete ad.fuoriTargetMq;
         // Date best-effort: la fonte dell'adapter vince; se manca, JSON-LD
         // della pagina di dettaglio già aperta (nessuna navigazione extra).
         await fillDates(ad, page);
@@ -297,5 +343,6 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
       fs.writeFileSync(summaryPath, JSON.stringify(summary, null, 2));
     } catch (e) { log(`Summary/coda falliti non scritti: ${e.message}`); }
     if (blocked) process.exitCode = 3;
+    lock.release();
   }
 }

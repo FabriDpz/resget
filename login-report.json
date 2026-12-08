@@ -1,0 +1,29 @@
+{
+  "when": "2026-12-08T18:37:37.860Z",
+  "results": [
+    {
+      "id": "facebook",
+      "status": "already",
+      "note": "sessione persistente valida"
+    },
+    {
+      "id": "nextdoor",
+      "status": "error",
+      "note": "browserType.launchPersistentContext: Opening in existing browser session. This usually means that the profile is already"
+    },
+    {
+      "id": "idealista",
+      "status": "already",
+      "note": "sessione persistente valida"
+    },
+    {
+      "id": "subito",
+      "status": "already",
+      "note": "sessione persistente valida"
+    },
+    {
+      "id": "casait",
+      "status": "unknown"
+    }
+  ]
+}

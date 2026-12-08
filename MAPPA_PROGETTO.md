@@ -54,6 +54,10 @@ resget/
 ├── logs/                     Log e rapporti delle esecuzioni
 ├── ai-residui.mjs            Interpretazione AI dei campi ambigui residui
 ├── ai-lead-privati.mjs       Verifica AI del venditore dei lead da affitto
+├── ai-affitto-vision.mjs     Analisi foto degli affitti (Ollama vision) → affitti-vision.json
+├── vision-run.mjs            Fase GPU dopo il radar: foto+PDF di tutti gli annunci → vision-registro.json
+├── decision-pilot.mjs        Fase decision-model (strutturale): ranking additivo di tutti gli annunci
+├── media/                    Archivio locale foto/PDF per annuncio (escluso da Git), con manifest e pulizia
 ├── geocode-deep.mjs          Recupero delle coordinate sui dati già raccolti
 ├── sanitize-dati.mjs         Correzione dei dati e riapplicazione delle regole
 ├── test-*.mjs                Verifiche di regressione per i diversi moduli
@@ -140,6 +144,10 @@ Il contratto tipico di un adattatore comprende `id`, `name`, `collectListings(pa
 | `<portale>/output/falliti-*.json`, `run-summary-*.json` | Coda dei dettagli falliti e riepilogo dell'esecuzione. |
 | `ledger.json` | Memoria globale persistente dei gruppi deduplicati. Il build la aggiorna, salvo uso di `--no-ledger`. |
 | `ai-residui.json`, `lead-verifiche.json` | Campi interpretati e verifiche del venditore, letti durante il build. |
+| `affitti-vision.json`, `ledger-affitti.json` | Esiti foto degli affitti (vision) e memoria temporale dedicata agli affitti, letti/aggiornati dal build per la sezione "Affitti → acquisto". |
+| `vision-registro.json` | Esiti della vision estesa (rendering, stato, camere, dotazioni, qualità, brochure PDF) per tutti gli annunci; il build li applica fail-closed prima dei profili. |
+| `decision-registro.json` | Esiti del pilot decision-model (score/noul/choice con probabilità); il build aggiunge `ad.decision` come ranking additivo, mai un veto. |
+| `media/<portale>/<id>/` | Archivio permanente di foto e PDF scaricati, con `manifest.json`; cache per URL e pulizia protetta (vedi `core/media.mjs`). |
 | `ai-cache.json`, `core/*-cache.json` | Cache delle risposte AI, dei servizi, delle frazioni e delle verifiche delle origini. |
 | `core/portal-health.json` | Stato dei blocchi e dei cooldown. |
 | `logs/run-*/` | Log per portale e rapporto aggregato `report.json`. |
@@ -157,6 +165,16 @@ Le esclusioni comprendono, tra le altre, trattativa riservata, aste, affitti nel
 | --- | --- |
 | [ai-residui.mjs](ai-residui.mjs) | Interpreta solo i campi ambigui che possono cambiare l'esito dell'annuncio; registra evidenze e confidenza. |
 | [ai-lead-privati.mjs](ai-lead-privati.mjs) | Valuta dalle frasi dell'annuncio se il venditore di un lead è privato o agenzia. |
+| [ai-affitto-vision.mjs](ai-affitto-vision.mjs) | Analizza le foto degli affitti candidati (keyword datato o canone basso) con un modello vision Ollama locale; registra `affitti-vision.json` solo con confidence ≥0.6. |
+| [core/affitto.mjs](core/affitto.mjs) | Score opportunità acquisto da affitti: keyword, canone vs mediana zona, STALE da ledger affitti, vision foto (anche `statoVision` dal registro esteso); include privati e agenzie (sezione "Affitti → acquisto"). |
+| [vision-run.mjs](vision-run.mjs) | Fase vision (`npm run vision`), in coda a `run-all.mjs` (`--no-vision` per saltarla): scarica foto/PDF in `media/`, esegue i 6 task con budget (`--max-minutes`, `--max-ads`), salva dopo ogni chiamata; priorità affitti → datati → economici. DEFAULT cloud Token Plan con **qwen4-max** (il più accurato dal benchmark 08/12, regola utente: accuratezza > velocità/costo; alternative deepseek-v4.1-flash-1017, glm-5.4); `--provider ollama` per il locale gratuito/offline (~60-100 s/foto). |
+| [core/media.mjs](core/media.mjs) | Download e archivio permanente foto/PDF per annuncio (manifest, cache per URL, limiti 15/40 MB); `purgeMedia` rimuove solo media non referenziati da 3 run o orfani da 30 giorni. |
+| [core/media-normalize.mjs](core/media-normalize.mjs) | Converte AVIF/HEIC/GIF/TIFF in JPEG per la vision (i CDN servono AVIF che Ollama non decodifica); cache `<file>.vision.jpg`. |
+| [core/pdf.mjs](core/pdf.mjs) | Converte le brochure PDF in immagini pagina (max 6) per il task `pdf-brochure`. |
+| [core/vision-tasks.mjs](core/vision-tasks.mjs) | Task vision dichiarativi: rendering (cancello per gli altri), stato reale, camere da planimetria/foto, dotazioni, qualità corredo, dati da PDF. |
+| [core/vision-apply.mjs](core/vision-apply.mjs) | Applica il registro vision ai campi annuncio fail-closed: mai sovrascrive il portale, discrepanze tracciate, soglie di confidenza per campo (0.7–0.8). |
+| [decision-pilot.mjs](decision-pilot.mjs) | Fase decision-model STRUTTURALE (`npm run decision`, in coda a `run-all.mjs` con `--no-decision` per saltarla): tutti gli annunci con prezzo, priorità affitti → RENO → BIG/SMA, 3 domande tipizzate via `bl decision` sull'endpoint Token Plan (`decision-model` INCLUSO nel piano). Cache per state-hash: rianalizza solo gli annunci nuovi o con dati cambiati. `--dry-run`, `--max-ads`, `--max-minutes`, `--force`. |
+| [core/decision.mjs](core/decision.mjs) | State compatto dell'annuncio (no URL/contatti, canoni marcati), `decisionStateKey` (hash per cache strutturale), chiamata bl, normalizzazione risposte con probabilità, bonus additivo fail-closed (soglia 0.6, mai penalità). |
 | [geocode-deep.mjs](geocode-deep.mjs) | Recupera coordinate mancanti sui dati esistenti usando i livelli di geocoding condivisi. |
 | [sanitize-dati.mjs](sanitize-dati.mjs) | Corregge campi verificabili dai testi e riapplica le regole ai JSON già raccolti; offre `--dry-run`. |
 

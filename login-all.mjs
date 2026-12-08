@@ -14,6 +14,11 @@
 // 2FA / CAPTCHA / OAuth: si completano A MANO (smartphone). Il runner si mette in pausa
 //   e aspetta INVIO. Nessun solving automatico, nessun aggiramento (policy §8, fail-closed).
 //
+// Senza TTY (lanciato da un agente/script): niente readline. Il runner resta in attesa
+//   facendo polling della sessione nel browser (max --wait-min, default 10 minuti).
+//   Per confermare/saltare senza TTY: creare il file `login-done-<id>.flag` nella root
+//   (es. login-done-idealista.flag). Il file viene consumato e rimosso alla conferma.
+//
 // Sessione: persistita nel profilo `<cartella>/profile` (la STESSA dello scraper del portale).
 //   Dopo il login, lo scraping riusa i cookie senza riautenticarsi.
 
@@ -37,10 +42,45 @@ const portalArg = (() => {
 // Alias comodi per --portal.
 const ALIASES = { fb: 'facebook', marketplace: 'facebook', nd: 'nextdoor', ideal: 'idealista', casa: 'casait' };
 
-const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+// Readline SOLO con stdin interattivo: senza TTY (agente/script) il readline si
+// chiude subito e ogni question fallisce con "readline was closed".
+const IS_TTY = process.stdin.isTTY === true;
+const rl = IS_TTY ? readline.createInterface({ input: process.stdin, output: process.stdout }) : null;
+const closeRl = () => { if (rl) rl.close(); };
 const ask = (q) => new Promise((res) => rl.question(q, (a) => res(a.trim())));
-async function pause(msg) {
-  await ask(`\n  ⏸  ${msg}\n  ➜ Premi INVIO quando hai finito (o 's' per saltare): `);
+const WAIT_MIN = (() => {
+  const i = argv.indexOf('--wait-min');
+  const n = i >= 0 && argv[i + 1] ? parseInt(argv[i + 1], 10) : 10;
+  return Number.isFinite(n) && n > 0 ? n : 10;
+})();
+
+// Attesa intervento manuale. Con TTY: pausa + INVIO (o 's' per saltare).
+// Senza TTY: polling della sessione nel browser + file flag `login-done-<id>.flag`,
+// fino a WAIT_MIN minuti. Ritorna 'confirmed' | 'flag' | 'skip' | 'timeout'.
+async function waitManual(page, entry, msg) {
+  if (rl) {
+    const a = await ask(`\n  ⏸  ${msg}\n  ➜ Premi INVIO quando hai finito (o 's' per saltare): `);
+    return a.toLowerCase() === 's' ? 'skip' : 'confirmed';
+  }
+  const flag = path.join(ROOT, `login-done-${entry.id}.flag`);
+  try { fs.unlinkSync(flag); } catch { /* flag preesistente non valido */ }
+  log(`  ⏸  ${msg}`);
+  log(`  ➜ Stdin non interattivo: attendo nel browser (poll 5s, max ${WAIT_MIN} min). Conferma manuale: crea ${path.basename(flag)}.`);
+  const deadline = Date.now() + WAIT_MIN * 60000;
+  while (Date.now() < deadline) {
+    await sleep(5000);
+    if (fs.existsSync(flag)) {
+      try { fs.unlinkSync(flag); } catch { /* già rimosso */ }
+      log('  ➜ Flag di conferma ricevuto.');
+      return 'flag';
+    }
+    if ((await isLoggedIn(page, entry)) === true) {
+      log('  ✅ Login rilevato automaticamente nel browser.');
+      return 'confirmed';
+    }
+  }
+  log(`  ⏱ Timeout (${WAIT_MIN} min) in attesa del login manuale.`);
+  return 'timeout';
 }
 
 function profileDir(entry) {
@@ -54,7 +94,13 @@ async function isLoggedIn(page, entry) {
     const url = page.url();
     if (sc.loggedInUrlNot && url.includes(sc.loggedInUrlNot)) return false;
     if (sc.loggedInSelector) {
-      const found = await page.locator(sc.loggedInSelector).first().isVisible({ timeout: 2500 }).catch(() => false);
+      // ATTACHED, non visible: i menu utente stanno in dropdown chiusi (Subito:
+      // "Esci" esiste nel DOM ma hidden). La presenza nel DOM è il segnale.
+      // waitFor auto-attende il rendering asincrono delle SPA.
+      const found = await page.locator(sc.loggedInSelector).first()
+        .waitFor({ state: 'attached', timeout: 8000 })
+        .then(() => true)
+        .catch(() => false);
       if (found) return true;
     }
     // Se non c'è un URL "non loggato" e il selettore non è trovato, non siamo certi.
@@ -165,7 +211,7 @@ async function processPortal(entry) {
         const why = entry.needs2FA
           ? 'Completa il 2FA / checkpoint sul telefono o nel browser'
           : 'Se serve, completa verifica/2FA nel browser';
-        await pause(`${entry.name}: ${why}.`);
+        await waitManual(page, entry, `${entry.name}: ${why}.`);
         const final = await isLoggedIn(page, entry);
         log(`${tag} ${final === true ? '✅ Login confermato' : '⚠ Stato sessione non certo'} (sessione persistita nel profilo).`);
         return { id: entry.id, status: final === true ? 'ok' : 'manual-done', note: 'auto+manuale' };
@@ -179,7 +225,7 @@ async function processPortal(entry) {
         ? 'flusso manuale/OAuth'
         : 'auto-fill fallito';
     log(`${tag} Login MANUALE (${reason}). Compila nel browser aperto.`);
-    await pause(`${entry.name}: accedi a mano (email/password o OAuth), completa eventuale 2FA.`);
+    await waitManual(page, entry, `${entry.name}: accedi a mano (email/password o OAuth), completa eventuale 2FA.`);
     const final = await isLoggedIn(page, entry);
     log(`${tag} ${final === true ? '✅ Login confermato' : '⚠ Stato sessione non certo'} (sessione persistita nel profilo).`);
     return { id: entry.id, status: final === true ? 'ok' : 'manual-done', note: 'manuale' };
@@ -197,7 +243,7 @@ async function main() {
     const one = authById(id);
     if (!one) {
       log(`Portale "${portalArg}" non trovato nel registro auth. Disponibili: ${AUTH.map((a) => a.id).join(', ')}`);
-      rl.close();
+      closeRl();
       process.exit(1);
     }
     targets = [one];
@@ -237,11 +283,11 @@ async function main() {
   fs.writeFileSync(path.join(ROOT, 'login-report.json'), JSON.stringify(report, null, 2));
   log('Report: login-report.json (nessuna credenziale salvata).');
 
-  rl.close();
+  closeRl();
 }
 
 main().catch((e) => {
   log('ERRORE FATALE:', e.message);
-  rl.close();
+  closeRl();
   process.exit(1);
 });

@@ -105,6 +105,8 @@ export default {
           // rete client-side: prezzo corrente > budget o mq < 40 → scarta PRIMA del dettaglio
           if (r.price !== null && r.price > 160000) { skipped++; continue; }
           if (r.mq !== null && r.mq < 40) { skipped++; continue; }
+          // mq ASSENTE nella card: non scartare alla cieca (D2 fail-open), ma
+          // il dettaglio verificherà floorSize e il runner scarterà se <40.
           cards.push({ id, url: r.url, area: c.name });
           added++;
         }
@@ -175,6 +177,9 @@ export default {
       locali: me.numberOfRooms ?? null,
       camere: me.numberOfBedrooms ?? null,
       bagni: me.numberOfBathroomsTotal ?? (bagniM ? parseInt(bagniM[1], 10) : null),
+      // <40 reale: flag per lo scarto nel runner (post-dettaglio). null resta
+      // "in valutazione" (D2 fail-open sui dati mancanti).
+      fuoriTargetMq: me.floorSize?.value != null && Number(me.floorSize.value) < 40,
       superficieMq: me.floorSize?.value ?? null,
       piano: pianoM ? pianoM[1] : '',
       stato: mapStato(statoFromText(desc)),
@@ -183,6 +188,8 @@ export default {
       privato: !offers.seller && !offers.offeredBy,
       descrizione: desc,
       foto: typeof foto === 'string' ? foto : (foto?.url || foto?.contentUrl || ''),
+      fotoLista: (Array.isArray(node.image) ? node.image : [node.image])
+        .map((im) => typeof im === 'string' ? im : (im?.url || im?.contentUrl || '')).filter(Boolean).slice(0, 3),
       planimetrie: planM ? [{ url: '', caption: 'Planimetria presente (verifica visiva)' }] : [],
     };
   },
