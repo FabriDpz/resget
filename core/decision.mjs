@@ -46,6 +46,8 @@ export function buildDecisionState(ad, { medianaMq = null } = {}) {
   if (ad.flip?.stale?.ribassiOsservati) push('Ribassi osservati', ad.flip.stale.ribassiOsservati);
   if (ad.flip?.reno?.candidato) push('Analisi RENO del radar', ad.flip.reno.motivoPool);
   if (ad.opportunitaAffitto) push('Opportunità affitto→acquisto', `score ${ad.opportunitaAffitto.score}/100 (${ad.opportunitaAffitto.livello})`);
+  if (ad.sottoPrezzoSospetto) push('ATTENZIONE prezzo', `${ad.sottoPrezzoSospetto.euroMq} EUR/mq molto sotto mercato: verificare destinazione residenziale e abitabilità`);
+  if (ad.prezzoDaTesto) push('Prezzo corretto dal testo', `il portale dichiarava ${ad.prezzoDaTesto.prima}, la descrizione dice ${ad.prezzoDaTesto.dopo}`);
   const descr = String(ad.descrizione || '').replace(/\s+/g, ' ').slice(0, 1200);
   if (descr) push('Testo annuncio', descr);
   return parts.join('\n');
@@ -163,6 +165,11 @@ export function applyDecisionRegistry(ad, registro, { cfg = DECISION_CONFIG } = 
       else if (a.value === 'medio') bonus += cfg.bonus.scoreMedio;
     } else if (id === 'trattabile' && a.value === true) bonus += cfg.bonus.trattabileTrue;
     else if (id === 'contatto_prioritario' && a.value === 'subito') bonus += cfg.bonus.privatoTrue;
+    // abitabilita_rischio: MAI penalità sul ranking (D2), solo flag di verifica
+    // per la UI e per lo stato del modello al run successivo.
+    else if (id === 'abitabilita_rischio' && (a.value === 'alto' || a.value === 'medio')) {
+      ad.abitabilitaRischioAI = { livello: a.value, probability: a.probability };
+    }
   }
   ad.decision = { bonus, risposte: usable, model: entry.model, data: entry.data };
   return true;

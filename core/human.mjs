@@ -83,7 +83,7 @@ export async function checkBlocked(page, response) {
   if (response && (response.status() === 403 || response.status() === 429)) {
     throw new BlockedError(`HTTP ${response.status()} — possibile blocco anti-bot`);
   }  const txt = await page.evaluate(() => document.body?.innerText?.slice(0, 3000) || '').catch(() => '');
-  if (/captcha|sei un robot|are you a human|verify you are human|accesso negato|access denied|unusual traffic/i.test(txt)) {
+  if (/captcha|sei un robot|are you a human|verify you are human|accesso negato|access denied|unusual traffic|unusual activity|anti-?bot check|confirm that you are a person/i.test(txt)) {
     throw new BlockedError('CAPTCHA o pagina di blocco rilevata');
   }
 }

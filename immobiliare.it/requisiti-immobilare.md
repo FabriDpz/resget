@@ -69,15 +69,36 @@ proprietà" con nuda proprietà dichiarata solo in descrizione).
    - la tipologia dichiarata è ufficio/studio/negozio/capannone/laboratorio/magazzino;
    - la descrizione contiene frasi riferite **all'unità in vendita** come
      "accatastato ufficio", "licenziata ad uso ufficio", "studio professionale",
-     "categoria catastale A/10, B/…, C/1, C/2, C/3, D/…, E/…", "cambio d'uso";
+     "categoria catastale A/10, B/…, C/1, C/2, C/3, D/…, E/…", "cambio d'uso",
+     "appartamento ad uso magazzino/deposito", "sottotetto" come soggetto
+     (fix 08/12/2026: C/2 magazzino e C/3 laboratorio SONO non residenziali —
+     la vecchia eccezione C2-C11 era errata);
    - **eccezioni (non escludere)**: la parola "ufficio" nei contatti dell'agenzia
      ("Ufficio TEMPOCASA…", "appuntamenti in ufficio"), un singolo vano accessorio
      ("vano ufficio", cantina/box accatastati C/…, vano di deposito), categorie
      residenziali A/1–A/9 e A/11.
 2. **Nuda proprietà esclusa** anche se dichiarata solo nella descrizione
-   (regex `nuda proprietà` su tipologia + descrizione).
-3. **Seminterrati/interrati esclusi** dal campo Piano strutturato (non dalla
-   descrizione: una cantina al seminterrato non squalifica l'appartamento).
+   (regex `nuda proprietà` su tipologia + descrizione). **Quote parziali
+   escluse** (regola 08/12/2026): "quota di 1/6 della proprietà", "vendita del
+   50%", usufrutto o diritto di abitazione vitalizio di terzi → non è piena
+   proprietà (`detectQuotaParziale` in core/text-rules.mjs).
+2a. **Abitabilità GIÀ in possesso** (regola utente 08/12/2026): l'unità deve
+   essere già abitabile/agibile. Esclusione fail-closed se il testo dichiara
+   abitabilità/agibilità "assente", "non presente", "da ottenere/richiedere",
+   "privo di agibilità", "non abitabile", o uso dichiarato non abitativo
+   dell'unità ("appartamento ad uso magazzino", sottotetto C/2 senza cambio
+   d'uso fatto) — `detectAbitabilitaNegata`. Il SILENZIO non esclude (D2:
+   quasi nessun annuncio la dichiara; il non-residenziale lo cattura §2bis.1).
+   Prezzo molto sotto mercato (<1400 €/mq nell'area): flag `sottoPrezzoSospetto`
+   + domanda decision `abitabilita_rischio` → verifica consigliata, mai veto.
+2b. **Prezzo reale dal testo** (08/12/2026): se la descrizione dichiara un
+   prezzo di vendita ("Richiesta € 500.000,00") che diverge >15% e >5.000 €
+   dal campo del portale/API, il testo vince (`correggiPrezzoDaTesto`,
+   tracciato in `prezzoDaTesto` con evidenza). Canoni "al mese" e €/mq mai
+   scambiati per prezzo; sugli affitti la regola non si applica.
+3. **Seminterrati/interrati esclusi** dal campo Piano strutturato E dal testo
+   quando il seminterrato È l'unità in vendita (`detectSeminterratoDaTesto`;
+   una cantina al seminterrato non squalifica l'appartamento).
 4. **Bilocali (solo profilo BIG)**: solo se convertibili in trilocali (regola
    §2), con motivazione. Per SMA i bilocali con 1 camera reale sono l'obiettivo
    della ricerca: nessuna regola di convertibilità.
@@ -93,6 +114,10 @@ proprietà" con nuda proprietà dichiarata solo in descrizione).
    è esattamente Bologna, San Lazzaro di Savena o Pianoro. I poligoni di ricerca
    dei portali sbordano nei comuni limitrofi (Castenaso, Bentivoglio, Ozzano…):
    il filtro va applicato sull'annuncio, non fidarsi dell'area di ricerca.
+   Contraddizione dal testo completo (08/12/2026): "a Castel San Pietro",
+   "situato a Castelnuovo" con campo comune whitelist → escluso; alias brevi
+   gestiti ("castel san pietro" → Castel San Pietro Terme); le frasi con
+   "agenzia/ufficio/sede … a <comune>" non contano (sede dell'agenzia).
 9. **Vicinanza ai centri abitati**: l'annuncio deve trovarsi entro **3 km in linea
    d'aria** (haversine) da almeno un centro abitato di riferimento (capoluogo o
    frazione principale abitata). Serve a scartare case isolate in campagna

@@ -28,7 +28,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { loadAiConfig, VISION_MODELS, VISION_CLOUD_MODELS, listOllamaModels } from './core/ai-config.mjs';
 import { aiVisionJson, visionCacheKey, loadCache, saveCache } from './core/ai.mjs';
 import { ensureMedia, collectReferencedUrls, purgeMedia, isPdf } from './core/media.mjs';
-import { visionReadyImage } from './core/media-normalize.mjs';
+import { visionReadyImage, trovitOwnPhotos } from './core/media-normalize.mjs';
 import { VISION_TASKS } from './core/vision-tasks.mjs';
 import { pdfToImages } from './core/pdf.mjs';
 import { detectAffitto } from './core/filters.mjs';
@@ -48,19 +48,34 @@ const ONLY_DOWNLOAD = args.includes('--only-download');
 const PURGE_DRY = args.includes('--purge-dry-run');
 const TASKS_FILTER = (getOpt('--tasks', '') || '').split(',').filter(Boolean);
 const CONCURRENCY = Math.max(1, Number(getOpt('--concurrency', PROVIDER === 'ollama' ? '1' : '6')) || 1);
+// --refresh [portali]: ignora gli esiti in registro (ri-guarda le foto dopo un
+// fix dell'adapter). Con lista (`--refresh trovit,idealista`) solo quei portali.
+// La cache per URL+task resta: una foto già vista con lo stesso modello non si
+// ripaga. Default: registro autorevole.
+const REFRESH = args.includes('--refresh');
+const REFRESH_PORTALS = (getOpt('--refresh', '') || '').split(',').map((s) => s.trim()).filter((s) => s && !s.startsWith('--'));
 const MIN_CONF = 0.6; // registrazione esito (l'applicazione ai campi ha soglie più alte)
 const REGISTRO_FILE = path.join(__dirname, 'vision-registro.json');
 
+// Ultimo JSON per mtime, non per nome (stesso fix di run-all/decision-pilot:
+// uno scrape parziale può avere stamp nel nome più recente ma mtime minore).
 function latestJson(dir) {
   const out = path.join(__dirname, dir, 'output');
   if (!fs.existsSync(out)) return null;
-  const files = fs.readdirSync(out).filter((f) => /^annunci-.*\.json$/i.test(f)).sort();
-  return files.length ? path.join(out, files[files.length - 1]) : null;
+  const files = fs.readdirSync(out).filter((f) => /^annunci-.*\.json$/i.test(f))
+    .map((f) => ({ f, m: fs.statSync(path.join(out, f)).mtimeMs })).sort((a, b) => a.m - b.m);
+  return files.length ? path.join(out, files[files.length - 1].f) : null;
 }
 
 // Tutti gli annunci dell'ultimo run di ogni portale (dedup per portale:id).
+// immobiliare.it è uno scraper standalone (niente adapter.mjs): incluso per
+// nome, altrimenti i suoi 37 annunci non venivano MAI visti dalla vision.
 const DIRS = fs.readdirSync(__dirname).filter((d) => {
-  try { return fs.statSync(path.join(__dirname, d)).isDirectory() && fs.existsSync(path.join(__dirname, d, 'adapter.mjs')); } catch { return false; }
+  try {
+    if (!fs.statSync(path.join(__dirname, d)).isDirectory()) return false;
+    return fs.existsSync(path.join(__dirname, d, 'adapter.mjs'))
+      || (d === 'immobiliare.it' && fs.existsSync(path.join(__dirname, d, 'scrape.mjs')));
+  } catch { return false; }
 });
 const allAds = [];
 const seen = new Set();
@@ -82,6 +97,16 @@ for (const dir of DIRS) {
 // economici), poi il resto. Chi ha già tutti i task in registro va in coda.
 let registro = {};
 try { registro = JSON.parse(fs.readFileSync(REGISTRO_FILE, 'utf8')); } catch { /* primo run */ }
+if (REFRESH) {
+  // Gli esiti vecchi (foto logo/scarse) non devono fare da gate: si cancellano
+  // dal registro e si rifanno. La cache foto+modello evita i doppi costi.
+  const before = Object.keys(registro).length;
+  for (const k of Object.keys(registro)) {
+    const portal = k.split(':')[0];
+    if (!REFRESH_PORTALS.length || REFRESH_PORTALS.includes(portal)) delete registro[k];
+  }
+  console.log(`--refresh${REFRESH_PORTALS.length ? ` (${REFRESH_PORTALS.join(',')})` : ''}: ${before - Object.keys(registro).length} esiti ignorati (la cache per foto resta valida).`);
+}
 const tasks = VISION_TASKS.filter((t) => !TASKS_FILTER.length || TASKS_FILTER.includes(t.id));
 const priority = (a) => {
   if (detectAffitto(a)) return 0;
@@ -131,9 +156,15 @@ async function processAd(ad) {
   if (ONLY_DOWNLOAD) { stats.ads++; return; }
 
   // Foto utilizzabili dalla vision (conversione AVIF→JPEG se serve).
+  // Solo gli URL oggi referenziati dall'annuncio: il manifest accumula anche
+  // foto di run passati (correlati trovit, avatar agenzia) — guardarle di nuovo
+  // pagherebbe chiamate su foto di ALTRI immobili (fix 09/12).
+  const ownFoto = new Set(trovitOwnPhotos([...(ad.fotoLista || []), ad.foto].filter(Boolean)));
+  const refUrls = new Set([...ownFoto, ...(ad.planimetrie || []).map((p) => p?.url)].filter(Boolean));
   const fotoFiles = [];
   for (const f of media.foto) {
-    const ready = await visionReadyImage(f.file, f.contentType);
+    if (refUrls.size && !refUrls.has(f.url)) continue;
+    const ready = await visionReadyImage(f.file, f.contentType, f.url);
     if (!ready) continue; // SVG/icone: nessun modello vision li accetta
     // Caption dall'annuncio: distingue le foto-planimetria dalle foto vere.
     const p = (ad.planimetrie || []).find((x) => x.url === f.url);

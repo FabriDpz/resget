@@ -13,6 +13,8 @@ import { deduplicate } from './core/dedup.mjs';
 import { sanitizeZona, zonaFromDescrizione } from './core/schema.mjs';
 import { analyzeFlip, loadPriceHistory } from './core/flip.mjs';
 import { detectNonResidential, applyProfiles, detectAuction, detectAffitto, leadAffittoPrivato } from './core/filters.mjs';
+import { correggiPrezzoDaTesto, marcaSottoPrezzo } from './core/text-rules.mjs';
+import { loadPhotoHashCache, savePhotoHashCache, hashesForAd, buildPhotoIndex } from './core/photo-hash.mjs';
 import { analyzeAffittiOpportunities } from './core/affitto.mjs';
 import { applyVisionRegistry } from './core/vision-apply.mjs';
 import { applyDecisionRegistry } from './core/decision.mjs';
@@ -183,7 +185,12 @@ for (const p of ACTIVE) {
   // Riapplica i criteri BIG/SMA sui dati cached: se le regole in core/filters.mjs
   // cambiano, il sito deve riflettere le regole correnti senza un re-scrape.
   let changed = 0;
+  let prezziCorretti = 0;
   for (const a of ads) {
+    // Regole sul testo completo PRIMA dei profili: il prezzo dichiarato nel
+    // testo vince su un campo API sbagliato (millecase 500 vs "€ 500.000,00").
+    if (correggiPrezzoDaTesto(a, { isAffitto: Boolean(detectAffitto(a)) })) prezziCorretti++;
+    marcaSottoPrezzo(a, { isAffitto: Boolean(detectAffitto(a)) });
     applicaResiduiAI(a, `${p.id}:${a.id}`);
     // Vision estesa PRIMA dei profili: può riempire stato/camere vuoti (conf alta).
     applyVisionRegistry(a, visionRegistro);
@@ -200,6 +207,7 @@ for (const p of ACTIVE) {
     else delete a.leadAffitto;
   }
   if (changed) console.log(`[filtri] ${p.id}: ${changed} esiti aggiornati alle regole correnti`);
+  if (prezziCorretti) console.log(`[prezzo-testo] ${p.id}: ${prezziCorretti} prezzi corretti dalla descrizione`);
   // Ricalcola il flip con le zone corrette (le mediane per zona cambiano).
   const storico = loadPriceHistory(path.join(p.dir, 'output', 'prezzi-storico.json'));
   analyzeFlip(ads, { detectNonResidential, storico, osservazioni });
@@ -215,7 +223,20 @@ for (const p of ACTIVE) {
 // economica dello stesso stabile. Entrano in GLOBAL come singleton (i lead
 // privati hanno la loro sezione dedicata nel sito).
 const affittoAds = allAds.filter((a) => detectAffitto(a));
-const clusters = deduplicate(allAds.filter((a) => !detectAffitto(a)));
+// Hash fotografici dall'archivio media (cache persistente): il dedup unisce
+// anche le copie con foto identica/specchiata e testo/mq ritoccati dagli
+// aggregatori. Solo annunci con media su disco; costo zero sui già calcolati.
+const photoCache = loadPhotoHashCache(__dirname);
+const adsWithHashes = [];
+for (const a of allAds) {
+  if (detectAffitto(a)) continue;
+  const h = await hashesForAd(a, __dirname, photoCache);
+  if (h) { a.mediaHashes = h; adsWithHashes.push({ key: `${a.portale}:${a.id}`, hashes: h }); }
+}
+savePhotoHashCache(__dirname, photoCache);
+const photoIndex = buildPhotoIndex(adsWithHashes);
+console.log(`[foto-dedup] ${adsWithHashes.length} annunci con hash foto (${photoIndex.bySha.size} sha, ${photoIndex.byPrefix.size} bucket dHash)`);
+const clusters = deduplicate(allAds.filter((a) => !detectAffitto(a)), { photoIndex });
 const globalAds = clusters.map((c) => ({
   ...c.winner,
   fonti: c.fonti,
@@ -322,6 +343,18 @@ fs.writeFileSync(path.join(OUT_DIR, 'data.js'), dataJs);
 const SRC_DIR = path.join(__dirname, 'site-src');
 for (const f of ['index.html', 'app.js', 'style.css', 'theme.js']) {
   fs.copyFileSync(path.join(SRC_DIR, f), path.join(OUT_DIR, f));
+}
+
+// Cache-busting: il browser tiene in cache data.js/app.js tra una build e
+// l'altra (aperto via file:// o server locale) → "il sito non si aggiorna".
+// Ogni build appende ?v=<timestamp> agli asset, così il reload carica sempre
+// la versione appena generata. index.html è piccolo e si ricarica subito.
+{
+  const v = Date.now();
+  const idxPath = path.join(OUT_DIR, 'index.html');
+  let html = fs.readFileSync(idxPath, 'utf8');
+  html = html.replace(/(src|href)="(theme\.js|style\.css|data\.js|app\.js)(\?[^"]*)?"/g, `$1="$2?v=${v}"`);
+  fs.writeFileSync(idxPath, html);
 }
 
 console.log(`Sito generato: ${path.join(OUT_DIR, 'index.html')}`);

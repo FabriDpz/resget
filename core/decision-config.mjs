@@ -57,4 +57,17 @@ export const DECISION_QUESTIONS = {
       osservare: 'nessun segnale forte: monitorare senza contattare',
     },
   },
+  // Verifica sotto prezzo (regola utente 08/12): un prezzo molto sotto mercato
+  // spesso nasconde un non-residenziale o un'abitabilità da ottenere. Risposta
+  // additiva di rischio, MAI un veto: le regole deterministiche restano sovrane.
+  abitabilita_rischio: {
+    type: 'score',
+    instructions:
+      'L\'annuncio sembra un appartamento GIÀ abitabile e residenziale, oppure ci sono segnali che sia un non-residenziale (ufficio A/10, magazzino C/2, sottotetto senza abitabilità) o con abitabilità/agibilità da ottenere? Considera prezzo/m² rispetto alla zona, terminologia (ambienti vs camere, vani, uso), impianti dichiarati e categoria catastale se citata.',
+    criteria: [
+      'basso: nessun segnale, appartamento residenziale già abitabile plausibile',
+      'medio: segnali ambigui, verificare destinazione e abitabilità prima di contattare',
+      'alto: forti segnali di non-residenziale o abitabilità mancante, probabile falso positivo',
+    ],
+  },
 };

@@ -52,7 +52,7 @@ const SITE_ONLY = hasFlag('--site-only');
 const ONLY = getOpt('--only', '').split(',').map((s) => s.trim()).filter(Boolean);
 const EXCLUDE = getOpt('--exclude', '').split(',').map((s) => s.trim()).filter(Boolean);
 // Flag inoltrati agli scraper dei portali.
-const PASSTHROUGH = ['--headless', '--no-verify', '--no-geocode', '--no-poi', '--refresh-poi', '--retry-failed', '--force'];
+const PASSTHROUGH = ['--headless', '--no-verify', '--no-geocode', '--no-poi', '--refresh-poi', '--retry-failed', '--redetail', '--force'];
 const PASS_OPTS = ['--max-ads', '--max-km', '--min-poi'];
 
 const log = (...a) => console.log(`[${new Date().toLocaleTimeString('it-IT')}]`, ...a);

@@ -17,6 +17,10 @@
 
 // file:// = immagini dell'archivio media locale (processing notturno).
 const isHttp = (u) => typeof u === 'string' && /^(https?:\/\/|file:\/\/)/i.test(u);
+// Loghi/icone (idealista: logo-default-no-margin.svg catturato dai selettori
+// img generici): nessun modello vision li accetta → HTTP 400. Filtro anche
+// nel fallback sugli URL dell'annuncio, non solo nell'archivio media.
+const isUnusable = (u) => /\.(svg|ico)(?:[?#]|$)/i.test(String(u)) || /logo|icon|placeholder|default-no-margin|profilephotos|\/blur\//i.test(String(u));
 const PLAN_RE = /planimetr|floor\s*plan|\bpianta\b/i;
 
 function mediaLista(ad, media) {
@@ -33,7 +37,7 @@ function mediaLista(ad, media) {
   }
   const seen = new Set();
   return list.filter((m) => {
-    if (!m || !isHttp(m.url) || seen.has(m.url)) return false;
+    if (!m || !isHttp(m.url) || isUnusable(m.url) || seen.has(m.url)) return false;
     seen.add(m.url);
     return true;
   });

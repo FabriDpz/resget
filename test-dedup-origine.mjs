@@ -53,5 +53,24 @@ const s1 = { ...d1, indirizzo: '', prezzo: 75000, superficieMq: 55 };
 const s2 = { ...d2, indirizzo: '', prezzo: 120000, superficieMq: 90 };
 check('indirizzo assente: nessun collasso', deduplicate([s1, s2]).length === 2);
 
+// 10) copia LUNGA del testo con un lato senza prezzo (trovit dopo redetail
+//     parziale): la via priceUnknown fonde solo copie sostanziali, non template.
+const longDesc = 'APPARTAMENTO LOCATO FINO AL 2030 - OTTIMO INVESTIMENTO In zona Toscana, in contesto tranquillo e ben servito, '
+  + 'proponiamo appartamento al primo piano di uno stabile di soli tre piani, composto da poche unita abitative. '
+  + 'INTERNO: ingresso su soggiorno con angolo cottura, camera matrimoniale, bagno finestrato con doccia. '
+  + 'Completa la proprieta un box auto al piano interrato e un balcone abitabile con affaccio sul verde condominiale.';
+const noPrice = { portale: 'trovit', id: 'tr-nop', comune: 'Bologna', prezzo: null, superficieMq: null, titolo: 'Trilocale con box auto', descrizione: longDesc };
+const withPrice = { portale: 'immobiliare', id: '132292386', comune: 'Bologna', prezzo: 139000, superficieMq: 55, titolo: 'Trilocale via del Pozzo', descrizione: longDesc + ' Riscaldamento autonomo, spese condominiali contenute, libera al rogito salvo rinnovo.' };
+check('copia lunga con prezzo ignoto fonde', similarity(noPrice, withPrice) === 1);
+// template corto d'agenzia (<150 shingles nel corto) non fonde
+const tpl = 'Rif: SV28 - bilocale terzo piano senza ascensore, soggiorno con angolo cottura, camera e bagno.';
+const t1 = { ...noPrice, id: 'tr-t1', descrizione: tpl };
+const t2 = { ...withPrice, id: '999', descrizione: tpl + ' Classe energetica G. Ottimo anche come investimento da mettere a reddito.' };
+check('template corto con prezzo ignoto NON fonde', similarity(t1, t2) < 0.75);
+// zone diverse: il veto zona blocca anche la copia lunga senza prezzo
+const z1 = { ...noPrice, zona: 'Navile' };
+const z2 = { ...withPrice, zona: 'San Ruffillo' };
+check('copia senza prezzo con zone diverse NON fonde', similarity(z1, z2) < 0.75);
+
 console.log(fail === 0 ? '\nTUTTI I CASI OK' : `\n${fail} CASI FALLITI`);
 process.exit(fail === 0 ? 0 : 1);

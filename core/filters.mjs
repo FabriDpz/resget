@@ -4,6 +4,7 @@
 
 import { ALLOWED_COMUNI, COMUNI_FUORI, nearestCenter, comuneContraddetto, zonaEsclusa } from './geo.mjs';
 import { MIN_POI_RANK } from './poi-config.mjs';
+import { detectQuotaParziale, detectAbitabilitaNegata, comuneFuoriDaTesto } from './text-rules.mjs';
 
 // Uso non residenziale (uffici/studi A10, laboratori C3, magazzini C2…).
 // SOLO frasi che parlano dell'immobile: contatti d'agenzia e vani accessori esclusi.
@@ -27,6 +28,10 @@ export function detectNonResidential(ad) {
   if (/\bvendita\s+(?:di\s+)?attivit[àa]\s+commerciale\b|\battivit[àa]\s+commerciale\s+di\s+\w+,?\s+avviata\b/i.test(desc)) {
     return 'Cessione di attività commerciale, non immobile residenziale';
   }
+  // "Appartamento ad uso magazzino di 55 mq" (trovit 6300000794910688273):
+  // l'unità in vendita È un magazzino, anche se il portale la chiama appartamento.
+  const usoMag = `${titolo} ${desc}`.match(/\b(?:appartamento|immobile|unit[àa]|locale|soluzione)\s+ad\s+uso\s+(?:magazzino|deposito|soffitta|solaio|cantina|laboratorio|ufficio|commerciale)\b/i);
+  if (usoMag) return `Uso dichiarato non residenziale: "${usoMag[0].trim().slice(0, 100)}"`;
   // Dichiarazione esplicita in apertura di descrizione: wikicasa 27261043
   // ("LOCALE COMMERCIALE   Proponiamo in vendita locale commerciale di 46 mq…")
   // aveva tipologia "Appartamento" e nessuna categoria catastale nel testo.
@@ -37,16 +42,25 @@ export function detectNonResidential(ad) {
     && /(?:^|\s)(?:locale|spazio)\s+commerciale\s*[:\-–]|\bpropon\w*\s+(?:in\s+vendita\s+)?(?:un\s+|ampio\s+)?locale\s+commerciale\b|\bvendita\s+(?:di\s+)?locale\s+commerciale\b/i.test(head)) {
     return 'Locale commerciale dichiarato in descrizione';
   }
-  const catRe = /cat(?:egoria)?\.?\s*(?:catastale\s*)?[BDE]\s*\/?\s*\d+|cat(?:egoria)?\.?\s*(?:catastale\s*)?C\s*\/?\s*(?!(?:[2-9]|1[01])\b)\d+|A\s*\/\s*10\b/i;
+  // C/2 (magazzino) e C/3 (laboratorio) SONO non residenziali: l'eccezione
+  // storica C2-C11 era sbagliata (idealista 7253338, sottotetto Cat. C2).
+  // Restano escluse dal match solo le categorie residenziali A/1-A/9, A/11.
+  const catRe = /cat(?:egoria)?\.?\s*(?:catastale\s*)?[BCDE]\s*\/?\s*\d+|A\s*\/\s*10\b/i;
   const phraseRe = /accatast\w*|licenziat\w*|destinazione d'uso|cambio d'uso|uso ufficio|studio professionale|propon\w*\s+(?:in vendita\s+)?(?:un\s+|ampio\s+)*ufficio|vendita\s+(?:di\s+)?(?:un\s+|ampio\s+)*ufficio|(?:questo|tale|il)\s+locale\s+commerciale|trasform\w*\s+questo\s+locale/i;
   // Alcuni portali (attico) restituiscono la descrizione come blocco unico senza
   // punteggiatura: lo split dava UNA frase che conteneva sia "C/2 deposito" sia
   // "maggiori informazioni", e il flag contatti la scartava per intero lasciando
   // passare un deposito di 16 m² come candidato FLIP RENO.
-  const sentences = desc.split(/(?<=[.!?])\s+|\n+/);
+  // Preamble contatti in testa ("NO AGENZIE - NO EMAIL …", idealista 7253338):
+  // va rimosso PRIMA dello split, altrimenti inContacts oscura tutto il testo.
+  const descClean = desc.replace(/^\s*(?:no\s+(?:agenzie|email|curiosi|perditempo|agenti)\b[\s\-–,.:]*)+/i, '');
+  // Il "." di "Cat." NON è fine frase: lo split naive spezzava "Cat. catastale
+  // C2" in due frasi e la categoria spariva. Si protegge prima lo split.
+  const protetta = descClean.replace(/\bcat\.\s*/gi, 'Cat ');
+  const sentences = protetta.split(/(?<=[.!?])\s+|\n+/);
   let inContacts = false;
   for (const raw of sentences) {
-    const contact = raw.match(/maggiori informazioni|per info|contatt\w*|appuntament|visite agli immobili|astenersi contatti/i);
+    const contact = raw.match(/maggiori informazioni|per info|contatt\w*|appuntament|visite agli immobili|astenersi contatti|no\s+agenzie|no\s+email/i);
     // Il flag contatti vale dalla loro menzione in poi, non retroattivamente:
     // la parte di testo che precede descrive ancora l'immobile.
     const s = contact ? raw.slice(0, contact.index) : (inContacts ? '' : raw);
@@ -54,7 +68,9 @@ export function detectNonResidential(ad) {
     if (!s) continue;
     if (!catRe.test(s) && !phraseRe.test(s)) continue;
     const accessory = /vano|box|garage|cantina|soffitta|posto auto|locale tecnico|quest[’']ultimo/i.test(s);
-    const subject = /l[’']immobile|l[’']unit[àa]|appartamento|accatastat[ao]\s+(?:come\s+)?ufficio/i.test(s);
+    // "Sottotetto (Cat. catastale C2)" (idealista 7253338): il sottotetto È
+    // l'unità in vendita, non un vano accessorio dell'appartamento.
+    const subject = /l[’']immobile|l[’']unit[àa]|appartamento|sottotetto|attico|accatastat[ao]\s+(?:come\s+)?ufficio/i.test(s);
     if (accessory && !subject) continue;
     const m = s.trim().match(/.{0,60}(?:accatast\w*|licenziat\w*|destinazione d'uso|cambio d'uso|uso ufficio|studio professionale|cat(?:egoria)?\.?\s*(?:catastale\s*)?[ABCDE]\s*\/?\s*\d+|ufficio).{0,60}/i);
     return `Uso non residenziale: "${(m ? m[0] : s).trim().slice(0, 140)}…"`;
@@ -238,11 +254,16 @@ export function detectSeminterratoDaTesto(ad) {
   const t = `${ad.descrizione || ''} ${ad.altreCaratteristiche || ''}`;
   // "propone in vendita ampio seminterrato già arredato" (trovit MG150): il
   // seminterrato È l'unità in vendita, non un vano accessorio.
-  const re = /\bpiano\s+(?:semi[-\s]?interrato|interrato|sotterraneo)\b|\b(?:semi[-\s]?interrato|sotterraneo)\s+piano\b|\b(?:situato|posto|ubicato)\s+al\s+(?:piano\s+)?(?:semi[-\s]?interrato|interrato|sotterraneo)\b|\bvendita\s+(?:di\s+)?(?:(?:un|ampio|grande)\s+)*(?:seminterrat[oa]|semi-interrat[oa]|magazzino\s+seminterrat[oa]|deposito\s+seminterrat[oa])\b/i;
+  // "seminterrato" = s-e-m + interrato (NON "semi"+"interrato": bug storico,
+  // la i è condivisa). Forme: seminterrato, semi-interrato, semi interrato.
+  const SEMI = 'sem(?:i[-\\s]?)?interrat[oa]';
+  const re = new RegExp(`\\bpiano\\s+(?:${SEMI}|interrato|sotterraneo)\\b|\\b(?:${SEMI}|sotterraneo)\\s+piano\\b|\\b(?:situato|posto|ubicato)\\s+al\\s+(?:piano\\s+)?(?:${SEMI}|interrato|sotterraneo)\\b|\\bal\\s+piano\\s+(?:${SEMI}|interrato|sotterraneo)\\b|\\bvendita\\s+(?:di\\s+)?(?:(?:un|ampio|grande)\\s+)*(?:${SEMI}|magazzino\\s+${SEMI}|deposito\\s+${SEMI})\\b`, 'i');
   // Match per frase, saltando vani accessori e contesto edificio: "cantina al
   // piano interrato" in un appartamento al secondo piano NON è un seminterrato
   // (f77755b5); "edificio di sei piani oltre a un piano seminterrato" nemmeno.
-  for (const raw of t.split(/(?<=[.!?;])\s+|\n+/)) {
+  // Nota: gli annunci senza punteggiatura (trovit) sono UNA frase sola: prima
+  // si separa anche su " Rif"/"RIF." (codice annuncio appiccicato al testo).
+  for (const raw of t.split(/(?<=[.!?;])\s+|\n+|(?=\sRif(?:\.|\s|$))/i)) {
     if (/\b(?:edificio|palazzina|stabile|fabbricato|condominio|complesso)\b/i.test(raw) && /\b(?:di|oltre|costituito|composto|piani)\b/i.test(raw) && !/\b(?:l['’]appartamento|l['’]unit[àa]|l['’]immobile|situato|si\s+trova)\b/i.test(raw)) continue;
     // "deposito/magazzino seminterrato" è l'unità stessa se è ciò che si vende:
     // non va rimosso come vano accessorio.
@@ -333,7 +354,7 @@ export function applyFilters(ad, profile, { maxKm = 3, minPoi = MIN_POI_RANK, ig
   // 73bd8777: "Santa Croce Camerina (RG)" listato Bologna con geo bolognese).
   const provM = String(ad.titolo || '').match(/\(([A-Z]{2})\)\s*$/);
   if (provM && provM[1] !== 'BO') reasons.push(`Provincia ${provM[1]} dichiarata nel titolo: fuori area (geocoding omonimo)`);
-  const fuori = comuneContraddetto(ad);
+  const fuori = comuneContraddetto(ad) || comuneFuoriDaTesto(ad, COMUNI_FUORI);
   if (fuori) reasons.push(`Comune reale ${fuori}: la descrizione contraddice "${ad.comune}" (geocoding omonimo)`);
   // Comune fuori whitelist citato come luogo nel TITOLO ("…A CASTEL BOLOGNESE"):
   // gli aggregatori lo listano sotto il comune cercato (trovit 8410002781950597047).
@@ -383,6 +404,12 @@ export function applyFilters(ad, profile, { maxKm = 3, minPoi = MIN_POI_RANK, ig
   if (ipotetico) reasons.push(ipotetico);
   const naked = detectNudaProprieta(ad);
   if (naked) reasons.push(naked);
+  // Quote parziali (1/6, 50%…) e diritti reali di terzi: piena proprietà richiesta.
+  const quota = detectQuotaParziale(ad);
+  if (quota) reasons.push(quota);
+  // Abitabilità GIÀ in possesso (regola utente 08/12): negata/da ottenere → fuori.
+  const abitabilita = detectAbitabilitaNegata(ad);
+  if (abitabilita) reasons.push(abitabilita);
   // ignoreAffitto: valutazione "lead privati" (regola utente 23/11/2026) —
   // il canone non è un prezzo di vendita, si giudica solo l'idoneità fisica.
   const affitto = ignoreAffitto ? '' : detectAffitto(ad);

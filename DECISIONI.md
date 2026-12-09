@@ -46,6 +46,8 @@ Esiti reali dei probe in `probe-archive/probe-report.json` e nelle `strategia.md
 ## D5 — Deduplicazione cross-portale (GLOBAL)
 
 - Chiave primaria: stesso immobile = (comune, prezzo ±1%, superficie ±2m²) oppure (indirizzo normalizzato uguale + prezzo ±2%).
+- **Foto = prova definitiva (08/12/2026)**: sha1 dei byte uguale o dHash 8×8 con Hamming ≤6 (anche hash specchiato: i portali ribaltano le foto) → stesso immobile, a prescindere da mq/indirizzo ritoccati (caso reale 75↔82 mq stesso appartamento). Richiede stesso comune. Blocco aggiuntivo per hash foto (`photoIndex`), cache `photo-hash.json`. Hash calcolati dalle foto scaricate in media/.
+- **Testo copiato (08/12/2026)**: shingles 3-char della descrizione con overlap ≥0.85 + prezzo identico → match anche senza foto e senza comune strutturato.
 - Conferme che alzano il punteggio: stessa agenzia, titolo/descrizione simili (token overlap), camere/locali uguali, stessa foto (URL hash dove disponibile).
 - Soglia: match automatico se punteggio ≥ 0.75 (da calibrare); sotto soglia restano distinti.
 - Vincitore del cluster: fonte primaria > aggregatore; a parità, portale con più dati (planimetria, coordinate, date). Ordine preferenza: immobiliare > idealista > casa.it > wikicasa > subito > agenzie > aggregatori > P2P minori.
@@ -1330,3 +1332,148 @@ Difetto trovato in qwen4-max: camere=0 da foto parziali (una camera non fotograf
 solo da planimetria completa. Ritest: entrambi i modelli ora rispondono null/parziale correttamente.
 La corsa decision strutturale intanto COMPLETATA: 973/973 annunci, 0 errori (~17 min):
 80 alto, 374 medio, 101 basso, 418 sotto soglia; 77 "caldi" (alto + contatto subito, p≥0.6).
+
+### 2026-12-08 (sera, 5) — Falsi positivi BIG/SMA segnalati dall'utente: regole sul testo completo + dedup foto
+
+Casi reali segnalati (23:43) e fix strutturali:
+- **millecase ceb3bcda** (pentalocale 145 mq Via Sant'Isaia): API price=500, testo
+  "Richiesta € 500.000,00". Nuovo `core/text-rules.mjs` `correggiPrezzoDaTesto`:
+  il prezzo dichiarato nel testo vince sul campo API con divario >15% e >5k €
+  (mai su affitti; canoni "al mese" e €/mq esclusi; prezzo assente recuperato).
+  Applicato in build-site E runner (save/reapply): nessun re-scrape necessario.
+  Chip UI "prezzo dal testo ⚠" con evidenza.
+- **trovit 6790002796206492034** (quota 1/6 con diritto di abitazione vitalizio):
+  `detectQuotaParziale` (quote N/M, % della proprietà, usufrutto/abitazione
+  vitalizio) → escluso BIG/SMA. Il decision-model l'aveva già smascherato (basso
+  0.82) ma il ranking non è un veto (D2): ora è regola deterministica.
+- **Doppioni cross-portale non fusi** (3 coppie trovit/idealista/immobiliare,
+  foto identiche o specchiate, mq ritoccati 75↔82): nuovo `core/photo-hash.mjs`
+  (sha1 byte + dHash 8x8 con hash specchiato, cache photo-hash.json) + terzo
+  blocking per foto in `deduplicate(ads, {photoIndex})`; stesso sha/dHash≤6
+  = match definitivo (stesso comune richiesto). Anche shingles di testo:
+  descrizione copiata ≥0.85 + prezzo identico = match senza foto. Vale anche
+  tra annunci dello STESSO portale (trovit pubblica UUID diversi).
+- **idealista 37331520** (75k/55mq "da personalizzare"): nuova marca
+  `sottoPrezzoSospetto` (<1400 €/mq) → chip giallo "verificare abitabilità" +
+  domanda decision `abitabilita_rischio` (score basso/medio/alto, MAI veto,
+  flag `abitabilitaRischioAI` in UI). Il caso era già coperto da
+  detectIpoteticoResidenziale (due ambienti/due bagni).
+- **trovit 6300000794910688273** ("Appartamento ad uso magazzino"): regola
+  "ad uso magazzino/deposito/…" come soggetto in detectNonResidential.
+  BUG STORICO trovato: la regex `semi[-\s]?interrato` NON matchava
+  "seminterrato" (la i è condivisa: sem+interrato, non semi+interrato) →
+  detectSeminterratoDaTesto non ha mai funzionato sulla forma base. Fix
+  `sem(?:i[-\s]?)?interrat[oa]` + split frasi anche su " Rif".
+- **trovit 1380001796120560836** (Castel San Pietro, fuori area): alias comuni
+  ("castel san pietro" → Castel San Pietro Terme) in `comuneFuoriDaTesto`,
+  preposizione di luogo richiesta, frasi agenzia escluse.
+- **idealista 7253338** (sottotetto Cat. C2): la vecchia catRe ECCEPIVA C2-C11
+  (errato: C/2 magazzino e C/3 laboratorio SONO non residenziali). Ora tutte
+  le B/C/D/E matchano; "sottotetto/attico" è soggetto, non vano accessorio;
+  preamble "NO AGENZIE - NO EMAIL" rimosso prima dello split; "Cat." protetto
+  (il punto spezzava la frase e la categoria spariva).
+- **NUOVA REGOLA UTENTE: abitabilità GIÀ in possesso.** `detectAbitabilitaNegata`:
+  abitabilità/agibilità negata, assente o "da ottenere" → escluso. Il silenzio
+  NON esclude (D2: quasi nessun annuncio la dichiara; il non-residenziale lo
+  catturano le altre regole). Requisito §2 aggiornato.
+- **Testo completo**: trovit ora apre il DETTAGLIO (una navigazione/annuncio,
+  D4 invariato) per testo integrale + foto (prima: card troncata "…", 0 foto).
+  idealista: filtro logo/placeholder SVG sui selettori img (108 annunci avevano
+  foto=logo → vision HTTP 400); anche mediaLista di vision-tasks filtra gli
+  URL SVG/icone nel fallback.
+- Test: `test-text-rules.mjs` 27/27; regressioni qualita-dati 145, dedup-origine,
+  affitto 13, superficie, flip-pool 7, ledger 79, vision-tasks 54, ai-vision 16,
+  media 15, decision 10 — tutte verdi.
+- Probe thribee trovit: CAPTCHA su profilo Playwright (D4: STOP, nessun
+  aggiramento). L'adapter fail-safe usa la card se il dettaglio è bloccato;
+  BlockedError ferma il run con cooldown 24h.
+
+**Dedup, seguito (stessa notte)**: la prima rebuild ha rivelato megacluster
+PREESISTENTI (169 e 80 annunci fusi): l'union-find concatenava match deboli
+"prezzo uguale + mq ±5%" tra bilocali diversi a 155k. Fix in core/dedup.mjs:
+- veto INDIRIZZO: due indirizzi veri diversi = case diverse (via senza civico
+  tollerata; città/brand in coda rimossi: "…, Bologna (BO)", "| wikicasa.it");
+- veto ZONA: microzone diverse senza indirizzo uguale = case diverse (card
+  mitula "Borgo Panigale" vs "Santa Viola" stesso prezzo/mq);
+- gate prezzo senza indirizzo ristretto a mq ±3 (era ±5%);
+- match debole senza conferma forte (indirizzo/agenzia vera/titolo/testo)
+  cappato a 0.7 < soglia; "Attico.it"/"IMMOBILIARE.IT" sono nomi-portale,
+  non agenzie; stopwords di zona nei titoli ("borgo panigale" non è conferma);
+- boilerplate rimosso dagli shingles ("ItalianoEnglishDeutsch", "Mostra
+  tutto", "Visualizza foto Molto richiesta … 1 Locale 1 Bagno … in Casa.it");
+- containment testo: card <70-90 shingles o <24% del testo lungo non provano
+  una copia; match da testo richiede prezzo identico + mq ±3 o agenzia vera;
+- sha1 foto calcolato SOLO su immagini vere (108 idealista avevano il logo
+  SVG come foto → stesso sha → megacluster); cache photo-hash.json ripulita.
+Risultato: 1032 annunci → 584 unici (prima della notte: 243 con megacluster
+da 667 fonti; baseline storica ~289 cluster con 38 megacluster da >5).
+I 2 cluster rimasti >10 sono LEGITTIMI: la stessa ASTA di Via del Rosaspina 6
+ripubblicata da 13 intermediari e Via Ragazzi del '99 da 11.
+Le 3 coppie segnalate dall'utente ora sono FUSE (verify su site/data.js).
+
+### 2026-12-09 (notte) — Catena notturna: redetail + parallelismo decision/vision
+- Nuovo flag runner `--redetail --resume <json>`: riapre SOLO i dettagli degli
+  annunci già raccolti (niente listing, D4 più leggero), aggiorna testo/foto
+  dopo un fix adapter, preserva geocode/POI/origini/date. `--max-ads N` limita.
+  Inoltrato da run-all (`PASSTHROUGH`). Motivazione: `--resume` da solo salta
+  i doneIds → i ~300 annunci trovit/idealista non si sarebbero mai aggiornati.
+- decision-pilot: pool `--concurrency N` (default 4) sulle chiamate bl decision
+  (ognuna è un processo con request-file proprio); registro con mutex a catena
+  di promesse (stesso pattern di vision-run). 929 annunci ~17 min → ~5 min.
+- vision-run: `--refresh [portali]` ignora gli esiti in registro (gate `done()`
+  altrimenti salta gli annunci già "completi" con foto vecchie/logo); la cache
+  per URL+task+modello resta → nessuna foto già vista si ripaga. latestJson
+  allineato a mtime (non nome file), come run-all e decision-pilot.
+- La catena notturna lancia: redetail trovit+idealista (2 headed paralleli) →
+  decision (4 worker) → vision (6 worker, --refresh trovit,idealista) → build
+  + validate. Un blocco anti-bot (exit 3) non ferma le fasi successive.
+
+**Seguito megacluster (stessa notte, post-catena)**: la rebuild ha mostrato un
+megacluster da 229 fonti (immobiliare:133899955 come calamita). Cause e fix:
+- trovit: il querySelectorAll('img') generico raccoglieva le foto degli annunci
+  CORRELATI nella pagina detail (4/5 foto per annuncio erano di altri immobili;
+  la chiave base64 contiene un id IMMAGINE, non l'id annuncio). Fix:
+  `trovitOwnPhotos()` in core/media-normalize.mjs (prima foto DOM = header
+  scheda, successive solo con lo stesso idIMG, suffissi i2/i3/i4); adapter con
+  `inCorrelati()` che esclude contenitori similar/related/suggest.
+- idealista: avatar agenzia `st3.idealista.it/profilephotos/...` identico su
+  108 annunci + foto `/blur/` dei correlati. UNUSABLE_URL ora include
+  profilephotos|/blur/ (media-normalize, photo-hash, vision-tasks); isFotoVera
+  dell'adapter allineato.
+- photo-hash: gli URL considerati sono SOLO quelli referenziati oggi; se la
+  firma cambia, la cache per quell'annuncio viene cancellata SUBITO (altrimenti
+  un annuncio oggi senza foto ereditava l'identita' vecchia dell'avatar).
+- dedup samePhoto: dHash<=6 su foto quasi-uniformi (pareti bianche/corridoi)
+  collideva tra case diverse; ora vince solo senza conflitto fisico
+  (mq>3 di scarto OR prezzo>5% OR zone diverse).
+- immobiliare.it (standalone, senza adapter.mjs) era ESCLUSO dai filtri DIRS
+  di vision-run e decision-pilot: 37 annunci mai analizzati da AI. Ora incluso
+  per nome in entrambi.
+- checkBlocked (core/human.mjs) non riconosceva il challenge "This is an
+  automatic anti-bot check... unusual activity": un redetail --force ha
+  avvelenato 57+52 annunci trovit col testo del challenge. Regex ampliata;
+  annunci ripristinati dai JSON precedenti; cooldown trovit 24h registrato
+  (D4, fino a 2026-12-10T01:38Z). Il runner ora rifiuta dettagli "peggiorati"
+  (descrizione <60% del precedente o foto perse) e preserva prezzo/mq/locali/
+  zona quando il fresh e' vuoto; il re-dettaglio passa i fatti noti nella card.
+- prezzo trovit dal dettaglio: head/h2/bodyTxt + fallback monolocale..
+  quadrilocale (la card ricostruita non conteneva il prezzo).
+
+**Contaminazione da correlati nel redetail (09/12, chiusura)**: il pass-2 con
+--force aveva incorporato in 69 annunci trovit la CARD di un correlato (titolo
+"170.000 € Attico ad Assisi…", prezzo/mq/comune dell'altro immobile). Fix:
+- adapter trovit: paras/head escludono i contenitori correlati E i paragrafi
+  che iniziano con un prezzo; nuovo campo h1 (scheda vera) con priorità su
+  card/head/body per prezzo e fatti.
+- runner redetail: un annuncio col titolo che inizia con un prezzo è
+  "contaminato" e si riapre sempre (anche se fresco con prezzo).
+- dati: 69 ripristinati dalle versioni valide degli annunci-*.json storici
+  (preservando geocode/POI/origini); backfill dei fatti persi nel redetail
+  (prezzo/mq/locali/zona) dalle listing precedenti → 0 annunci senza prezzo.
+- dedup: nuova via "copia lunga con prezzo ignoto" (containment ≥0.9 con corto
+  ≥150 shingles e ≥35% del lungo, OR Jaccard ≥0.5, veto zona): fonde il
+  doppione senza prezzo con l'originale (trovit 6860 ↔ immobiliare 132292386).
+  Test in test-dedup-origine.mjs (3 casi nuovi).
+Risultato finale: 1032 → 582 unici, 164 multi-portale, 19 BIG / 6 SMA,
+0 senza prezzo. Tutte e 3 le coppie segnalate FUSE; i cluster >10 residui
+sono le 2 aste legittime (Rosaspina 21 fonti, Ragazzi del '99 11).

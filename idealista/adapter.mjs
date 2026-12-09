@@ -132,11 +132,17 @@ export default {
         const m = body.match(/"latitude"\s*:\s*([-\d.]+)\s*,\s*"longitude"\s*:\s*([-\d.]+)/);
         if (m) { lat = parseFloat(m[1]); lon = parseFloat(m[2]); }
       }
-      // Foto principale
-      const foto = document.querySelector('.main-image img, picture img, .detail-multimedia img')?.src || '';
+      // Foto principale: MAI il logo/placeholder SVG (i selettori img generici
+      // lo catturavano: 108 annunci con foto=logo → vision HTTP 400, 0 foto vere).
+      // profilephotos = avatar dell'AGENZIA (stesso URL su 108 annunci → sha
+      // identico → megacluster foto, 09/12). blur/… = foto offuscata di altri
+      // annunci (correlati/upsell): non è una foto di QUESTO immobile.
+      const isFotoVera = (u) => /^https?:/i.test(u) && !/\.(svg|ico)([?#]|$)/i.test(u) && !/logo|icon|placeholder|default-no-margin|profilephotos|\/blur\//i.test(u);
+      const foto = [...document.querySelectorAll('.main-image img, picture img, .detail-multimedia img')]
+        .map((el) => el.currentSrc || el.src || '').find(isFotoVera) || '';
       // Prime foto della galleria già nel DOM (vision affitto): nessuna pagina extra.
       const fotoLista = [...new Set([...document.querySelectorAll('.main-image img, picture img, .detail-multimedia img')]
-        .map((el) => el.src || '').filter((u) => /^https?:/i.test(u)))].slice(0, 3);
+        .map((el) => el.currentSrc || el.src || '').filter(isFotoVera))].slice(0, 5);
       // Planimetrie inline (rare): alt/caption le marca come "planimetria".
       // Quelle nella galleria multimedia si raccolgono dopo il click sul
       // bottone "N planimetrie" (vedi sotto, fuori dall'evaluate).

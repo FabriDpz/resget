@@ -13,13 +13,15 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launchPortal, humanPause, sleep, rand, log, BlockedError, dismissCookies, setPace } from './human.mjs';
 import { applyProfiles } from './filters.mjs';
-import { detectNonResidential } from './filters.mjs';
+import { detectNonResidential, detectAffitto } from './filters.mjs';
+import { correggiPrezzoDaTesto, marcaSottoPrezzo } from './text-rules.mjs';
 import { analyzeFlip, loadPriceHistory, updatePriceHistory } from './flip.mjs';
 import { normalizeAd } from './schema.mjs';
 import { fillDates } from './dates.mjs';
 import { enrichAds } from './enrich.mjs';
 import { verifyOrigins } from './verify-source.mjs';
 import { recordBlock, recordSuccess, inCooldown } from './health.mjs';
+import { UNUSABLE_URL, trovitOwnPhotos } from './media-normalize.mjs';
 import { acquireRunLock } from './run-lock.mjs';
 
 export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)) {
@@ -41,6 +43,10 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
   --max-ads N          tetto annunci (default 200)
   --resume <json>      riprende da un file annunci esistente
   --retry-failed       riprova la coda falliti dell'ultimo run
+  --redetail --resume <json>   riapre i dettagli degli annunci già raccolti
+                       (testo completo/foto dopo un fix adapter, niente listing;
+                       --max-ads N limita; salta i già aggiornati nelle 24h,
+                       --force li riapre tutti)
   --reapply-filters --resume <json>   riapplica i filtri BIG/SMA offline
   --verify-origins --resume <json>    verifica live le origini (aggregatori)
   --headless           sconsigliato: i WAF rilevano l'headless
@@ -50,7 +56,7 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
     return;
   }
   // Flag sconosciuti: avviso (non blocco, per compatibilità con flag futuri).
-  const KNOWN_FLAGS = new Set(['--headless', '--reapply-filters', '--verify-origins', '--no-verify', '--retry-failed', '--force', '--no-geocode', '--no-poi', '--refresh-poi']);
+  const KNOWN_FLAGS = new Set(['--headless', '--reapply-filters', '--verify-origins', '--no-verify', '--retry-failed', '--redetail', '--force', '--no-geocode', '--no-poi', '--refresh-poi']);
   const KNOWN_OPTS = new Set(['--max-ads', '--resume', '--max-km', '--min-poi']);
   for (let ai = 0; ai < argv.length; ai++) {
     const a = argv[ai];
@@ -66,6 +72,7 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
   const VERIFY = hasFlag('--verify-origins');
   const NO_VERIFY = hasFlag('--no-verify');
   const RETRY_FAILED = hasFlag('--retry-failed');
+  const REDETAIL = hasFlag('--redetail');
   const FORCE = hasFlag('--force');
   const maxKm = parseFloat(getOpt('--max-km', '3'));
   const minPoi = parseFloat(getOpt('--min-poi', '35'));
@@ -90,7 +97,12 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
   if (REAPPLY) {
     if (!RESUME_FILE) throw new Error('--reapply-filters richiede --resume <json>');
     const prev = JSON.parse(fs.readFileSync(RESUME_FILE, 'utf8'));
-    for (const ad of prev) Object.assign(ad, applyProfiles(ad, { maxKm, minPoi }));
+    for (const ad of prev) {
+      const isAffitto = Boolean(detectAffitto(ad));
+      correggiPrezzoDaTesto(ad, { isAffitto });
+      marcaSottoPrezzo(ad, { isAffitto });
+      Object.assign(ad, applyProfiles(ad, { maxKm, minPoi }));
+    }
     runFlip(prev);
     fs.writeFileSync(RESUME_FILE, JSON.stringify(prev, null, 2));
     const sel = prev.filter((a) => a.esito === 'Selezionato').length;
@@ -167,7 +179,13 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
   page.on('close', () => { browserClosed = true; });
 
   const save = () => {
-    for (const ad of ads) Object.assign(ad, applyProfiles(ad, { maxKm, minPoi }));
+    for (const ad of ads) {
+      // Testo completo autorevole sul prezzo (API errate) + flag sotto prezzo.
+      const isAffitto = Boolean(detectAffitto(ad));
+      correggiPrezzoDaTesto(ad, { isAffitto });
+      marcaSottoPrezzo(ad, { isAffitto });
+      Object.assign(ad, applyProfiles(ad, { maxKm, minPoi }));
+    }
     runFlip(ads);
     fs.writeFileSync(jsonPath, JSON.stringify(ads, null, 2));
   };
@@ -177,6 +195,109 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
     await context.close();
     process.exit(0);
   });
+
+  // --redetail (09/12): riapre il dettaglio degli annunci GIÀ raccolti nel
+  // resume, senza rifare la listing. Serve dopo un fix dell'adapter (testo
+  // completo, foto vere): gli ads caricati vengono ri-scrapati uno a uno e
+  // sostituiti in place. Stesso ritmo D4, BlockedError ferma come sempre.
+  if (REDETAIL) {
+    if (!RESUME_FILE) throw new Error('--redetail richiede --resume <json>');
+    if (!ads.length) {
+      log('Nessun annuncio nel resume: niente da ri-dettagliare.');
+      try { await context.close(); } catch { /* già chiuso */ }
+      lock.release();
+      return;
+    }
+    const daRivedere = Math.min(ads.length, MAX_ADS);
+    log(`Redetail: ${daRivedere}/${ads.length} annunci da ${path.basename(RESUME_FILE)} (listing saltata)`);
+    let ok = 0;
+    for (let ri = 0; ri < daRivedere; ri++) {
+      if (browserClosed) { log('Browser chiuso: salvo il parziale.'); break; }
+      const old = ads[ri];
+      // Riavvio dopo stop: un dettaglio già riaggiornato nelle ultime 24h non
+      // si riapre (il resume parziale contiene già testo/foto nuovi) — ma un
+      // annuncio senza prezzo va SEMPRE ritentato (scheda non ancora letta bene).
+      // Salta solo i dettagli aggiornati con FOTO VERE dell'annuncio (fix
+      // correlati 09/12): un redetail vecchio può aver raccolto foto di altri
+      // immobili o perso il prezzo — quelli si riaprono sempre. --force riapre tutti.
+      const fotoOk = trovitOwnPhotos(old.fotoLista || []).some((u) => typeof u === 'string'
+        && /^https?:/i.test(u) && !UNUSABLE_URL.test(u));
+      const fresco = old.redetailAt && (Date.now() - Date.parse(old.redetailAt)) < 24 * 3600 * 1000;
+      // Contaminazione da correlati (fix 09/12): titolo che inizia con un
+      // prezzo = la card di un ALTRO annuncio è finita nei campi della scheda.
+      // Questi si riaprono sempre, anche se "freschi" e con prezzo.
+      const contaminato = /^[\d.]+\s*€/.test(old.titolo || '');
+      if (fresco && old.prezzo != null && fotoOk && !contaminato && !FORCE) {
+        ok++;
+        continue;
+      }
+      // La card del redetail include i fatti noti (prezzo/mq/locali): se il
+      // dettaglio non si apre, l'adapter non deve AZZERARE il prezzo esistente.
+      const fatti = [
+        old.prezzo != null ? `${old.prezzo.toLocaleString('it-IT')} €` : '',
+        old.superficieMq != null ? `${old.superficieMq} m²` : '',
+        old.locali != null ? `${old.locali} locali` : '',
+        old.bagni != null ? `${old.bagni} bagni` : '',
+      ].filter(Boolean).join(' ');
+      const card = { id: old.id, url: old.url, area: old.area, privato: old.privato, data: { txt: `${fatti} ${old.descrizione || ''}`.trim() } };
+      log(`[redetail ${ri + 1}/${ads.length}] ${old.id}`);
+      try {
+        const partial = await adapter.scrapeDetail(page, card, { log, dismissCookies });
+        if (partial && !partial.fuoriTargetMq) {
+          const fresh = normalizeAd(adapter.id, partial);
+          delete fresh.fuoriTargetMq;
+          await fillDates(fresh, page);
+          // Preserva i campi calcolati a valle che il re-dettaglio non produce
+          // (geocode/POI dell'enrich, origini verificate), le date note e i
+          // fatti che una scheda non leggibile non deve azzerare (prezzo/mq).
+          for (const k of ['lat', 'lon', 'geocodeFonte', 'poi', 'idsOrigine', 'verificaOrigine', 'pubblicatoIl', 'prezzo', 'superficieMq', 'locali', 'bagni', 'zona', 'comune']) {
+            const fv = fresh[k];
+            const vuoto = fv == null || fv === '' || (Array.isArray(fv) && !fv.length);
+            if (vuoto && old[k] != null && old[k] !== '') fresh[k] = old[k];
+          }
+          // Un dettaglio PEGGIORE del precedente (testo più corto, foto perse)
+          // non sostituisce l'annuncio: può essere una pagina di blocco non
+          // riconosciuta o un layout cambiato. Fail-safe: tengo la versione vecchia.
+          const peggiorato = (fresh.descrizione || '').length < (old.descrizione || '').length * 0.6
+            || ((old.fotoLista || []).length > 0 && (fresh.fotoLista || []).length === 0);
+          if (peggiorato) {
+            log('  − dettaglio peggiore del precedente: mantengo la versione esistente');
+          } else {
+            fresh.redetailAt = new Date().toISOString();
+            ads[ri] = fresh;
+            save();
+            ok++;
+            log(`  ✓ aggiornato (${(fresh.descrizione || '').length} char, ${(fresh.fotoLista || []).length} foto)`);
+          }
+        } else {
+          log('  − dettaglio non leggibile: mantengo la versione esistente');
+        }
+      } catch (e) {
+        if (e instanceof BlockedError) {
+          blocked = e.message;
+          log(`STOP: ${e.message}. Parziale salvati (${ok} aggiornati). Nessun aggiramento.`);
+          recordBlock(adapter.id, e.message);
+          break;
+        }
+        log(`  Errore: ${e.message} — mantengo la versione esistente`);
+      }
+      if (ri < daRivedere - 1) await humanPause(5000, 10000);
+    }
+    save();
+    if (!blocked) recordSuccess(adapter.id);
+    log(`[${adapter.id}] Redetail completato: ${ok}/${daRivedere} aggiornati → ${jsonPath}`);
+    try { await context.close(); } catch { /* già chiuso */ }
+    const summary = {
+      id: adapter.id, startedAt: new Date(startedAt).toISOString(),
+      durationMin: +((Date.now() - startedAt) / 60000).toFixed(1),
+      ads: ads.length, newAds: 0, redetail: ok, failed: 0, scartati: 0,
+      blocked, json: path.basename(jsonPath),
+    };
+    fs.writeFileSync(summaryPath, JSON.stringify(summary, null, 2));
+    if (blocked) process.exitCode = 3;
+    lock.release();
+    return;
+  }
 
   // Coda falliti (miglioria B): --retry-failed riprova gli annunci falliti
   // dell'ultimo run senza rifare la listing. Usa --resume <json> per non

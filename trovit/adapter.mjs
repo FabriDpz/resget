@@ -2,8 +2,9 @@
 // stesso DB di Mitula: data-retis-id combacia). Card con prezzo (anche ribassato),
 // descrizione, locali, bagni, mq, età annuncio, fonte. Nessun dettaglio necessario.
 
-import { sleep, rand, humanPause, checkBlocked, gotoResilient } from '../core/human.mjs';
+import { sleep, rand, humanPause, checkBlocked, gotoResilient, BlockedError } from '../core/human.mjs';
 import { bedroomsFromText } from '../core/schema.mjs';
+import { trovitOwnPhotos } from '../core/media-normalize.mjs';
 
 const BASE = 'https://case.trovit.it';
 // ⚠️ VERIFICA BROWSER REALE 22/11: la URL SEO "-160000-euro" è "INTORNO a"
@@ -104,27 +105,99 @@ export default {
     return cards;
   },
 
-  async scrapeDetail(page, card) {
+  async scrapeDetail(page, card, { log = () => {}, dismissCookies = async () => {} } = {}) {
     const { txt } = card.data;
-    // prezzi: il primo è l'attuale, il secondo (se presente) il precedente ribassato
-    const prezzi = [...txt.matchAll(/([\d.]+)\s*€/g)].map((m) => parseInt(m[1].replace(/[^\d]/g, ''), 10)).filter((n) => n > 1000);
+    // DETTAGLIO VERO (fix 08/12): la card tronca la descrizione ("…") e non ha
+    // foto. La pagina detail/thribee ha testo completo + galleria. Una sola
+    // navigazione per annuncio, ritmo D4 invariato. Fail-safe: se il dettaglio
+    // non si apre si usa la card; BlockedError si propaga (mai aggirare).
+    let detail = null;
+    try {
+      const resp = await gotoResilient(page, card.url, { log, baseWait: 15000 });
+      await dismissCookies(page);
+      await humanPause(2200, 3800);
+      await checkBlocked(page, resp);
+      detail = await page.evaluate(() => {
+        const isFotoVera = (u) => /^https?:/i.test(u) && !/\.(svg|ico)([?#]|$)/i.test(u) && !/logo|icon|placeholder|sprite|avatar|agent|agency/i.test(u);
+        // La pagina detail mostra ANCHE i correlati ("Annunci simili"): un
+        // querySelectorAll('img') generico raccoglieva foto di ALTRI immobili
+        // → sha condivisi → megacluster da 410 fonti (09/12). Si escludono le
+        // immagini dentro contenitori "simili/related/…" e il filtro finale
+        // per id-immagine (trovitOwnPhotos, condiviso col core) tiene solo la
+        // galleria della scheda. Ordine DOM preservato: la prima è l'header.
+        const inCorrelati = (el) => {
+          for (let n = el; n && n !== document.body; n = n.parentElement) {
+            const s = `${n.className || ''} ${n.id || ''}`;
+            if (/similar|correlat|related|suggest|recommend|nearby/i.test(s)) return true;
+          }
+          return false;
+        };
+        const isMia = (u, el) => !inCorrelati(el);
+        const imgs = [...document.querySelectorAll('img')]
+          .filter((el) => {
+            const u = el.currentSrc || el.src || '';
+            return isFotoVera(u) && isMia(u, el);
+          })
+          .map((el) => el.currentSrc || el.src || '');
+        const paras = [...document.querySelectorAll('p, [class*="description"], [class*="desc"]')]
+          .filter((el) => !inCorrelati(el))
+          .map((el) => (el.textContent || '').replace(/\s+/g, ' ').trim())
+          .filter((t) => t.length > 120 && !/cookie|privacy|iscriviti|newsletter/i.test(t)
+            // una card correlata inizia col prezzo ("170.000 € Attico a…"):
+            // non è MAI la descrizione della scheda (fix 09/12, 69 contaminati)
+            && !/^[\d.]+\s*€/.test(t))
+          .sort((a, b) => b.length - a.length);
+        // Prezzo/mq/locali dal DETTAGLIO: nel redetail la card è ricostruita
+        // dalla descrizione e non contiene "150.000 €" → senza questi campi
+        // 121/200 annunci perdevano il prezzo (fix 09/12). h1/h2 e le prime
+        // righe del body hanno "150.000 €" e "77 m²" della scheda vera.
+        const head = [...document.querySelectorAll('h1, h2, [class*="price"], [class*="title"]')]
+          .filter((el) => !inCorrelati(el))
+          .map((el) => (el.textContent || '').replace(/\s+/g, ' ').trim()).join(' | ');
+        const bodyTxt = (document.body?.innerText || '').replace(/\s+/g, ' ').slice(0, 3000);
+        // H1 della scheda vera: prima ancora del body (che contiene i correlati).
+        const h1 = (document.querySelector('h1')?.textContent || '').replace(/\s+/g, ' ').trim();
+        return { descrizione: paras[0] || '', fotoLista: [...new Set(imgs)].slice(0, 5), head, bodyTxt, h1 };
+      });
+    } catch (e) {
+      if (e instanceof BlockedError) throw e;
+      log(`[trovit] dettaglio non leggibile (${String(e.message).slice(0, 80)}): uso la card`);
+    }
+    // Galleria propria: prime foto in ordine DOM, stesso id-immagine (i2/i3/i4).
+    const ownPhotos = trovitOwnPhotos(detail?.fotoLista || []);
+    // prezzi: il primo è l'attuale, il secondo (se presente) il precedente ribassato.
+    // Sorgente: card + header del dettaglio (nel redetail la card non ha il prezzo).
+    // L'H1 della scheda ha priorità: head/body possono contenere prezzi di
+    // correlati non marcati nel DOM ("170.000 € Attico ad Assisi" su una scheda
+    // di Bologna, fix 09/12). Il prezzo dell'H1 vince anche sul txt della card.
+    const h1Txt = detail?.h1 || '';
+    const priceTxt = `${h1Txt} ${txt} ${detail?.head || ''}`;
+    const prezzi = [...priceTxt.matchAll(/([\d.]+)\s*€/g)].map((m) => parseInt(m[1].replace(/[^\d]/g, ''), 10)).filter((n) => n > 1000 && n < 5000000);
     const price = prezzi[0] || null;
     const prezzoPrec = prezzi.length > 1 && prezzi[1] > price ? prezzi[1] : null;
-    const mqM = txt.match(/(\d+)\s*m²/);
-    const localiM = txt.match(/(\d+)\s*local[ie]/i);
-    const bagniM = txt.match(/(\d+)\s*bagn[io]/i);
+    const factsTxt = `${h1Txt} ${txt} ${detail?.head || ''} ${(detail?.bodyTxt || '').slice(0, 1200)}`;
+    const mqM = factsTxt.match(/(\d+)\s*m²/) || factsTxt.match(/\bdi\s+(\d+)\s*m\b/i);
+    const localiM = factsTxt.match(/(\d+)\s*local[ie]/i);
+    const LOCALI_WORD = { monolocale: 1, bilocale: 2, trilocale: 3, quadrilocale: 4 };
+    const localiWordM = factsTxt.match(/\b(monolocale|bilocale|trilocale|quadrilocale)\b/i);
+    const bagniM = factsTxt.match(/(\d+)\s*bagn[io]/i);
     // "Casa a Saragozza-Porto, Bologna, Provincia di Bologna" / "Appartamento a 40132, Borgo Panigale-Reno, Bologna"
     const locM = txt.match(/(?:Casa|Appartamento|Attico|Villa|Loft|Monolocale)\s+a\s+(?:\d{5},\s*)?([^,]+),\s*([^,]+),/i);
     const zona = locM ? locM[1].trim() : '';
     const comune = locM ? locM[2].trim() : 'Bologna';
-    // descrizione: dopo la località, prima dei dati numerici
+    // descrizione: dopo la località, prima dei dati numerici. La card spesso
+    // TRONCA il testo con "…" (trovit): il testo completo è sul dettaglio
+    // thribee/portale d'origine. Si marca descTroncata: il runner riapre la
+    // pagina (nessuna pagina extra oltre al dettaglio che il flusso prevede).
     const descM = txt.match(/Provincia di Bologna\s+(.+?)\s+\d+\s*local[ie]/i);
-    const desc = descM ? descM[1].trim() : '';
+    const descCard = descM ? descM[1].trim() : '';
+    // Il testo del dettaglio (quando c'è) VINCE sulla card troncata.
+    const desc = detail?.descrizione && detail.descrizione.length > descCard.length ? detail.descrizione : descCard;
     const fonteM = txt.match(/\b([A-Z][A-Z0-9.]+\.(?:IT|COM|it|com))\b/) || txt.match(/\bin\s+([A-Za-z. ]+?)\s*$/i);
     const fonte = fonteM ? fonteM[1].trim() : '';
     const days = ageDays(txt);
     const pubblicatoIl = days != null ? new Date(Date.now() - days * 86400000).toISOString().slice(0, 10) : '';
-    const locali = localiM ? parseInt(localiM[1], 10) : null;
+    const locali = localiM ? parseInt(localiM[1], 10) : (localiWordM ? LOCALI_WORD[localiWordM[1].toLowerCase()] : null);
     const isAsta = /asta|nuda propriet|tribunale/i.test(txt);
     const cantina = /cantina/i.test(txt);
 
@@ -154,7 +227,8 @@ export default {
       privato: /privato/i.test(fonte),
       descrizione: desc || txt,
       pubblicatoIl,
-      foto: '',
+      foto: ownPhotos[0] || '',
+      fotoLista: ownPhotos,
       isAuction: isAsta,
       fonteAggregata: fonte,
     };

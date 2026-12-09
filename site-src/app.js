@@ -399,6 +399,11 @@
     if (a.visionQualita) chips.push(`<span class="badge info" title="Vision (conf ${a.visionQualita.confidence ?? '?'}): ${esc(a.visionQualita.evidenza || '')}">foto: ${esc(a.visionQualita.nFoto || '?')}${a.visionQualita.soloEsterni ? ', solo esterni' : ''}${a.visionQualita.fotoBuie ? ', buie' : ''}</span>`);
     if (a.dotazioniVision?.discrepanze?.length) chips.push(`<span class="badge giallo" title="${esc(a.dotazioniVision.discrepanze.map((d) => `${d.campo}: portale=${d.portale}, foto=${d.vision}`).join('; '))}">dotazioni: discrepanza foto/portale</span>`);
     if (a.prezzoVision != null) chips.push(`<span class="badge info" title="Prezzo letto dalla brochure PDF (vision), non dichiarato dal portale">prezzo brochure: ${eur(a.prezzoVision)}</span>`);
+    // Regole testo completo (08/12): prezzo corretto dalla descrizione e
+    // sotto prezzo sospetto da verificare (abitabile vs commerciale).
+    if (a.prezzoDaTesto) chips.push(`<span class="badge giallo" title="Il portale dichiarava ${eur(a.prezzoDaTesto.prima)}, la descrizione dice &quot;${esc(a.prezzoDaTesto.evidenza)}&quot;">prezzo dal testo: ${eur(a.prezzoDaTesto.dopo)} ⚠</span>`);
+    if (a.sottoPrezzoSospetto) chips.push(`<span class="badge giallo" title="${esc(a.sottoPrezzoSospetto.motivo)}">sotto prezzo (${num(a.sottoPrezzoSospetto.euroMq)} €/m²): verificare abitabilità</span>`);
+    if (a.abitabilitaRischioAI) chips.push(`<span class="badge ${a.abitabilitaRischioAI.livello === 'alto' ? 'rosso' : 'giallo'}" title="Decision-model (p ${a.abitabilitaRischioAI.probability != null ? a.abitabilitaRischioAI.probability.toFixed(2) : '?'}): rischio che non sia residenziale già abitabile">AI: rischio abitabilità ${esc(a.abitabilitaRischioAI.livello)}</span>`);
 
     let fontiHtml = '';
     if (a.fonti?.length) {
