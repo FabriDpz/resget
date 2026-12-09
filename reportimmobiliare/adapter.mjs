@@ -13,6 +13,7 @@
 
 import { sleep, rand, humanPause, checkBlocked, gotoResilient } from '../core/human.mjs';
 import { mapStato, bedroomsFromText, zonaFromDescrizione } from '../core/schema.mjs';
+import { telefonoDaHrefTel } from '../core/phone.mjs';
 
 const BASE = 'https://reportimmobiliare.it';
 const LISTING = `${BASE}/property-status/residenziale-vendita/`;
@@ -160,8 +161,10 @@ export default {
       const prezzoTxt = main.querySelector?.('.price-tag')?.textContent || '';
       const headTxt = bodyText.split(/IMMOBILI SIMILI/i)[0].slice(0, 900);
       const titolo = document.querySelector('h1')?.textContent?.trim() || '';
+      // Telefono agenzia (sito mono-agenzia): href tel: già nel DOM (D4).
+      const telHrefs = [...document.querySelectorAll('a[href^="tel:"]')].map((a) => a.getAttribute('href') || '');
       const venduto = /\bVENDUTO\b/.test(headTxt);
-      return { bodyText: bodyText.slice(0, 8000), headTxt, desc, features, meta, datePublished, foto, plan, prezzoTxt, titolo, venduto };
+      return { bodyText: bodyText.slice(0, 8000), headTxt, desc, features, meta, datePublished, foto, plan, prezzoTxt, titolo, venduto, telHrefs };
     });
     if (data.venduto) { log(`[reportimmobiliare] VENDUTO: scarto ${card.id}`); return null; }
     // "Prezzo su Richiesta" → null (in valutazione); mai fallback su card/prezzo simile.
@@ -207,6 +210,8 @@ export default {
       altreCaratteristiche: Object.keys(f).filter((k) => f[k]).join(', '),
       ape: (data.bodyText.match(/Classe\s+Energetica[:\s]*([A-G][1-4]?)/i)?.[1] || '').toUpperCase(),
       agenzia: 'Report Immobiliare',
+      // Contatto agenzia da href tel: (numero in descrizione coperto dal fallback centrale).
+      telefono: telefonoDaHrefTel(data.telHrefs),
       privato: false,
       descrizione: data.desc,
       foto: data.foto,

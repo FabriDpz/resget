@@ -28,11 +28,54 @@ const COMUNI = [
 function decodeClick(b64) {
   try {
     const url = Buffer.from(b64, 'base64').toString('utf8');
+    // FIX 09/12: si conserva il tracker FRESCO clk.thribee.com (firmato
+    // timestamp+sign), non la sua detailPageUrl: la adclickdetail+t_pvid
+    // salvata invecchia e risponde "non è più disponibile" anche per annunci
+    // vivi. Il tracker redirecta alla scheda interna/originale finché la card
+    // è in lista; refresh-links.mjs lo rinnova a ogni run.
+    if (/^https:\/\/clk\.thribee\.com\//.test(url)) return url;
     const m = url.match(/detailPageUrl=([^&]+)/);
     if (m) return decodeURIComponent(m[1]);
     return url;
   } catch { return ''; }
 }
+// Fonte sul fondo card. Due forme reali:
+//   "… 21 lug 2026 in Wikicasa - Bologna - Santa Viola - Tempocasa"
+//   "… in Immobiliare.it"
+// La regex vecchia (/\bin\s+([A-Za-z. ]+?)\s*$/i) non matchava la prima forma
+// (trattini/cifre nel suffisso) → fonteAggregata vuota → annuncio MAI verificato
+// (caso 09/12: mitula-IT-1650005775988560468 link morto non rilevato).
+// Il portale d'origine è il primo segmento dopo " in ", l'agenzia (se presente)
+// è l'ultimo segmento dopo " - ".
+const NOMI_PORTALE = new Set(['wikicasa', 'immobiliare.it', 'immobiliare', 'idealista', 'idealista.it',
+  'subito', 'subito.it', 'casa.it', 'casait', 'bakeca', 'bakeca.it', 'attico', 'attico.it',
+  'trovacasa', 'trovacasa.it', 'pcase', 'flatsearch', 'caasa', 'tecnocasa', 'tecnorete',
+  'tempocasa', 'remax', 'gabetti', 'professionecasa', 'toscano']);
+export function parseFonteCard(txt) {
+  const m = String(txt || '').match(/\bin\s+(.+?)\s*$/i);
+  if (!m) return { fonte: '', agenzia: '' };
+  const parts = m[1].split(/\s+-\s+/).map((s) => s.trim()).filter(Boolean);
+  let fonte = parts[0] || '';
+  if (!NOMI_PORTALE.has(fonte.toLowerCase())) return { fonte: '', agenzia: '' };
+  // Coda "Wikicasa - Bologna - Santa Viola - Tempocasa": l'agenzia è l'ultimo
+  // segmento noto (Tempocasa), oppure un suffisso tipo "Pcase - Immobiliare
+  // Solare" dove il nome reale segue il portale. Città/quartiere non sono agenzie.
+  let agenzia = '';
+  if (parts.length > 1) {
+    const last = parts[parts.length - 1];
+    if (parts.length === 2) {
+      // "Pcase - Immobiliare Solare": il suffisso è il nome reale dell'agenzia.
+      agenzia = last;
+    } else if (NOMI_PORTALE.has(last.toLowerCase())) {
+      // "Wikicasa - Bologna - Santa Viola - Tempocasa": rete nota in coda.
+      agenzia = last;
+    }
+    // Altrimenti la coda è città/quartiere ("Wikicasa - Bologna - Cirenaica"):
+    // nessuna agenzia inventata (fail-closed).
+  }
+  return { fonte, agenzia };
+}
+
 // "1 giorno, 2 ore fa" / "1 settimana, 3 giorni fa" → giorni fa (per STALE)
 function ageDays(txt) {
   let d = 0;
@@ -116,8 +159,7 @@ export default {
     const mq = parseInt(String(d['data-floorarea'] || '').replace(/[^\d]/g, ''), 10) || null;
     const locali = parseInt(d['data-rooms'], 10) || null;
     const bagniM = txt.match(/(\d+)\s*Bagno/i);
-    const fonteM = txt.match(/\bin\s+([A-Za-z. ]+?)\s*$/i);
-    const fonte = fonteM ? fonteM[1].trim() : '';
+    const { fonte, agenzia: agenziaFonte } = parseFonteCard(txt);
     const hood = d['data-neighbourhood'] || '';
     const city = d['data-city'] || '';
     const days = ageDays(txt);
@@ -146,7 +188,7 @@ export default {
       ascensore,
       stato: '',
       ape: '',
-      agenzia: fonte && !/privato/i.test(fonte) ? fonte : '',
+      agenzia: agenziaFonte && !/privato/i.test(agenziaFonte) ? agenziaFonte : '',
       privato: /privato/i.test(fonte),
       descrizione: txt,
       pubblicatoIl,

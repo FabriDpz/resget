@@ -88,7 +88,11 @@ export function detectNonResidential(ad) {
 export function detectIpoteticoResidenziale(ad) {
   const desc = ad.descrizione || '';
   const ipotesiRe = /ipotesi\s+progettuale|rendering[^.]{0,120}(?:realizzazion|ipotizz)|realizzazione\s+di\s+un\s+(?:moderno\s+)?(?:bilocale|trilocale|appartamento)|(?:soluzione|progetto)\s+ipotizzat/i;
-  const subordRe = /subordinat\w*\s+alle\s+verifiche\s+di\s+fattibilit[àa]|autorizzazioni\s+eventualmente\s+necessarie|(?:non\s+costituiscono[^.]{0,80})garanzia\s+di\s+fattibilit[àa]/i;
+  // "nel rispetto della fattibilità tecnica e urbanistica" / "venduto nello
+  // stato di fatto" (idealista 37331520, gemello del trovacasa Milliario):
+  // il testo marketing 2026 ha perso le clausole legali esplicite ma dichiara
+  // comunque che la realizzazione è subordinata alla fattibilità.
+  const subordRe = /subordinat\w*\s+alle\s+verifiche\s+di\s+fattibilit[àa]|autorizzazioni\s+eventualmente\s+necessarie|(?:non\s+costituiscono[^.]{0,80})garanzia\s+di\s+fattibilit[àa]|nel\s+rispetto\s+della\s+fattibilit[àa]\s+tecnica|fattibilit[àa]\s+tecnica\s+e\s+urbanistica|vendut[oa]\s+nello\s+stato\s+di\s+fatto|eventuale\s+realizzazione\s+della\s+soluzione\s+ipotizzata/i;
   if (ipotesiRe.test(desc) && subordRe.test(desc)) {
     return 'Residenziale solo ipotetico: immobile allo stato di fatto, abitabilità da realizzare e autorizzare';
   }
@@ -138,6 +142,11 @@ export function detectAffitto(ad) {
 // criterio cardine: fail-closed esplicito, non "in valutazione".
 export function detectTrattativaRiservata(ad) {
   if (ad.prezzo != null && ad.prezzo > 0) return '';
+  // Prezzo card azzerato da marcaPrezzoSpesaDaTesto: era una spesa citata nel
+  // testo (quota rifacimento solaio), non il prezzo di vendita (09/12).
+  if (ad.prezzoSpesaDaTesto) {
+    return `Prezzo non verificabile: la cifra della scheda (${ad.prezzoSpesaDaTesto.valore.toLocaleString('it-IT')} €) è una spesa citata nel testo ("${ad.prezzoSpesaDaTesto.evidenza.slice(0, 80)}")`;
+  }
   const text = `${ad.titolo || ''} ${ad.descrizione || ''} ${ad.altreCaratteristiche || ''}`;
   if (/trattativ[ae]\s+riservat|prezzo\s+su\s+richiesta|prezzo\s+in\s+agenzia|prezzo\s+non\s+(?:dichiarato|pubblicato|disponibile)|richiesta\s+riservata/i.test(text)) {
     return 'Trattativa riservata (regola utente: mai accettate)';
@@ -163,6 +172,25 @@ export function detectNudaProprieta(ad) {
     if (/nuda\s+propriet/i.test(s)) return 'Nuda proprietà';
   }
   if (/nuda\s+propriet/i.test(String(ad.altreCaratteristiche || ''))) return 'Nuda proprietà';
+  return '';
+}
+
+// Immobile LOCATO / venduto a reddito (analisi esterna 09/12: via Canonici
+// "TRILOCALE LOCATO… finita locazione accettata", via del Pozzo "LOCATO FINO
+// AL 2030", via San Savino "contratto in essere fino ad OTTOBRE 2026").
+// Per un flip serve la disponibilità dell'unità: un contratto in essere è un
+// "no" duro come la nuda proprietà. NON è un annuncio di affitto (detectAffitto
+// resta il discriminatore vendita/locazione): qui la vendita è reale ma
+// l'immobile non è libero. Il silenzio non esclude (D2); "libero subito" e
+// "già libero" non contengono i pattern. Frasi su agenzie/servizi escluse.
+export function detectImmobileLocato(ad) {
+  const text = `${ad.titolo || ''} ${ad.descrizione || ''}`;
+  const RE = /\b(?:appartamento|bilocale|trilocale|quadrilocale|immobile|unit[àa]|soluzione|casa)\s+(?:attualmente\s+)?locat[oa]\b|\b(?:attualmente|oggi)\s+(?:è\s+)?(?:locat[oa]|affittat[oa])\b|\bgi[àa]\s+(?:locat[oa]|affittat[oa])\b|\bcontratto\s+(?:di\s+locazione\s+)?in\s+essere\b|\bcon\s+finita\s+locazione\b|\bfinita\s+locazione\s+accettata\b|\blocat[oa]\s+(?:fino|sino)\s+(?:al?\s+)?(?:\d{4}|gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre)\b|\bvendita\s+a\s+reddito\b|\bin\s+vendita\s+a\s+reddito\b|\bimmobile\s+a\s+reddito\b|\bconduttore\s+(?:presente|in\s+essere)\b|\binquilin[oa]\s+(?:presente|in\s+essere|regolarmente)\b/i;
+  for (const raw of text.split(/(?<=[.!?])\s+|\n+|•/)) {
+    if (/agenzia|societ[àa]|franchising|network|ci\s+occupiamo|assistiamo|gestiamo|amministriamo/i.test(raw)) continue;
+    const m = raw.match(RE);
+    if (m) return `Immobile locato / a reddito: "${m[0].trim().slice(0, 100)}" (disponibilità non garantita per il flip)`;
+  }
   return '';
 }
 
@@ -257,7 +285,10 @@ export function detectSeminterratoDaTesto(ad) {
   // "seminterrato" = s-e-m + interrato (NON "semi"+"interrato": bug storico,
   // la i è condivisa). Forme: seminterrato, semi-interrato, semi interrato.
   const SEMI = 'sem(?:i[-\\s]?)?interrat[oa]';
-  const re = new RegExp(`\\bpiano\\s+(?:${SEMI}|interrato|sotterraneo)\\b|\\b(?:${SEMI}|sotterraneo)\\s+piano\\b|\\b(?:situato|posto|ubicato)\\s+al\\s+(?:piano\\s+)?(?:${SEMI}|interrato|sotterraneo)\\b|\\bal\\s+piano\\s+(?:${SEMI}|interrato|sotterraneo)\\b|\\bvendita\\s+(?:di\\s+)?(?:(?:un|ampio|grande)\\s+)*(?:${SEMI}|magazzino\\s+${SEMI}|deposito\\s+${SEMI})\\b`, 'i');
+  // Due ordini della dichiarazione di vendita: "vendita (di) ampio
+  // seminterrato" (trovit MG150) e "Ampio seminterrato in vendita" (flatsearch
+  // 09c348d8: soggetto prima, campo piano vuoto → era promosso BIG e RENO).
+  const re = new RegExp(`\\bpiano\\s+(?:${SEMI}|interrato|sotterraneo)\\b|\\b(?:${SEMI}|sotterraneo)\\s+piano\\b|\\b(?:situato|posto|ubicato)\\s+al\\s+(?:piano\\s+)?(?:${SEMI}|interrato|sotterraneo)\\b|\\bal\\s+piano\\s+(?:${SEMI}|interrato|sotterraneo)\\b|\\bvendita\\s+(?:di\\s+)?(?:(?:un|ampio|grande)\\s+)*(?:${SEMI}|magazzino\\s+${SEMI}|deposito\\s+${SEMI})\\b|\\b(?:${SEMI}|magazzino\\s+${SEMI}|deposito\\s+${SEMI})\\s+in\\s+vendita\\b`, 'i');
   // Match per frase, saltando vani accessori e contesto edificio: "cantina al
   // piano interrato" in un appartamento al secondo piano NON è un seminterrato
   // (f77755b5); "edificio di sei piani oltre a un piano seminterrato" nemmeno.
@@ -395,15 +426,22 @@ export function applyFilters(ad, profile, { maxKm = 3, minPoi = MIN_POI_RANK, ig
   if (noResidenza) reasons.push(noResidenza);
   const demolizione = detectDemolizione(ad);
   if (demolizione) reasons.push(demolizione);
-  if (ad.verificaOrigine?.esito === 'morto') {
-    reasons.push(`Annuncio non più disponibile sul portale d'origine (${ad.verificaOrigine.portale})`);
-  }
+  // Regola utente 09/12: un link morto NON esclude l'annuncio. Gli annunci
+  // vengono disattivati e riattivati: resta selezionato con badge ⚠ nel sito
+  // (verificaOrigine), così si può telefonare al privato/agenzia d'origine.
   const nonRes = detectNonResidential(ad);
   if (nonRes) reasons.push(nonRes);
   const ipotetico = detectIpoteticoResidenziale(ad);
   if (ipotetico) reasons.push(ipotetico);
   const naked = detectNudaProprieta(ad);
   if (naked) reasons.push(naked);
+  // Locato/a reddito (analisi 09/12): contratto in essere = disponibilità non
+  // garantita, incompatibile col flip. Vale anche per i lead affitto? No:
+  // ignoreAffitto è la valutazione "idoneità fisica" del lead, non l'acquisto.
+  if (!ignoreAffitto) {
+    const locato = detectImmobileLocato(ad);
+    if (locato) reasons.push(locato);
+  }
   // Quote parziali (1/6, 50%…) e diritti reali di terzi: piena proprietà richiesta.
   const quota = detectQuotaParziale(ad);
   if (quota) reasons.push(quota);

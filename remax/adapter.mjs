@@ -115,7 +115,19 @@ export default {
       document.querySelectorAll('script[type="application/ld+json"]').forEach((s) => {
         try { ld.push(JSON.parse(s.textContent)); } catch { /* */ }
       });
-      return { ld, bodyText: (document.body?.innerText || '').replace(/\s+/g, ' ') };
+      // Telefono SOLO dal box dell'agenzia affiliata (prestige = multi-agenzia:
+      // niente href tel: globali del sito). Solo DOM già presente (D4).
+      let telefono = '';
+      for (const el of document.querySelectorAll('[class*="agency"], [class*="agenzia"], [class*="agent"]')) {
+        const a = el.querySelector('a[href^="tel:"]');
+        if (!a) continue;
+        let raw = (a.getAttribute('href') || '').slice(4);
+        try { raw = decodeURIComponent(raw); } catch { /* encoding malformato */ }
+        raw = raw.replace(/[\s.\-/()]/g, '').replace(/^0039/, '+39');
+        const d = raw.startsWith('+39') ? raw.slice(3) : raw;
+        if (/^\+?\d+$/.test(raw) && (/^3\d{9,10}$/.test(d) || /^0\d{7,10}$/.test(d))) { telefono = raw; break; }
+      }
+      return { ld, telefono, bodyText: (document.body?.innerText || '').replace(/\s+/g, ' ') };
     });
     const node = findListingNode(data.ld);
     if (!node) return null;
@@ -155,6 +167,7 @@ export default {
       ape: apeM ? apeM[1].toUpperCase() : '',
       speseCondominio: speseM ? parseNum(speseM[1]) : null,
       agenzia: 'RE/MAX',
+      telefono: data.telefono || '',
       privato: false,
       descrizione: desc,
       foto: typeof foto === 'string' ? foto : '',

@@ -1477,3 +1477,312 @@ megacluster da 229 fonti (immobiliare:133899955 come calamita). Cause e fix:
 Risultato finale: 1032 → 582 unici, 164 multi-portale, 19 BIG / 6 SMA,
 0 senza prezzo. Tutte e 3 le coppie segnalate FUSE; i cluster >10 residui
 sono le 2 aste legittime (Rosaspina 21 fonti, Ragazzi del '99 11).
+
+
+### 2026-12-09 — Contatto telefonico SEMPRE evidente nel dettaglio (regola utente 09/12)
+
+Requisito utente: "in ogni dettaglio annuncio deve essere sempre ben chiaro il numero
+telefonico del privato o agenzia da contattare" — la velocità del cogliere l'occasione
+è essenziale.
+
+- **Nuovo campo schema `telefono`** (core/schema.mjs): numero pubblicato nell'annuncio
+  (privato o agenzia), `''` se non pubblicato. Mai inventato.
+- **core/phone.mjs** (modulo puro): `telefoniNelTesto` (numeri italiani dal testo, scarta
+  CAP/prezzi/date), `telefonoDaJsonLd` (telephone su RealEstateAgent/Organization/
+  LocalBusiness/seller, anche in @graph), `telefonoDaHrefTel`, `fillTelefono`
+  (precedenza: adapter > JSON-LD > href tel: > testo), `pagePhoneData` (UNA evaluate
+  sulla pagina già aperta: ld+json + a[href^="tel:"]).
+- **Runner**: fallback centralizzato dopo fillDates, sia nel run normale sia nel
+  redetail (campo preservato se il fresh è vuoto). Nessuna navigazione extra,
+  NESSUN click su "mostra numero" (D4 fail-closed: solo dati già nel DOM/JSON).
+- **Adapter**: dove il portale espone il numero in campo strutturato (JSON-LD
+  telephone, API, box contatti DOM) lo valorizzano direttamente; la fonte adapter
+  vince sempre sul fallback.
+- **build-site**: backfill sui dati cached dal testo (titolo+descrizione), senza
+  re-scrape; il telefono viaggia anche nelle `fonti` dei cluster dedup e il winner
+  eredita il numero da una fonte del cluster se il proprio è vuoto.
+- **Sito**: nel dettaglio (riga espansa e pannello mappa, stesso detailBody) blocco
+  contatto in testa: "📞 Chiama Privato/Agenzia X" con numero grande e link `tel:`
+  cliccabile (chiama dal telefono). Se il numero non è pubblicato: avviso esplicito
+  "numero non pubblicato" + link all'annuncio sul portale (fail-closed, mai numeri
+  inventati). Stile coi token CSS dei temi.
+
+### 2026-12-09 — Link Mitula stantii ≠ annunci morti; 'morto' NON esclude (regola utente 09/12)
+
+Caso utente: due "Selezionato" Mitula (Santa Viola 188 m² 140k; Cirenaica 130 m² 120k)
+al click davano "non è più disponibile". Ricognizione browser reale: gli annunci sono
+VIVI sulle origini — sono i TRACKER salvati a essere scaduti.
+
+- **Quirk Mitula**: gli URL `adclickdetail?…t_pvid=<vecchio>` sono firmati e scadono →
+  404 anche per annunci vivi. Il link vero è il base64 in `data-clickdestination`
+  (clk.thribee.com, timestamp+sign). `decodeClick` ora conserva il tracker;
+  `mitula/refresh-links.mjs --resume <json>` rinfresca gli URL dal listing /find.
+- **Verifica a due hop**: tracker → scheda interna `adclickdetail?type=traffic` →
+  link "Contact from <origine>" → annuncio originale. Il contact può rimbalzare su
+  `pisos.mitula.com/botalert`: whitelist domini origine, mai 'vivo' su rimbalzi mitula;
+  fallback diretto su `ad.urlOrigine` già nota.
+- **`parseFonteCard`** (mitula/adapter.mjs): code card lunghe ("in Wikicasa - Bologna -
+  Santa Viola - Tempocasa") → fonte+agenzia; prima 45/200 annunci restavano MAI verificati.
+  Gate verifica esteso agli aggregatori puri (`DIRECT_LINK_AGGREGATORS` mitula/trovit).
+- **Regola utente**: esito 'morto' NON esclude da BIG/SMA — badge "⚠ link" + avviso nel
+  dettaglio, l'utente telefona comunque (annunci disattivati/riattivati). Ricontrollo
+  morti ogni 3 giorni (`DEAD_RECHECK_DAYS`), cache invalidata se la URL cambia.
+- **Backfill descrizione dall'origine** (card <300 char): ha rivelato i difetti nascosti
+  dei due casi — MG150 = seminterrato accatastato C2 (Wikicasa 29606092, Tempocasa
+  Santa Viola) → Escluso; Cirenaica = immobile a Castel Bolognese, non Bologna
+  (Pcase sc9674411, Immobiliare Solare) → Escluso per comune contraddetto.
+  `ad.urlOrigine` = link diretto all'inserzionista nel sito.
+
+### 2026-12-09 — Seminterrato "in vendita" col soggetto prima: buco del detector + pool RENO
+
+Dall'analisi dei conflitti decision-model (17 annunci "promettente alto" + rischio
+abitabilità): il gemello flatsearch di MG150 (09c348d8, "Ampio seminterrato in
+vendita a Santa Viola", 188 m² a 798 €/m², campo piano vuoto) sfuggiva al detector.
+
+- **Buco in `detectSeminterratoDaTesto`**: la regex copriva "vendita (di) ampio
+  seminterrato" ma NON l'ordine inverso "seminterrato in vendita" (soggetto prima).
+  Aggiunta la variante `\b(seminterrato|magazzino/deposito seminterrato) in vendita\b`.
+- **Pool FLIP RENO allineato ai profili**: `core/flip.mjs` e `immobiliare.it/flip.mjs`
+  controllavano il seminterrato solo dal campo piano strutturato; ora usano anche
+  `detectSeminterratoDaTesto` come "no" duro (stesso contratto di applyProfiles).
+  Senza, il falso affare a 798 €/m² restava candidabile RENO anche da escluso BIG.
+- Il decision-model NON è stato toccato (resta additivo, mai veto): il fix è tutto
+  deterministico. Test: test-flip-pool 9/9 (2 nuovi casi), test-text-rules 37/37,
+  test-qualita-dati 145/145, test-ledger 79/79.
+
+### 2026-12-09 (pomeriggio) — Batch fix dall'analisi esterna dei 22 BIG / 8 SMA
+
+L'analisi ChatGPT dei radar del 9/12 ha segnalato falsi positivi reali. Verificati
+uno per uno sui dati: cause deterministiche, nessuna colpa del decision-model
+(mai toccato, resta additivo). Fix applicati:
+
+- **`detectImmobileLocato`** (core/filters.mjs, nuovo): "appartamento/immobile
+  locato", "attualmente locato/affittato", "contratto in essere", "con finita
+  locazione", "locato fino al…", "vendita a reddito", "conduttore presente".
+  `detectAffitto` aveva un guard che ritornava '' su "a reddito" (vendita con
+  inquilino ≠ annuncio affitto) → i locati passavano BIG/SMA. Casi: Canonici
+  (3 gemelli), Pozzo (locato fino 2030, 3 gemelli), San Savino (fino 10/2026).
+  Wired in applyFilters (skip con ignoreAffitto: i lead privati si giudicano
+  sull'idoneità fisica) + "no" duro nei pool RENO (core/flip.mjs e
+  immobiliare.it/flip.mjs).
+- **Prezzo accessorio** (core/text-rules.mjs): NUM_PREZZO tollera migliaia con
+  virgola stile inglese + decimali con spazio ("euro 160,000, 00", Pietra: il
+  prezzo vero era 160k, 30k era l'autorimessa). Scarto prezzi con legatura
+  accessorio ("per l'autorimessa" dopo; "box… al prezzo di" prima) SENZA
+  squalificare l'elenco pertinenze ("cantina e autorimessa… richiesta 160.000").
+- **Prezzo card = spesa nel testo** (`marcaPrezzoSpesaDaTesto` + SPESA_RE):
+  Saragozza EK-132368828 a 20.000 € era la quota "circa 20.000 € a testa" del
+  rifacimento solaio. Frase di spesa (lookaround: i punti nei numeri non sono
+  confini di frase) → prezzo azzerato + `prezzoSpesaDaTesto` → escluso
+  fail-closed da detectTrattativaRiservata con motivazione esplicita.
+- **Ipotetico residenziale, testo marketing** (detectIpoteticoResidenziale):
+  subordRe esteso a "nel rispetto della fattibilità tecnica e urbanistica",
+  "venduto nello stato di fatto", "eventuale realizzazione della soluzione
+  ipotizzata" (Milliario 75k: rendering IA, bilocale solo ipotizzato).
+- **Backfill origini, cause root dei falsi mitula**: card boilerplate ~110-170
+  char senza testo inserzionista. (a) extractOriginDescription: euristica
+  Wikicasa senza "Rif:" (toolbar "Salva" → "Leggi tutto"/"Informazioni
+  principali", paragrafi ≥60 char) e casa.it (selettore lingua multilingua dopo
+  "Descrizione", delimitatori estesi "Leggi tutto" lowercase) — tarate col
+  browser reale (Flusso 1, ~13 pagine, D4). (b) gate `descrizioneDaOrigine` in
+  needsDescBackfill: un backfill riuscito non si riapre a ogni run. (c) redetail
+  (core/runner.mjs): preserva urlOrigine e non risovrascrive il testo
+  backfillato con la card corta. (d) DEAD_RE: "questo annuncio non sembra
+  esserci più" (404 soft casa.it).
+- **Dedup per urlOrigine** (core/dedup.mjs, originKeyFromUrl): due card mitula
+  che puntano allo STESSO annuncio d'origine (casa.it idl/numerico, wikicasa,
+  idealista, immobiliare, subito, trovacasa) ora collassano anche senza
+  idsOrigine. Le 7 righe dell'asta Rosaspina → un cluster.
+- **Backfill live mirato** (browser reale, Flusso 1): 13 origini aperte, tutte
+  le card sospette risolte — Cento 30975552 (comune reale Cento → escluso),
+  nuda Algardi + nuda John Cage (usufruttuaria 62) → esclusi, San Savino e
+  Milliario gemelli → esclusi, 8 card asta Rosaspina → testo d'origine +
+  esclusi. Risultato sito: **22 BIG → 11, 8 SMA → 1** (Roveri 125k 1 locale,
+  card senza testo verificabile, resta da approfondire a freddo).
+- Test: text-rules 49/49 (+12: accessorio, locato, prezzo-spesa),
+  dedup-origine +4 (urlOrigine), qualita-dati 146 (fixture Canonici neutralizzata
+  per i test link-morto + nuovo test locato), flip-pool 9/9, affitto 13/13,
+  decision 10/10, ledger 79/79.
+- Budget SMA: l'analisi esterna citava 80-110k, ma la specifica vigente
+  (requisiti-immobilare.md) è ≤130k: NON cambiato.
+
+### 2026-12-09 (sera) — Run completa + fix regressioni del backfill origini
+
+Run completa `run-all` (33 portali, ~65 min): tutti OK tranne **immobiliare.it
+bloccato 403** dopo 22 annunci (exit 3, cooldown 24h) e **trovit saltato** per
+cooldown preesistente. La run fresca ha però RIPORTATO il sito a 21 BIG / 6 SMA
+(vs 11/1 post-fix): tre regressioni deterministiche, tutte nel plumbing del
+backfill, decision-model sempre intatto.
+
+- **Run fresca senza `--resume` perde il testo d'origine** (core/runner.mjs):
+  carry-over automatico dal precedente `annunci-*.json` (per mtime): se la nuova
+  card è più corta, ripristina `descrizione`+`urlOrigine`+`verificaOrigine`
+  backfillati (mai riaprire pagine, gate `descrizioneDaOrigine`). Rete finale
+  dopo verifyOrigins per gli annunci non ri-dettagliati.
+- **Gate `nota ~ /origine/` troppo stretto** (core/verify-source.mjs): i 'vivo'
+  del tracker thribee che redirigono DIRETTAMENTE all'inserzionista non hanno
+  nota → nessun backfill. Ora il gate è: card <300 char + pagina sull'origine +
+  mai già backfillato.
+- **Falsi 'morto' dal tracker flatsearch** (core/verify-source.mjs, probe): la
+  variante `/track/web-app` risponde 404 con la pagina API Django anche per
+  annunci VIVI → 23 'morto' fasulli nel run. Ora un 404 sul dominio del TRACKER
+  (flatsearch/thribee) è 'sconosciuto', mai 'morto'. Dati e cache sanati.
+- **Fallback URL origine diretta anche nel ramo idsOrigine**: tracker tecnico
+  in 404/bloccato + `ad.urlOrigine` nota → si apre l'originale direttamente
+  (prima esisteva solo nel ramo link-diretto).
+- **idsOrigine da urlOrigine** (verify-source + script sui dati): mitula senza
+  idsOrigine non fondeva coi gemelli immobiliare.it NON raccolti (cooldown) →
+  duplicati e falsi positivi serviti due volte. Ora l'id si deriva dalla URL
+  d'origine verificata (originKeyFromUrl esportata da dedup.mjs).
+- **Backfill browser reale (Flusso 1, ~27 pagine, D4)**: Playwright headless
+  prendeva 'sconosciuto' su immobiliare.it (pagina vuota per-cliente, come
+  wikicasa 19/11) → ricognizione sul browser reale di tutte le 27 origini dei
+  selezionati mitula. Esiti: magazzino C2 Massarenti 60k, forno (cessione
+  attività) Saffi 59k, C/2 non convertibile Altaseta 130k, nuda proprietà ×8
+  (Algardi, Gabella, Industria ×2, Napoli, Agucchi, John Cage, Pietramellara),
+  locati ×2 (San Savino 10/2026, Pozzo 2030), seminterrati ×3 (MG150 C2,
+  Carrati A/3, Massarenti C3), magazzino Saffi 107k, ufficio in cambio d'uso
+  San Donato, Milliario (rendering IA), Saragozza solaio 20k a testa.
+  Roveri 125k 1 locale: scheda mitula nuda "non è più disponibile" sul browser
+  reale → morto (badge ⚠, regola utente: non esclude). Pian di Macina 130k:
+  pagina vuota anche sul browser reale → sconosciuto, resta in valutazione.
+- Risultato sito finale: **9 BIG / 1 SMA** (Roveri 125k, badge link morto).
+ Suite tutte verdi (text-rules 49, qualita-dati 146, dedup, flip-pool 9,
+  affitto 13, decision 10, ledger 79, superficie, mitula-fonte).
+
+### 2026-12-09 (notte) — Dedup Lifull trovit↔mitula: il caso "Roveri = Castel San Pietro"
+
+L'ultimo SMA (mitula "Róveri" 125k, 1 locale) era in realtà un annuncio di
+**Castel San Pietro Terme**: il gemello trovit aveva il testo completo
+("Proponiamo in vendita a Castel San Pietro…") ed era GIÀ escluso da
+`comuneFuoriDaTesto`. Il problema non era nei filtri ma nel **dedup**: i due
+non si fondevano, quindi il sito serviva la card mitula cieca al posto del
+trovit informato.
+
+- **Chiave foto = id del DB Lifull** (core/media-normalize.mjs,
+  `lifullImgId` esportata): trovit e mitula sono lo stesso DB del gruppo
+  Lifull. La chiave foto trovit (`images.trovit.com/v1/<base64>`, campo
+  `key`) termina con `_<idIMG>.jpg`: quando idIMG ≠ id annuncio, quello è
+  l'id DB canonico = suffisso numerico dell'id mitula gemello. 296 foto
+  trovit con idIMG ≠ id nel solo output dell'ultima run.
+- **`sameLifullId(a,b)`** (core/dedup.mjs): match definitivo (come
+  `sameOriginId`) tra trovit e mitula quando i suffissi numerici degli id
+  coincidono OPPURE la foto di uno porta l'id DB dell'altro. Scavalca il
+  veto "zone diverse" (Róveri vs San Donato: la zona mitula era errata) ed
+  è wired in similarity, blocking (`lifull:<id>`) e ciclo union.
+- **pickWinner informato**: una card boilerplate (<300 char, senza
+  `descrizioneDaOrigine`) non vince MAI contro un gemello informato del
+  cluster, a prescindere dalla priorità fonte. Prima vinceva mitula
+  (priorità più alta) e il testo che provava Castel San Pietro spariva.
+- Test: dedup-origine +7 casi (match foto, fusione nonostante zone diverse,
+  winner informato, nessun falso positivo senza foto/id, stesso suffisso,
+  priorità fonte invariata nei cluster normali). Suite tutte verdi
+  (qualita-dati 146, ledger 79, text-rules 49, media 15, flip-pool 9,
+  affitto 13, decision 10, health 13, run-lock 7, superficie, mitula-fonte).
+- JSON trovit ri-filtrato (`--reapply-filters`): l'esitoSma "Selezionato"
+  salvato sul CSP era stantio (regola comune-fuori già attiva, esito BIG
+  Escluso corretto); ora 14 BIG / 0 SMA locali, coerente col sito.
+- Effetto del gate informato su altri cluster: via Da Faenza 160k, il
+  winner passa da casadaprivato (card ~250 char) a caasa (testo completo
+  607 char) — stessa fusione di prima, ma ora vince la fonte col testo.
+- Risultato sito: **477 → 403 unici** (668 duplicati, 166 multi-portale),
+  **9 BIG / 0 SMA**. Decision-model sempre intatto.
+
+
+### 2026-12-09 (notte, 2) — Code review globale: contatti, agenzie, descrizioni
+
+Rilettura dell'intero working tree (56 file modificati + 6 non tracciati) su
+richiesta del PO. I sospetti emersi dalla lettura sono stati verificati sui
+dati reali prima di ogni correzione: solo i difetti accertati sono stati
+corretti.
+
+- **Centralino caasa spacciato per telefono dell'agenzia** (130 annunci su
+  144, lo stesso numero sotto 19 agenzie diverse). Causa: l'adapter caasa
+  costruisce la scheda dalla card senza navigare, quindi `page` resta sul
+  listing e il runner legge i contatti del PORTALE invece di quelli
+  dell'annuncio. Fix: flag `noPageContacts: true` nell'adapter + guard
+  `canReadPageContacts(adapter, ad, { isAuction })` in core/phone.mjs,
+  usata nei due punti del runner. Dati: telefono azzerato sui 130.
+- **Nome agenzia errato su attico.it** ("Attico.it" / "Scheda agenzia"):
+  il portale espone un link "Scheda agenzia" con il nome vero nel `<p>`
+  adiacente. Fix: nome dal paragrafo adiacente ai link `/agenzie/`
+  (selettore verificato su 3 schede reali); fallback `'Attico.it'` rimosso.
+  Il telefono di attico.it e' invece legittimo (verificato sul box "Chiama
+  ora" dell'agenzia in una scheda reale): non toccato.
+- **Prefisso lingua nelle descrizioni attico.it** ("ItalianoEnglish"): rimosso
+  nell'adapter e nei dati.
+- **Boilerplate caasa nelle descrizioni** ("LEGGI ANCORA… Leggi l'Opinione di
+  Caasa…", 144 annunci su 144): tagliato nell'adapter e nei dati.
+- **Nome agenzia inventato su bakeca** ("Agenzia (Bakeca)"): il portale espone
+  solo il tipo inserzionista, gia' in `privato`. Fix: `agenzia: ''`; 440 nomi
+  rimossi dai dati.
+- **Effetto collaterale della pulizia**: via Da Faenza (caasa 1714512919 e
+  casadaprivato 406832) si fondeva solo grazie al boilerplate. Fix:
+  casadaprivato ora ricava l'indirizzo dal titolo (`indirizzoDaTitolo`) e il
+  dedup accetta la stessa via quando il civico manca su almeno un lato
+  (`sameStreet`). Il veto "zone diverse" resta se i civici sono entrambi
+  presenti e diversi.
+- Test: text-rules 50 (+1 contatti caasa), dedup-origine (+4 casi via Da
+  Faenza), 24 suite verdi.
+- Sito: **403 → 382 unici**, **9 BIG / 0 SMA**, nessuno dei 9 BIG perso.
+  Nessun numero del centralino, nessun nome-portale, nessuna descrizione
+  sporca residui. Decision-model mai toccato.
+
+### Proposta non adottata: gemelli con zona diversa
+
+Misurata ma NON applicata, perche' cambia decine di righe nel sito e la
+decisione spetta al PO: una regola dedup che fondesse anche annunci con
+zone etichettate diversamente quando testo, mq e camere coincidono. Con
+containment >= 0.9 e mq + camere identici si formano 112 coppie, che a
+lettura risultano tutte gemelli veri (la zona e' assegnata diversamente
+dai portali). Adottarla renderebbe il sito piu' pulito ma unificherebbe
+annunci che oggi compaiono in due zone diverse.
+
+### 2026-12-09 (sera) - Code review globale #2: descrizioni trovacasa e guardie redirect
+
+Secondo giro di review su richiesta del PO. Prima ho fatto un audit
+deterministico su tutti i 35 portali (centralini ripetuti, nomi-portale nel
+campo agenzia, descrizioni con boilerplate), poi ho verificato i sospetti sui
+dati reali. Un solo difetto grave, il resto regge.
+
+- **Descrizione trovacasa = INTERA pagina** (96 annunci su 161 con boilerplate,
+  mediana 3850 char). L'adapter faceva `body.slice(di + 11, di + 4000)` dopo la
+  parola "Descrizione", quindi dentro la descrizione finivano il blocco
+  "Annunci simili" (altri immobili, con prezzi, mq, "Nuda Proprieta", "All'asta"),
+  il breadcrumb e il footer "Immobiliare.it S.p.A." / "Cookie policy".
+  Misura con verita' strutturata (tag `altreCaratteristiche` + `titolo` che
+  matchano asta|incanto|tribunale|esecuzion = 26 casi su 161) e `detectAuction`
+  reale: **TP=26 FP=101 FN=0** sulla descrizione intera, **TP=26 FP=0 FN=0**
+  dopo il taglio. Cioe': 101 annunci normali venivano classificati come asta
+  giudiziaria e scartati dai profili.
+- **Fix**: nuova funzione esportata `confineDescrizione(testo)` con l'elenco
+  `DESC_END` ("Caratteristiche Tipologia:", "Annunci simili", "VEDI ALTRI
+  ANNUNCI", "(c) 20xx", "Cookie policy"); prende il match piu' a sinistra e
+  taglia. Il taglio avviene DENTRO `page.evaluate` di `scrapeDetail`, prima
+  degli usi (stato, camere, zona, piano, ascensore), cosi' anche gli altri
+  campi non vengono piu' letti dal boilerplate. Stessa regola (condizione
+  `fine >= 0`) nella funzione esportata e nel browser.
+- **Fallback selettore**: `.immobileInfo.info` non corrisponde quando la scheda
+  ha una sola classe; aggiunto `|| document.querySelector('.immobileInfo')`.
+- **Guardie redirect fail-closed (D4)**. Il 09/12 dalle ~17:00 trovacasa
+  risponde HTTP 200 e redirige sia il listing sia i dettagli alla homepage:
+  `checkBlocked` vede solo 403/429 e CAPTCHA, quindi il blocco sarebbe passato
+  come "run riuscito con 0 annunci" e avrebbe azzerato il cooldown. Due guardie:
+  dopo `checkBlocked` sul listing si verifica `location.pathname` contro
+  `/case-in-vendita/i`, e il dettaglio restituisce `urlFinale` + `infoBlock`
+  (se manca `/annunci/` o il blocco info: `BlockedError`). Verificate dal vivo:
+  pathname `/`, 0 card, HTTP 200 -> la guardia scatta.
+- **Pulizia storica**: `confineDescrizione` applicata ai 12 file
+  `trovacasa/output/annunci-*.json` (1340 annunci, 1330 descrizioni
+  accorciate); seconda passata idempotente (0 modifiche). Restano 6 descrizioni
+  >3000 char, tutte legittime (2 aste vere, 4 testi lunghi senza i confini).
+- **NON sono difetti** (verificati, non toccati): `agenzia` = "Tecnocasa",
+  "Tecnorete", "Gabetti", "Toscano" e' il brand della rete di agenzie, cioe'
+  il nome reale dell'agenzia. Nessun centralino residuo su 35 portali.
+- Test: text-rules 53 (+3 su confineDescrizione e detectAuction), 24 suite
+  verdi. Sito ricostruito due volte, risultato stabile: **407 unici**
+  (382 prima), **10 BIG / 0 SMA**. Nessun BIG perso e **+1 BIG sbloccato**:
+  via della Crocetta 27, 159.000 EUR, 67 mq, 2 camere, prima escluso con
+  motivazione `Asta giudiziaria: "biliari Agenzie immobiliari ... CONDIZIONI DI
+  SERVIZIO"` presa dal footer. I +25 unici sono annunci nuovi (33) meno le
+  fusioni spurie che il boilerplate condiviso creava. Decision-model intatto.

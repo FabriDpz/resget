@@ -117,13 +117,45 @@ export default {
         if (m && !feats[m[1].toLowerCase()]) feats[m[1].toLowerCase()] = m[2].trim();
       });
       const descEl = document.querySelector('[class*="description"], .description-text, #description');
-      const descrizione = (descEl?.textContent || '').replace(/\s+/g, ' ').trim();
-      const agency = document.querySelector('[class*="agency"] a, [class*="agenzia"] a, .agency-name')?.textContent?.trim() || '';
+      // Il contenitore della descrizione include il selettore lingua
+      // ("Italiano English"): non è testo dell'annuncio (09/12: 57 descrizioni
+      // su 57 iniziavano con "ItalianoEnglish").
+      const descrizione = (descEl?.textContent || '').replace(/\s+/g, ' ').trim().replace(/^(?:(?:Italiano|English|Français|Deutsch|Español)\s*)+/i, '');
+      // Nome dell'agenzia: i link alla scheda agenzia hanno testo "Scheda
+      // agenzia" o vuoto; il nome dell'inserzionista sta nel paragrafo adiacente
+      // ("Tempocasa Bologna - Borgo Panigale"). Prima si salvava "Attico.it"
+      // (testo d'interfaccia) come agenzia di 52 annunci su 57.
+      const agLinks = [...document.querySelectorAll('a[href*="/agenzie/"]')];
+      let agency = '';
+      for (const l of agLinks) {
+        const box = l.closest('div, aside, section, li');
+        const p = box ? [...box.querySelectorAll('p')].map((el) => (el.textContent || '').replace(/\s+/g, ' ').trim()).find((t) => t && t.length <= 120 && !/agenzia|contatta|vorrei/i.test(t)) : '';
+        if (p) { agency = p; break; }
+      }
+      if (!agency) {
+        const own = agLinks.map((l) => (l.textContent || '').replace(/\s+/g, ' ').trim()).find((t) => t && !/^scheda agenzia$/i.test(t));
+        if (own) agency = own;
+      }
+      if (!agency) agency = document.querySelector('[class*="agency"] a, [class*="agenzia"] a, .agency-name')?.textContent?.trim() || '';
+      // Telefono SOLO dal box agenzia dell'annuncio (portale multi-agenzia:
+      // niente ld+json globale/href di sito). Nessun click "mostra numero" (D4).
+      let telefono = '';
+      const agBox = document.querySelector('[class*="agency"], [class*="agenzia"]');
+      if (agBox) {
+        const a = agBox.querySelector('a[href^="tel:"]');
+        if (a) {
+          let raw = (a.getAttribute('href') || '').slice(4);
+          try { raw = decodeURIComponent(raw); } catch { /* encoding malformato */ }
+          raw = raw.replace(/[\s.\-/()]/g, '').replace(/^0039/, '+39');
+          const d = raw.startsWith('+39') ? raw.slice(3) : raw;
+          if (/^\+?\d+$/.test(raw) && (/^3\d{9,10}$/.test(d) || /^0\d{7,10}$/.test(d))) telefono = raw;
+        }
+      }
       const foto = document.querySelector('.slider img, [class*="gallery"] img, picture img')?.src || '';
       // Prime foto già nel DOM per la vision affitto: nessuna pagina extra.
       const fotoLista = [...new Set([...document.querySelectorAll('.slider img, [class*="gallery"] img, picture img')]
         .map((el) => el.src || '').filter((u) => /^https?:/i.test(u)))].slice(0, 3);
-      return { title, feats, descrizione, agency, foto, fotoLista, body: body.slice(0, 5000) };
+      return { title, feats, descrizione, agency, telefono, foto, fotoLista, body: body.slice(0, 5000) };
     });
 
     const f = data.feats;
@@ -168,7 +200,10 @@ export default {
       ape: (data.body.match(/Classe Energetica[:\s]*([A-G][1-4]?)\b/i) || [])[1]?.toUpperCase() || '',
       riscaldamento: f['riscaldamento'] || '',
       speseCondominio: f['spese cond. mese'] || '',
-      agenzia: data.agency || 'Attico.it',
+      // Senza nome dell'inserzionista resta vuoto: "Attico.it" è il portale,
+      // non l'agenzia (il sito lo mostrerebbe come "Chiama Agenzia Attico.it").
+      agenzia: data.agency || '',
+      telefono: data.telefono || '',
       privato: false,
       descrizione: desc,
       foto: data.foto || '',

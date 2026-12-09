@@ -9081,5 +9081,522 @@
       }
     ],
     "fetchedAt": "2026-12-08T18:31:08.413Z"
+  },
+  "via del parco, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77780592,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 55527469,
+        "lat": "44.4926015",
+        "lon": "11.3789771",
+        "category": "highway",
+        "type": "residential",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "residential",
+        "name": "Via del Parco",
+        "display_name": "Via del Parco, Massarenti, San Donato-San Vitale, Bologna, Emilia-Romagna, 40138, Italia",
+        "boundingbox": [
+          "44.4922541",
+          "44.4928838",
+          "11.3780907",
+          "11.3798523"
+        ]
+      },
+      {
+        "place_id": 78018671,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 260640200,
+        "lat": "44.4929624",
+        "lon": "11.3777529",
+        "category": "highway",
+        "type": "unclassified",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "unclassified",
+        "name": "Via del Parco",
+        "display_name": "Via del Parco, Massarenti, San Donato-San Vitale, Bologna, Emilia-Romagna, 40138, Italia",
+        "boundingbox": [
+          "44.4928838",
+          "44.4931156",
+          "11.3774713",
+          "11.3780907"
+        ]
+      },
+      {
+        "place_id": 77816084,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 153787285,
+        "lat": "44.4290977",
+        "lon": "11.3564239",
+        "category": "highway",
+        "type": "unclassified",
+        "place_rank": 26,
+        "importance": 0.05339159761959255,
+        "addresstype": "unclassified",
+        "name": "Via del Parco",
+        "display_name": "Via del Parco, Carteria di Sesto, Pianoro, Unione dei comuni Savena-Idice, Bologna, Emilia-Romagna, 40065, Italia",
+        "boundingbox": [
+          "44.4271378",
+          "44.4300496",
+          "11.3527942",
+          "11.3625091"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-09T14:26:45.097Z"
+  },
+  "viale aldo moro, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77344403,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 216686364,
+        "lat": "44.5077929",
+        "lon": "11.3637690",
+        "category": "highway",
+        "type": "primary",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "primary",
+        "name": "Viale Aldo Moro",
+        "display_name": "Viale Aldo Moro, Fiera District, San Donato, San Donato-San Vitale, San Nicolò di Villola, Bologna, Emilia-Romagna, 14007, Italia",
+        "boundingbox": [
+          "44.5068107",
+          "44.5088882",
+          "11.3626527",
+          "11.3649549"
+        ]
+      },
+      {
+        "place_id": 77335654,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 587239927,
+        "lat": "44.5103493",
+        "lon": "11.3599285",
+        "category": "highway",
+        "type": "primary",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "primary",
+        "name": "Viale Aldo Moro",
+        "display_name": "Viale Aldo Moro, Fiera District, San Donato, San Donato-San Vitale, Dozza, Bologna, Emilia-Romagna, 14007, Italia",
+        "boundingbox": [
+          "44.5100754",
+          "44.5104423",
+          "11.3588744",
+          "11.3609486"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-09T14:26:49.204Z"
+  },
+  "via dei rosaspina, 6, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77382499,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 1704144304,
+        "lat": "44.5119184",
+        "lon": "11.3440352",
+        "category": "place",
+        "type": "house",
+        "place_rank": 30,
+        "importance": 0.00007805828946359988,
+        "addresstype": "place",
+        "name": "",
+        "display_name": "6, Via dei Rosaspina, Ca' de' Fiori, Bolognina, Quartiere Navile, Dozza, Bologna, Emilia-Romagna, 40129, Italia",
+        "boundingbox": [
+          "44.5118684",
+          "44.5119684",
+          "11.3439852",
+          "11.3440852"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-09T14:41:17.379Z"
+  },
+  "via panigale, 52, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77359287,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 1704842877,
+        "lat": "44.5201311",
+        "lon": "11.2781534",
+        "category": "place",
+        "type": "house",
+        "place_rank": 30,
+        "importance": 0.00007805828946359988,
+        "addresstype": "place",
+        "name": "",
+        "display_name": "52, Via Panigale, Borgo Panigale, Borgo Panigale-Reno, Casteldebole, Bologna, Emilia-Romagna, 40132, Italia",
+        "boundingbox": [
+          "44.5200811",
+          "44.5201811",
+          "11.2781034",
+          "11.2782034"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-09T14:41:23.202Z"
+  },
+  "via francesco zanardi, 490, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 78682129,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 1704137104,
+        "lat": "44.5333857",
+        "lon": "11.3145069",
+        "category": "place",
+        "type": "house",
+        "place_rank": 30,
+        "importance": 0.00005775158312347627,
+        "addresstype": "place",
+        "name": "",
+        "display_name": "490, Via Francesco Zanardi, Noce, Quartiere Navile, Bologna, Emilia-Romagna, 40131, Italia",
+        "boundingbox": [
+          "44.5333357",
+          "44.5334357",
+          "11.3144569",
+          "11.3145569"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-09T14:41:24.542Z"
+  },
+  "via marco emilio lepido, 208, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77593282,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 1704804605,
+        "lat": "44.5265421",
+        "lon": "11.2380664",
+        "category": "place",
+        "type": "house",
+        "place_rank": 30,
+        "importance": 0.00005792706187528828,
+        "addresstype": "place",
+        "name": "",
+        "display_name": "208, Via Marco Emilio Lepido, Lavino di Mezzo, Borgo Panigale-Reno, Bologna, Emilia-Romagna, 40132, Italia",
+        "boundingbox": [
+          "44.5264921",
+          "44.5265921",
+          "11.2380164",
+          "11.2381164"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-09T14:41:28.033Z"
+  },
+  "via quirino di marzio, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77214226,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 24499991,
+        "lat": "44.5015971",
+        "lon": "11.2945285",
+        "category": "highway",
+        "type": "residential",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "residential",
+        "name": "Via Quirino Di Marzio",
+        "display_name": "Via Quirino Di Marzio, Belcantone, Borgo Panigale-Reno, Casteldebole, Bologna, Emilia-Romagna, 40133, Italia",
+        "boundingbox": [
+          "44.4999283",
+          "44.5032896",
+          "11.2943405",
+          "11.2946159"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-09T14:41:31.634Z"
+  },
+  "via del parco, 13, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77594273,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 1704243639,
+        "lat": "44.4927288",
+        "lon": "11.3782749",
+        "category": "place",
+        "type": "house",
+        "place_rank": 30,
+        "importance": 0.00007805828946359988,
+        "addresstype": "place",
+        "name": "",
+        "display_name": "13, Via del Parco, Massarenti, San Donato-San Vitale, Bologna, Emilia-Romagna, 40138, Italia",
+        "boundingbox": [
+          "44.4926788",
+          "44.4927788",
+          "11.3782249",
+          "11.3783249"
+        ]
+      },
+      {
+        "place_id": 78003164,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 4781382902,
+        "lat": "44.4297083",
+        "lon": "11.3561256",
+        "category": "place",
+        "type": "house",
+        "place_rank": 30,
+        "importance": 0.000058264286259205274,
+        "addresstype": "place",
+        "name": "",
+        "display_name": "13, Via del Parco, Carteria di Sesto, Pianoro, Unione dei comuni Savena-Idice, Bologna, Emilia-Romagna, 40065, Italia",
+        "boundingbox": [
+          "44.4296583",
+          "44.4297583",
+          "11.3560756",
+          "11.3561756"
+        ]
+      },
+      {
+        "place_id": 77563029,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 4782462942,
+        "lat": "44.7451304",
+        "lon": "11.4355691",
+        "category": "place",
+        "type": "house",
+        "place_rank": 30,
+        "importance": 0.00005706797894250427,
+        "addresstype": "place",
+        "name": "",
+        "display_name": "13, Via del Parco, Il Borgo, San Venanzio, Galliera, Unione Reno Galliera, Bologna, Emilia-Romagna, 40015, Italia",
+        "boundingbox": [
+          "44.7450804",
+          "44.7451804",
+          "11.4355191",
+          "11.4356191"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-09T14:43:04.418Z"
+  },
+  "pian di macina, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77977370,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 1209204779,
+        "lat": "44.3983484",
+        "lon": "11.3405033",
+        "category": "place",
+        "type": "village",
+        "place_rank": 19,
+        "importance": 0.14672493095292588,
+        "addresstype": "village",
+        "name": "Pian di Macina",
+        "display_name": "Pian di Macina, Pianoro, Unione dei comuni Savena-Idice, Bologna, Emilia-Romagna, 40065, Italia",
+        "boundingbox": [
+          "44.3783484",
+          "44.4183484",
+          "11.3205033",
+          "11.3605033"
+        ]
+      },
+      {
+        "place_id": 78080040,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 474794452,
+        "lat": "44.3998133",
+        "lon": "11.3404758",
+        "category": "highway",
+        "type": "platform",
+        "place_rank": 30,
+        "importance": 0.000058264286259205274,
+        "addresstype": "highway",
+        "name": "Pian Di Macina",
+        "display_name": "Pian Di Macina, Via Ottavio Garganelli, Musiano, Pian di Macina, Pianoro, Unione dei comuni Savena-Idice, Bologna, Emilia-Romagna, 40065, Italia",
+        "boundingbox": [
+          "44.3997419",
+          "44.3998846",
+          "11.3404731",
+          "11.3404785"
+        ]
+      },
+      {
+        "place_id": 78021215,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 4686674630,
+        "lat": "44.3999857",
+        "lon": "11.3402089",
+        "category": "amenity",
+        "type": "shelter",
+        "place_rank": 30,
+        "importance": 0.000058264286259205274,
+        "addresstype": "amenity",
+        "name": "Pian Di Macina",
+        "display_name": "Pian Di Macina, Via Ottavio Garganelli, Musiano, Pian di Macina, Pianoro, Unione dei comuni Savena-Idice, Bologna, Emilia-Romagna, 40065, Italia",
+        "boundingbox": [
+          "44.3999357",
+          "44.4000357",
+          "11.3401589",
+          "11.3402589"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-09T14:43:42.270Z"
+  },
+  "musiano, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 78173220,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 13207277303,
+        "lat": "44.3993341",
+        "lon": "11.3448427",
+        "category": "place",
+        "type": "suburb",
+        "place_rank": 19,
+        "importance": 0.14672493095292588,
+        "addresstype": "suburb",
+        "name": "Musiano",
+        "display_name": "Musiano, Pian di Macina, Pianoro, Unione dei comuni Savena-Idice, Bologna, Emilia-Romagna, 40065, Italia",
+        "boundingbox": [
+          "44.3793341",
+          "44.4193341",
+          "11.3248427",
+          "11.3648427"
+        ]
+      },
+      {
+        "place_id": 77766564,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 1209204781,
+        "lat": "44.4111380",
+        "lon": "11.3493891",
+        "category": "place",
+        "type": "village",
+        "place_rank": 19,
+        "importance": 0.14672493095292588,
+        "addresstype": "village",
+        "name": "Musiano",
+        "display_name": "Musiano, Pianoro, Unione dei comuni Savena-Idice, Bologna, Emilia-Romagna, 40065, Italia",
+        "boundingbox": [
+          "44.3911380",
+          "44.4311380",
+          "11.3293891",
+          "11.3693891"
+        ]
+      },
+      {
+        "place_id": 78349412,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 474794444,
+        "lat": "44.3993257",
+        "lon": "11.3453697",
+        "category": "highway",
+        "type": "platform",
+        "place_rank": 30,
+        "importance": 0.000058264286259205274,
+        "addresstype": "highway",
+        "name": "Musiano",
+        "display_name": "Musiano, Via Nazionale, Musiano, Pian di Macina, Pianoro, Unione dei comuni Savena-Idice, Bologna, Emilia-Romagna, 40065, Italia",
+        "boundingbox": [
+          "44.3992735",
+          "44.3993779",
+          "11.3453351",
+          "11.3454042"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-09T14:43:44.616Z"
+  },
+  "rastignano, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 78420086,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 315521251,
+        "lat": "44.4429957",
+        "lon": "11.3561198",
+        "category": "place",
+        "type": "village",
+        "place_rank": 19,
+        "importance": 0.14674472495613028,
+        "addresstype": "village",
+        "name": "Rastignano",
+        "display_name": "Rastignano, Pianoro, Unione dei comuni Savena-Idice, Bologna, Emilia-Romagna, 40067, Italia",
+        "boundingbox": [
+          "44.4229957",
+          "44.4629957",
+          "11.3361198",
+          "11.3761198"
+        ]
+      },
+      {
+        "place_id": 78432287,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 1279569518,
+        "lat": "44.4432790",
+        "lon": "11.3574022",
+        "category": "amenity",
+        "type": "shelter",
+        "place_rank": 30,
+        "importance": 0.00007805828946359988,
+        "addresstype": "amenity",
+        "name": "Rastignano",
+        "display_name": "Rastignano, Via Valle Verde, Rastignano, Pianoro, Unione dei comuni Savena-Idice, Bologna, Emilia-Romagna, 40067, Italia",
+        "boundingbox": [
+          "44.4430661",
+          "44.4434870",
+          "11.3572078",
+          "11.3575941"
+        ]
+      },
+      {
+        "place_id": 422265855,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 14014886153,
+        "lat": "44.4432202",
+        "lon": "11.3574417",
+        "category": "railway",
+        "type": "station",
+        "place_rank": 30,
+        "importance": 0.00007805828946359988,
+        "addresstype": "railway",
+        "name": "Rastignano",
+        "display_name": "Rastignano, Via del Cappello, Rastignano, Pianoro, Unione dei comuni Savena-Idice, Bologna, Emilia-Romagna, 40067, Italia",
+        "boundingbox": [
+          "44.4382202",
+          "44.4482202",
+          "11.3524417",
+          "11.3624417"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-09T14:43:45.852Z"
   }
 }

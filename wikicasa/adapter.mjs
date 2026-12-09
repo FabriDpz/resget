@@ -186,6 +186,9 @@ export default {
       ape: apeM ? apeM[1].toUpperCase() : '',
       agenzia: offers.seller?.name || offers.offeredBy?.name || '',
       privato: !offers.seller && !offers.offeredBy,
+      // Telefono strutturato nel JSON-LD: seller.telephone (agenzia) o
+      // offeredBy.telephone (agente), verificato su annuncio reale 21/11.
+      telefono: String(firstVal(offers.seller?.telephone) || firstVal(offers.offeredBy?.telephone) || '').trim(),
       descrizione: desc,
       foto: typeof foto === 'string' ? foto : (foto?.url || foto?.contentUrl || ''),
       fotoLista: (Array.isArray(node.image) ? node.image : [node.image])

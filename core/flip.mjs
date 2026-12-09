@@ -8,7 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { FLIP_CONFIG } from './flip-config.mjs';
-import { detectAuction, detectAffitto, detectDemolizione, detectNoResidenza, detectIpoteticoResidenziale } from './filters.mjs';
+import { detectAuction, detectAffitto, detectDemolizione, detectNoResidenza, detectIpoteticoResidenziale, detectSeminterratoDaTesto, detectImmobileLocato } from './filters.mjs';
 import { ALLOWED_COMUNI, comuneContraddetto } from './geo.mjs';
 
 const CFG = FLIP_CONFIG;
@@ -144,9 +144,19 @@ function analyzeReno(ad, medians) {
   // pur essendo escluso dai profili BIG/SMA.
   const hard = [];
   if (/seminterr|sotterr|interrato/.test(`${ad.piano} ${ad.pianoSolo}`.toLowerCase())) hard.push('Seminterrato');
+  else {
+    // Seminterrato dichiarato solo nel testo (flatsearch 09c348d8: campo piano
+    // vuoto, "Ampio seminterrato in vendita" a 798 €/m²): stesso "no" duro dei
+    // profili BIG/SMA, altrimenti il falso affare dominava la classifica RENO.
+    const semiTesto = detectSeminterratoDaTesto(ad);
+    if (semiTesto) hard.push(semiTesto);
+  }
   if (/nuda\s+propriet/i.test(`${ad.tipologia} ${ad.descrizione}`)) hard.push('Nuda proprietà');
   if (/demolire|cattivo stato/i.test(ad.stato || '')) hard.push(`Stato: ${ad.stato}`);
   if (ad._nonResidenziale) hard.push('Uso non residenziale');
+  // Locato/a reddito (09/12): contratto in essere, disponibilità non garantita.
+  const locato = detectImmobileLocato(ad);
+  if (locato) hard.push(locato);
   // Stessi "no" duri della lettura annuncio (applyProfiles): il campo stato
   // strutturato può dire "Da ristrutturare" mentre il testo rivela demolizione
   // (attico 52223207: ROI 103% fittizio, ricostruzione fuori scala) o un uso

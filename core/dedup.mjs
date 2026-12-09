@@ -3,6 +3,8 @@
 // (indirizzo normalizzato + prezzo ±2%), con conferme da agenzia/camere/locali/titolo.
 // Match automatico con punteggio ≥ 0.75. Il cluster conserva TUTTE le fonti.
 
+import { lifullImgId } from './media-normalize.mjs';
+
 const norm = (s) => String(s || '')
   .toLowerCase()
   .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -89,14 +91,35 @@ const ORIGIN_ALIASES = {
 // Chiavi "<portale>:<id>" dichiarate da un aggregatore (vuote se non è un aggregatore).
 export function originKeysOf(ad) { return originKeys(ad); }
 function originKeys(ad) {
-  if (!Array.isArray(ad.idsOrigine)) return [];
   const out = [];
-  for (const o of ad.idsOrigine) {
-    const pid = ORIGIN_ALIASES[String(o?.portale || '').toLowerCase().trim()];
-    const oid = String(o?.id || '').trim();
-    if (pid && oid) out.push(`${pid}:${oid}`);
+  if (Array.isArray(ad.idsOrigine)) {
+    for (const o of ad.idsOrigine) {
+      const pid = ORIGIN_ALIASES[String(o?.portale || '').toLowerCase().trim()];
+      const oid = String(o?.id || '').trim();
+      if (pid && oid) out.push(`${pid}:${oid}`);
+    }
   }
+  // urlOrigine (verifica origini): due aggregatori che puntano allo STESSO
+  // annuncio d'origine sono lo stesso immobile anche senza idsOrigine e con
+  // card boilerplate diverse (09/12: 4 righe mitula per l'asta Rosaspina,
+  // doppi Santa Viola/Corticella). Si estrae la chiave dall'URL diretto.
+  const k = originKeyFromUrl(ad.urlOrigine);
+  if (k && !out.includes(k)) out.push(k);
   return out;
+}
+
+// Chiave "<portale>:<id>" dall'URL di un portale d'origine verificato.
+export function originKeyFromUrl(url) {
+  const u = String(url || '');
+  if (!u) return '';
+  let m;
+  if ((m = u.match(/wikicasa\.it\/annuncio\/(\d+)/i))) return `wikicasa:${m[1]}`;
+  if ((m = u.match(/immobiliare\.it\/annunci\/(\d+)/i))) return `immobiliare:${m[1]}`;
+  if ((m = u.match(/idealista\.it\/(?:immobile|en\/immobile)\/(\d+)/i))) return `idealista:${m[1]}`;
+  if ((m = u.match(/casa\.it\/immobili\/(?:idl\/)?(\d+)/i))) return `casait:${m[1]}`;
+  if ((m = u.match(/subito\.it\/.*?(\d{6,})\.htm/i))) return `subito:${m[1]}`;
+  if ((m = u.match(/trovacasa\.it\/(?:annuncio\/)?(bo-tc-[\d-]+)/i))) return `trovacasa:${m[1]}`;
+  return '';
 }
 
 function sameOriginId(a, b) {
@@ -108,6 +131,24 @@ function sameOriginId(a, b) {
   const selfB = `${b.portale}:${b.id}`;
   // l'aggregatore punta all'annuncio diretto, o due aggregatori puntano allo stesso annuncio
   return ka.includes(selfB) || kb.includes(selfA) || ka.some((k) => kb.includes(k));
+}
+
+// Trovit e mitula sono lo stesso DB (gruppo Lifull): l'idIMG nella chiave foto
+// trovit È il suffisso numerico dell'id mitula ("…_1380001796120526602.jpg" ↔
+// mitula-IT-1380001796120526602). Match definitivo come gli idsOrigine: la card
+// trovit porta il testo dell'inserzionista ("a Castel San Pietro"), la mitula
+// solo boilerplate con zona sbagliata ("Róveri") — senza fusione il sito
+// serviva la card cieca come SMA (09/12 sera).
+function sameLifullId(a, b) {
+  const LIFULL = new Set(['trovit', 'mitula']);
+  if (!LIFULL.has(a.portale) || !LIFULL.has(b.portale) || a.portale === b.portale) return false;
+  const idNum = (ad) => String(ad.id || '').match(/(\d{10,})$/)?.[1] || '';
+  const ia = idNum(a); const ib = idNum(b);
+  if (!ia || !ib) return false;
+  if (ia === ib) return true;
+  const ka = lifullImgId([a.foto, ...(Array.isArray(a.fotoLista) ? a.fotoLista : [])]);
+  const kb = lifullImgId([b.foto, ...(Array.isArray(b.fotoLista) ? b.fotoLista : [])]);
+  return (ka && ka === ib) || (kb && kb === ia);
 }
 
 // Identità fotografica (core/photo-hash.mjs): sha1 dei byte = identità esatta;
@@ -229,6 +270,8 @@ export function similarity(a, b) {
   if (sameSharedDbId(a, b)) return 1;
   // ID d'origine dichiarato dall'aggregatore: match definitivo.
   if (sameOriginId(a, b)) return 1;
+  // DB Lifull condiviso trovit↔mitula: id foto/id annuncio coincidono.
+  if (sameLifullId(a, b)) return 1;
   const ca = norm(a.comune);
   const cb = norm(b.comune);
   if (ca && cb && ca !== cb) return 0; // comuni diversi: mai lo stesso immobile
@@ -310,8 +353,14 @@ export function similarity(a, b) {
     && !(sa.length >= 5 && sa === sb); // stessa via, civico diverso: non è conflitto
   if (addrConflict) return 0;
   // Zone diverse senza indirizzo uguale: veto (le card-boilerplate non
-  // provano nulla). L'indirizzo uguale scavalca: confine di zona.
-  if (zoneConflict && !sameAddress) return 0;
+  // provano nulla). L'indirizzo uguale scavalca: confine di zona. Vale anche
+  // per la stessa via quando UN lato non pubblica il civico (09/12: via Da
+  // Faenza 160k, "…da Faenza 46" su casadaprivato e senza civico su caasa,
+  // zone "Navile" e "Bolognina"). Con civico DIVERSO su entrambi i lati sono
+  // stabili diversi della stessa via: il veto resta.
+  const sameStreet = sa.length >= 5 && sa === sb
+    && (!/\d/.test(ia) || !/\d/.test(ib));
+  if (zoneConflict && !sameAddress && !sameStreet) return 0;
 
   // Gate d'ingresso: serve una base forte (prezzo+mq oppure indirizzo+prezzo).
   const gateMq = priceDiff <= 0.01 && mqClose;
@@ -384,7 +433,18 @@ function richness(ad) {
 }
 
 function pickWinner(cluster) {
+  // Una card-boilerplate d'aggregatore (<300 char, senza testo d'origine) non
+  // può vincere contro un gemello col testo dell'inserzionista: la card cieca
+  // nasconde i motivi d'esclusione già rilevati sul gemello (09/12: mitula
+  // "Róveri" SMA mentre il trovit gemello diceva "a Castel San Pietro").
+  const informed = (ad) => Boolean(ad.descrizioneDaOrigine) || String(ad.descrizione || '').length >= 300;
+  const anyInformed = cluster.some(informed);
   return cluster.slice().sort((x, y) => {
+    if (anyInformed) {
+      const ix = informed(x) ? 0 : 1;
+      const iy = informed(y) ? 0 : 1;
+      if (ix !== iy) return ix - iy;
+    }
     const px = SOURCE_PRIORITY.indexOf(x.portale);
     const py = SOURCE_PRIORITY.indexOf(y.portale);
     const rx = px < 0 ? 99 : px;
@@ -418,6 +478,8 @@ export function deduplicate(ads, { threshold = 0.75, photoIndex = null } = {}) {
       // tiene la versione più ricca; unisce gli ID d'origine dichiarati dai doppioni.
       // Copia difensiva: il JSON in ingresso non deve essere mutato.
       const merged = richness(ad) > richness(uniq[at]) ? { ...ad } : { ...uniq[at] };
+      // Telefono: se la versione tenuta non lo espone, prendi quello del doppione.
+      if (!merged.telefono) merged.telefono = ad.telefono || uniq[at].telefono || '';
       if (Array.isArray(ad.idsOrigine) && ad.idsOrigine.length) {
         const base = Array.isArray(merged.idsOrigine) ? merged.idsOrigine : [];
         const seen = new Set(base.map((o) => `${o.portale}:${o.id}`));
@@ -456,6 +518,14 @@ export function deduplicate(ads, { threshold = 0.75, photoIndex = null } = {}) {
   ads.forEach((ad, i) => {
     const keys = new Set(originKeys(ad));
     if (ad.id) keys.add(`${ad.portale}:${ad.id}`);
+    // Chiave Lifull: il suffisso numerico di trovit/mitula e l'idIMG della foto
+    // trovit sono lo stesso id di DB → bucket comune anche senza idsOrigine.
+    if (ad.portale === 'trovit' || ad.portale === 'mitula') {
+      const idn = String(ad.id || '').match(/(\d{10,})$/)?.[1];
+      if (idn) keys.add(`lifull:${idn}`);
+      const img = lifullImgId([ad.foto, ...(Array.isArray(ad.fotoLista) ? ad.fotoLista : [])]);
+      if (img) keys.add(`lifull:${img}`);
+    }
     for (const k of keys) {
       if (!byOrigin.has(k)) byOrigin.set(k, []);
       byOrigin.get(k).push(i);
@@ -496,7 +566,7 @@ export function deduplicate(ads, { threshold = 0.75, photoIndex = null } = {}) {
         // samePhoto è già dentro similarity (gate forte, ritorna 1).
         const ca = norm(ads[i].comune); const cb = norm(ads[j].comune);
         const photoMatch = (!ca || !cb || ca === cb) && samePhoto(ads[i], ads[j]);
-        if (sameOriginId(ads[i], ads[j]) || photoMatch || similarity(ads[i], ads[j]) >= threshold) union(i, j);
+        if (sameOriginId(ads[i], ads[j]) || sameLifullId(ads[i], ads[j]) || photoMatch || similarity(ads[i], ads[j]) >= threshold) union(i, j);
       }
     }
   }
@@ -509,13 +579,19 @@ export function deduplicate(ads, { threshold = 0.75, photoIndex = null } = {}) {
   });
 
   return [...groups.values()].map((cluster) => {
-    const winner = pickWinner(cluster);
+    let winner = pickWinner(cluster);
+    // Telefono: se il vincitore non lo pubblica, prendi il primo del cluster
+    // che lo espone. Copia difensiva: pickWinner ritorna l'oggetto originale.
+    if (!winner.telefono) {
+      const conTel = cluster.find((a) => a.telefono);
+      if (conTel) winner = { ...winner, telefono: conTel.telefono };
+    }
     return {
       winner,
       annunci: cluster,
       duplicati: cluster.length - 1,
       fonti: cluster.map((a) => ({
-        portale: a.portale, id: a.id, url: a.url, prezzo: a.prezzo, agenzia: a.agenzia || '',
+        portale: a.portale, id: a.id, url: a.url, prezzo: a.prezzo, agenzia: a.agenzia || '', telefono: a.telefono || '',
       })),
     };
   });

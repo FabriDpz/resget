@@ -8,6 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { FLIP_CONFIG } from './flip-config.mjs';
+import { detectSeminterratoDaTesto, detectImmobileLocato } from '../core/filters.mjs';
 
 const CFG = FLIP_CONFIG;
 
@@ -132,7 +133,15 @@ function analyzeReno(ad, medians) {
   // da residenza: camere/bilocali/budget/POI/distanza non si applicano al flip).
   const hard = [];
   if (/seminterr|sotterr|interrato/.test(`${ad.piano} ${ad.pianoSolo}`.toLowerCase())) hard.push('Seminterrato');
+  else {
+    // Seminterrato dichiarato solo nel testo: stesso "no" duro dei profili
+    // BIG/SMA e del pool RENO condiviso (core/flip.mjs).
+    const semiTesto = detectSeminterratoDaTesto(ad);
+    if (semiTesto) hard.push(semiTesto);
+  }
   if (/nuda\s+propriet/i.test(`${ad.tipologia} ${ad.descrizione}`)) hard.push('Nuda proprietà');
+  const locato = detectImmobileLocato(ad);
+  if (locato) hard.push(locato);
   if (/demolire|cattivo stato/i.test(ad.stato || '')) hard.push(`Stato: ${ad.stato}`);
   if (ad._nonResidenziale) hard.push('Uso non residenziale');
   if (hard.length) return { ...base, motivoPool: hard.join('; ') };

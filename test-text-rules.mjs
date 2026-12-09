@@ -1,11 +1,13 @@
 // Test delle regole sul testo completo (fix 08/12 sera, casi reali utente).
 // node test-text-rules.mjs — exit 0 = tutto verde.
 import assert from 'node:assert/strict';
-import { prezziNelTesto, correggiPrezzoDaTesto, detectQuotaParziale, detectAbitabilitaNegata, comuneFuoriDaTesto, marcaSottoPrezzo } from './core/text-rules.mjs';
-import { applyProfiles, detectNonResidential, detectSeminterratoDaTesto } from './core/filters.mjs';
+import { prezziNelTesto, correggiPrezzoDaTesto, detectQuotaParziale, detectAbitabilitaNegata, comuneFuoriDaTesto, marcaSottoPrezzo, marcaPrezzoSpesaDaTesto } from './core/text-rules.mjs';
+import { applyProfiles, detectNonResidential, detectSeminterratoDaTesto, detectImmobileLocato, detectAuction } from './core/filters.mjs';
 import { COMUNI_FUORI } from './core/geo.mjs';
 import { similarity } from './core/dedup.mjs';
 import { mirrorHash, hammingHex } from './core/photo-hash.mjs';
+import { telefoniNelTesto, telefonoDaJsonLd, telefonoDaHrefTel, fillTelefono, telHref, canReadPageContacts } from './core/phone.mjs';
+import { confineDescrizione } from './trovacasa/adapter.mjs';
 
 let ok = 0;
 const t = (name, fn) => { fn(); ok++; console.log(`✓ ${name}`); };
@@ -89,6 +91,64 @@ t('seminterrato: "al piano seminterrato" nel testo', () => {
   assert.match(detectSeminterratoDaTesto(ad), /Seminterrato/);
 });
 
+// --- prezzo accessorio (analisi 09/12: Pietra 30k = autorimessa, Zanardi 20k = box) ---
+t('prezzo: "euro 160,000, 00" (migliaia con virgola) estratto, box 30k scartato', () => {
+  const ad = { prezzo: 30000, superficieMq: 60, descrizione: "Appartamento di 55 mq con cantina e autorimessa di mq. 16 richiesta euro 160,000, 00 più euro 30.000, 00 per l'autorimessa." };
+  const p = prezziNelTesto(ad);
+  assert.deepEqual(p.map((x) => x.valore), [160000]);
+  const c = correggiPrezzoDaTesto(ad);
+  assert.equal(c.dopo, 160000);
+});
+t('prezzo: "box auto di 13 mq al prezzo di 20.000€" non è prezzo unità', () => {
+  const ad = { prezzo: 20000, descrizione: 'Bilocale luminoso. Completa la proprietà un box auto di 13 mq al prezzo di 20.000€.' };
+  assert.deepEqual(prezziNelTesto(ad), []);
+});
+t('prezzo: accessorio nella frase prima non squalifica il prezzo unità', () => {
+  const ad = { prezzo: 118000, descrizione: 'Box auto incluso nel prezzo. Richiesta 120.000 € trattabili.' };
+  assert.equal(prezziNelTesto(ad)[0].valore, 120000);
+});
+
+// --- prezzo card = spesa citata nel testo (Saragozza EK-132368828, 09/12) ---
+t('prezzo-spesa: card 20000 = quota rifacimento solaio → prezzo azzerato', () => {
+  const ad = { prezzo: 20000, descrizione: 'Bilocale da ristrutturare. Per il rifacimento del solaio, è stato concordato con la proprietà dell’appartamento soprastante di dividere la spesa al 50%. L’importo previsto è di circa 20.000 € a testa.' };
+  assert.equal(marcaPrezzoSpesaDaTesto(ad), true);
+  assert.equal(ad.prezzo, null);
+  assert.equal(ad.prezzoOriginale, 20000);
+});
+t('prezzo-spesa: prezzo di vendita reale nel testo → nessuna azione', () => {
+  const ad = { prezzo: 120000, descrizione: 'Trilocale, richiesta 120.000 €. Spese condominiali contenute.' };
+  assert.equal(marcaPrezzoSpesaDaTesto(ad), false);
+  assert.equal(ad.prezzo, 120000);
+});
+t('prezzo-spesa: cifra uguale ma NON in frase di spesa → nessuna azione', () => {
+  const ad = { prezzo: 90000, descrizione: 'Bilocale con cantina. Valore stimato 90.000 € per la zona.' };
+  assert.equal(marcaPrezzoSpesaDaTesto(ad), false);
+});
+
+// --- immobile locato / a reddito (analisi 09/12: Canonici, Pozzo, San Savino) ---
+t('locato: "TRILOCALE LOCATO… finita locazione accettata" (Canonici)', () => {
+  const ad = { descrizione: 'TRILOCALE LOCATO, VIA CANONICI, SAN RUFFILLO, BOLOGNA In zona residenziale proponiamo in vendita trilocale da ristruttare. Attualmente con finita locazione accettata.' };
+  assert.match(detectImmobileLocato(ad), /locato/i);
+});
+t('locato: "LOCATO FINO AL 2030" (Pozzo)', () => {
+  assert.match(detectImmobileLocato({ descrizione: 'APPARTAMENTO LOCATO FINO AL 2030 – OTTIMO INVESTIMENTO' }), /locato/i);
+});
+t('locato: "contratto in essere fino ad OTTOBRE 2026" (San Savino)', () => {
+  assert.match(detectImmobileLocato({ descrizione: 'Bilocale in vendita a reddito con contratto in essere fino ad OTTOBRE 2026, rendita annua di € 6.000.' }), /reddito|contratto/i);
+});
+t('locato: applyProfiles esclude BIG e SMA', () => {
+  const ad = { comune: 'Bologna', lat: 44.49, lon: 11.34, prezzo: 139000, superficieMq: 55, locali: 3, camere: 2, piano: '1', descrizione: 'APPARTAMENTO LOCATO FINO AL 2030. In zona servita, due camere da letto.' };
+  const r = applyProfiles(ad, { maxKm: 3, minPoi: 35 });
+  assert.equal(r.esito, 'Escluso');
+  assert.match(r.motivazione, /locato/i);
+});
+t('locato: "libero subito" non colpito', () => {
+  assert.equal(detectImmobileLocato({ descrizione: 'Appartamento libero subito al rogito, due camere, ottimo stato.' }), '');
+});
+t('locato: frase agenzia sui servizi di locazione non colpisce', () => {
+  assert.equal(detectImmobileLocato({ descrizione: 'La nostra agenzia gestiamo affitti e locazioni in città. Appartamento libero, due camere.' }), '');
+});
+
 // --- comune fuori area (trovit 1380001796120560836) ---
 t('comune: "a Castel San Pietro" → Castel San Pietro Terme', () => {
   const ad = { comune: 'Bologna', titolo: 'Proponiamo in vendita a Castel San Pietro grazioso appartamento', descrizione: 'Proponiamo in vendita a Castel San Pietro grazioso appartamento in palazzina indipendente' };
@@ -159,4 +219,84 @@ t('mirror: doppia applicazione = identità', () => {
   assert.equal(hammingHex(h, h), 0);
 });
 
+// --- telefono di contatto (core/phone.mjs, fail-closed policy D4) ---
+t('telefono: cellulare con separatori "333 12 34 567"', () => {
+  const r = telefoniNelTesto('Per info chiamare il 333 12 34 567 anche WhatsApp');
+  assert.deepEqual(r, ['3331234567']);
+});
+t('telefono: fisso Bologna "051 252900"', () => {
+  const r = telefoniNelTesto('Contattare lo studio al numero 051 252900 in orario ufficio');
+  assert.deepEqual(r, ['051252900']);
+});
+t('telefono: +39 nel JSON-LD telephone (RealEstateAgent)', () => {
+  const ld = [{ '@type': 'RealEstateAgent', name: 'Studio X', telephone: '+39 051 25 29 00' }];
+  assert.equal(telefonoDaJsonLd(ld), '+39051252900');
+});
+t('telefono: href tel: normalizzato', () => {
+  assert.equal(telefonoDaHrefTel(['https://x.it', 'tel:+39%20333%20123%204567']), '+393331234567');
+  assert.equal(telHref('+39 333 123 4567'), 'tel:+393331234567');
+  assert.equal(telHref(''), '');
+});
+t('telefono: CAP e prezzi scartati dal testo', () => {
+  const r = telefoniNelTesto('CAP 40121, prezzo € 333.123.456 trattabili, 333 12 34 567');
+  assert.deepEqual(r, ['3331234567']);
+  assert.deepEqual(telefoniNelTesto('appartamento 40126 Bologna, € 150.000'), []);
+});
+t('telefono: fillTelefono NON sovrascrive il numero dell\'adapter', () => {
+  const ad = { telefono: '051999888', titolo: '', descrizione: 'chiama 333 12 34 567' };
+  fillTelefono(ad, { ld: [{ '@type': 'Person', telephone: '051111222' }] });
+  assert.equal(ad.telefono, '051999888');
+});
+t('contatti pagina: caasa (scheda dalla card, page = listing) non legge mai i tel: del portale', () => {
+  const caasa = { id: 'caasa', noPageContacts: true };
+  assert.equal(canReadPageContacts(caasa, { isAuction: false }), false);
+  // Per un adapter normale la scheda è dell'inserzionista: si legge.
+  assert.equal(canReadPageContacts({ id: 'immobiliare' }, { isAuction: false }, { isAuction: detectAuction }), true);
+  // Aste escluse anche con adapter normale (numero del servizio consulenza).
+  const asta = { isAuction: false, titolo: 'Asta giudiziaria Tribunale di Bologna' };
+  assert.equal(canReadPageContacts({ id: 'immobiliare' }, asta, { isAuction: detectAuction }), false);
+  assert.equal(canReadPageContacts({ id: 'immobiliare' }, { isAuction: true }, { isAuction: detectAuction }), false);
+});
+t('telefono: fillTelefono fallback dalla descrizione', () => {
+  const ad = { telefono: '', titolo: 'Bilocale', descrizione: 'Privato, tel. 347-1234567 no agenzie' };
+  fillTelefono(ad);
+  assert.equal(ad.telefono, '3471234567');
+});
+t('telefono: telefonoDaJsonLd con @graph e Offer/seller', () => {
+  const ld = [{ '@context': 'https://schema.org', '@graph': [
+    { '@type': 'RealEstateListing', name: 'Casa' },
+    { '@type': 'Offer', seller: { '@type': 'Organization', telephone: ['051 252900'] } },
+  ] }];
+  assert.equal(telefonoDaJsonLd(ld), '051252900');
+});
+t('telefono: call center consulenza aste scartato (caso 09/12)', () => {
+  const txt = 'gestione della gara e assistenza fino al decreto di trasferimento Tel. +39 06 4006 1824 www.asteflorio.it Oltre 20.000 aste disponibili sul portale';
+  assert.deepEqual(telefoniNelTesto(txt), []);
+  // Il numero VERO dell'agenzia nello stesso annuncio resta invece valido.
+  assert.deepEqual(telefoniNelTesto('Tempocasa Ag.Bolognina1 via Ferrarese 8/b Tel: 051-371.994'), ['051371994']);
+});
+
 console.log(`\n${ok}/${ok} test passati`);
+
+// --- descrizione trovacasa: la pagina intera non deve finire nel testo (09/12) ---
+t('trovacasa: "Annunci simili" e footer tagliati dalla descrizione', () => {
+  const pagina = "Splendido bilocale in via Lemonia, ristrutturato, con balcone. "
+    + "Caratteristiche Tipologia: Appartamento Prezzo: 128.000 Classe energetica: G "
+    + "Annunci simili Nuda Proprieta via X 95.000 Appartamento all'asta via Y 60.000 "
+    + "VEDI ALTRI ANNUNCI 1 2 3 (c) 2026 Immobiliare.it S.p.A. Cookie policy";
+  const d = confineDescrizione(pagina);
+  assert.equal(/Annunci simili|Nuda Propriet|all'asta|Cookie policy|Immobiliare\.it/i.test(d), false);
+  assert.match(d, /^Splendido bilocale in via Lemonia/);
+});
+t('trovacasa: asta vera resta asta, annuncio normale resta normale', () => {
+  // caso reale bo-tc-94993-74480724
+  const asta = confineDescrizione("Asta giudiziaria - occasione a Bologna. Quadrilocale con ascensore. Caratteristiche Tipologia: Appartamento");
+  assert.ok(detectAuction({ descrizione: asta }));
+  // caso reale bo-tc-63241-73999527: prima era scartato per il solo carosello
+  const normale = confineDescrizione("Bologna - Santa Viola | un bilocale da personalizzare. Caratteristiche Tipologia: Appartamento Annunci simili Appartamento all'asta");
+  assert.equal(detectAuction({ descrizione: normale }), '');
+});
+t('trovacasa: descrizione senza confini resta invariata', () => {
+  assert.equal(confineDescrizione('Bilocale luminoso con balcone, libero al rogito.'), 'Bilocale luminoso con balcone, libero al rogito.');
+  assert.equal(confineDescrizione(''), '');
+});

@@ -25,15 +25,31 @@ export const UNUSABLE_URL = /logo|icon|placeholder|default-no-margin|profilephot
 // (verificato su 200 annunci); le successive sono dello stesso immobile solo
 // se la chiave contiene lo stesso idIMG (con suffisso iN opzionale).
 // Ritorna la lista filtrata; fail-open su URL non decodificabili.
+const trovitKeyOf = (u) => {
+  if (typeof u !== 'string' || !/images\.trovit\.com\/v1\//i.test(u)) return null;
+  const b64 = u.split('/v1/')[1]?.split(/[?#]/)[0] || '';
+  try { return JSON.parse(Buffer.from(b64.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8')).key || null; }
+  catch { return null; }
+};
+const trovitIdImgOf = (key) => key?.match(/_(\d{10,})(?:i\d+)?\.jpe?g$/i)?.[1] || null;
+
+// Id canonico Lifull dalla chiave foto trovit: trovit e mitula condividono lo
+// stesso DB annunci e l'idIMG della foto È il suffisso numerico dell'id mitula
+// (caso 09/12: "…castel_san_pietro_terme_1380001796120526602.jpg" = card mitula
+// mitula-IT-1380001796120526602, listata "Róveri" ma il testo dice Castel San
+// Pietro). Ritorna '' se nessuna foto è decodificabile.
+export function lifullImgId(urls) {
+  for (const u of Array.isArray(urls) ? urls : []) {
+    const id = trovitIdImgOf(trovitKeyOf(u));
+    if (id) return id;
+  }
+  return '';
+}
+
 export function trovitOwnPhotos(urls) {
   const list = (Array.isArray(urls) ? urls : []).filter((u) => typeof u === 'string');
-  const keyOf = (u) => {
-    if (!/images\.trovit\.com\/v1\//i.test(u)) return null;
-    const b64 = u.split('/v1/')[1]?.split(/[?#]/)[0] || '';
-    try { return JSON.parse(Buffer.from(b64.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8')).key || null; }
-    catch { return null; }
-  };
-  const idImgOf = (key) => key?.match(/_(\d{10,})(?:i\d+)?\.jpe?g$/i)?.[1] || null;
+  const keyOf = trovitKeyOf;
+  const idImgOf = trovitIdImgOf;
   const first = list.find((u) => idImgOf(keyOf(u)));
   const baseId = first ? idImgOf(keyOf(first)) : null;
   if (!baseId) return list; // nessuna foto trovit decodificabile: non filtrare

@@ -8,13 +8,14 @@
 //   feature .card__info ("73 m²", "3 locali"), link /annunci/{slug}-{id}.
 // Dettaglio: DOM (no __NEXT_DATA__, no JSON-LD). Dati ricchi:
 //   .immobileInfo.info (comune, indirizzo, m², locali), .immobileInfo.price,
-//   tag .immobileDetails__tag, descrizione nel body dopo "Descrizione",
-//   coordinate negli script inline: var latitude = X; var longitude = Y;
+//   tag .immobileDetails__tag, descrizione nel body dopo "Descrizione" e fino a
+// "Caratteristiche Tipologia" (oltre c'e la scheda + il carosello "Annunci
+//   simili": vedi confineDescrizione), coordinate negli script inline,
 //   foto pic.trovacasa.it/image/{id}/m-c.jpg, agenzia dal blocco publisher.
 // Camere da letto: dedotte dalla descrizione (regex) o locali-1.
 // Anti-bot: fail-closed (policy §8). Nessun WAF rilevato sul contenuto.
 
-import { sleep, rand, humanPause, checkBlocked, gotoResilient } from '../core/human.mjs';
+import { sleep, rand, humanPause, checkBlocked, gotoResilient, BlockedError } from '../core/human.mjs';
 import { mapStato, bedroomsFromText, zonaFromDescrizione } from '../core/schema.mjs';
 
 const BASE = 'https://www.trovacasa.it';
@@ -28,6 +29,30 @@ const MAX_PREZZO = 160000;
 function parseNum(s) {
   const n = parseInt(String(s || '').replace(/[^\d]/g, ''), 10);
   return Number.isNaN(n) ? null : n;
+}
+
+// Confini della descrizione vera: dopo il testo dell'inserzionista il body
+// prosegue con la scheda tecnica, il carosello "Annunci simili" (altri immobili,
+// con prezzi, "Nuda Proprieta", "All'asta"), breadcrumb e footer.
+// 09/12: senza taglio la descrizione era l'intera pagina (mediana 3850 char,
+// media 1010) e il blocco "Annunci simili" faceva scattare detectAuction su
+// 101 annunci normali su 161.
+const DESC_END = [
+  /Caratteristiche\s+Tipologia\s*:/i,
+  /Annunci\s+simili/i,
+  /VEDI\s+ALTRI\s+ANNUNCI/i,
+  /\u00a9\s*20\d\d/i,
+  /Cookie\s+policy/i,
+];
+
+export function confineDescrizione(testo) {
+  const s = String(testo || '');
+  let end = -1;
+  for (const re of DESC_END) {
+    const m = s.match(re);
+    if (m && (end < 0 || m.index < end)) end = m.index;
+  }
+  return (end >= 0 ? s.slice(0, end) : s).trim();
 }
 
 // Estrae lo stato immobile dal title/h1 e dai tag (es. "ristrutturato", "da ristrutturare").
@@ -66,6 +91,13 @@ export default {
         await humanPause(2500, 4000);
         await checkBlocked(page, resp);
         await page.waitForSelector('.card.js_card_immobile a[href*="/annunci/"]', { timeout: 8000 }).catch(() => {});
+                // 09/12: il portale redirige listing e dettagli alla homepage (HTTP 200,
+                // zero card). Senza questa guardia il run finiva "OK con 0 annunci" e
+                // azzerava il cooldown. Fail-closed, nessun aggiramento.
+                const atterrato = await page.evaluate(() => location.pathname);
+                if (!/case-in-vendita/i.test(atterrato)) {
+          throw new BlockedError(`Listing rediretta a ${atterrato} - il portale non serve la ricerca`);
+                }
         const rows = await page.evaluate(() => {
           const roots = [...document.querySelectorAll('.card.js_card_immobile')];
           return roots.map((card) => {
@@ -76,7 +108,7 @@ export default {
             const title = card.querySelector('.card__title')?.textContent?.trim() || '';
             const feats = [...card.querySelectorAll('.card__info')].map((e) => (e.textContent || '').trim());
             return { id, url: href.split('#')[0].split('?')[0], price, title, feats };
-          }).filter((r) => r.id);
+                  }).filter((r) => r.id);
         });
         let added = 0;
         for (const r of rows) {
@@ -109,13 +141,24 @@ export default {
       const body = (document.body?.innerText || '').replace(/\s+/g, ' ');
       const h1 = document.querySelector('h1')?.textContent?.trim() || '';
       const title = document.title || '';
-      const infoBlock = document.querySelector('.immobileInfo.info')?.innerText?.trim().replace(/\s+/g, ' ') || '';
+          // il selettore e' composto: una sola classe non corrisponde
+          const infoEl = document.querySelector('.immobileInfo.info') || document.querySelector('.immobileInfo');
+          const infoBlock = infoEl?.innerText?.trim().replace(/\s+/g, ' ') || '';
       const priceTxt = document.querySelector('.immobileInfo.price')?.textContent?.trim() || '';
       const addrTxt = document.querySelector('.indirizzo')?.innerText?.trim().replace(/\s+/g, ' ') || '';
       const tags = [...document.querySelectorAll('.immobileDetails__tag')].map((e) => (e.textContent || '').trim()).filter(Boolean);
-      // descrizione: testo dopo "Descrizione" nel body
+      // descrizione: solo il testo dell'inserzionista, fino al primo blocco estraneo
+          // della pagina (scheda tecnica, "Annunci simili", footer). Stessa regola di
+          // confineDescrizione(), replicata qui perche' page.evaluate non importa.
       const di = body.search(/Descrizione/i);
-      const desc = di >= 0 ? body.slice(di + 11, di + 4000).trim() : '';
+          const grezzo = di >= 0 ? body.slice(di + 11, di + 4000) : '';
+      const confini = [/Caratteristiche\s+Tipologia\s*:/i, /Annunci\s+simili/i, /VEDI\s+ALTRI\s+ANNUNCI/i, /\u00a9\s*20\d\d/i, /Cookie\s+policy/i];
+          let fine = -1;
+          for (const re of confini) {
+            const m = grezzo.match(re);
+            if (m && (fine < 0 || m.index < fine)) fine = m.index;
+          }
+          const desc = (fine >= 0 ? grezzo.slice(0, fine) : grezzo).trim();
       // coordinate dagli script inline
       const scripts = [...document.querySelectorAll('script')].map((s) => s.textContent).join('\n');
       const latM = scripts.match(/var\s+latitude\s*=\s*([\d.]+)/i);
@@ -129,9 +172,15 @@ export default {
       const agenzia = agEl?.textContent?.trim().replace(/\s+/g, ' ') || '';
       // bagni dal testo
       const bm = body.match(/(\d+)\s*bagn[io]/i);
-      return { h1, title, infoBlock, priceTxt, addrTxt, tags, desc, lat: latM?.[1] || null, lon: lonM?.[1] || null, foto, agenzia, bagni: bm?.[1] || null };
+          return { h1, title, infoBlock, priceTxt, addrTxt, tags, desc, lat: latM?.[1] || null, lon: lonM?.[1] || null, foto, agenzia, bagni: bm?.[1] || null, urlFinale: location.href };
     });
     if (!data.priceTxt && !data.infoBlock) return null;
+    // 09/12: il sito redirige gli URL /annunci/ alla homepage (HTTP 200, nessun
+    // dato): senza questa guardia il dettaglio tornava un annuncio vuoto invece
+    // di un blocco. Fail-closed, nessun aggiramento.
+    if (!/\/annunci\//.test(data.urlFinale || '') || !data.infoBlock) {
+      throw new BlockedError(`Redirect fuori dall'annuncio (${data.urlFinale || 'url ignoto'}) - il portale non serve piu le pagine di dettaglio`);
+    }
 
     // infoBlock: "Bologna, Vicolo Dè Facchini 34 m² 1 locale"
     const mqM = data.infoBlock.match(/([\d.]+)\s*m²/i);

@@ -28,6 +28,7 @@ import { bedroomsFromText, zonaFromDescrizione } from '../core/schema.mjs';
 import { indirizzoDaTitolo } from '../core/enrich.mjs';
 import { FRAZIONI_NOTE } from '../core/frazione-centri.mjs';
 import { ALLOWED_COMUNI, COMUNI_FUORI } from '../core/geo.mjs';
+import { telefoniNelTesto } from '../core/phone.mjs';
 
 // Gruppi in vaglio. Priorità: gruppo iscritto (26/11, joined-groups.mjs) e i gruppi
 // VENDITA pubblici con miglior segnale di resa dalla ricognizione 15/11 (strategia.md).
@@ -992,6 +993,9 @@ export default {
       ].filter(Boolean).join('; '),
       agenzia,
       privato,
+      // Telefono scritto dall'inserzionista nella storia del post (testo già
+      // spogliato della cornice FB e dei commenti). Nessun click/navigazione (D4).
+      telefono: telefoniNelTesto(full)[0] || '',
       aggiornatoIl: parseDateLabel(card.when),
       descrizione: cleanTitle(desc).slice(0, 3000),
       foto: data.photos[0] || '',

@@ -16,6 +16,7 @@
 
 import { sleep, rand, humanPause, checkBlocked, gotoResilient } from '../core/human.mjs';
 import { mapStato, bedroomsFromText, zonaFromDescrizione } from '../core/schema.mjs';
+import { indirizzoDaTitolo } from '../core/enrich.mjs';
 import { detectEstero } from '../core/filters.mjs';
 
 const BASE = 'https://www.casadaprivato.it';
@@ -164,7 +165,20 @@ export default {
       // foto reali
       const fotos = [...document.querySelectorAll('[class*="gallery"] img,[class*="slider"] img,[class*="foto"] img,[class*="carousel"] img')]
         .map((i) => i.src || i.dataset?.src || '').filter((s) => s && !/logo|icon|placeholder|avatar/i.test(s));
-      return { h1, section, descrizione: descrizione.slice(0, 3000), aggiornato: aggM?.[1] || '', foto: fotos[0] || '' };
+      // Telefono del privato SOLO se un href tel: è già nel DOM dell'annuncio
+      // (niente click su "CONTATTA L'INSERZIONISTA", D4). Il footer del portale
+      // NON è il contatto dell'annuncio: si guarda solo dentro il box contatti.
+      let telefono = '';
+      for (const el of document.querySelectorAll('[class*="contatt"], [id*="contatt"], [class*="inserzionista"]')) {
+        const a = el.querySelector('a[href^="tel:"]');
+        if (!a) continue;
+        let raw = (a.getAttribute('href') || '').slice(4);
+        try { raw = decodeURIComponent(raw); } catch { /* encoding malformato */ }
+        raw = raw.replace(/[\s.\-/()]/g, '').replace(/^0039/, '+39');
+        const d = raw.startsWith('+39') ? raw.slice(3) : raw;
+        if (/^\+?\d+$/.test(raw) && (/^3\d{9,10}$/.test(d) || /^0\d{7,10}$/.test(d))) { telefono = raw; break; }
+      }
+      return { h1, section, descrizione: descrizione.slice(0, 3000), aggiornato: aggM?.[1] || '', foto: fotos[0] || '', telefono };
     });
     if (!data.section && !data.h1) return null;
 
@@ -190,6 +204,10 @@ export default {
     // zona: dal titolo "Zona Murri" o dalla descrizione
     const zonaM = (data.h1 || card.title).match(/Zona\s+([A-Za-zÀ-ÿ'\s]+?)(?:\s*[-,]|$)/i);
     const zona = (zonaM ? zonaM[1].trim() : '') || zonaFromDescrizione(data.descrizione) || '';
+    // Indirizzo dal titolo ("…, Via Andrea da Faenza 46"): il portale non ha
+    // un campo indirizzo, ma senza di esso il dedup non può riconoscere lo
+    // stesso stabile pubblicato su altri portali (09/12: via Da Faenza 160k).
+    const indirizzo = indirizzoDaTitolo(data.h1 || card.title);
     if (camere === null) camere = bedroomsFromText(data.descrizione, locali);
     const aggiornatoIl = parseItalianDate(data.aggiornato);
 
@@ -201,7 +219,7 @@ export default {
       comune: card.area,
       provincia: 'Bologna',
       zona,
-      indirizzo: '',
+      indirizzo,
       lat: null,
       lon: null,
       prezzo,
@@ -221,6 +239,7 @@ export default {
       riscaldamento,
       altreCaratteristiche: [caratteristiche, box ? `Box: ${box}` : '', anno ? `Anno: ${anno}` : ''].filter(Boolean).join('; '),
       agenzia: '',
+      telefono: data.telefono || '',
       privato: true,
       aggiornatoIl,
       descrizione: data.descrizione,

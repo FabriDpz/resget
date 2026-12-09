@@ -406,6 +406,9 @@ export default {
       riscaldamento: s['riscaldamento'] || '',
       altreCaratteristiche: [altre, data.prezzoMq ? `Prezzo/m²: € ${data.prezzoMq}` : '', ld.cap ? `CAP: ${ld.cap}` : ''].filter(Boolean).join('; '),
       agenzia: data.agenzia,
+      // Aggregatore: contatti NON esposti ("Proposto da" senza telefono);
+      // il JSON-LD Organization è di flatsearch stessa, non dell'inserzionista.
+      telefono: '',
       privato: !data.agenzia,
       aggiornatoIl: parseItalianDate(data.aggiornato) || ld.datePosted || '',
       descrizione,

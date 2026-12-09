@@ -13,13 +13,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launchPortal, humanPause, sleep, rand, log, BlockedError, dismissCookies, setPace } from './human.mjs';
 import { applyProfiles } from './filters.mjs';
-import { detectNonResidential, detectAffitto } from './filters.mjs';
-import { correggiPrezzoDaTesto, marcaSottoPrezzo } from './text-rules.mjs';
+import { detectNonResidential, detectAffitto, detectAuction } from './filters.mjs';
+import { correggiPrezzoDaTesto, marcaSottoPrezzo, marcaPrezzoSpesaDaTesto } from './text-rules.mjs';
 import { analyzeFlip, loadPriceHistory, updatePriceHistory } from './flip.mjs';
 import { normalizeAd } from './schema.mjs';
 import { fillDates } from './dates.mjs';
+import { fillTelefono, pagePhoneData, canReadPageContacts } from './phone.mjs';
 import { enrichAds } from './enrich.mjs';
-import { verifyOrigins } from './verify-source.mjs';
+import { verifyOrigins, DIRECT_LINK_AGGREGATORS } from './verify-source.mjs';
 import { recordBlock, recordSuccess, inCooldown } from './health.mjs';
 import { UNUSABLE_URL, trovitOwnPhotos } from './media-normalize.mjs';
 import { acquireRunLock } from './run-lock.mjs';
@@ -100,6 +101,7 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
     for (const ad of prev) {
       const isAffitto = Boolean(detectAffitto(ad));
       correggiPrezzoDaTesto(ad, { isAffitto });
+      marcaPrezzoSpesaDaTesto(ad, { isAffitto });
       marcaSottoPrezzo(ad, { isAffitto });
       Object.assign(ad, applyProfiles(ad, { maxKm, minPoi }));
     }
@@ -112,11 +114,13 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
   }
 
   // Verifica live delle origini (aggregatori): --verify-origins --resume <json>.
-  // Segue i tracker (flatsearch) o il link diretto (mitula/trovit), marca ad.verificaOrigine e
-  // riapplica i filtri (esito 'morto' → escluso BIG e SMA).
+  // Segue i tracker (flatsearch) o il link diretto (mitula/trovit), marca
+  // ad.verificaOrigine. Regola utente 09/12: 'morto' NON esclude più (badge ⚠
+  // nel sito, contatto telefonico al privato/agenzia).
   if (VERIFY) {
     if (!RESUME_FILE) throw new Error('--verify-origins richiede --resume <json>');
     const prev = JSON.parse(fs.readFileSync(RESUME_FILE, 'utf8'));
+    for (const ad of prev) if (!ad.portale) ad.portale = adapter.id;
     const { context, page } = await launchPortal(PROFILE_DIR, { headless: HEADLESS });
     try {
       await dismissCookies(page);
@@ -173,6 +177,38 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
   const doneIds = new Set(ads.map((a) => a.id));
   const adsAtStart = ads.length;
 
+  // Carry-over del testo d'ORIGINE dal run precedente (fix 09/12 pom.): una
+  // run fresca riparte dalle card boilerplate (~150 char) e perde le
+  // descrizioni backfillate (Cento, aste Rosaspina tornavano Selezionato).
+  // Il testo dell'inserzionista è più autorevole della card: se la card nuova
+  // è più corta, vince il vecchio. urlOrigine/verificaOrigine viaggiano insieme.
+  const prevById = new Map();
+  if (!RESUME_FILE && fs.existsSync(OUTPUT_DIR)) {
+    const prevFiles = fs.readdirSync(OUTPUT_DIR)
+      .filter((f) => /^annunci-\d.*\.json$/i.test(f))
+      .map((f) => ({ f, m: fs.statSync(path.join(OUTPUT_DIR, f)).mtimeMs }))
+      .sort((a, b) => a.m - b.m);
+    const last = prevFiles[prevFiles.length - 1];
+    if (last) {
+      try {
+        for (const o of JSON.parse(fs.readFileSync(path.join(OUTPUT_DIR, last.f), 'utf8'))) {
+          if (o?.id && o.descrizioneDaOrigine) prevById.set(String(o.id), o);
+        }
+        if (prevById.size) log(`Carry-over: ${prevById.size} testi d'origine da ${last.f}`);
+      } catch { /* precedente illeggibile: nessun carry-over */ }
+    }
+  }
+  const carryOriginText = (ad) => {
+    const o = prevById.get(String(ad.id));
+    if (!o || ad.descrizioneDaOrigine) return;
+    if (String(ad.descrizione || '').length < String(o.descrizione || '').length) {
+      ad.descrizione = o.descrizione;
+      ad.descrizioneDaOrigine = true;
+      if (o.urlOrigine && !ad.urlOrigine) ad.urlOrigine = o.urlOrigine;
+      if (o.verificaOrigine && !ad.verificaOrigine) ad.verificaOrigine = o.verificaOrigine;
+    }
+  };
+
   const { context, page } = await launchPortal(PROFILE_DIR, { headless: HEADLESS });
   let browserClosed = false;
   context.on('close', () => { browserClosed = true; });
@@ -183,6 +219,7 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
       // Testo completo autorevole sul prezzo (API errate) + flag sotto prezzo.
       const isAffitto = Boolean(detectAffitto(ad));
       correggiPrezzoDaTesto(ad, { isAffitto });
+      marcaPrezzoSpesaDaTesto(ad, { isAffitto });
       marcaSottoPrezzo(ad, { isAffitto });
       Object.assign(ad, applyProfiles(ad, { maxKm, minPoi }));
     }
@@ -247,13 +284,25 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
           const fresh = normalizeAd(adapter.id, partial);
           delete fresh.fuoriTargetMq;
           await fillDates(fresh, page);
+          if (canReadPageContacts(adapter, fresh, { isAuction: detectAuction })) {
+            const ph = await pagePhoneData(page);
+            fillTelefono(fresh, { ld: ph.ld, telHrefs: ph.telHrefs });
+          }
           // Preserva i campi calcolati a valle che il re-dettaglio non produce
           // (geocode/POI dell'enrich, origini verificate), le date note e i
           // fatti che una scheda non leggibile non deve azzerare (prezzo/mq).
-          for (const k of ['lat', 'lon', 'geocodeFonte', 'poi', 'idsOrigine', 'verificaOrigine', 'pubblicatoIl', 'prezzo', 'superficieMq', 'locali', 'bagni', 'zona', 'comune']) {
+          for (const k of ['lat', 'lon', 'geocodeFonte', 'poi', 'idsOrigine', 'verificaOrigine', 'urlOrigine', 'pubblicatoIl', 'prezzo', 'superficieMq', 'locali', 'bagni', 'zona', 'comune', 'telefono']) {
             const fv = fresh[k];
             const vuoto = fv == null || fv === '' || (Array.isArray(fv) && !fv.length);
             if (vuoto && old[k] != null && old[k] !== '') fresh[k] = old[k];
+          }
+          // Il testo backfillato dall'ORIGINE (verify-source) è più autorevole
+          // della card dell'aggregatore: un re-dettaglio della card corta non
+          // deve sostituirlo (09/12: i "Cento"/"nuda proprietà" sparivano di
+          // nuovo dopo il redetail notturno).
+          if (old.descrizioneDaOrigine && (fresh.descrizione || '').length < (old.descrizione || '').length) {
+            fresh.descrizione = old.descrizione;
+            fresh.descrizioneDaOrigine = true;
           }
           // Un dettaglio PEGGIORE del precedente (testo più corto, foto perse)
           // non sostituisce l'annuncio: può essere una pagina di blocco non
@@ -366,6 +415,18 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
         // Date best-effort: la fonte dell'adapter vince; se manca, JSON-LD
         // della pagina di dettaglio già aperta (nessuna navigazione extra).
         await fillDates(ad, page);
+        // Sulle aste il contatto della scheda è spesso del servizio
+        // "consulenza aste" (call center di terzi, non l'inserzionista):
+        // fallback centrale SALTATO. Un adapter che lo valorizza da fonte
+        // strutturata propria vince comunque (fillTelefono non sovrascrive).
+        // noPageContacts (caasa): la "scheda" è la card e `page` è ancora il
+        // listing → i tel:/JSON-LD sono il centralino del portale, non
+        // dell'inserzionista (09/12: 130 annunci caasa col numero di Caasa).
+        if (canReadPageContacts(adapter, ad, { isAuction: detectAuction })) {
+          const ph = await pagePhoneData(page);
+          fillTelefono(ad, { ld: ph.ld, telHrefs: ph.telHrefs });
+        }
+        carryOriginText(ad);
         ads.push(ad);
         save();
         log(`  ✓ ${ad.comune || '?'} — ${ad.prezzo ?? '?'} € — ${ad.superficieMq ?? '?'} m²`);
@@ -418,7 +479,7 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
     save();
     // Aggregatori con idsOrigine: verifica che gli annunci selezionati esistano
     // ancora sui portali d'origine (regola progetto), poi riapplica i filtri.
-    if (!NO_VERIFY && !browserClosed && ads.some((a) => (Array.isArray(a.idsOrigine) && a.idsOrigine.length) || (a.fonteAggregata && /^https?:/i.test(a.url || '')))) {
+    if (!NO_VERIFY && !browserClosed && ads.some((a) => (Array.isArray(a.idsOrigine) && a.idsOrigine.length) || ((a.fonteAggregata || DIRECT_LINK_AGGREGATORS.has(adapter.id)) && /^https?:/i.test(a.url || '')))) {
       try {
         await verifyOrigins(ads, page, { log });
         save();
@@ -427,6 +488,10 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
         else log(`Verifica origini parziale: ${e.message}`);
       }
     }
+    // Rete finale carry-over: un 'sconosciuto' della verifica (anti-bot sul
+    // tracker) non cancella il testo d'origine già acquisito in un run passato.
+    for (const ad of ads) carryOriginText(ad);
+    save();
     const sel = ads.filter((a) => a.esito === 'Selezionato').length;
     const selSma = ads.filter((a) => a.esito !== 'Selezionato' && a.esitoSma === 'Selezionato').length;
     if (blocked) {

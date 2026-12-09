@@ -143,7 +143,19 @@ export default {
         if (cand.length > descrizione.length) descrizione = cand;
       }
       const foto = document.querySelector('[class*="gallery"] img, [class*="slider"] img, picture img, [class*="photo"] img')?.src || '';
-      return { body: body.slice(0, 12000), titolo, prezzoTxt, feats, caratteristiche, efficienza, descrizione, foto };
+      // Telefono SOLO dal box contatti dell'agenzia affiliata (rete multi-agenzia:
+      // niente href tel: globali del sito). Solo DOM già presente (D4).
+      let telefono = '';
+      for (const el of document.querySelectorAll('[class*="agency"], [class*="agenzia"], [class*="contact"]')) {
+        const a = el.querySelector('a[href^="tel:"]');
+        if (!a) continue;
+        let raw = (a.getAttribute('href') || '').slice(4);
+        try { raw = decodeURIComponent(raw); } catch { /* encoding malformato */ }
+        raw = raw.replace(/[\s.\-/()]/g, '').replace(/^0039/, '+39');
+        const d = raw.startsWith('+39') ? raw.slice(3) : raw;
+        if (/^\+?\d+$/.test(raw) && (/^3\d{9,10}$/.test(d) || /^0\d{7,10}$/.test(d))) { telefono = raw; break; }
+      }
+      return { body: body.slice(0, 12000), titolo, prezzoTxt, feats, caratteristiche, efficienza, descrizione, foto, telefono };
     });
 
     const body = data.body;
@@ -221,6 +233,7 @@ export default {
       ape,
       riscaldamento,
       agenzia: 'Gabetti',
+      telefono: data.telefono || '',
       privato: false,
       descrizione: desc,
       foto: data.foto || '',

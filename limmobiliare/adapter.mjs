@@ -10,6 +10,7 @@
 
 import { sleep, rand, humanPause, checkBlocked, gotoResilient } from '../core/human.mjs';
 import { mapStato, bedroomsFromText } from '../core/schema.mjs';
+import { telefonoDaJsonLd, telefonoDaHrefTel } from '../core/phone.mjs';
 
 const BASE = 'https://limmobiliarebologna.it';
 const MAX_PREZZO = 160000;
@@ -74,7 +75,13 @@ function extractDetail() {
   const og = document.querySelector('meta[property="og:image"]');
   const img = document.querySelector('[class*="gallery"] img, [class*="slider"] img');
   const foto = (og && og.content) || (img && img.src) || '';
-  return { title, body, price, addr, pairs, desc, foto };
+  // Telefono agenzia (sito mono-agenzia): href tel: + eventuale ld+json già nel DOM (D4).
+  const ld = [];
+  document.querySelectorAll('script[type="application/ld+json"]').forEach((s) => {
+    try { ld.push(JSON.parse(s.textContent)); } catch { /* ld malformato */ }
+  });
+  const telHrefs = [...document.querySelectorAll('a[href^="tel:"]')].map((a) => a.getAttribute('href') || '');
+  return { title, body, price, addr, pairs, desc, foto, ld, telHrefs };
 }
 
 function pairVal(pairs, re) {
@@ -218,6 +225,8 @@ export default {
       ape: ape.toUpperCase(),
       riscaldamento: pairVal(p, /riscaldament|heating/),
       agenzia: "L'Immobiliare",
+      // Contatto agenzia: href tel: o ld+json (fallback centrale sul testo).
+      telefono: telefonoDaHrefTel(data.telHrefs) || telefonoDaJsonLd(data.ld),
       privato: false,
       descrizione: desc,
       foto: data.foto || '',

@@ -18,6 +18,7 @@ import { zonaEsclusa, comuneContraddetto } from '../core/geo.mjs';
 import { detectAffitto, detectNudaProprieta } from '../core/filters.mjs';
 import { recordBlock, recordSuccess, inCooldown } from '../core/health.mjs';
 import { attachResponseCapture } from '../core/response-capture.mjs';
+import { fillTelefono, pagePhoneData } from '../core/phone.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PROFILE_DIR = path.join(__dirname, 'profile');
@@ -402,6 +403,10 @@ function mapDetail(re, url, areaName) {
     altreCaratteristiche: (p.features || p.ga4features || []).join('; '),
     dettaglioSuperficie: surfaceDetail,
     agenzia: re.advertiser?.agency?.displayName || re.advertiser?.supervisor?.displayName || '',
+    // Telefono difensivo: il JSON dettaglio non documenta un campo phone
+    // (advertiser espone displayName; il numero è dietro "mostra numero",
+    // vietato D4). Se assente resta '' → fallback centrale sul testo.
+    telefono: String(re.advertiser?.agency?.phone || re.advertiser?.supervisor?.phone || re.advertiser?.phones?.[0] || '').trim(),
     aggiornatoIl: epoch(re.updatedAt),
     pubblicatoIl: epoch(re.createdAt),
     descrizione: p.description || '',
@@ -468,7 +473,14 @@ async function scrapeDetail(page, ad) {
     } catch { return null; }
   });
 
-  if (re) return mapDetail(re, ad.url, ad.area);
+  if (re) {
+    const out = mapDetail(re, ad.url, ad.area);
+    // Scraper standalone (non passa dal runner): stesso fallback centralizzato
+    // sulla pagina già aperta — JSON-LD telephone / href tel: / testo (D4).
+    const ph = await pagePhoneData(page);
+    fillTelefono(out, { ld: ph.ld, telHrefs: ph.telHrefs });
+    return out;
+  }
 
   log(`  ${ad.id}: JSON non disponibile, uso il DOM…`);
   const dom = await extractDetailDom(page, ad.url, ad.area);
@@ -476,7 +488,7 @@ async function scrapeDetail(page, ad) {
     const n = parseInt(String(v ?? '').replace(/[^\d]/g, ''), 10);
     return Number.isFinite(n) ? n : null;
   };
-  return {
+  const out = {
     id: ad.id, url: ad.url, area: ad.area, titolo: dom.h1,
     comune: '', provincia: '', zona: '', indirizzo: '',
     prezzo: num(dom.pairs['Prezzo']), prezzoMq: dom.pairs['Prezzo al m²'] || '',
@@ -489,11 +501,14 @@ async function scrapeDetail(page, ad) {
     terrazzo: dom.pairs['Terrazzo'] || '', cantina: dom.pairs['Cantina'] || '', stato: '', ape: '',
     riscaldamento: dom.pairs['Riscaldamento'] || '',
     speseCondominio: dom.pairs['Spese condominio'] || '',
-    altreCaratteristiche: '', dettaglioSuperficie: '', agenzia: dom.agency,
+    altreCaratteristiche: '', dettaglioSuperficie: '', agenzia: dom.agency, telefono: '',
     aggiornatoIl: '', pubblicatoIl: '', descrizione: dom.desc, foto: '',
     planimetrie: [], planimetriaUrl: '', camerePlanimetria: null, notaPlanimetria: '',
     scrapedAt: new Date().toISOString(),
   };
+  const ph = await pagePhoneData(page);
+  fillTelefono(out, { ld: ph.ld, telHrefs: ph.telHrefs });
+  return out;
 }
 
 // ---------------------------------------------------------------- filtri

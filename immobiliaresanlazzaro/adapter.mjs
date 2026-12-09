@@ -20,6 +20,7 @@
 
 import { sleep, rand, humanPause, checkBlocked, gotoResilient } from '../core/human.mjs';
 import { mapStato, bedroomsFromText } from '../core/schema.mjs';
+import { telefonoDaJsonLd, telefonoDaHrefTel } from '../core/phone.mjs';
 
 const BASE = 'https://www.immobiliaresanlazzaro.it';
 const RESULTS = `${BASE}/ricerca-immobili/`;
@@ -155,9 +156,15 @@ export default {
         descrizione = (end > 0 ? rest.slice(0, end) : rest.slice(0, 3500)).trim();
       }
       const foto = document.querySelector('[class*="gallery"] img, [class*="slider"] img, .property-slider img, picture img')?.src || '';
+      // Telefono agenzia (sito mono-agenzia): href tel: + eventuale ld+json già nel DOM (D4).
+      const ld = [];
+      document.querySelectorAll('script[type="application/ld+json"]').forEach((s) => {
+        try { ld.push(JSON.parse(s.textContent)); } catch { /* ld malformato */ }
+      });
+      const telHrefs = [...document.querySelectorAll('a[href^="tel:"]')].map((a) => a.getAttribute('href') || '');
       const breadcrumb = [...document.querySelectorAll('[class*="breadcrumb"] a, [class*="breadcrumb"] span')]
         .map((a) => a.textContent.trim()).filter(Boolean);
-      return { body: body.slice(0, 12000), titolo, prezzoTxt, addr: addrM ? addrM[1] : '', scheda, dettagli, descrizione, foto, breadcrumb };
+      return { body: body.slice(0, 12000), titolo, prezzoTxt, addr: addrM ? addrM[1] : '', scheda, dettagli, descrizione, foto, breadcrumb, ld, telHrefs };
     });
 
     const body = data.body;
@@ -229,6 +236,8 @@ export default {
       riscaldamento,
       speseCondominio,
       agenzia: 'Immobiliare San Lazzaro',
+      // Contatto agenzia: href tel: o ld+json (fallback centrale sul testo).
+      telefono: telefonoDaHrefTel(data.telHrefs) || telefonoDaJsonLd(data.ld),
       privato: false,
       descrizione: desc,
       foto: data.foto || '',

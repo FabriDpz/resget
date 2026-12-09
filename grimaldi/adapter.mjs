@@ -10,6 +10,7 @@
 
 import { sleep, rand, humanPause, checkBlocked, gotoResilient } from '../core/human.mjs';
 import { mapStato, bedroomsFromText } from '../core/schema.mjs';
+import { telefonoDaJsonLd, telefonoDaHrefTel } from '../core/phone.mjs';
 
 const BASE = 'https://www.grimaldifranchising.it';
 const LISTING = `${BASE}/agenzia/store-bologna-centro/immobili?contratto=vendita&prezzo=0-160000&mq=40-100000`;
@@ -128,7 +129,14 @@ export default {
         descrizione = (end > 0 ? rest.slice(0, end) : rest.slice(0, 3000)).trim();
       }
       const foto = document.querySelector('[class*="gallery"] img, [class*="slider"] img, picture img, [class*="photo"] img')?.src || '';
-      return { body: body.slice(0, 12000), titolo, prezzoTxt, caratteristiche, descrizione, foto };
+      // Telefono dello store Grimaldi Bologna Centro (pagina mono-store):
+      // href tel: + eventuale ld+json già nel DOM (D4).
+      const ld = [];
+      document.querySelectorAll('script[type="application/ld+json"]').forEach((s) => {
+        try { ld.push(JSON.parse(s.textContent)); } catch { /* ld malformato */ }
+      });
+      const telHrefs = [...document.querySelectorAll('a[href^="tel:"]')].map((a) => a.getAttribute('href') || '');
+      return { body: body.slice(0, 12000), titolo, prezzoTxt, caratteristiche, descrizione, foto, ld, telHrefs };
     });
 
     const pathM = card.url.match(/\/vendita\/([^/]+)\/bo\/([^/]+)\/(\d+)$/);
@@ -198,6 +206,8 @@ export default {
       riscaldamento,
       speseCondominio,
       agenzia: 'Grimaldi Bologna Centro',
+      // Contatto store: href tel: o ld+json (fallback centrale sul testo).
+      telefono: telefonoDaHrefTel(data.telHrefs) || telefonoDaJsonLd(data.ld),
       privato: false,
       descrizione: desc,
       foto: data.foto || '',

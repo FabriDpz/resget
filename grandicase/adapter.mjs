@@ -11,6 +11,7 @@
 
 import { rand, sleep, humanPause, checkBlocked, gotoResilient } from '../core/human.mjs';
 import { mapStato, bedroomsFromText } from '../core/schema.mjs';
+import { telefonoDaHrefTel } from '../core/phone.mjs';
 
 const LISTING = 'https://grandicasebologna.it/tutte-le-proposte/tutte-le-proposte/785/all_houses';
 const MAX_PREZZO = 160000;
@@ -102,7 +103,9 @@ export default {
         .filter((a) => /planimetr/i.test(a.textContent || '') || /planimetr/i.test(a.href || ''))
         .map((a) => ({ url: a.href, caption: 'Planimetria' }));
       const foto = document.querySelector('.rem_house_fullview img, #gallery img, img.big')?.src || '';
-      return { bodyText, plan, foto };
+      // Telefono agenzia (sito mono-agenzia): href tel: già nel DOM (D4).
+      const telHrefs = [...document.querySelectorAll('a[href^="tel:"]')].map((a) => a.getAttribute('href') || '');
+      return { bodyText, plan, foto, telHrefs };
     });
     const body = data.bodyText;
     const prezzo = card.prezzo ?? parsePrice(body.match(/EUR\s*([\d.]+)/i)?.[1]);
@@ -151,6 +154,8 @@ export default {
       cantina: /cantina/i.test(desc) && !/senza cantina/i.test(desc),
       ape: (body.match(/Classe\s+Energetica[:\s]*([A-G][1-4]?)/i)?.[1] || '').toUpperCase(),
       agenzia: 'Grandi Servizi Immobiliari',
+      // Contatto agenzia da href tel: (numero in descrizione coperto dal fallback centrale).
+      telefono: telefonoDaHrefTel(data.telHrefs),
       privato: false,
       descrizione: desc,
       foto: data.foto,

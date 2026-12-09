@@ -78,6 +78,25 @@ ok('residenza non consentita → NON candidato', () => {
   assert.match(r.motivoPool, /residenza/i);
 });
 
+ok('seminterrato solo nel testo (piano vuoto) → NON candidato (flatsearch 09c348d8)', () => {
+  const r = renoOf({
+    ...base,
+    prezzo: 150000, superficieMq: 188, prezzoMq: '798 €/m²', stato: '',
+    descrizione: 'Ampio seminterrato in vendita a Santa Viola, ideale per personalizzazione. Composto da 3 locali, 2 bagni e ingresso indipendente.',
+  });
+  assert.equal(r.candidato, false);
+  assert.match(r.motivoPool, /seminterrato/i);
+});
+
+ok('appartamento con cantina al piano interrato → nessun falso positivo', () => {
+  const r = renoOf({
+    ...base,
+    piano: '2',
+    descrizione: 'Appartamento da ristrutturare al secondo piano con cantina al piano interrato.',
+  });
+  assert.equal(r.candidato, true);
+});
+
 ok('residenziale solo ipotetico (rendering + autorizzazioni) → NON candidato', () => {
   const r = renoOf({
     ...base,

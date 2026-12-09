@@ -22,6 +22,14 @@ const COMUNI = [
 ];
 const WHITELIST = ['bologna', 'san lazzaro di savena', 'pianoro'];
 
+// Numero da link tel: già nel DOM: niente click "chiama/mostra numero" (D4).
+function telDaHref(h) {
+  if (!h) return '';
+  let s = String(h);
+  try { s = decodeURIComponent(s); } catch { /* href malformato */ }
+  return s.replace(/^tel:/i, '').replace(/[\s.\-()/]/g, '');
+}
+
 function parseLdScripts() {
   // eseguita nel contesto pagina
   const out = [];
@@ -143,7 +151,9 @@ export default {
       const plan = [...document.querySelectorAll('img')]
         .filter((i) => /planimetr/i.test((i.src || '') + ' ' + (i.alt || '')))
         .map((i) => ({ url: i.src, caption: i.alt || 'Planimetria' }));
-      return { ld, bodyText, plan };
+      // Telefono: link tel: già presente nel DOM (nessun click, D4).
+      const telHref = document.querySelector('a[href^="tel:"]')?.getAttribute('href') || '';
+      return { ld, bodyText, plan, telHref };
     });
     let node = null;
     for (const b of data.ld) {
@@ -211,6 +221,8 @@ export default {
       altreCaratteristiche: boxFeat && !/^no/i.test(boxFeat) ? `Posto auto/Box: ${boxFeat}` : '',
       agenzia: node?.offers?.seller?.name || 'Toscano',
       privato: false,
+      // Telefono: JSON-LD seller/offeredBy.telephone, altrimenti link tel: nel DOM.
+      telefono: String(node?.offers?.seller?.telephone || node?.offers?.offeredBy?.telephone || '').trim() || telDaHref(data.telHref),
       descrizione: desc,
       foto: typeof node?.image === 'string' ? node.image : '',
       planimetrie: data.plan,

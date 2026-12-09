@@ -21,6 +21,45 @@
 ## FLIP
 - **RENO/STALE**: dati card limitati (no stato strutturato, no date precise) → score prevalentemente da prezzo/mq e keyword. Valore principale: copertura + dedup.
 
+## Link e verifica origini (dal 09/12)
+- **Quirk tracker**: le URL `adclickdetail/<id>` salvate invecchiano (parametri
+  `t_pvid` firmati) → 404 "non è più disponibile" **anche per annunci VIVI**.
+  Il link vero è il tracker base64 in `data-clickdestination` delle card:
+  `https://clk.thribee.com/click?...&timestamp=...&sign=...` (firmato, scade).
+- **Refresh**: `node mitula/refresh-links.mjs --resume <json>` rilegge il listing
+  `/find` dei 3 comuni e aggiorna `ad.url` col tracker fresco (`linkRefreshAt`).
+  `decodeClick` nell'adapter conserva il tracker, non la detailPageUrl.
+- **Percorso origine**: tracker fresco → o portale origine diretto, o scheda
+  interna `immobiliare.mitula.it/adclickdetail/<id>?...&type=traffic` con link
+  "Contact from <Origine>" (altro tracker thribee) → annuncio originale.
+  A volte il contact tracker rimbalza su `pisos.mitula.com/botalert`: NON è
+  l'origine → esito `sconosciuto`, retry con paginaViewId fresco, mai `vivo`.
+- **`fonteAggregata`**: `parseFonteCard` gestisce le code lunghe
+  ("in Wikicasa - Bologna - Santa Viola - Tempocasa" → fonte+agenzia).
+- **Policy utente 09/12**: esito `morto` **NON esclude** da BIG/SMA — badge
+  "⚠ link" nel sito, l'utente telefona comunque (annunci riattivabili).
+- `ad.urlOrigine`: URL dell'annuncio originale verificato → link diretto nel sito
+  e descrizione backfillata dall'origine (rivela difetti invisibili nella card,
+  es. seminterrato C2 o comune reale diverso).
+
 ## Dedup
 - **Mitula ≡ Trovit**: stesso DB Lifull/Thribee (`data-listingid` mitula = `data-retis-id` trovit). Dedup per prezzo/mq/zona (ID formato diverso → no regola shared-ID).
 - Aggregatore: in GLOBAL perde sempre contro la fonte primaria originale.
+## Backfill descrizione: selettori verificati col browser reale (09/12 pom.)
+- **Wikicasa senza "Rif:"** (30975552, Cento listato Borgo Panigale): il
+  contenitore descrizione è un div SENZA classi/id. Euristica in
+  `extractOriginDescription`: testo dopo la riga "Salva" (toolbar), taglio a
+  "Leggi tutto"/"Informazioni principali", paragrafi ≥60 char non-boilerplate.
+- **Casa.it**: dopo "Descrizione" c'è il selettore lingua (Italiano/English/
+  Français/Deutsch, fino a 4 righe); le schede ASTA non hanno "Caratteristiche"
+  subito → delimitatori estesi ("Leggi tutto" lowercase, Dettagli, Indirizzo…).
+  DEAD_RE: il 404 soft dice "questo annuncio non sembra esserci più".
+- **Casi risolti** (13 origini, Flusso 1, ritmo D4): Cento (comune reale →
+  escluso), nuda Algardi 55146042, nuda John Cage 54693446 (usufruttuaria 62),
+  San Savino 52070079 (a reddito fino 10/2026), Milliario 55116101 (rendering IA,
+  bilocale ipotizzato), 8 card asta Rosaspina 6 (esecuzione 284/2025:
+  55326726/55348930/55335075/55336941/55324977/55333845 + idl/37686243 morta).
+- Il tracker thribee in Playwright dà spesso 'sconosciuto' (rimbalzo scheda
+  interna): il fallback su `ad.urlOrigine` già nota è la via affidabile; il
+  backfill riuscito setta `descrizioneDaOrigine` (mai riaperto a ogni run) e il
+  redetail notturno non lo risovrascrive.

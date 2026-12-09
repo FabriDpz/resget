@@ -13,6 +13,7 @@
 
 import { sleep, rand, humanPause, checkBlocked, gotoResilient } from '../core/human.mjs';
 import { mapStato } from '../core/schema.mjs';
+import { telefoniNelTesto } from '../core/phone.mjs';
 
 const BASE_DEFAULT = 'https://www.tecnocasa.it';
 const COMUNI = [
@@ -128,7 +129,14 @@ export function makeAdapter({ id = 'tecnocasa', name = 'Tecnocasa', base = BASE_
       const bodyText = (document.body?.innerText || '');
       const flat = bodyText.replace(/\s+/g, ' ');
       const foto = document.querySelector('meta[property="og:image"]')?.content || '';
-      return { bodyText, flat, foto };
+      // Telefono: JSON-LD (nodi agenzia/offerta, es. "telephone": "+39051252900")
+      // o link tel: già nel DOM. Nessun click "mostra numero" (D4).
+      const ld = [];
+      document.querySelectorAll('script[type="application/ld+json"]').forEach((s) => {
+        try { ld.push(JSON.parse(s.textContent)); } catch { /* JSON-LD malformato */ }
+      });
+      const telHref = document.querySelector('a[href^="tel:"]')?.getAttribute('href') || '';
+      return { bodyText, flat, foto, ld, telHref };
     });
     const raw = data.bodyText;
     const flat = data.flat;
@@ -154,6 +162,26 @@ export function makeAdapter({ id = 'tecnocasa', name = 'Tecnocasa', base = BASE_
       || desc.match(/\b(?:Quartiere|Zona)\s+([A-Z][A-Za-zàèéìòù' ]{2,24}?)(?:\s*[-–,.]|\s+(?:in|adiac|presso|nei)\b)/);
     const indirizzoM = desc.match(/(?:Via|Viale|Piazza|Vicolo|Largo|Corso)\s+[A-Z][A-Za-zàèéìòù' ]{2,38}(?:\s+\d+)?/i);
     const titoloM = flat.match(/(Appartamento|Attico|Loft|Villa|Villetta|Casa|Monolocale|Bilocale|Trilocale|Quadrilocale)[^.]{0,60}in vendita/i);
+    // Telefono: 1) JSON-LD telephone su nodi venditore/agenzia/offerta;
+    // 2) link tel:; 3) blocco affiliato già visibile ("Affiliato: … +3905161…
+    // TELEFONO", verificato su annuncio reale 21/11).
+    let telefono = '';
+    for (const b of data.ld) {
+      for (const n of (b['@graph'] || [b])) {
+        const t = n.telephone || n.offers?.seller?.telephone || n.offers?.offeredBy?.telephone;
+        if (t) { telefono = String(Array.isArray(t) ? t[0] : t).trim(); break; }
+      }
+      if (telefono) break;
+    }
+    if (!telefono && data.telHref) {
+      let h = data.telHref;
+      try { h = decodeURIComponent(h); } catch { /* href malformato */ }
+      telefono = h.replace(/^tel:/i, '').replace(/[\s.\-()/]/g, '');
+    }
+    if (!telefono) {
+      const affM = raw.match(/Affiliato:[\s\S]{0,300}?TELEFONO/i);
+      if (affM) telefono = telefoniNelTesto(affM[0])[0] || '';
+    }
 
     return {
       id: card.id,
@@ -182,6 +210,7 @@ export function makeAdapter({ id = 'tecnocasa', name = 'Tecnocasa', base = BASE_
       altreCaratteristiche: [condizionamento && `Condizionamento: ${condizionamento}`, arredamento && `Arredamento: ${arredamento}`].filter(Boolean).join('; '),
       agenzia: name,
       privato: false,
+      telefono,
       descrizione: desc,
       foto: data.foto,
     };

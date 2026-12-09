@@ -221,6 +221,9 @@ export default {
       riscaldamento: '',
       altreCaratteristiche: [data.rif ? `Rif. ${data.rif}` : '', data.brochure ? `Brochure: ${data.brochure}` : ''].filter(Boolean).join('; '),
       agenzia: 'Intesa Sanpaolo',
+      // Vendita diretta del gruppo: contatti solo via form (reCAPTCHA, mai usato).
+      // Nessun numero pubblicato sul dettaglio (policy D4: niente click/navigazioni).
+      telefono: '',
       privato: false,
       descrizione: data.descrizione,
       foto: data.foto,

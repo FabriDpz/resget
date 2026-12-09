@@ -11,9 +11,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deduplicate } from './core/dedup.mjs';
 import { sanitizeZona, zonaFromDescrizione } from './core/schema.mjs';
+import { fillTelefono } from './core/phone.mjs';
 import { analyzeFlip, loadPriceHistory } from './core/flip.mjs';
 import { detectNonResidential, applyProfiles, detectAuction, detectAffitto, leadAffittoPrivato } from './core/filters.mjs';
-import { correggiPrezzoDaTesto, marcaSottoPrezzo } from './core/text-rules.mjs';
+// detectAuction: anche il backfill telefono salta le aste (il numero nel testo
+// è spesso del servizio consulenza, non dell'inserzionista — regola 09/12).
+import { correggiPrezzoDaTesto, marcaSottoPrezzo, marcaPrezzoSpesaDaTesto } from './core/text-rules.mjs';
 import { loadPhotoHashCache, savePhotoHashCache, hashesForAd, buildPhotoIndex } from './core/photo-hash.mjs';
 import { analyzeAffittiOpportunities } from './core/affitto.mjs';
 import { applyVisionRegistry } from './core/vision-apply.mjs';
@@ -170,7 +173,7 @@ for (const p of ACTIVE) {
     continue;
   }
   const raw = JSON.parse(fs.readFileSync(f, 'utf8'));
-  let cleanedZones = 0, recoveredZones = 0;
+  let cleanedZones = 0, recoveredZones = 0, telefoniRecuperati = 0;
   const ads = raw.map((a) => {
     let z = sanitizeZona(a.zona);
     // Recupero per i dati cached: se la zona era testo spurio, prova la descrizione.
@@ -179,9 +182,16 @@ for (const p of ACTIVE) {
       if (fromDesc) { z = fromDesc; recoveredZones++; }
     }
     if (z !== (a.zona || '')) cleanedZones++;
+    // Backfill telefono dai dati cached: solo testo titolo+descrizione, niente
+    // pagina. Sulle aste il numero nel testo è del servizio consulenza, non
+    // dell'inserzionista: skip (fail-closed, mai il call center sbagliato).
+    const hadTel = Boolean(a.telefono);
+    if (!a.isAuction && !detectAuction(a)) fillTelefono(a);
+    if (!hadTel && a.telefono) telefoniRecuperati++;
     return { ...a, zona: z, portale: p.id };
   });
   if (cleanedZones) console.log(`[zona] ${p.id}: ${cleanedZones} zone corrette (${recoveredZones} recuperate dalla descrizione)`);
+  if (telefoniRecuperati) console.log(`[telefono] ${p.id}: ${telefoniRecuperati} numeri recuperati dal testo`);
   // Riapplica i criteri BIG/SMA sui dati cached: se le regole in core/filters.mjs
   // cambiano, il sito deve riflettere le regole correnti senza un re-scrape.
   let changed = 0;
@@ -190,6 +200,7 @@ for (const p of ACTIVE) {
     // Regole sul testo completo PRIMA dei profili: il prezzo dichiarato nel
     // testo vince su un campo API sbagliato (millecase 500 vs "€ 500.000,00").
     if (correggiPrezzoDaTesto(a, { isAffitto: Boolean(detectAffitto(a)) })) prezziCorretti++;
+    marcaPrezzoSpesaDaTesto(a, { isAffitto: Boolean(detectAffitto(a)) });
     marcaSottoPrezzo(a, { isAffitto: Boolean(detectAffitto(a)) });
     applicaResiduiAI(a, `${p.id}:${a.id}`);
     // Vision estesa PRIMA dei profili: può riempire stato/camere vuoti (conf alta).
@@ -244,7 +255,7 @@ const globalAds = clusters.map((c) => ({
   multiPortale: c.annunci.length > 1,
 }));
 for (const a of affittoAds) {
-  globalAds.push({ ...a, fonti: [{ portale: a.portale, id: a.id, url: a.url, prezzo: a.prezzo, agenzia: a.agenzia || '' }], duplicati: 0, multiPortale: false });
+  globalAds.push({ ...a, fonti: [{ portale: a.portale, id: a.id, url: a.url, prezzo: a.prezzo, agenzia: a.agenzia || '', telefono: a.telefono || '' }], duplicati: 0, multiPortale: false });
 }
 const removed = allAds.length - globalAds.length;
 const multi = globalAds.filter((a) => a.multiPortale).length;
@@ -341,7 +352,7 @@ const dataJs = `// Generato da build-site.mjs — non modificare a mano.\nwindow
 fs.writeFileSync(path.join(OUT_DIR, 'data.js'), dataJs);
 
 const SRC_DIR = path.join(__dirname, 'site-src');
-for (const f of ['index.html', 'app.js', 'style.css', 'theme.js']) {
+for (const f of ['index.html', 'app.js', 'style.css', 'theme.js', 'price-chart.js']) {
   fs.copyFileSync(path.join(SRC_DIR, f), path.join(OUT_DIR, f));
 }
 
@@ -353,7 +364,7 @@ for (const f of ['index.html', 'app.js', 'style.css', 'theme.js']) {
   const v = Date.now();
   const idxPath = path.join(OUT_DIR, 'index.html');
   let html = fs.readFileSync(idxPath, 'utf8');
-  html = html.replace(/(src|href)="(theme\.js|style\.css|data\.js|app\.js)(\?[^"]*)?"/g, `$1="$2?v=${v}"`);
+  html = html.replace(/(src|href)="(theme\.js|style\.css|data\.js|price-chart\.js|app\.js)(\?[^"]*)?"/g, `$1="$2?v=${v}"`);
   fs.writeFileSync(idxPath, html);
 }
 

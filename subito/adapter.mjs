@@ -149,6 +149,11 @@ export default {
             riscaldamento: heating,
             agenzia: privato ? '' : (adv.name || 'Subito.it'),
             privato,
+            // Telefono: il JSON lista (__NEXT_DATA__) non espone campi phone
+            // (advertiser ha solo name/type/company; il numero richiede il
+            // reveal → policy D4, niente). Eventuale numero nel testo della
+            // descrizione: coperto dal fallback centrale.
+            telefono: '',
             aggiornatoIl: date,
             pubblicatoIl: date,
             descrizione: desc,

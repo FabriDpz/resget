@@ -11,17 +11,63 @@
 // Forme italiane: "€ 500.000,00", "500.000 €", "euro 130.000", "Richiesta
 // 149.000,00 €". Scarta canoni ("al mese"), €/m², cifre < 10.000 (caparre,
 // spese, rendite) e valori > 2.000.000 (fuori scala per questo radar).
-const PREZZO_RE = /(?:€|euro\b)\s*(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d{4,7}(?:,\d{1,2})?)|(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d{4,7})\s*(?:€|euro\b)/gi;
+// "euro 160,000, 00" (idealista 37707517): migliaia con la VIRGOLA (stile
+// inglese) e decimali dopo ", " — il match deve tollerare entrambe le forme
+// (punti o virgole come separatore delle migliaia, spazio dopo la virgola).
+const NUM_PREZZO = String.raw`\d{1,3}(?:[.,]\d{3})+(?:,\s?\d{1,2})?|\d{4,7}(?:,\s?\d{1,2})?`;
+const PREZZO_RE = new RegExp(String.raw`(?:€|euro\b)\s*(${NUM_PREZZO})|(${NUM_PREZZO})\s*(?:€|euro\b)`, 'gi');
+// Il prezzo di un ACCESSORIO (box/autorimessa/cantina/posto auto) non è il
+// prezzo dell'unità: "un box auto di 13 mq al prezzo di 20.000€" (trovit
+// Zanardi) e "più euro 30.000,00 per l'autorimessa" (idealista Della Pietra,
+// appartamento 160k + box 30k estratto come prezzo) erano falsi BIG/SMA.
+const ACCESSORIO_RE = /\b(?:box|autorimessa|garage|posto\s+auto|cantina|soffitta|solaio|posto\s+moto)\b/i;
+// Frasi di SPESA/costo, non di vendita: "L'importo previsto è di circa
+// 20.000 € a testa" (quota rifacimento solaio, Saragozza 09/12).
+const SPESA_RE = /\b(?:spesa|spese|importo|costo|preventivo|computo|caparra|acconto|provvigione|compenso|saldo|rate|mutuo|oneri|conguaglio)\b/i;
+
+// Frase che contiene il match [start, start+len): i separatori dentro i
+// numeri ("20.000") non sono confini di frase (lookaround sul digit).
+function fraseDelMatch(text, index, len, prima = 120, dopo = 60) {
+  const start = Math.max(0, index - prima);
+  const win = text.slice(start, index + len + dopo);
+  const rel = index - start;
+  let s = 0, e = win.length;
+  for (const d of win.matchAll(/(?<!\d)[.!?](?!\d)|\n/g)) {
+    if (d.index < rel) s = d.index + 1;
+    else if (d.index >= rel + len && e === win.length) e = d.index;
+  }
+  return win.slice(s, e);
+}
 
 export function prezziNelTesto(ad) {
   const text = `${ad.titolo || ''} ${ad.descrizione || ''}`;
   const out = [];
   for (const m of text.matchAll(PREZZO_RE)) {
     const raw = m[1] || m[2];
-    const after = text.slice(m.index + m[0].length, m.index + m[0].length + 24);
+    const before = text.slice(Math.max(0, m.index - 60), m.index);
+    const after = text.slice(m.index + m[0].length, m.index + m[0].length + 40);
     if (/^\s*(?:al|\/|per)\s*mese|^\s*\/\s*m|^\s*al\s*mese/i.test(after)) continue; // canone/€/mq
     if (/\/\s*m[²2q]/i.test(m[0]) || /^\s*[²2]/.test(after)) continue;
-    const n = Math.round(parseFloat(raw.replace(/\./g, '').replace(',', '.')));
+    // Accessorio DOPO il prezzo ("30.000,00 per l'autorimessa"): il contesto
+    // dopo si ferma alla prima punteggiatura forte.
+    const afterCtx = after.split(/[.!?;]/)[0];
+    if (/^\s*(?:più\s+)?(?:per|del|della|dell['’])\s/.test(afterCtx) && ACCESSORIO_RE.test(afterCtx)) continue;
+    // Accessorio PRIMA del prezzo ("box auto di 13 mq al prezzo di 20.000€"):
+    // serve una legatura di prezzo ("al prezzo di", "a", "per") tra accessorio
+    // e cifra. "cantina e autorimessa di mq. 16 … richiesta euro 160.000" è
+    // l'elenco delle pertinenze dell'unità, non squalifica il prezzo richiesto.
+    const beforeCtx = before.split(/[.!?;]/).pop();
+    if (/\b(?:box(?:\s+auto)?|autorimessa|garage|posto\s+auto|cantina|soffitta|solaio|posto\s+moto)\b[^.!?;]{0,40}?(?:al\s+prezzo\s+di|prezzo|a|per)\s*(?:€|euro)?\s*$/i.test(beforeCtx)) continue;
+    // Spesa citata nel testo ("la spesa al 50%… circa 20.000 € a testa"):
+    // non è un prezzo di vendita nemmeno se supera i filtri accessori (09/12).
+    const frase = fraseDelMatch(text, m.index, m[0].length);
+    if (SPESA_RE.test(frase)) continue;
+    // Migliaia: punti SEMPRE; virgola seguita da 3 cifre = migliaia (stile
+    // inglese "160,000"), altrimenti decimali ("149.000,00" → ",00").
+    let clean = raw.replace(/\./g, '');
+    clean = /,\d{3}(?:\D|$)/.test(clean) ? clean.replace(/,(?=\d{3}(?:\D|$))/g, '') : clean;
+    clean = clean.replace(/,\s?/, '.');
+    const n = Math.round(parseFloat(clean));
     if (!Number.isFinite(n) || n < 10000 || n > 2000000) continue;
     out.push({ valore: n, evidenza: m[0].trim() });
   }
@@ -60,6 +106,37 @@ export function correggiPrezzoDaTesto(ad, { isAffitto = false } = {}) {
     return ad.prezzoDaTesto;
   }
   return null;
+}
+
+// Prezzo della CARD che coincide con una SPESA citata nel testo, non con un
+// prezzo di vendita: mitula Saragozza EK-132368828 aveva 20.000 € (la quota
+// "circa 20.000 € a testa" del rifacimento solaio) come prezzo dell'appartamento.
+// Fail-closed: prezzo non verificabile → null + flag (mai inventare una cifra).
+export function marcaPrezzoSpesaDaTesto(ad, { isAffitto = false } = {}) {
+  if (isAffitto || ad.prezzo == null || ad.prezzoDaTesto) return false;
+  const text = `${ad.titolo || ''} ${ad.descrizione || ''}`;
+  if (!prezziNelTesto(ad).length) {
+    // Nessun prezzo di vendita nel testo: se una cifra ~uguale al prezzo card
+    // appare in una frase di spesa, il prezzo card è quella spesa.
+    const re = new RegExp(String.raw`(${NUM_PREZZO})\s*(?:€|euro\b)|(?:€|euro\b)\s*(${NUM_PREZZO})`, 'gi');
+    for (const m of text.matchAll(re)) {
+      const raw = m[1] || m[2];
+      let clean = raw.replace(/\./g, '');
+      clean = /,\d{3}(?:\D|$)/.test(clean) ? clean.replace(/,(?=\d{3}(?:\D|$))/g, '') : clean;
+      clean = clean.replace(/,\s?/, '.');
+      const n = Math.round(parseFloat(clean));
+      if (!Number.isFinite(n) || Math.abs(n - ad.prezzo) / Math.max(n, ad.prezzo) > 0.02) continue;
+      const frase = fraseDelMatch(text, m.index, m[0].length);
+      if (SPESA_RE.test(frase)) {
+        ad.prezzoSpesaDaTesto = { valore: n, evidenza: frase.trim().slice(0, 160) };
+        ad.prezzoOriginale = ad.prezzo;
+        ad.prezzo = null;
+        ad.prezzoMq = null;
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 // --- Quote parziali / diritti reali ------------------------------------------

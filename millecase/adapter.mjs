@@ -12,6 +12,7 @@
 
 import { sleep, rand, BlockedError } from '../core/human.mjs';
 import { mapStato, bedroomsFromText } from '../core/schema.mjs';
+import { telefoniNelTesto } from '../core/phone.mjs';
 
 const REST = 'https://uxpqdfkyzotqnxvquayp.supabase.co/rest/v1';
 const ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InV4cHFkZmt5em90cW54dnF1YXlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgyMjgyNDIsImV4cCI6MjA5MzgwNDI0Mn0.n6Ou_FCJBekFYfPrGu-QP2AT4S8QkYBDM-ffbmkL7WA';
@@ -133,6 +134,9 @@ export default {
       stato: mapStato(String(row.condition || '').replace(/_/g, ' ')),
       ape: String(row.energy_class || '').toUpperCase(),
       agenzia: '1000CASE',
+      // API pura: nessuna pagina DOM/ld+json. Solo eventuale numero già nel testo
+      // pubblicato della riga REST (nessuna query/API extra, D4).
+      telefono: telefoniNelTesto(`${row.title || ''} ${row.description || ''}`)[0] || '',
       privato: false,
       descrizione: row.description || '',
       foto,

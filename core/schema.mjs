@@ -38,6 +38,7 @@ export function emptyAd(portal) {
     altreCaratteristiche: '',
     dettaglioSuperficie: '',
     agenzia: '',
+    telefono: '',            // numero pubblicato nell'annuncio (privato o agenzia), '' se non pubblicato
     privato: false,          // true se venditore privato (no agenzia)
     aggiornatoIl: '',        // YYYY-MM-DD
     pubblicatoIl: '',       // YYYY-MM-DD

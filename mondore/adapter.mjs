@@ -17,6 +17,7 @@
 
 import { sleep, rand, humanPause, checkBlocked, gotoResilient } from '../core/human.mjs';
 import { mapStato, bedroomsFromText } from '../core/schema.mjs';
+import { telefonoDaHrefTel } from '../core/phone.mjs';
 
 const BASE = 'https://mondore.it';
 const RESULTS = `${BASE}/risultati-ricerca-immobili/`;
@@ -147,9 +148,11 @@ export default {
         descrizione = (end > 0 ? rest.slice(0, end) : rest.slice(0, 3500)).trim();
       }
       const foto = document.querySelector('[class*="gallery"] img, [class*="slider"] img, .listing-slider img, picture img')?.src || '';
+      // Telefono agenzia (sito mono-agenzia, ld+json solo WebPage): href tel: già nel DOM (D4).
+      const telHrefs = [...document.querySelectorAll('a[href^="tel:"]')].map((a) => a.getAttribute('href') || '');
       const breadcrumb = [...document.querySelectorAll('[class*="breadcrumb"] a, [class*="breadcrumb"] span')]
         .map((a) => a.textContent.trim()).filter(Boolean);
-      return { body: body.slice(0, 12000), titolo, prezzoTxt, feats, descrizione, foto, breadcrumb };
+      return { body: body.slice(0, 12000), titolo, prezzoTxt, feats, descrizione, foto, breadcrumb, telHrefs };
     });
 
     const f = data.feats;
@@ -214,6 +217,8 @@ export default {
       ape,
       riscaldamento,
       agenzia: 'Mondore',
+      // Contatto agenzia da href tel: (numero in descrizione coperto dal fallback centrale).
+      telefono: telefonoDaHrefTel(data.telHrefs),
       privato: false,
       descrizione: desc,
       foto: data.foto || '',

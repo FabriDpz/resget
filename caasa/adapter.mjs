@@ -33,6 +33,11 @@ export default {
     listingUrl: 'https://www.caasa.it/bologna/bologna/appartamento/in-vendita.html?euro-a=160000&mq-da=40',
     cardSelectors: ['.result-item', '[id^="ID_"]', 'a[href*="ClickTag"]'],
   },
+  // La scheda è costruita dal testo della card SENZA aprire una pagina
+  // dell'annuncio: dopo scrapeDetail `page` è ancora il listing, i cui link
+  // tel:/JSON-LD sono il centralino del PORTALE, non dell'inserzionista.
+  // Con questo flag il runner non legge i contatti dalla pagina.
+  noPageContacts: true,
 
   async collectListings(page, { log, maxAds, dismissCookies }) {
     const cards = [];
@@ -119,8 +124,15 @@ export default {
       stato: '',
       ape: apeM ? apeM[1] : '',
       agenzia: agM ? agM[1].trim() : (fonte && !/privato/i.test(fonte) ? fonte : ''),
+      // Aggregatore: scrapeDetail lavora sul testo della card, nessuna pagina
+      // aperta e contatti non esposti → nessun numero (fail-closed, D4).
+      telefono: '',
       privato: /privato/i.test(fonte),
-      descrizione: txt,
+      // La card incolla dopo il testo dell'inserzionista il boilerplate del
+      // portale ("LEGGI ANCORA… Leggi l'Opinione di Caasa®… prezzo medio zona
+      // OMI", ~184 caratteri): lo si taglia, altrimenti la lunghezza della
+      // descrizione sopravvaluta la scheda nel dedup.
+      descrizione: txt.split(/\s*LEGGI ANCORA\b/i)[0].trim(),
       pubblicatoIl,
       foto: '',
       isAuction: isAsta,

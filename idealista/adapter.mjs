@@ -30,6 +30,13 @@ function parsePrice(txt) {
   const m = String(txt || '').replace(/\./g, '').match(/(\d{3,})/);
   return m ? parseInt(m[1], 10) : null;
 }
+// Numero da link tel: già nel DOM: niente click "chiama/mostra numero" (D4).
+function telDaHref(h) {
+  if (!h) return '';
+  let s = String(h);
+  try { s = decodeURIComponent(s); } catch { /* href malformato */ }
+  return s.replace(/^tel:/i, '').replace(/[\s.\-()/]/g, '');
+}
 function statoFromText(t) {
   t = String(t || '').toLowerCase();
   if (/da ristrutturare|da restaurare|da rimodernare|da sistemare/.test(t)) return 'Da ristrutturare';
@@ -121,6 +128,11 @@ export default {
       // Agenzia / privato
       const agencyEl = document.querySelector('.professional-name, .advertiser-name, [class*="professional"] a, .commercial-name');
       const agenzia = agencyEl?.textContent?.replace(/\s+/g, ' ').trim() || '';
+      // Telefono: solo link tel: nel blocco INSERZIONISTA, MAI il primo tel:
+      // globale (le schede "consulenza aste" hanno il call center del servizio,
+      // non dell'agenzia: caso 09/12, +390640061824 su 9 annunci diversi).
+      const advBox = document.querySelector('.advertiser-info, .professional-banner, [class*="advertiser"], [class*="professional-name"]')?.closest('div, section, aside') || null;
+      const telHref = advBox?.querySelector('a[href^="tel:"]')?.getAttribute('href') || '';
       // Coordinate dalla mappa (data attributi o script)
       let lat = null, lon = null;
       const mapEl = document.querySelector('[data-lat], [data-latitude], #map, .map-container');
@@ -155,7 +167,7 @@ export default {
         .filter((p, i, arr) => arr.findIndex((x) => x.url === p.url) === i);
       // Zona dal breadcrumb / sottotitolo
       const sub = document.querySelector('.main-info__title-minor, .header-map-list, [class*="subtitle"]')?.textContent?.replace(/\s+/g, ' ').trim() || '';
-      return { title, priceTxt, priceMqTxt, features, descrizione, agenzia, lat, lon, foto, fotoLista, sub, planimetrie, body: body.slice(0, 6000) };
+      return { title, priceTxt, priceMqTxt, features, descrizione, agenzia, telHref, lat, lon, foto, fotoLista, sub, planimetrie, body: body.slice(0, 6000) };
     });
 
     // Planimetrie dalla galleria multimedia: il bottone "N planimetrie" apre
@@ -271,6 +283,7 @@ export default {
       riscaldamento,
       agenzia: data.agenzia || (card.privato ? '' : 'Idealista'),
       privato: card.privato ?? false,
+      telefono: telDaHref(data.telHref),
       descrizione: desc,
       foto: data.foto || '',
       fotoLista: data.fotoLista || [],

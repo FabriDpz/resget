@@ -89,7 +89,20 @@ export default {
       document.querySelectorAll('script[type="application/ld+json"]').forEach((s) => {
         try { ld.push(JSON.parse(s.textContent)); } catch { /* */ }
       });
-      return { ld, flat: (document.body?.innerText || '').replace(/\s+/g, ' ') };
+      // Telefono: SOLO href tel: dentro il box dell'annuncio (portale multi-
+      // inserzionista: i contatti del sito non sono quelli dell'annuncio).
+      // Nessun click su "mostra numero" (D4).
+      let telefono = '';
+      for (const el of document.querySelectorAll('[class*="dettaglio"], [class*="inserzionista"], [class*="contatt"], [class*="phone"], [class*="telefon"]')) {
+        const a = el.querySelector('a[href^="tel:"]');
+        if (!a) continue;
+        let raw = (a.getAttribute('href') || '').slice(4);
+        try { raw = decodeURIComponent(raw); } catch { /* encoding malformato */ }
+        raw = raw.replace(/[\s.\-/()]/g, '').replace(/^0039/, '+39');
+        const d = raw.startsWith('+39') ? raw.slice(3) : raw;
+        if (/^\+?\d+$/.test(raw) && (/^3\d{9,10}$/.test(d) || /^0\d{7,10}$/.test(d))) { telefono = raw; break; }
+      }
+      return { ld, telefono, flat: (document.body?.innerText || '').replace(/\s+/g, ' ') };
     });
     const flat = data.flat;
     let prod = null;
@@ -139,7 +152,12 @@ export default {
       arredato: /arredato|parziale|completo/i.test(arredM?.[1] || '') && !/non arredato/i.test(arredM?.[1] || ''),
       stato: mapStato(statoFromText(desc)),
       ape: apeM ? apeM[1].toUpperCase() : '',
-      agenzia: inserzM && inserzM[1] === 'Agenzia' ? 'Agenzia (Bakeca)' : '',
+      // Bakeca espone solo il TIPO d'inserzionista ("Agenzia"/"Privato"), mai il
+      // nome: il tipo è già in `privato`. "Agenzia (Bakeca)" era un nome inventato
+      // e il sito lo mostrava come "Chiama Agenzia (Bakeca)", cioè il portale.
+      agenzia: '',
+      // Numero dell'inserzionista dal box annuncio; testo descrizione coperto dal fallback centrale.
+      telefono: data.telefono || '',
       privato: inserzM ? inserzM[1] === 'Privato' : false,
       descrizione: desc,
       pubblicatoIl: pubDate,

@@ -10,6 +10,7 @@
 
 import { sleep, rand, humanPause, checkBlocked, gotoResilient } from '../core/human.mjs';
 import { mapStato, bedroomsFromText } from '../core/schema.mjs';
+import { telefonoDaJsonLd, telefonoDaHrefTel } from '../core/phone.mjs';
 
 const BASE = 'https://www.abitarebologna.it';
 const MAX_PREZZO = 160000;
@@ -80,7 +81,13 @@ function extractDetail() {
   const og = document.querySelector('meta[property="og:image"]');
   const img = document.querySelector('[class*="gallery"] img, [class*="slider"] img, [class*="foto"] img');
   const foto = (og && og.content) || (img && img.src) || '';
-  return { title, body, price, addr, pairs, desc, foto };
+  // Telefono agenzia (sito mono-agenzia): ld+json LocalBusiness + href tel: già nel DOM (D4).
+  const ld = [];
+  document.querySelectorAll('script[type="application/ld+json"]').forEach((s) => {
+    try { ld.push(JSON.parse(s.textContent)); } catch { /* ld malformato */ }
+  });
+  const telHrefs = [...document.querySelectorAll('a[href^="tel:"]')].map((a) => a.getAttribute('href') || '');
+  return { title, body, price, addr, pairs, desc, foto, ld, telHrefs };
 }
 
 function pairVal(pairs, re) {
@@ -249,6 +256,8 @@ export default {
       ape: ape.toUpperCase(),
       riscaldamento: pairVal(p, /riscaldament/),
       agenzia: 'Abitare Bologna',
+      // Contatto agenzia: ld+json LocalBusiness o href tel: (fallback centrale sul testo).
+      telefono: telefonoDaJsonLd(data.ld) || telefonoDaHrefTel(data.telHrefs),
       privato: false,
       descrizione: desc,
       foto: data.foto || '',

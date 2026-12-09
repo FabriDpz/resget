@@ -10,6 +10,7 @@
 
 import { sleep, rand, humanPause, checkBlocked, gotoResilient } from '../core/human.mjs';
 import { mapStato, bedroomsFromText } from '../core/schema.mjs';
+import { telefoniNelTesto } from '../core/phone.mjs';
 
 const BASE = 'https://www.professionecasa.it';
 const LISTING = `${BASE}/agenzia/bologna-san-vitale?contratto=vendita&uso=abitativo&prezzomassimo=160000&mqmin=40`;
@@ -136,7 +137,12 @@ export default {
         }
       }
       const foto = document.querySelector('[class*="gallery"] img, [class*="slider"] img, picture img, [class*="photo"] img')?.src || '';
-      return { body: body.slice(0, 12000), titolo, prezzoTxt, descrizione, foto };
+      // Telefono: SOLO sezione "DETTAGLI AGENZIA" (sito multi-store: gli href
+      // tel: globali/header sono di altri store). Solo DOM già presente (D4).
+      let telefono = '';
+      const agIdx = body.search(/DETTAGLI AGENZIA/i);
+      const agSez = agIdx >= 0 ? body.slice(agIdx, agIdx + 600) : '';
+      return { body: body.slice(0, 12000), titolo, prezzoTxt, descrizione, foto, agSez };
     });
 
     const pathM = card.url.match(/\/([^/]+)\/vendita\/([^/]+)\/(\d+)$/);
@@ -202,6 +208,8 @@ export default {
       ape,
       riscaldamento,
       agenzia: 'Professionecasa Bologna San Vitale',
+      // Numero dal blocco contatti agenzia già catturato (mai header/footer globali).
+      telefono: telefoniNelTesto(data.agSez)[0] || '',
       privato: false,
       descrizione: desc,
       foto: data.foto || '',

@@ -14,6 +14,7 @@
 
 import { sleep, rand, humanPause, checkBlocked, gotoResilient } from '../core/human.mjs';
 import { mapStato, bedroomsFromText } from '../core/schema.mjs';
+import { telefonoDaHrefTel } from '../core/phone.mjs';
 
 const BASE = 'https://www.progettocasadialfaeomega.it';
 const MAX_PREZZO = 160000;
@@ -107,10 +108,12 @@ export default {
       const bodyText = (main.innerText || '').replace(/\r/g, '');
       const titolo = document.querySelector('h1, .single-property h2, h2')?.textContent?.trim() || '';
       const foto = document.querySelector('.bigfoto img, .flexslider img')?.src || '';
+      // Telefono agenzia (sito mono-agenzia): solo href tel: già nel DOM (D4).
+      const telHrefs = [...document.querySelectorAll('a[href^="tel:"]')].map((a) => a.getAttribute('href') || '');
       const plan = [...main.querySelectorAll('a[data-img], img')]
         .filter((e) => /planimetr/i.test((e.getAttribute?.('data-img') || e.src || '') + ' ' + (e.title || e.alt || '')))
         .map((e) => ({ url: e.getAttribute?.('data-img') || e.src, caption: 'Planimetria' }));
-      return { bodyText: bodyText.slice(0, 12000), titolo, foto, plan };
+      return { bodyText: bodyText.slice(0, 12000), titolo, foto, plan, telHrefs };
     });
     const body = data.bodyText;
     const prezzo = parsePrice(body.match(/€\s*([\d.]+)/)?.[1]) ?? card.prezzo ?? null;
@@ -167,6 +170,8 @@ export default {
       riscaldamento: cap(desc.match(/riscaldamento (?:è )?(autonomo|centralizzato)/i)?.[1] || ''),
       dettaglioSuperficie: (body.match(/Consistenze\n([\s\S]*?)(?:\nFoto|\nMappa)/)?.[1] || '').replace(/[\t\n]+/g, ' ').replace(/\s+/g, ' ').trim(),
       agenzia: 'Alfa & Omega',
+      // Contatto agenzia dal DOM; numero in descrizione coperto dal fallback centrale.
+      telefono: telefonoDaHrefTel(data.telHrefs),
       privato: false,
       descrizione: desc,
       foto: data.foto,

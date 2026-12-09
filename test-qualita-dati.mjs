@@ -140,11 +140,22 @@ check('capo verde riconosciuto estero', Boolean(detectEstero({ titolo: 'Appartam
 check('agenzia estera non scarta immobile italiano', !detectEstero({ titolo: 'Appartamento a Bologna', descrizione: 'Agenzia con sede in Albania, vende a Bologna.' }));
 check('ristrutturazione con progetto approvato non è ipotetico', !detectIpoteticoResidenziale({ descrizione: 'Appartamento con progetto approvato per la realizzazione di un bilocale. Rendering disponibile.', stato: 'Buono stato' }));
 // mitula-IT-8270000794305974691: link diretto morto ("Spiacenti, ma questo non è più disponibile").
-const rMorto = applyProfiles({ ...byId('58f2f4df'), verificaOrigine: { esito: 'morto', portale: 'mitula' } }, { maxKm: 3, minPoi: 35 });
-check('verificaOrigine morto esclude BIG e SMA', rMorto.esito !== 'Selezionato' && rMorto.esitoSma !== 'Selezionato');
-check('motivazione cita il portale morto', /non più disponibile sul portale d'origine \(mitula\)/.test(rMorto.motivazioneSma || ''));
-const rSconosciuto = applyProfiles({ ...byId('58f2f4df'), verificaOrigine: { esito: 'sconosciuto', portale: 'mitula' } }, { maxKm: 3, minPoi: 35 });
+// Regola utente 09/12: il link morto NON esclude (annunci disattivati/riattivati,
+// contatto telefonico al privato/agenzia): resta selezionato, badge ⚠ nel sito.
+// Dal 09/12 (analisi esterna) la stessa fixture è "TRILOCALE LOCATO": esclusa
+// per il contratto in essere, regola indipendente dal link. Per isolare la
+// regola sul link morto si neutralizza il segnale locazione nella fixture.
+const fixtureLink = { ...byId('58f2f4df') };
+fixtureLink.descrizione = String(fixtureLink.descrizione || '').replace(/TRILOCALE LOCATO/gi, 'TRILOCALE').replace(/con finita locazione accettata/gi, 'libero al rogito');
+const rMorto = applyProfiles({ ...fixtureLink, verificaOrigine: { esito: 'morto', portale: 'mitula' } }, { maxKm: 3, minPoi: 35 });
+// (la fixture è BIG: SMA già escluso per prezzo/camere, indipendente dal link)
+check('verificaOrigine morto NON esclude (regola 09/12)', rMorto.esito === 'Selezionato');
+check('motivazione non cita il link morto', !/non più disponibile/.test((rMorto.motivazione || '') + (rMorto.motivazioneSma || '')));
+const rSconosciuto = applyProfiles({ ...fixtureLink, verificaOrigine: { esito: 'sconosciuto', portale: 'mitula' } }, { maxKm: 3, minPoi: 35 });
 check('sconosciuto (anti-bot) non esclude', rSconosciuto.esito === 'Selezionato');
+// E il locato reale resta escluso (regola 09/12, via Canonici).
+const rLocato = applyProfiles({ ...byId('58f2f4df') }, { maxKm: 3, minPoi: 35 });
+check('TRILOCALE LOCATO escluso per contratto in essere', rLocato.esito === 'Escluso' && /locato/i.test(rLocato.motivazione || ''), rLocato.motivazione);
 
 console.log('— Zone collinari escluse e Appennino fuori focus (casi reali) —');
 // 2e832d18: "Appartamento in Via Zena s.n.c, Pianoro" — valle dello Zena, alluvioni 2024.

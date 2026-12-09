@@ -10,6 +10,7 @@
 
 import { sleep, rand, humanPause, checkBlocked, gotoResilient } from '../core/human.mjs';
 import { mapStato } from '../core/schema.mjs';
+import { telefoniNelTesto } from '../core/phone.mjs';
 
 const BASE = 'https://www.tempocasa.it';
 const MAX_PREZZO = 160000;
@@ -179,6 +180,10 @@ export default {
     // Zona dalla descrizione ("zona residenziale", "zona Mazzini")
     const zonaM = desc.match(/zona\s+([A-Za-zàèéìòù' ]{3,30}?)(?:,|\.|\.| più| comoda| in)/i);
     const foto = firstVal(node.image) || '';
+    // Telefono: JSON-LD offers.seller.telephone se presente (nel probe 21/11
+    // assente); altrimenti il numero è nella descrizione ("al numero 051…").
+    const telefono = String(firstVal(offers.seller?.telephone) || firstVal(offers.offeredBy?.telephone) || '').trim()
+      || (telefoniNelTesto(desc)[0] || '');
 
     return {
       id: card.id,
@@ -206,6 +211,7 @@ export default {
       ape: String(ape).toUpperCase(),
       agenzia: offers.seller?.name || 'Tempocasa',
       privato: false,
+      telefono,
       descrizione: desc,
       foto: typeof foto === 'string' ? foto : (foto?.url || ''),
       dataPubblicazione: node.datePublished || null,

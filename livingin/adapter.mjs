@@ -12,6 +12,7 @@
 
 import { sleep, rand, humanPause, checkBlocked, gotoResilient } from '../core/human.mjs';
 import { mapStato, bedroomsFromText } from '../core/schema.mjs';
+import { telefonoDaJsonLd, telefonoDaHrefTel } from '../core/phone.mjs';
 
 const BASE = 'https://living-in.it';
 const MAX_PREZZO = 160000;
@@ -123,7 +124,9 @@ export default {
         descrizione = (end > 0 ? rest.slice(0, end) : rest.slice(0, 3000)).replace(/^(Next\s+)+/, '').trim();
       }
       const foto = document.querySelector('[class*="gallery"] img, [class*="slider"] img, .ct-listing-gallery img, picture img')?.src || '';
-      return { ld, body: body.slice(0, 12000), titolo, summary: summaryM ? { luogo: summaryM[1], prezzo: summaryM[2], locali: summaryM[3], mq: summaryM[4] } : null, descrizione, foto };
+      // Telefono agenzia (sito mono-agenzia): href tel: già nel DOM; ld già raccolto (best effort).
+      const telHrefs = [...document.querySelectorAll('a[href^="tel:"]')].map((a) => a.getAttribute('href') || '');
+      return { ld, telHrefs, body: body.slice(0, 12000), titolo, summary: summaryM ? { luogo: summaryM[1], prezzo: summaryM[2], locali: summaryM[3], mq: summaryM[4] } : null, descrizione, foto };
     });
 
     const product = findProduct(data.ld);
@@ -198,6 +201,8 @@ export default {
       ape,
       riscaldamento,
       agenzia: 'Living In',
+      // Contatto agenzia: href tel: o ld+json valido (spesso malformato qui).
+      telefono: telefonoDaHrefTel(data.telHrefs) || telefonoDaJsonLd(data.ld),
       privato: false,
       descrizione: desc,
       foto: data.foto || '',

@@ -20,6 +20,7 @@
 
 import { sleep, rand, humanPause, checkBlocked, gotoResilient, BlockedError } from '../core/human.mjs';
 import { mapStato, bedroomsFromText, zonaFromDescrizione } from '../core/schema.mjs';
+import { telefonoDaJsonLd, telefonoDaHrefTel } from '../core/phone.mjs';
 
 const BASE = 'https://www.immobiliarecavallo.it';
 const MAX_PREZZO = 160000;
@@ -166,7 +167,14 @@ export default {
         .filter((p) => /^https?:/.test(p.url));
       const foto = document.querySelector('[data-u="slides"] img, .slideshow-container img')?.src || '';
       const venduto = /\bVenduto\b/i.test(bodyText.slice(0, 1500));
-      return { feats, titolo, desc, plan, foto, venduto };
+      // Telefono agenzia (sito mono-agenzia): href tel: già nel DOM; ld+json
+      // spesso malformato qui → best effort (D4).
+      const ld = [];
+      document.querySelectorAll('script[type="application/ld+json"]').forEach((s) => {
+        try { ld.push(JSON.parse(s.textContent)); } catch { /* ld malformato */ }
+      });
+      const telHrefs = [...document.querySelectorAll('a[href^="tel:"]')].map((a) => a.getAttribute('href') || '');
+      return { feats, titolo, desc, plan, foto, venduto, ld, telHrefs };
     });
     if (data.venduto) { log(`[cavallo] VENDUTO: scarto ${card.id}`); return null; }
     const f = data.feats;
@@ -212,6 +220,8 @@ export default {
       speseCondominio: speseM ? `${speseM[1]} €/mese` : (f['Spese condominio'] || ''),
       altreCaratteristiche: f['Stabile'] ? `Stabile: ${f['Stabile']}` : '',
       agenzia: 'Immobiliare Cavallo',
+      // Contatto agenzia: href tel: o ld+json valido (spesso malformato qui).
+      telefono: telefonoDaHrefTel(data.telHrefs) || telefonoDaJsonLd(data.ld),
       privato: false,
       descrizione: data.desc,
       foto: data.foto,

@@ -16,6 +16,7 @@
 
 import { sleep, rand, humanPause, checkBlocked, gotoResilient } from '../core/human.mjs';
 import { mapStato, bedroomsFromText } from '../core/schema.mjs';
+import { telefonoDaJsonLd, telefonoDaHrefTel } from '../core/phone.mjs';
 
 const BASE = 'https://arsimmobiliare.com';
 const MAX_PREZZO = 160000;
@@ -78,7 +79,14 @@ function extractDetail() {
   const og = document.querySelector('meta[property="og:image"]');
   const img = document.querySelector('[class*="gallery"] img, [class*="slider"] img');
   const foto = (og && og.content) || (img && img.src) || '';
-  return { title, body, price, addr, pairs, desc, foto };
+  // Telefono: ld+json RealEstateAgent dell'AGENZIA inserzionista (mono-agenzia,
+  // il numero è il contatto giusto) + href tel: già nel DOM (D4).
+  const ld = [];
+  document.querySelectorAll('script[type="application/ld+json"]').forEach((s) => {
+    try { ld.push(JSON.parse(s.textContent)); } catch { /* ld malformato */ }
+  });
+  const telHrefs = [...document.querySelectorAll('a[href^="tel:"]')].map((a) => a.getAttribute('href') || '');
+  return { title, body, price, addr, pairs, desc, foto, ld, telHrefs };
 }
 
 function pairVal(pairs, re) {
@@ -220,6 +228,8 @@ export default {
       ape: ape.toUpperCase(),
       riscaldamento: pairVal(p, /riscaldament|heating/),
       agenzia: 'ARS Immobiliare',
+      // ld+json RealEstateAgent dell'agenzia (contatto corretto) o href tel:.
+      telefono: telefonoDaJsonLd(data.ld) || telefonoDaHrefTel(data.telHrefs),
       privato: false,
       descrizione: desc,
       foto: data.foto || '',

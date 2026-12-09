@@ -72,5 +72,56 @@ const z1 = { ...noPrice, zona: 'Navile' };
 const z2 = { ...withPrice, zona: 'San Ruffillo' };
 check('copia senza prezzo con zone diverse NON fonde', similarity(z1, z2) < 0.75);
 
+// 11) urlOrigine verificata: due card mitula della STESSO annuncio d'origine
+//     (09/12: 4 righe per l'asta Rosaspina, doppi Santa Viola/Corticella).
+//     Card boilerplate diverse, nessun idsOrigine → solo l'URL origine lega.
+const cardA = { portale: 'mitula', id: 'mitula-IT-111', comune: 'Bologna', prezzo: 118500, superficieMq: 69, titolo: '3 locali a Bolognina', descrizione: 'Visualizza foto Appartamento 118.500 € Bolognina, Bologna 3 Locali 1 Bagno 69 m² in Casa.it', urlOrigine: 'https://www.casa.it/immobili/idl/37686243/?utm_medium=aggregators' };
+const cardB = { ...cardA, id: 'mitula-IT-222', superficieMq: 65, titolo: '4 locali a Bolognina', descrizione: 'Visualizza foto Appartamento 118.500 € Bolognina, Bologna 4 Locali 1 Bagno 65 m² Balcone Cantina in Casa.it', urlOrigine: 'https://www.casa.it/immobili/55326726/?utm_source=lfc' };
+const cardC = { ...cardB, id: 'mitula-IT-333', urlOrigine: 'https://www.casa.it/immobili/idl/37686243/' };
+check('stessa urlOrigine (casa.it idl vs numerico) = stesso annuncio', similarity(cardA, cardC) === 1);
+check('urlOrigine diverse NON fondono', similarity(cardA, cardB) < 1);
+const cl11 = deduplicate([cardA, cardB, cardC]);
+check('cluster: 2 annunci distinti, non 3', cl11.length === 2);
+
+// 12) urlOrigine wikicasa: il gemello Cento (09/12) e l'annuncio diretto.
+const wcDiretto = { portale: 'wikicasa', id: '30975552', comune: 'Bologna', prezzo: 130000, superficieMq: 124, titolo: 'Pentalocale via De Gasperi', descrizione: 'Ampio pentalocale di 124 mq a Cento.' };
+const wcAgg = { portale: 'mitula', id: 'mitula-IT-444', comune: 'Bologna', prezzo: 130000, superficieMq: 124, titolo: '7 locali a Borgo Panigale', descrizione: 'Visualizza foto Appartamento 130.000 € Borgo Panigale 7 Locali 124 m² in Wikicasa', urlOrigine: 'https://www.wikicasa.it/annuncio/30975552?utm_source=Lifull-connect&utm_medium=referrer' };
+check('urlOrigine wikicasa lega aggregatore e diretto', similarity(wcAgg, wcDiretto) === 1);
+
+// 13) DB Lifull condiviso trovit↔mitula (09/12 sera): la chiave foto trovit
+//     contiene l'id canonico = suffisso dell'id mitula. La card trovit ha il
+//     testo ("a Castel San Pietro"), la mitula solo boilerplate zona "Róveri".
+const mkTrovitFoto = (idImg) => 'https://images.trovit.com/v1/' + Buffer.from(JSON.stringify({ key: `appartamento_bilocale_a_castel_san_pietro_terme_${idImg}.jpg`, brand: 'trovit', country: 'IT' })).toString('base64');
+const rovTrovit = { portale: 'trovit', id: 'trovit-IT-1380001796120560836', comune: 'Bologna', zona: 'San Donato-San Vitale', prezzo: 125000, superficieMq: 64, locali: 1, titolo: 'Proponiamo in vendita a Castel San Pietro grazioso appartamento in pal', descrizione: 'Proponiamo in vendita a Castel San Pietro grazioso appartamento in palazzina indipendente distribuito su tre livelli, perfetto per chi cerca un contesto tranquillo e immerso nella natura.', foto: mkTrovitFoto('1380001796120526602') };
+const rovMitula = { portale: 'mitula', id: 'mitula-IT-1380001796120526602', comune: 'Bologna', zona: 'Róveri', prezzo: 125000, superficieMq: 64, locali: 1, titolo: '1 locali a Róveri', descrizione: '4 foto Appartamento 125.000 € Róveri, Bologna 1 Locale 1 Bagno 64 m² Parcheggio auto in Vetrina' };
+check('chiave foto trovit = id mitula: match definitivo', similarity(rovTrovit, rovMitula) === 1);
+const clRov = deduplicate([rovMitula, rovTrovit]);
+check('gemelli Lifull fusi nonostante zone diverse', clRov.length === 1 && clRov[0].fonti.length === 2);
+check('vince la card col testo, non il boilerplate', clRov[0].winner.portale === 'trovit');
+// senza foto e con id numerico diverso: nessun legame Lifull, restano distinti
+const noFoto = { ...rovTrovit, foto: '', id: 'trovit-IT-9990001796120560999' };
+check('Lifull senza foto né id comune NON fonde', similarity(noFoto, rovMitula) < 1);
+// stesso id numerico su trovit e mitula (id canonico identico): match diretto
+const sameNum = { ...rovMitula, id: 'mitula-IT-1380001796120560836' };
+check('stesso suffisso numerico trovit/mitula fonde', similarity({ ...rovTrovit, foto: '' }, sameNum) === 1);
+// il winner informato non cambia i cluster normali: due portali entrambi ricchi
+// → priorità fonte invariata (il diretto vince sull'aggregatore).
+const clNorm = deduplicate([{ ...diretto, descrizione: 'Ampio trilocale via Roma con doppia esposizione, cucina abitabile, due camere matrimoniali, bagno finestrato, cantina e posto auto condominiale. Riscaldamento autonomo, spese contenute, libero subito. Ottimo anche come investimento da mettere a reddito in zona servita.' }, { ...agg, descrizione: 'Trilocale via Roma, ottime condizioni, doppi servizi e balcone abitabile, cantina di pertinenza, riscaldamento autonomo con termovalvole, basse spese condominiali, libera al rogito.' }]);
+check('cluster normali: priorità fonte invariata', clNorm[0].winner.portale === 'subito');
+
+// --- stessa via con civico ignoto da un lato (via Da Faenza 160k, 09/12) ---
+// caasa "Via Andrea da Faenza" (zona Bolognina) ↔ casadaprivato "…46" (Navile):
+// zone diverse ma stesso stabile. Senza questa regola restavano due righe BIG.
+const viaA = { ...base, portale: 'caasa', id: 'c-1', titolo: 'Appartamento', zona: 'Bolognina', indirizzo: 'Via Andrea da Faenza', camereDaLetto: 2, prezzo: 160000, superficieMq: 55, descrizione: 'Bilocale luminoso al secondo piano con doppia esposizione, balcone e cantina' };
+const viaB = { ...viaA, portale: 'casadaprivato', id: 'c-2', zona: 'Navile', indirizzo: 'Via Andrea da Faenza 46', descrizione: 'Vendesi appartamento ristrutturato con ingresso indipendente, cucina abitabile e bagno finestrato' };
+check('stessa via, civico ignoto da un lato: fonde nonostante le zone', similarity(viaA, viaB) >= 0.75);
+// Senza la via (indirizzo vuoto) le due schede restano separate: è la via a decidere.
+check('controllo: senza indirizzo le stesse schede NON fondevano', similarity({ ...viaA, indirizzo: '' }, { ...viaB, indirizzo: '' }) < 0.75);
+// civico DIVERSO e noto su entrambi i lati = stabili diversi: il veto zone resta.
+const viaC = { ...viaB, indirizzo: 'Via Andrea da Faenza 12' };
+check('stessa via ma civico diverso su entrambi: NON fonde', similarity({ ...viaA, indirizzo: 'Via Andrea da Faenza 7' }, viaC) < 0.75);
+// via diversa: mai
+check('via diversa: NON fonde', similarity(viaA, { ...viaB, indirizzo: 'Via del Milliario 46' }) < 0.75);
+
 console.log(fail === 0 ? '\nTUTTI I CASI OK' : `\n${fail} CASI FALLITI`);
 process.exit(fail === 0 ? 0 : 1);

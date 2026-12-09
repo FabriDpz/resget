@@ -149,11 +149,29 @@ export default {
     await dismissCookies(page);
     await humanPause(2000, 3500);
     await checkBlocked(page, resp);
-    const pdp = await page.evaluate(() => {
+    const res = await page.evaluate(() => {
       const nd = document.getElementById('__NEXT_DATA__');
-      if (!nd) return null;
-      try { return JSON.parse(nd.textContent).props?.pageProps?.pdp || null; } catch { return null; }
+      let pdp = null;
+      if (nd) {
+        try { pdp = JSON.parse(nd.textContent).props?.pageProps?.pdp || null; } catch { /* JSON malformato */ }
+      }
+      // Telefono: JSON-LD @graph già in pagina (verificato 21/11: nodo annuncio
+      // con "telephone" e RealEstateAgent con telephone). Solo il nodo con
+      // offers (l'annuncio): MAI l'Organization del portale. Nessun click (D4).
+      let telefono = '';
+      document.querySelectorAll('script[type="application/ld+json"]').forEach((s) => {
+        if (telefono) return;
+        try {
+          const j = JSON.parse(s.textContent);
+          for (const n of (j['@graph'] || [j])) {
+            const t = n.offers && (n.telephone || n.offers?.offeredBy?.telephone || n.offers?.seller?.telephone);
+            if (t) { telefono = String(Array.isArray(t) ? t[0] : t).trim(); break; }
+          }
+        } catch { /* JSON-LD malformato */ }
+      });
+      return { pdp, telefono };
     });
+    const pdp = res?.pdp || null;
     if (!pdp || !pdp.id) {
       // Annuncio rimosso o pagina non valida
       return null;
@@ -198,6 +216,7 @@ export default {
       altreCaratteristiche: altre,
       agenzia: pdp.publisher?.publisherName || '',
       privato: pdp.publisher?.publisherType === 'Private',
+      telefono: res.telefono || '',
       aggiornatoIl: parseItalianDate(pdp.modified),
       descrizione: desc,
       foto,

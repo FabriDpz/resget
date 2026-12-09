@@ -14,6 +14,12 @@
     return m ? Number(m[1]) : null;
   };
   const badge = (txt, cls) => `<span class="badge ${esc(cls || txt)}">${esc(txt)}</span>`;
+  // Regola utente 09/12: link morto = badge ⚠, MAI esclusione. Gli annunci
+  // vengono disattivati/riattivati: si telefona comunque al privato/agenzia.
+  const linkMorto = (a) => a.verificaOrigine?.esito === 'morto';
+  const mortoBadge = (a) => linkMorto(a)
+    ? `<span class="badge giallo" title="Link non più attivo (verificato il ${esc(String(a.verificaOrigine.verificatoIl || '').slice(0, 10))}): l'annuncio può essere riattivato — contattare il privato/l'agenzia d'origine">⚠ link</span> `
+    : '';
   const subzona = (z) => String(z || '').split('/').pop().trim();
   const inTarget = (a) => ALLOWED.includes(String(a.comune || '').trim().toLowerCase());
   // Regola utente 22/11: niente ottimo/ristrutturato/nuovo nelle liste (nessun
@@ -58,9 +64,9 @@
     return [
       col('id', 'Annuncio', (a) => {
         const l = a.ledger;
-        const flags = (l?.nuovo ? badge('NUOVO', 'verde') + ' ' : '') + (l?.ribassatoOggi ? badge('RIBASSATO', 'giallo') + ' ' : '');
+        const flags = mortoBadge(a) + (l?.nuovo ? badge('NUOVO', 'verde') + ' ' : '') + (l?.ribassatoOggi ? badge('RIBASSATO', 'giallo') + ' ' : '');
         const obs = l?.giorniOsservati > 0 ? ` title="Visto dal radar dal ${esc(l.firstSeen)} (${l.giorniOsservati} gg)"` : '';
-        return `${flags}<a class="id-link" href="${esc(a.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()"${obs || ` title="${esc(a.id)}"`}>${esc(shortId(a.id))}</a>`;
+        return `${flags}<a class="id-link" href="${esc(a.urlOrigine || a.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()"${obs || ` title="${esc(a.id)}"`}>${esc(shortId(a.id))}</a>`;
       }, (a) => a.id),
       col('titolo', 'Titolo', (a) => esc(a.titolo), (a) => a.titolo),
       col('zona', 'Zona', (a) => esc(subzona(a.zona) || a.zona), (a) => subzona(a.zona)),
@@ -215,7 +221,7 @@
           return `<span class="badge ${cls}" title="${esc(title)}">${esc(s)}</span>`;
         }, (a) => a.leadAffitto?.statoPrivato),
         ...(isGlobal() ? [fonteCol()] : []),
-        col('id', 'Annuncio', (a) => `<a class="id-link" href="${esc(a.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="${esc(a.id)}">${esc(shortId(a.id))}</a>`, (a) => a.id),
+        col('id', 'Annuncio', (a) => `${mortoBadge(a)}<a class="id-link" href="${esc(a.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="${esc(a.id)}">${esc(shortId(a.id))}</a>`, (a) => a.id),
         col('titolo', 'Titolo', (a) => esc(a.titolo), (a) => a.titolo),
         col('zona', 'Zona', (a) => esc(subzona(a.zona) || a.zona), (a) => subzona(a.zona)),
         col('canone', 'Canone/mese', (a) => eur(a.prezzo), (a) => a.prezzo, true),
@@ -249,7 +255,7 @@
           return badge(a.agenzia || 'agenzia', 'giallo');
         }, (a) => a.privato === true ? 'privato' : (a.agenzia || 'agenzia')),
         ...(isGlobal() ? [fonteCol()] : []),
-        col('id', 'Annuncio', (a) => `<a class="id-link" href="${esc(a.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="${esc(a.id)}">${esc(shortId(a.id))}</a>`, (a) => a.id),
+        col('id', 'Annuncio', (a) => `${mortoBadge(a)}<a class="id-link" href="${esc(a.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="${esc(a.id)}">${esc(shortId(a.id))}</a>`, (a) => a.id),
         col('titolo', 'Titolo', (a) => esc(a.titolo), (a) => a.titolo),
         col('zona', 'Zona', (a) => esc(subzona(a.zona) || a.zona), (a) => subzona(a.zona)),
         col('canone', 'Canone/mese', (a) => eur(a.prezzo), (a) => a.prezzo, true),
@@ -372,6 +378,13 @@
   // Corpo del dettaglio: serve sia alla riga espansa della tabella sia al
   // pannello destro della vista Mappa (nessuna duplicazione di markup).
   function detailBody(a) {
+    // Contatto telefonico: solo numeri GIÀ pubblicati (policy D4). Fail-closed:
+    // se assente, avviso chiaro con link all'annuncio — mai numeri inventati.
+    const telNum = String(a.telefono || '').trim();
+    const chi = a.privato === true ? 'Privato' : (a.agenzia ? 'Agenzia ' + a.agenzia : 'Agenzia');
+    const telHtml = telNum
+      ? `<div class="contact-box"><span class="contact-label">📞 Chiama ${esc(chi)}</span><a class="contact-tel" href="tel:${esc(telNum.replace(/[^\d+]/g, ''))}">${esc(telNum)}</a></div>`
+      : `<div class="contact-box contact-missing"><span class="contact-label">📞 ${esc(chi)}: numero non pubblicato</span><a href="${esc(a.url)}" target="_blank" rel="noopener">Apri l'annuncio e usa il contatto del portale ↗</a></div>`;
     const chips = [];
     for (const [k, label] of [['locali', 'locali'], ['bagni', 'bagni'], ['pianiEdificio', 'piani edificio'], ['cucina', 'cucina'], ['ascensore', 'ascensore'], ['arredato', 'arredato'], ['balcone', 'balcone'], ['terrazzo', 'terrazzo'], ['cantina', 'cantina'], ['riscaldamento', 'riscaldamento'], ['ape', 'APE']]) {
       if (a[k]) chips.push(`<span class="badge info">${esc(label)}: ${esc(a[k])}</span>`);
@@ -407,7 +420,7 @@
 
     let fontiHtml = '';
     if (a.fonti?.length) {
-      const rows = a.fonti.map((f) => `<div><span><a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(portalName(f.portale))}</a>${f.agenzia ? ' · ' + esc(f.agenzia) : ''}</span><span>${eur(f.prezzo)}</span></div>`).join('');
+      const rows = a.fonti.map((f) => `<div><span><a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(portalName(f.portale))}</a>${f.agenzia ? ' · ' + esc(f.agenzia) : ''}${f.telefono ? ` · <a href="tel:${esc(String(f.telefono).replace(/[^\d+]/g, ''))}">📞 ${esc(f.telefono)}</a>` : ''}</span><span>${eur(f.prezzo)}</span></div>`).join('');
       fontiHtml = `<h4>Presente su ${a.fonti.length} portal${a.fonti.length > 1 ? 'i' : 'e'}</h4><div class="cost-table" style="margin-bottom:12px">${rows}</div>`;
     }
 
@@ -452,6 +465,7 @@
       const tl = (lg.timeline || []).map((p) => `<div><span>${esc(p.data)} · ${esc(portalName(p.fonte))}</span><span>${eur(p.prezzo)}</span></div>`).join('');
       const rip = (lg.ripubblicazioni || []).map((r) => `Ripubblicato il ${esc(r.data)} (${eur(r.prezzoPrima)} → ${eur(r.prezzoDopo)})`).join('<br>');
       ledgerHtml = `<h4>Memoria radar — dal ${esc(lg.firstSeen)} (${num(lg.giorniOsservati)} gg osservati)</h4>
+      ${priceChartSvg(lg.timeline)}
       ${tl ? `<div class="cost-table">${tl}</div>` : ''}
       ${rip ? `<div class="motiv" style="margin-bottom:10px">${rip}</div>` : ''}`;
     }
@@ -481,6 +495,10 @@
         : 'Privato dichiarato dal portale (campo venditore esplicito).';
       motiv.push(`💬 LEAD PRIVATO (${esc(a.leadAffitto.profilo)}): annuncio di affitto ma in scope con gli altri filtri. ${privTxt} Il privato potrebbe essere interessato a vendere — contatto manuale dal portale d'origine (il canone non è un prezzo di vendita).`);
     }
+    if (linkMorto(a)) {
+      const v = a.verificaOrigine;
+      motiv.push(`⚠️ LINK NON PIÙ ATTIVO sul portale (${esc(v.portale || a.portale)}, verificato il ${esc(String(v.verificatoIl || '').slice(0, 10))}). L'annuncio resta in lista: spesso viene disattivato e riattivato — telefonare al privato o all'agenzia d'origine${a.fonteAggregata ? ' (' + esc(a.fonteAggregata) + ')' : ''}${a.agenzia ? ' ' + esc(a.agenzia) : ''} per verificare l'occasione.`);
+    }
     if (a.esito === 'Escluso' && a.motivazione) motiv.push(`BIG: ${esc(a.motivazione)}`);
     if (a.esito !== 'Selezionato' && a.esitoSma === 'Escluso' && a.motivazioneSma) motiv.push(`SMA: ${esc(a.motivazioneSma)}`);
     if (a.notaPlanimetria) motiv.push(`Planimetria: ${esc(a.notaPlanimetria)}`);
@@ -490,18 +508,26 @@
     return `<div class="detail"><div class="detail-grid">
       <div class="detail-imgs">${imgsHtml}<div class="motiv">${esc(a.indirizzo || '')} — ${esc(a.comune || '')}<br>${a.agenzia ? 'Agenzia: ' + esc(a.agenzia) : 'Privato'}<br>Pubblicato: ${esc((a.pubblicatoIl || '').slice(0, 10))} · Aggiornato: ${esc((a.aggiornatoIl || '').slice(0, 10))}</div></div>
       <div>
+        ${telHtml}
         <div class="chips">${chips.join('')}</div>
         ${fontiHtml}
         ${poiHtml}
         ${motiv.length ? `<div class="motiv" style="margin-bottom:10px">${motiv.join('<br>')}</div>` : ''}
         ${opportunitaHtml}${flipHtml}${staleHtml}${ledgerHtml}
         <h4>Descrizione</h4><div class="desc">${esc(a.descrizione || 'n/d')}</div>
+        ${a.urlOrigine ? `<a href="${esc(a.urlOrigine)}" target="_blank" rel="noopener">Apri l'annuncio ORIGINALE (contatto diretto) ↗</a> · ` : ''}
         <a href="${esc(a.url)}" target="_blank" rel="noopener">Apri l'annuncio su ${esc(portalName(a.portale))} ↗</a>
       </div>
         </div></div>`;
   }
   // Riga espansa della tabella: stesso corpo, avvolto nella cella.
   function detailHtml(a) { return `<td colspan="99">${detailBody(a)}</td>`; }
+
+  // Grafico a linea dell'andamento prezzo: sorgente unico price-chart.js
+  // (caricato prima di app.js, testato via core/price-chart.mjs).
+  const priceChartSvg = (timeline) => window.RADAR_PRICE_CHART
+    ? window.RADAR_PRICE_CHART.priceChartSvg(timeline, { esc, eur, num, portalName })
+    : '';
 
   // ------------------------------------------------------------- dashboard
   function kpi(v, l, view) { return `<div class="kpi${view ? ' clickable' : ''}" ${view ? `data-view="${view}"` : ''}><div class="v">${v}</div><div class="l">${l}</div></div>`; }
@@ -752,7 +778,49 @@
         const marker = L.marker([g.lat, g.lon], { icon, riseOnHover: true, zIndexOffset: multi ? 400 : 0 }).addTo(map);
         marker.__baseZ = multi ? 400 : 0;
         // Nessun bindPopup: al click il dettaglio va nella barra destra.
-        marker.bindTooltip(mapTooltipHtml(g), { direction: 'top', interactive: true, opacity: 1, className: 'flip-tip', offset: [0, -size / 2 - 4] });
+        // offset 0: il bordo inferiore del tooltip tocca il bordo superiore
+        // del pin (niente gap tra i due).
+        marker.bindTooltip(mapTooltipHtml(g), { direction: 'top', interactive: true, sticky: false, opacity: 1, className: 'flip-tip', offset: [0, -size / 2] });
+        // Chiusura ritardata del tooltip hover. Leaflet 1.9.4 registra
+        // `mouseout → closeTooltip` IMMEDIATO sul marker (Tooltip.js,
+        // _initTooltipInteractions): il "ponte" aggiungeva solo un secondo
+        // handler, ma quello nativo chiudeva comunque il tooltip appena il
+        // mouse lasciava il pin, prima di poter raggiungere il pannello.
+        // Qui il binding nativo viene rimosso e sostituito: il tooltip resta
+        // aperto finché il mouse è sul pin O sul pannello; si chiude 250ms
+        // dopo che il mouse li ha lasciati entrambi. Listener registrati UNA
+        // volta per marker (non a ogni tooltipopen, che accumulerebbe handler).
+        // closeTooltip arriva via prototype: `off('mouseout', fn)` non lo
+        // rimuove (Leaflet confronta fn === listener.fn). Senza funzione,
+        // off rimuove TUTTI i listener mouseout del marker: bindTooltip è
+        // appena stato chiamato, quindi c'è solo quello nativo.
+        marker.off('mouseout');
+        {
+          const tip = marker.getTooltip();
+          let closeTimer = null;
+          const cancel = () => { if (closeTimer) { clearTimeout(closeTimer); closeTimer = null; } };
+          // :hover è inaffidabile col DOM rimosso/reinserito da Leaflet in
+          // apertura/chiusura: si traccia lo stato con enter/leave reali.
+          let tipHover = false;
+          const scheduleClose = () => {
+            cancel();
+            closeTimer = setTimeout(() => {
+              closeTimer = null;
+              if (!tipHover && marker.isTooltipOpen()) marker.closeTooltip();
+            }, 250);
+          };
+          marker.on('mouseover', cancel);
+          marker.on('mouseout', scheduleClose);
+          marker.on('tooltipopen', () => {
+            cancel();
+            const elTip = tip.getElement();
+            if (!elTip || elTip.__hoverBridge) return;
+            elTip.__hoverBridge = true;
+            elTip.addEventListener('mouseenter', () => { tipHover = true; cancel(); });
+            elTip.addEventListener('mouseleave', () => { tipHover = false; scheduleClose(); });
+          });
+          marker.on('tooltipclose', () => { tipHover = false; cancel(); });
+        }
         const el = marker.getElement();
         if (el) {
           el.setAttribute('role', 'button');

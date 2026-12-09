@@ -11,6 +11,7 @@
 
 import { sleep, rand, humanPause, checkBlocked, gotoResilient } from '../core/human.mjs';
 import { mapStato, bedroomsFromText } from '../core/schema.mjs';
+import { telefonoDaJsonLd, telefonoDaHrefTel } from '../core/phone.mjs';
 
 const BASE = 'https://www.vivacasaimmobiliare.it';
 const MAX_PREZZO = 160000;
@@ -58,7 +59,13 @@ function extractDetail() {
   const img = document.querySelector('[class*="gallery"] img, [class*="slider"] img');
   const foto = (og && og.content) || (img && img.src) || '';
   const inVendita = /IN VENDITA/i.test(body.slice(0, 1500));
-  return { title, body, price, addr, pairs, desc, foto, inVendita };
+  // Telefono agenzia (sito mono-agenzia): href tel: + eventuale ld+json già nel DOM (D4).
+  const ld = [];
+  document.querySelectorAll('script[type="application/ld+json"]').forEach((s) => {
+    try { ld.push(JSON.parse(s.textContent)); } catch { /* ld malformato */ }
+  });
+  const telHrefs = [...document.querySelectorAll('a[href^="tel:"]')].map((a) => a.getAttribute('href') || '');
+  return { title, body, price, addr, pairs, desc, foto, inVendita, ld, telHrefs };
 }
 
 function pairVal(pairs, re) {
@@ -199,6 +206,8 @@ export default {
       ape: ape.toUpperCase(),
       riscaldamento: /riscaldamento\s+(autonomo|centralizzato)/i.test(data.body) ? (data.body.match(/riscaldamento\s+(autonomo|centralizzato)/i) || [])[1] : '',
       agenzia: 'Viva Casa Immobiliare',
+      // Contatto agenzia: href tel: o ld+json (fallback centrale sul testo).
+      telefono: telefonoDaHrefTel(data.telHrefs) || telefonoDaJsonLd(data.ld),
       privato: false,
       descrizione: desc,
       foto: data.foto || '',

@@ -289,6 +289,18 @@ tr.detail td { background: var(--detail-bg); white-space: normal; max-width: non
 .cost-table div.tot { background: var(--tot-bg); font-weight: 700; }
 .cost-table .neg { color: var(--rosso); }
 .cost-table .pos { color: var(--verde); }
+
+/* Grafico andamento prezzo (SVG inline nel dettaglio, colori dal tema). */
+.price-chart-wrap { max-width: 480px; margin-bottom: 12px; }
+.price-chart { display: block; width: 100%; height: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+.price-chart .pc-grid { stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 3; }
+.price-chart .pc-axis { fill: var(--muted); font-size: 10px; }
+.price-chart .pc-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.price-chart .pc-dot { fill: var(--accent); stroke: var(--panel); stroke-width: 1.5; }
+.pc-caption { font-size: 12px; color: var(--muted); padding: 4px 2px 0; }
+.pc-delta { font-weight: 700; margin-left: 6px; }
+.pc-delta.neg { color: var(--verde); }
+.pc-delta.pos { color: var(--rosso); }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 .motiv { color: var(--muted); font-size: 12px; }
 
@@ -362,3 +374,11 @@ body.chat-open .chat-panel { transform: translateX(0); }
   body.chat-open .chat-backdrop { opacity: 1; pointer-events: auto; }
   body.chat-open { overflow: hidden; }
 }
+
+/* Contatto telefonico nel dettaglio annuncio (numeri già pubblicati, policy D4). */
+.contact-box { display: flex; flex-direction: column; gap: 4px; border: 1px solid var(--verde); background: var(--verde-bg); border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; }
+.contact-box .contact-label { font-size: .85rem; color: var(--muted); }
+.contact-tel { font-size: 1.4rem; font-weight: 700; color: var(--verde); text-decoration: none; }
+.contact-tel:hover { text-decoration: underline; }
+.contact-box.contact-missing { border-color: var(--giallo); background: var(--giallo-bg); }
+.contact-box.contact-missing .contact-label { color: var(--giallo); font-weight: 600; }
