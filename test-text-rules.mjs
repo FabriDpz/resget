@@ -300,3 +300,58 @@ t('trovacasa: descrizione senza confini resta invariata', () => {
   assert.equal(confineDescrizione('Bilocale luminoso con balcone, libero al rogito.'), 'Bilocale luminoso con balcone, libero al rogito.');
   assert.equal(confineDescrizione(''), '');
 });
+
+// --- profilo MIC e regole camere nuove (decisione utente 10/12/2026) ---
+const baseMic = {
+  comune: 'Bologna', lat: 44.4949, lon: 11.3426, prezzo: 110000,
+  locali: 1, bagni: 1, piano: 'Terra', tipologia: 'Appartamento',
+  descrizione: 'Monolocale in zona centrale, ambiente unico luminoso.', stato: 'Buono / Abitabile',
+};
+t('MIC: monolocale 30 m² → MIC Selezionato, SMA Escluso', () => {
+  const r = applyProfiles({ ...baseMic, camere: 0, superficieMq: 30 }, { maxKm: 3, minPoi: 0 });
+  assert.equal(r.esitoMic, 'Selezionato');
+  assert.equal(r.esitoSma, 'Escluso');
+  assert.match(r.motivazioneSma, /Monolocale: nessuna camera separata \(segmento MIC\)/);
+});
+t('MIC: monolocale 60 m² → MIC, non più SMA (promozione ≥55 rimossa)', () => {
+  const r = applyProfiles({ ...baseMic, camere: 0, superficieMq: 60 }, { maxKm: 3, minPoi: 0 });
+  assert.equal(r.esitoMic, 'Selezionato');
+  assert.equal(r.esitoSma, 'Escluso');
+  assert.equal(r.esito, 'Escluso');
+});
+t('camere: planimetria 2 vs portale 1 → Escluso con motivo verifica', () => {
+  const r = applyProfiles({ ...baseMic, locali: 3, superficieMq: 65, prezzo: 140000, camerePlanimetria: 2, camere: 1 }, { maxKm: 3, minPoi: 0 });
+  assert.equal(r.esito, 'Escluso');
+  assert.equal(r.esitoSma, 'Escluso');
+  assert.equal(r.esitoMic, 'Escluso');
+  assert.match(r.motivazione, /Camere discordanti: planimetria 2 vs portale 1 — verificare la fonte/);
+});
+t('camere: camereAI da solo → conteggio usato ma segmentoProvvisorio', () => {
+  const ad = { ...baseMic, locali: 3, superficieMq: 70, prezzo: 140000, camereAI: 2, camereAIConfidenza: 0.95 };
+  const r = applyProfiles(ad, { maxKm: 3, minPoi: 0 });
+  assert.equal(r.esito, 'Selezionato'); // BIG con 2 camere AI
+  assert.equal(ad.segmentoProvvisorio, true);
+  assert.match(ad.fonteCamere, /AI \(conf 0\.95\)/);
+});
+t('camere: AI contraddice il documentato → vince il documentato, solo segnalazione', () => {
+  const ad = { ...baseMic, locali: 2, superficieMq: 55, prezzo: 120000, camere: 1, camereAI: 2 };
+  const r = applyProfiles(ad, { maxKm: 3, minPoi: 0 });
+  assert.equal(r.esitoSma, 'Selezionato'); // 1 camera documentata, AI ignorata
+  assert.equal(ad.camereDiscrepanzaAI, 'AI: 2 vs documentato: 1');
+  assert.ok(!ad.segmentoProvvisorio);
+});
+t('camere: nessun dato camere + locali=1 → MIC ok, SMA da verificare', () => {
+  const ad = { ...baseMic, superficieMq: 30 }; // camere/camerePlanimetria/camereAI assenti
+  const r = applyProfiles(ad, { maxKm: 3, minPoi: 0 });
+  assert.equal(r.esitoMic, 'Selezionato');
+  assert.equal(ad.fonteCamere, 'locali portale (monolocale)');
+  assert.equal(r.esitoSma, 'Escluso');
+  assert.match(r.motivazioneSma, /Camere non documentate: segmento da verificare/);
+});
+t('MIC: 1 camera documentata → Escluso (non è ambiente unico)', () => {
+  const r = applyProfiles({ ...baseMic, locali: 2, superficieMq: 45, camere: 1 }, { maxKm: 3, minPoi: 0 });
+  assert.equal(r.esitoMic, 'Escluso');
+  assert.match(r.motivazioneMic, /MIC: 1 camere separate presenti, non è un ambiente unico/);
+});
+
+console.log(`\n${ok}/${ok} test passati (finale)`);

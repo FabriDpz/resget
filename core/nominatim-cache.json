@@ -10915,5 +10915,175 @@
       }
     ],
     "fetchedAt": "2026-12-09T22:09:13.075Z"
+  },
+  "via del sostegno, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77487601,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 85826402,
+        "lat": "44.5277287",
+        "lon": "11.3358388",
+        "category": "highway",
+        "type": "unclassified",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "unclassified",
+        "name": "Via del Sostegno",
+        "display_name": "Via del Sostegno, Sostegno, Caserme Rosse, Quartiere Navile, Bologna, Emilia-Romagna, 40129, Italia",
+        "boundingbox": [
+          "44.5273795",
+          "44.5279874",
+          "11.3331999",
+          "11.3384679"
+        ]
+      },
+      {
+        "place_id": 77379583,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 37689927,
+        "lat": "44.5290319",
+        "lon": "11.3399507",
+        "category": "highway",
+        "type": "service",
+        "place_rank": 27,
+        "importance": 0.04007805828946363,
+        "addresstype": "road",
+        "name": "Via del Sostegno",
+        "display_name": "Via del Sostegno, Sostegno, Caserme Rosse, Quartiere Navile, Dozza, Bologna, Emilia-Romagna, 40129, Italia",
+        "boundingbox": [
+          "44.5274016",
+          "44.5303925",
+          "11.3389136",
+          "11.3413890"
+        ]
+      },
+      {
+        "place_id": 77347112,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 152499455,
+        "lat": "44.5273674",
+        "lon": "11.3387750",
+        "category": "highway",
+        "type": "service",
+        "place_rank": 27,
+        "importance": 0.04007805828946363,
+        "addresstype": "road",
+        "name": "Via del Sostegno",
+        "display_name": "Via del Sostegno, Sostegno, Caserme Rosse, Quartiere Navile, Bologna, Emilia-Romagna, 40129, Italia",
+        "boundingbox": [
+          "44.5273557",
+          "44.5274016",
+          "11.3385744",
+          "11.3389737"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-10T08:33:29.891Z"
+  },
+  "via avesella rinnovato 4, bologna, italia": {
+    "rows": [],
+    "fetchedAt": "2026-12-10T08:34:30.133Z"
+  },
+  "fiera, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77361562,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 23189490,
+        "lat": "44.5121218",
+        "lon": "11.3652435",
+        "category": "amenity",
+        "type": "exhibition_centre",
+        "place_rank": 24,
+        "importance": 0.32173239253715025,
+        "addresstype": "exhibition_centre",
+        "name": "Fiera di Bologna",
+        "display_name": "Fiera di Bologna, San Donato, San Donato-San Vitale, Dozza, Bologna, Emilia-Romagna, Italia",
+        "boundingbox": [
+          "44.5084081",
+          "44.5159546",
+          "11.3611240",
+          "11.3707305"
+        ]
+      },
+      {
+        "place_id": 76874235,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 1294817504,
+        "lat": "44.5081696",
+        "lon": "11.3649075",
+        "category": "landuse",
+        "type": "commercial",
+        "place_rank": 24,
+        "importance": 0.08007805828946361,
+        "addresstype": "commercial",
+        "name": "Fiera District",
+        "display_name": "Fiera District, San Donato, San Donato-San Vitale, San Nicolò di Villola, Bologna, Emilia-Romagna, Italia",
+        "boundingbox": [
+          "44.5072102",
+          "44.5091175",
+          "11.3630030",
+          "11.3688119"
+        ]
+      },
+      {
+        "place_id": 77409367,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 9819661125,
+        "lat": "44.5117858",
+        "lon": "11.3619297",
+        "category": "place",
+        "type": "neighbourhood",
+        "place_rank": 24,
+        "importance": 0.08007805828946361,
+        "addresstype": "neighbourhood",
+        "name": "Fiera District",
+        "display_name": "Fiera District, San Donato, San Donato-San Vitale, Dozza, Bologna, Emilia-Romagna, 14007, Italia",
+        "boundingbox": [
+          "44.5017858",
+          "44.5217858",
+          "11.3519297",
+          "11.3719297"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-10T08:34:36.032Z"
+  },
+  "via massarenti ampio bilocale, bologna, italia": {
+    "rows": [],
+    "fetchedAt": "2026-12-10T08:34:37.749Z"
+  },
+  "via del cardo 4, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77167307,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 1704835605,
+        "lat": "44.5091241",
+        "lon": "11.2984066",
+        "category": "place",
+        "type": "house",
+        "place_rank": 30,
+        "importance": 0.00007805828946359988,
+        "addresstype": "place",
+        "name": "",
+        "display_name": "4, Via del Cardo, Santa Viola, Borgo Panigale-Reno, Casteldebole, Bologna, Emilia-Romagna, 40133, Italia",
+        "boundingbox": [
+          "44.5090741",
+          "44.5091741",
+          "11.2983566",
+          "11.2984566"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-10T08:34:41.200Z"
   }
 }

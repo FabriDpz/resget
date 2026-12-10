@@ -656,7 +656,14 @@ function applyProfiles(ad) {
   delete ad.motivazioneFiltro;
   const big = applyFilters(ad, BIG_PROFILE);
   const sma = applyFilters(ad, PROFILES.sma);
-  return { ...big, esitoSma: sma.esito, motivazioneSma: sma.motivazione };
+  // MIC (10/12/2026): il profilo locale è legacy (build-site ricalcola con
+  // core/filters.mjs); qui l'esitoMIC è coerente: 1 locale, 0 camere documentate.
+  const micBedrooms = ad.camerePlanimetria ?? ad.camere ?? 0;
+  const micOk = (ad.locali ?? 0) === 1 && micBedrooms === 0;
+  const mic = micOk
+    ? applyFilters(ad, { ...PROFILES.sma, label: 'MIC', maxPrezzo: 130000, minCamere: 0, maxCamere: 0, monolocaleIsCamera: false })
+    : { esito: 'Escluso', motivazione: 'MIC: serve un ambiente unico (1 locale, 0 camere separate)' };
+  return { ...big, esitoSma: sma.esito, motivazioneSma: sma.motivazione, esitoMic: mic.esito, motivazioneMic: mic.motivazione };
 }
 
 // ---------------------------------------------------------------- analisi FLIP

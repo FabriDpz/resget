@@ -16,7 +16,9 @@ console.log('ads senza id/comune:', bad.length);
 // BIG/SMA counts
 const big = d.global.ads.filter(a => a.esito === 'Selezionato');
 const sma = d.global.ads.filter(a => a.esitoSma === 'Selezionato');
-console.log('BIG selezionati:', big.length, 'SMA selezionati:', sma.length);
+const mic = d.global.ads.filter(a => a.esitoMic === 'Selezionato');
+console.log('BIG selezionati:', big.length, 'SMA selezionati:', sma.length, 'MIC selezionati:', mic.length);
+if (d.vzone) console.log('V3-ZONE:', JSON.stringify(d.vzone.counts), 'Top MIC/SMA/BIG:', d.vzone.top.MIC.length, d.vzone.top.SMA.length, d.vzone.top.BIG.length);
 const reno = d.global.ads.filter(a => a.flip && a.flip.reno && a.flip.reno.candidato);
 const renoVerdi = reno.filter(a => a.flip.reno.semaforo === 'verde');
 console.log('RENO candidati:', reno.length, 'verdi:', renoVerdi.length);

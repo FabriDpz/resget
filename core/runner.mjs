@@ -20,6 +20,7 @@ import { MIN_POI_COLLI } from './colli-config.mjs';
 import { detectNonResidential, detectAffitto, detectAuction } from './filters.mjs';
 import { correggiPrezzoDaTesto, marcaSottoPrezzo, marcaPrezzoSpesaDaTesto } from './text-rules.mjs';
 import { analyzeFlip, loadPriceHistory, updatePriceHistory } from './flip.mjs';
+import { attachVZone } from './flip-zone-hook.mjs';
 import { normalizeAd } from './schema.mjs';
 import { fillDates } from './dates.mjs';
 import { fillTelefono, pagePhoneData, canReadPageContacts } from './phone.mjs';
@@ -126,6 +127,7 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
   const runFlip = (ads, { updateHistory = true } = {}) => {
     if (updateHistory) updatePriceHistory(ads, PRICE_HISTORY_FILE);
     analyzeFlip(ads, { detectNonResidential, storico: loadPriceHistory(PRICE_HISTORY_FILE) });
+    attachVZone(ads);
   };
 
   if (REAPPLY) {

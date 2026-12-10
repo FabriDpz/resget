@@ -258,20 +258,18 @@ check('boilerplate agenzia non esclude',
 check('nuda nello slug URL riconosciuta',
   Boolean(detectNudaProprieta({ url: 'https://portale.it/annunci/nuda-proprieta-bilocale-bologna-123', descrizione: '' })));
 
-console.log('— Planimetria vince sulle camere dichiarate (idealista 29655698) —');
+console.log('— Planimetria vs portale: fonti documentate discordanti → DA VERIFICARE (10/12/2026) —');
 // Fixture STORICA: 29655698 è uscito dal dataset corrente (rimosso/aggiornato);
 // la verifica planimetria si testa sul run che ha camerePlanimetria annotato.
 const idAds = JSON.parse(fs.readFileSync(path.join('idealista/output', 'annunci-2026-11-16-08-52.json'), 'utf8'));
 const trium = idAds.find((a) => String(a.id) === '29655698');
 check('29655698 camerePlanimetria=1 annotato', trium?.camerePlanimetria === 1);
 const rTrium = applyProfiles({ ...trium }, { maxKm: 3, minPoi: 35 });
-check('29655698 escluso BIG (1 camera reale)', rTrium.esito !== 'Selezionato', rTrium.esito);
-check('motivazione cita la planimetria', /Planimetria/.test(rTrium.motivazione || ''), rTrium.motivazione);
-// D17: il tetto SMA è 150k, quindi 145k rientra. L'annuncio è 1 camera reale
-// (planimetria), 65 m², POI 100: la planimetria resta la fonte, il profilo SMA
-// lo accetta per merito e non per tolleranza sul prezzo.
-check('29655698 selezionato SMA (145k ≤ tetto 150k, 1 camera da planimetria)', rTrium.esitoSma === 'Selezionato', rTrium.esitoSma);
-// Sopra il tetto SMA resta escluso per prezzo anche con planimetria a favore.
+// Regola 10/12: planimetria 1 vs portale 2 = discordanza documentata, NON si
+// classifica in automatico (prima BIG era escluso e SMA selezionato a 145k).
+check('29655698 discordante → escluso BIG e SMA (da verificare)', rTrium.esito === 'Escluso' && rTrium.esitoSma === 'Escluso', `${rTrium.esito}/${rTrium.esitoSma}`);
+check('motivazione cita la discordanza planimetria/portale', /Camere discordanti: planimetria 1 vs portale 2/.test(rTrium.motivazione || ''), rTrium.motivazione);
+// Sopra il tetto SMA resta escluso per prezzo anche con la discordanza.
 const rTriumCaro = applyProfiles({ ...trium, prezzo: 165000 }, { maxKm: 3, minPoi: 35 });
 check('29655698 a 165k escluso SMA (oltre il tetto 150k)', rTriumCaro.esitoSma !== 'Selezionato', rTriumCaro.esitoSma);
 

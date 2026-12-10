@@ -2016,3 +2016,55 @@ adapter usano già `MIN_MQ=40` (superset, coerente con 45). Test aggiornati:
 
 **Test**: 26/26 suite verdi; `npm run build` OK (1071 lordi → 407 unici → **49 selezionati**
 di cui 17 BIG + 32 SMA).
+
+### 2026-12-10 — D18: Profilo MIC + modello V3-Zone dentro RENO (JSON Radar_Flip_Zone_2026-12)
+
+**Richiesta utente**: aggiungere MIC (monolocali) accanto a BIG/SMA e integrare il JSON
+di zone/tagli/costi/ROI (`Radar_Flip_Zone_2026-12.json`, 48 zone) secondo il prompt
+`Prompt_Radar_MIC_SMA_BIG.txt`. Decisioni utente via form (10/12):
+
+- **MIC**: 0 camere separate, tetto **130k**, superficie minima **20 m²**. La promozione
+  "monolocale ≥55 m² vale come camera" (D17) è **RIMOSSA**: un open space resta MIC a
+  qualunque metratura; SMA richiede 1 camera separata documentata. `MONOLOCALE_MIN_MQ`
+  eliminata (nessun importatore). BIG/SMA invariati (160k/150k, 45 m²). Terzo esito
+  `esitoMic`/`motivazioneMic` in `applyProfiles`, priorità BIG > SMA > MIC.
+- **Camere (prompt aggiornato)**: planimetria e portale discordanti → DA VERIFICARE (mai
+  classifica automatica); `camereAI` da solo → segmento **provvisorio**; AI vs documentato
+  → vince il documentato + segnalazione `camereDiscrepanzaAI`; mancante ≠ zero; >2 camere
+  → fuori dai tre segmenti. "Seconda camera" da rendering/soppalco/soggiorno sacrificato
+  → nota in scheda.
+- **Zone fuori radar restano fuori**: le 5 zone collinari del JSON sono importate
+  `attiva:false` in `core/flip-zone-config.mjs`; `ZONE_ESCLUSE` (geo.mjs) intatta.
+  I `cap_feed_mq_alti_eur` del JSON sono solo finestre di scansione: i tetti di prezzo
+  richiesto dei profili restano quelli stabiliti (decisione utente esplicita).
+- **V3-Zone AFFIANCA RENO** (non lo sostituisce): nuovo `core/flip-zone.mjs` (puro) +
+  `core/flip-zone-hook.mjs` (attach dopo `analyzeFlip`, niente import circolare).
+  Formule JSON: exit = base×fattore_taglia×mq×0.95; lavori = mq×(950|550)×1.10;
+  tetto = (exit/1.12 − 0.0366×exit − 8500 − lavori)/1.08, due scenari; ROI 12% ante
+  imposte; stress exit −10%/lavori +20%/+6 mesi. `superficieMq` usata sia per exit sia
+  per lavori (assunzione dichiarata in scheda). Vecchia stima netta RENO resta visibile.
+- **ARV**: base_modello del JSON per zona; **≥3 comparabili omogenei** (stessa zona JSON,
+  stesso segmento, usato buono/ristrutturato, mq ±20%, piano/ascensore simili, unici per
+  indirizzo+prezzo+mq) la SOSTITUISCONO e i tetti si ricalcolano. Sconto uscita una sola
+  volta sulle richieste (rogiti documentati: nessuno sconto). Comparabili insufficienti,
+  zona incerta, segmento provvisorio, mq/prezzo mancanti → **DA VERIFICARE**, nessun
+  punteggio definitivo. Prezzo/m² sospetto (`sottoPrezzoSospetto`, i 2 falsi positivi
+  di D17: idealista 37689174 e trovit 2160003795…) → DA VERIFICARE: fix del guard prezzo.
+- **Microzona dal civico**: `resolveZona(comune, zonaPortale)` con mapping versionato
+  (nomi portale → id zona JSON); zone multiple senza subzona → ambigua (minore dei tetti
+  solo pre-screening); Rastignano/Carteria senza Comune risolto → candidati PI+BO.
+  `geocodeAds` (enrich.mjs) ora registra `comuneRisolto`/`_comuneRisolto` dai match
+  via/civico di Nominatim (jsonv2 address): il Comune del civico vince su quello
+  dichiarato dall'adapter. "Lame"/"Navile" (soli nomi amministrativi) NON mappati.
+- **Output**: `payload.vzone` con Top **5 per segmento** (fascia A: ROI ≥12% al richiesto;
+  fascia B: entro trattativa 6%), DA VERIFICARE e oltre-trattativa separati; viste sito
+  MIC, FLIP V3-ZONE, V3 DA VERIFICARE; dettaglio con tetti/scenario/sconto/utile/ROI/
+  stress/comparabili linkati.
+
+**File**: `core/flip-zone-config.mjs`, `core/flip-zone.mjs`, `core/flip-zone-hook.mjs`
+(nuovi); `core/filters.mjs`, `core/enrich.mjs`, `core/runner.mjs`, `build-site.mjs`,
+`validate-site.mjs`, `immobiliare.it/scrape.mjs` (esitoMic legacy), `site-src/app.js`.
+**Test**: `test-flip-zone.mjs` (28 casi, incluso l'esempio Idice del JSON riprodotto al
+centesimo: exit 169.100, tetti 68.141,74/92.586,19); `test-superficie.mjs` e
+`test-qualita-dati.mjs` aggiornati alle nuove regole camere (fixture 29655698 con
+planimetria 1 vs portale 2 ora DA VERIFICARE: effetto corretto della regola discordanza).

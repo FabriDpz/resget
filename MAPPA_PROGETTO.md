@@ -4,7 +4,7 @@ Mappa ricavata dal codice presente nel repository il 23 novembre 2026. Le catego
 
 ## Scopo e tecnologie
 
-Il progetto raccoglie annunci da più portali per individuare opportunità immobiliari a **Bologna, Pianoro e San Lazzaro di Savena**. Normalizza i dati, applica i profili di ricerca **BIG/SMA**, analizza opportunità di ristrutturazione (**RENO**) e segnali di permanenza sul mercato (**STALE**), quindi genera una dashboard globale deduplicata.
+Il progetto raccoglie annunci da più portali per individuare opportunità immobiliari a **Bologna, Pianoro e San Lazzaro di Savena**. Normalizza i dati, applica i profili di ricerca **BIG/SMA/MIC** (MIC = monolocali, D18), analizza opportunità di ristrutturazione (**RENO**, affiancato dal modello a zone **V3-ZONE** con tetti d'offerta completi/parziali) e segnali di permanenza sul mercato (**STALE**), quindi genera una dashboard globale deduplicata.
 
 È un progetto **Node.js con moduli JavaScript ESM** (`.mjs`), con **Playwright** per la raccolta e un'interfaccia in **HTML, CSS e JavaScript**. I dati persistono in file JSON; la dashboard generata può essere aperta direttamente da `site/index.html`, senza server.
 
@@ -109,6 +109,9 @@ La struttura `<portale>/` è un modello comune, non uniforme: alcune fonti diffe
 | [poi-config.mjs](core/poi-config.mjs) | Contiene categorie dei servizi, distanze, area geografica e soglie del punteggio POI. |
 | [flip.mjs](core/flip.mjs) | Calcola comparabili e mediane, analisi RENO/STALE e storico dei prezzi; esclude aste e affitti dai comparabili standard. |
 | [flip-config.mjs](core/flip-config.mjs) | Raccoglie i parametri economici e le soglie dell'analisi flip. |
+| [flip-zone-config.mjs](core/flip-zone-config.mjs) | Modello V3-Zone (D18): 48 zone del JSON 2026-12 (5 collinari inattive), parametri economici, mapping zona portale → id zona, confini noti (Rastignano PI/BO). |
+| [flip-zone.mjs](core/flip-zone.mjs) | V3-Zone puro: segmentazione camere MIC/SMA/BIG, tetti completi/parziali sui mq reali, comparabili omogenei, ROI ante imposte, stress, DA VERIFICARE, Top 5 per segmento. |
+| [flip-zone-hook.mjs](core/flip-zone-hook.mjs) | `attachVZone`: aggancia `ad.flip.vzone` dopo `analyzeFlip` (runner e build-site), riusando i "no" duri di RENO. |
 | [dedup.mjs](core/dedup.mjs) | Raggruppa gli annunci dello stesso immobile usando origini e somiglianze; sceglie la fonte preferita conservando i collegamenti alle altre. |
 | [ledger.mjs](core/ledger.mjs) | Mantiene identità dei gruppi tra esecuzioni, prime e ultime osservazioni, prezzi, ribassi, sparizioni, riapparizioni e ripubblicazioni. |
 | [verify-source.mjs](core/verify-source.mjs) | Verifica sui portali originari gli annunci provenienti da aggregatori e registra l'esito. |

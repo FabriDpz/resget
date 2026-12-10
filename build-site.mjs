@@ -13,6 +13,7 @@ import { deduplicate } from './core/dedup.mjs';
 import { sanitizeZona, zonaFromDescrizione } from './core/schema.mjs';
 import { fillTelefono } from './core/phone.mjs';
 import { analyzeFlip, loadPriceHistory } from './core/flip.mjs';
+import { attachVZone, topVZone } from './core/flip-zone-hook.mjs';
 import { detectNonResidential, applyProfiles, detectAuction, detectAffitto, leadAffittoPrivato } from './core/filters.mjs';
 import { MIN_POI_RANK } from './core/poi-config.mjs';
 // detectAuction: anche il backfill telefono salta le aste (il numero nel testo
@@ -225,6 +226,7 @@ for (const p of ACTIVE) {
   // Ricalcola il flip con le zone corrette (le mediane per zona cambiano).
   const storico = loadPriceHistory(path.join(p.dir, 'output', 'prezzi-storico.json'));
   analyzeFlip(ads, { detectNonResidential, storico, osservazioni });
+  attachVZone(ads);
   const missingFlip = ads.filter((a) => !a.flip).length;
   if (missingFlip) console.warn(`[warn] ${p.id}: ${missingFlip} annunci senza flip`);
   portals.push({ id: p.id, name: p.name, active: true, source: path.basename(f), ads });
@@ -369,6 +371,22 @@ function buildColli() {
 }
 const colli = buildColli();
 
+// ---------------------------------------------------------------------------
+// V3-ZONE (10/12/2026): ricalcolo sul pool GLOBAL deduplicato — i comparabili
+// omogenei si cercano tra immobili UNICI (dedup tra portali già fatto) e la
+// graduatoria Top 5 per segmento MIC/SMA/BIG nasce qui. I "no" duri restano
+// quelli di analyzeReno; DA VERIFICARE separati (prompt punti 4-5).
+// ---------------------------------------------------------------------------
+attachVZone(globalAds);
+const vzoneTop = topVZone(globalAds);
+const vzoneCounts = {
+  valutati: globalAds.filter((a) => a.flip?.vzone?.stato === 'valutato').length,
+  daVerificare: globalAds.filter((a) => a.flip?.vzone?.stato === 'da_verificare').length,
+  fasciaA: globalAds.filter((a) => a.flip?.vzone?.stato === 'valutato' && a.flip.vzone.fascia === 'A').length,
+  fasciaB: globalAds.filter((a) => a.flip?.vzone?.stato === 'valutato' && a.flip.vzone.fascia === 'B').length,
+};
+console.log(`[vzone] ${vzoneCounts.valutati} valutati (${vzoneCounts.fasciaA} ROI ok al richiesto, ${vzoneCounts.fasciaB} entro trattativa), ${vzoneCounts.daVerificare} DA VERIFICARE — Top: MIC ${vzoneTop.MIC.length}, SMA ${vzoneTop.SMA.length}, BIG ${vzoneTop.BIG.length}`);
+
 const payload = {
   generatedAt: new Date().toISOString(),
   source: 'multi-portale',
@@ -376,6 +394,14 @@ const payload = {
   // Fronte collinare/appenninico: sezione separata, fuori da global e ledger.
   colli,
   global: { ads: globalAds, totaleLordo: allAds.length, duplicatiRimossi: removed, multiPortale: multi },
+  // V3-Zone: Top 5 per segmento + DA VERIFICARE + oltre trattativa (chiavi = annunci global).
+  vzone: {
+    versione: '2026-12-10',
+    counts: vzoneCounts,
+    top: { MIC: vzoneTop.MIC, SMA: vzoneTop.SMA, BIG: vzoneTop.BIG },
+    daVerificare: vzoneTop.daVerificare,
+    oltreTrattativa: vzoneTop.oltreTrattativa,
+  },
   // Lead privati da affitto: sezione dedicata (contatto manuale off-market).
   leadAffitti: leadAds,
   // Opportunità acquisto da affitti (datato/sotto mercato, privati E agenzie).

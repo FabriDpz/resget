@@ -57,6 +57,9 @@
   // Selezionati della vista corrente: BIG per esito, SMA per esitoSma.
   const selBigAds = () => flipAds().filter((a) => a.esito === 'Selezionato');
   const selSmaAds = () => flipAds().filter((a) => a.esito !== 'Selezionato' && a.esitoSma === 'Selezionato');
+  // MIC (10/12/2026): monolocali, priorità BIG > SMA > MIC.
+  const selMicAds = () => flipAds().filter((a) => a.esito !== 'Selezionato' && a.esitoSma !== 'Selezionato' && a.esitoMic === 'Selezionato');
+  const vz = (a) => a.flip?.vzone || null;
 
   // ------------------------------------------------------------- colonne
   function col(key, label, render, sortVal, numeric) { return { key, label, render, sortVal, numeric }; }
@@ -116,6 +119,91 @@
         col('motivazione', 'Motivazione', (a) => esc(a.motivazione), (a) => a.motivazione),
       ],
     },
+    mic: {
+      title: 'MIC — ≤130k, monolocale (0 camere separate)',
+      rows: () => flipAds().filter((a) => a.esito !== 'Selezionato' && a.esitoSma !== 'Selezionato'),
+      sortKey: 'pmq', sortDir: 1,
+      extra: { label: 'Esito MIC', get: (a) => a.esitoMic, options: ['Selezionato', 'Escluso'] },
+      cols: () => [
+        col('esitoMic', 'Esito MIC', (a) => badge(a.esitoMic, a.esitoMic), (a) => a.esitoMic),
+        ...(isGlobal() ? [fonteCol()] : []),
+        ...baseCols(),
+        col('rankPoi', 'Rank POI', (a) => a.esitoMic === 'Selezionato' ? num(a.poi?.rank) : '', (a) => a.esitoMic === 'Selezionato' ? a.poi?.rank : null, true),
+        col('motivazioneMic', 'Motivazione', (a) => esc(a.motivazioneMic), (a) => a.motivazioneMic),
+      ],
+    },
+    vzone: {
+      title: 'FLIP V3-ZONE — tetti d\'offerta per zona (MIC/SMA/BIG)',
+      rows: () => {
+        if (isGlobal() && D.vzone) {
+          return [...D.vzone.top.MIC, ...D.vzone.top.SMA, ...D.vzone.top.BIG];
+        }
+        return targetAds().filter((a) => vz(a)?.stato === 'valutato' && (vz(a).fascia === 'A' || vz(a).fascia === 'B'));
+      },
+      sortKey: 'vzroi', sortDir: -1,
+      extra: { label: 'Segmento', get: (a) => vz(a)?.segmento, options: ['MIC', 'SMA', 'BIG'] },
+      cols: () => [
+        col('vzseg', 'Segmento', (a) => {
+          const v = vz(a); if (!v) return '';
+          return badge(v.segmento + (v.provvisorio ? ' ?' : ''), v.fascia === 'A' ? 'verde' : 'giallo')
+            + ` <span class="badge info" title="Camere: ${v.camere ?? '?'} — fonte: ${esc(v.fonteCamere || '')}">fascia ${v.fascia}</span>`;
+        }, (a) => vz(a)?.segmento),
+        col('vzzona', 'Microzona', (a) => {
+          const v = vz(a); if (!v) return '';
+          return esc(v.zonaNome || '') + (v.zonaIncerta ? ' ' + badge('?', 'giallo') : '')
+            + ` <span class="badge ${v.affidabilita === 'media' ? 'info' : 'giallo'}" title="Affidabilità base di zona: ${v.affidabilita} — fonte ARV: ${esc(v.fonteArv || '')}">${esc(v.affidabilita || '')}</span>`;
+        }, (a) => vz(a)?.zonaNome),
+        ...(isGlobal() ? [fonteCol()] : []),
+        col('id', 'Annuncio', (a) => {
+          const l = a.ledger;
+          const flags = (l?.nuovo ? badge('NUOVO', 'verde') + ' ' : '') + (l?.ribassatoOggi ? badge('RIBASSATO', 'giallo') + ' ' : '');
+          return `${flags}<a class="id-link" href="${esc(a.urlOrigine || a.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="${esc(a.id)}">${esc(shortId(a.id))}</a>`;
+        }, (a) => a.id),
+        col('titolo', 'Titolo', (a) => esc(a.titolo), (a) => a.titolo),
+        col('mq', 'm²', (a) => num(a.superficieMq), (a) => a.superficieMq, true),
+        col('cantina', 'Cantina', (a) => esc(a.cantina || '—'), (a) => a.cantina || ''),
+        col('prezzo', 'Richiesto', (a) => eur(a.prezzo), (a) => a.prezzo, true),
+        col('vzexit', 'Rivendita', (a) => eur(vz(a)?.exitStimato), (a) => vz(a)?.exitStimato, true),
+        col('vztc', 'Tetto completi', (a) => eur(vz(a)?.tettoCompleti), (a) => vz(a)?.tettoCompleti, true),
+        col('vztp', 'Tetto parziali', (a) => eur(vz(a)?.tettoParziali), (a) => vz(a)?.tettoParziali, true),
+        col('vzscen', 'Scenario', (a) => {
+          const v = vz(a); if (!v) return '';
+          return badge(v.scenario, v.scenarioMotivato ? 'info' : 'giallo') + (v.scenarioMotivato ? '' : ' <span title="Stato incerto: completi per prudenza">(assunto)</span>');
+        }, (a) => vz(a)?.scenario),
+        col('vzsconto', 'Sconto nec.', (a) => {
+          const v = vz(a); if (!v || v.scontoNecessario == null) return '';
+          return v.scontoNecessario <= 0 ? badge('0%', 'verde') : num(v.scontoNecessario, 1) + '%';
+        }, (a) => vz(a)?.scontoNecessario, true),
+        col('vzutile', 'Utile', (a) => eur(vz(a)?.utile), (a) => vz(a)?.utile, true),
+        col('vzroi', 'ROI lordo', (a) => vz(a)?.roi == null ? '' : num(vz(a).roi, 1) + '%', (a) => vz(a)?.roi, true),
+        col('vzstress', 'Stress ROI', (a) => vz(a)?.stress?.roi == null ? '' : `<span title="${esc(vz(a).stress.nota)}">${num(vz(a).stress.roi, 1)}%</span>`, (a) => vz(a)?.stress?.roi, true),
+        col('vzcomp', 'Comparabili', (a) => {
+          const v = vz(a); if (!v) return '';
+          const n = v.comparabili?.length || 0;
+          const tip = (v.comparabili || []).map((c) => `${c.portale}:${c.id} — ${eur(c.prezzo)}, ${c.mq ?? '?'} m², ${c.stato} (${c.tipoPrezzo})`).join('\n');
+          return `<span class="badge ${n >= 3 ? 'verde' : 'giallo'}" title="${esc(tip || 'nessuno')}">${n}/3</span>`;
+        }, (a) => vz(a)?.comparabili?.length || 0, true),
+      ],
+    },
+    vzoneDV: {
+      title: 'V3-ZONE DA VERIFICARE — zona/segmento/dati incerti',
+      rows: () => {
+        if (isGlobal() && D.vzone) return D.vzone.daVerificare;
+        return targetAds().filter((a) => vz(a)?.stato === 'da_verificare');
+      },
+      sortKey: 'prezzo', sortDir: 1,
+      extra: { label: 'Segmento', get: (a) => vz(a)?.segmento || 'n/d', options: ['MIC', 'SMA', 'BIG', 'n/d'] },
+      cols: () => [
+        col('vzseg', 'Segmento', (a) => badge((vz(a)?.segmento || '?') + (vz(a)?.provvisorio ? ' (provvisorio)' : ''), 'giallo'), (a) => vz(a)?.segmento),
+        ...(isGlobal() ? [fonteCol()] : []),
+        ...baseCols(),
+        col('vztetti', 'Tetti (pre-screening)', (a) => {
+          const v = vz(a); if (!v || v.tettoCompleti == null) return '—';
+          return `<span title="Solo pre-screening: nessun punteggio definitivo finché i dati mancano">C ${eur(v.tettoCompleti)} · P ${eur(v.tettoParziali)}</span>`;
+        }, (a) => vz(a)?.tettoCompleti, true),
+        col('vzmotivi', 'Cosa manca', (a) => esc((vz(a)?.motivi || []).join('; ')), (a) => (vz(a)?.motivi || []).join('; ')),
+      ],
+    },
     sma: {
       title: 'SMA — ≤150k, 1 camera',
       rows: () => flipAds().filter((a) => a.esito !== 'Selezionato'),
@@ -169,6 +257,7 @@
       cols: () => [
         col('esito', 'BIG', (a) => badge(a.esito, a.esito), (a) => a.esito),
         col('esitoSma', 'SMA', (a) => a.esito === 'Selezionato' ? '—' : badge(a.esitoSma, a.esitoSma), (a) => a.esitoSma),
+        col('esitoMic', 'MIC', (a) => (a.esito === 'Selezionato' || a.esitoSma === 'Selezionato') ? '—' : badge(a.esitoMic, a.esitoMic), (a) => a.esitoMic),
         ...(isGlobal() ? [fonteCol()] : []),
         ...baseCols(),
         col('reno', 'RENO', (a) => a.flip?.reno?.candidato ? badge(num(a.flip.reno.roi, 1) + '%', a.flip.reno.semaforo) : '—', (a) => a.flip?.reno?.candidato ? a.flip.reno.roi : null, true),
@@ -320,7 +409,7 @@
     ];
   }
   const isColliView = () => String(state.view).startsWith('colli');
-  const VIEW_LABELS = { dashboard: 'Dashboard', mappa: 'Mappa', novita: 'Novità', big: 'BIG', sma: 'SMA', reno: 'FLIP RENO', stale: 'FLIP STALE', lead: 'Lead privati', affitto: 'Affitti → acquisto', tutti: 'Tutti', multi: 'Multi-portale', colliSel: 'Selezionati', colliQuasi: 'Quasi idonei', colliTutti: 'Tutti' };
+  const VIEW_LABELS = { dashboard: 'Dashboard', mappa: 'Mappa', novita: 'Novità', big: 'BIG', sma: 'SMA', mic: 'MIC', vzone: 'FLIP V3-ZONE', vzoneDV: 'V3 DA VERIFICARE', reno: 'FLIP RENO', stale: 'FLIP STALE', lead: 'Lead privati', affitto: 'Affitti → acquisto', tutti: 'Tutti', multi: 'Multi-portale', colliSel: 'Selezionati', colliQuasi: 'Quasi idonei', colliTutti: 'Tutti' };
 
   // ------------------------------------------------------------- sidebar
   function navButton(portalId, viewId, label, count) {
@@ -334,11 +423,11 @@
     // Sezione GLOBAL (deduplicata).
     const g = D.global || { ads: [] };
     const saved = state.portal; state.portal = 'global';
-    const gc = { mappa: VIEWS.mappa.rows().length, big: VIEWS.big.rows().length, sma: VIEWS.sma.rows().length, reno: VIEWS.reno.rows().length, stale: VIEWS.stale.rows().length, lead: VIEWS.lead.rows().length, affitto: VIEWS.affitto.rows().length, tutti: VIEWS.tutti.rows().length, multi: VIEWS.multi.rows().length };
+    const gc = { mappa: VIEWS.mappa.rows().length, big: VIEWS.big.rows().length, sma: VIEWS.sma.rows().length, mic: VIEWS.mic.rows().length, vzone: VIEWS.vzone.rows().length, vzoneDV: VIEWS.vzoneDV.rows().length, reno: VIEWS.reno.rows().length, stale: VIEWS.stale.rows().length, lead: VIEWS.lead.rows().length, affitto: VIEWS.affitto.rows().length, tutti: VIEWS.tutti.rows().length, multi: VIEWS.multi.rows().length };
     state.portal = saved;
     html += '<div class="portal global-portal"><div class="portal-name">🌐 GLOBAL<span class="soon">dedup</span></div>';
     const novitaCount = D.novita ? (D.novita.nuovi + D.novita.ribassati.length) : null;
-    for (const id of ['dashboard', 'mappa', 'novita', 'big', 'sma', 'reno', 'stale', 'lead', 'affitto', 'multi', 'tutti']) {
+    for (const id of ['dashboard', 'mappa', 'novita', 'big', 'sma', 'mic', 'vzone', 'vzoneDV', 'reno', 'stale', 'lead', 'affitto', 'multi', 'tutti']) {
       const count = id === 'dashboard' ? '' : id === 'novita' ? (novitaCount ?? '') : gc[id];
       html += navButton('global', id, VIEW_LABELS[id], count);
     }
@@ -348,10 +437,10 @@
     for (const p of D.portals) {
       if (!p.active) continue;
       const sv = state.portal; state.portal = p.id;
-      const c = { mappa: VIEWS.mappa.rows().length, big: VIEWS.big.rows().length, sma: VIEWS.sma.rows().length, reno: VIEWS.reno.rows().length, stale: VIEWS.stale.rows().length, lead: VIEWS.lead.rows().length, affitto: VIEWS.affitto.rows().length, tutti: VIEWS.tutti.rows().length };
+      const c = { mappa: VIEWS.mappa.rows().length, big: VIEWS.big.rows().length, sma: VIEWS.sma.rows().length, mic: VIEWS.mic.rows().length, vzone: VIEWS.vzone.rows().length, vzoneDV: VIEWS.vzoneDV.rows().length, reno: VIEWS.reno.rows().length, stale: VIEWS.stale.rows().length, lead: VIEWS.lead.rows().length, affitto: VIEWS.affitto.rows().length, tutti: VIEWS.tutti.rows().length };
       state.portal = sv;
       html += `<div class="portal"><div class="portal-name">${esc(p.name)}</div>`;
-      for (const id of ['dashboard', 'mappa', 'novita', 'big', 'sma', 'reno', 'stale', ...(c.lead ? ['lead'] : []), ...(c.affitto ? ['affitto'] : []), 'tutti']) {
+      for (const id of ['dashboard', 'mappa', 'novita', 'big', 'sma', 'mic', 'vzone', 'vzoneDV', 'reno', 'stale', ...(c.lead ? ['lead'] : []), ...(c.affitto ? ['affitto'] : []), 'tutti']) {
         const count = id === 'dashboard' ? '' : id === 'novita' ? VIEWS.novita.rows().length : c[id];
         html += navButton(p.id, id, VIEW_LABELS[id], count);
       }
@@ -395,9 +484,9 @@
       state.view = b.dataset.view;
       state.sortKey = null; state.expanded = null;
       state.chatFilter = null; state.chatRank = null;
-      // BIG/SMA dalla navigazione: mostra subito i Selezionati (i "tutti"
+      // BIG/SMA/MIC dalla navigazione: mostra subito i Selezionati (i "tutti"
       // restano a un clic dal filtro Esito in alto).
-      state.extra = (state.view === 'big' || state.view === 'sma') ? 'Selezionato' : '';
+      state.extra = (state.view === 'big' || state.view === 'sma' || state.view === 'mic') ? 'Selezionato' : '';
       $('#q').value = '';
       closeNav();
       render();
@@ -527,6 +616,36 @@
     } else if (r) {
       flipHtml = `<h4>FLIP RENO — non candidato</h4><div class="motiv" style="margin-bottom:10px">${esc(r.motivoPool)}</div>`;
     }
+    // V3-ZONE (10/12/2026): tetti d'offerta del modello di zona, affiancati
+    // alla vecchia stima netta RENO (decisione utente: affiancare).
+    let vzoneHtml = '';
+    const v = a.flip?.vzone;
+    if (v && v.stato !== 'fuori') {
+      const row = (l, val, cls) => `<div><span>${l}</span><span class="${cls || ''}">${val}</span></div>`;
+      if (v.stato === 'da_verificare') {
+        vzoneHtml = `<h4>V3-ZONE — ${badge('DA VERIFICARE', 'giallo')} ${v.segmento ? esc(v.segmento) + (v.provvisorio ? ' (provvisorio)' : '') : 'segmento n/d'}</h4>
+        <div class="motiv" style="margin-bottom:10px">${esc((v.motivi || []).join('; '))}</div>`;
+      } else {
+        const comps = (v.comparabili || []).map((c) =>
+          `<div><span><a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.portale)}:${esc(shortId(c.id))}</a> · ${num(c.mq)} m² · ${esc(c.stato)}</span><span>${eur(c.prezzo)} (${esc(c.tipoPrezzo)})</span></div>`).join('');
+        vzoneHtml = `<h4>V3-ZONE — ${badge(v.segmento, v.fascia === 'A' ? 'verde' : v.fascia === 'B' ? 'giallo' : 'rosso')} ${esc(v.zonaNome || '')} · ROI lordo ${num(v.roi, 1)}% · fascia ${esc(v.fascia)}</h4>
+        <div class="cost-table">
+          ${row(`Camere: ${num(v.camere)} (${esc(v.fonteCamere)})${v.zonaIncerta ? ' — zona incerta' : ''}`, `base ${num(v.baseMqEff)} €/m² — ${esc(v.fonteArv)}`)}
+          ${row('Rivendita stimata (exit)', eur(v.exitStimato))}
+          ${row(`Tetto offerta — completi (lavori ${eur(v.lavoriCompleti)})`, eur(v.tettoCompleti), v.scenario === 'completi' ? 'tot' : '')}
+          ${row(`Tetto offerta — parziali (lavori ${eur(v.lavoriParziali)})`, eur(v.tettoParziali), v.scenario === 'parziali' ? 'tot' : '')}
+          ${row(`Scenario ${esc(v.scenario)}${v.scenarioMotivato ? '' : ' (assunto: stato incerto)'}`, esc(v.assunzioneMqLavori || ''))}
+          ${row('Prezzo richiesto', eur(v.prezzo))}
+          ${row('Sconto necessario per il tetto', v.scontoNecessario != null ? num(v.scontoNecessario, 1) + '%' : '—', v.scontoNecessario > 6 ? 'neg' : 'pos')}
+          ${row('Utile ante imposte al richiesto', eur(v.utile), 'tot ' + (v.utile >= 0 ? 'pos' : 'neg'))}
+          ${row('Costo totale (acquisto 8% + fissi + lavori)', eur(v.costoTotale))}
+          ${v.stress ? row(`Stress (${esc(v.stress.nota)})`, `utile ${eur(v.stress.utile)} · ROI ${num(v.stress.roi, 1)}%`, v.stress.roi >= 0 ? '' : 'neg') : ''}
+          ${v.tettoNegativo ? row('⚠ Tetto negativo', 'l\'operazione non raggiunge l\'obiettivo', 'neg') : ''}
+        </div>
+        ${comps ? `<div class="motiv" style="margin:6px 0">Comparabili omogenei (${(v.comparabili || []).length}/3):</div><div class="cost-table">${comps}</div>` : '<div class="motiv" style="margin:6px 0">Comparabili insufficienti: stima di zona non confermata</div>'}
+        ${(v.motivi || []).length ? `<div class="motiv" style="margin-bottom:10px">${esc(v.motivi.join('; '))}</div>` : ''}`;
+      }
+    }
     const s = a.flip?.stale;
     let staleHtml = '';
     if (s) {
@@ -595,6 +714,7 @@
     }
     if (a.esito === 'Escluso' && a.motivazione) motiv.push(`BIG: ${esc(a.motivazione)}`);
     if (a.esito !== 'Selezionato' && a.esitoSma === 'Escluso' && a.motivazioneSma) motiv.push(`SMA: ${esc(a.motivazioneSma)}`);
+    if (a.esito !== 'Selezionato' && a.esitoSma !== 'Selezionato' && a.esitoMic === 'Escluso' && a.motivazioneMic) motiv.push(`MIC: ${esc(a.motivazioneMic)}`);
     if (a.notaPlanimetria) motiv.push(`Planimetria: ${esc(a.notaPlanimetria)}`);
     if (a.altreCaratteristiche) motiv.push(`Altre caratteristiche: ${esc(a.altreCaratteristiche)}`);
     if (a.dettaglioSuperficie) motiv.push(`Dettaglio superficie: ${esc(a.dettaglioSuperficie)}`);
@@ -607,7 +727,7 @@
         ${fontiHtml}
         ${poiHtml}
         ${motiv.length ? `<div class="motiv" style="margin-bottom:10px">${motiv.join('<br>')}</div>` : ''}
-        ${colliHtml}${opportunitaHtml}${flipHtml}${staleHtml}${ledgerHtml}
+        ${colliHtml}${opportunitaHtml}${vzoneHtml}${flipHtml}${staleHtml}${ledgerHtml}
         <h4>Descrizione</h4><div class="desc">${esc(a.descrizione || 'n/d')}</div>
         ${a.urlOrigine ? `<a href="${esc(a.urlOrigine)}" target="_blank" rel="noopener">Apri l'annuncio ORIGINALE (contatto diretto) ↗</a> · ` : ''}
         <a href="${esc(a.url)}" target="_blank" rel="noopener">Apri l'annuncio su ${esc(portalName(a.portale))} ↗</a>
@@ -998,6 +1118,7 @@
     const flip = flipAds();
     const selBig = flip.filter((a) => a.esito === 'Selezionato');
     const selSma = flip.filter((a) => a.esito !== 'Selezionato' && a.esitoSma === 'Selezionato');
+    const selMic = flip.filter((a) => a.esito !== 'Selezionato' && a.esitoSma !== 'Selezionato' && a.esitoMic === 'Selezionato');
     const reno = flip.filter((a) => a.flip?.reno?.candidato).sort((a, b) => b.flip.reno.roi - a.flip.reno.roi);
     const stale = flip.filter((a) => a.flip?.stale).sort((a, b) => b.flip.stale.score - a.flip.stale.score);
     const lead = VIEWS.lead.rows();
@@ -1065,6 +1186,9 @@
         ${kpi(ads.length, `Annunci target (+${fuori} fuori comune)`, 'tutti')}
         ${kpi(selBig.length, 'Selezionati BIG', 'big')}
         ${kpi(selSma.length, 'Selezionati SMA', 'sma')}
+        ${kpi(selMic.length, 'Selezionati MIC', 'mic')}
+        ${isGlobal() && D.vzone ? kpi(D.vzone.counts.fasciaA + D.vzone.counts.fasciaB, 'V3-ZONE Top (ROI ok / trattativa)', 'vzone') : ''}
+        ${isGlobal() && D.vzone ? kpi(D.vzone.counts.daVerificare, 'V3 DA VERIFICARE', 'vzoneDV') : ''}
         ${kpi(reno.length, 'Candidati FLIP RENO', 'reno')}
         ${kpi(reno.filter((a) => a.flip.reno.semaforo !== 'rosso').length, 'RENO verdi/gialli', 'reno')}
         ${kpi(stale.filter((a) => a.flip.stale.score >= 60).length, 'STALE negoziabilità alta', 'stale')}
@@ -1089,8 +1213,8 @@
       state.sortKey = null;
       state.chatFilter = null; state.chatRank = null;
       state.expanded = el.dataset.id || null;
-      // I KPI "Selezionati BIG/SMA" aprono la vista già filtrata sui selezionati.
-      state.extra = (state.view === 'big' || state.view === 'sma') ? 'Selezionato' : '';
+      // I KPI "Selezionati BIG/SMA/MIC" aprono la vista già filtrata sui selezionati.
+      state.extra = (state.view === 'big' || state.view === 'sma' || state.view === 'mic') ? 'Selezionato' : '';
       render();
     }));
     $('#dashboard').querySelectorAll('[data-portal]').forEach((el) => el.addEventListener('click', () => {

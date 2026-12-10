@@ -370,16 +370,18 @@ export function detectAuction(ad) {
 }
 
 // BIG: ≤160k, ≥2 camere reali, ≥2 locali (bilocali solo se convertibili).
-// SMA: ≤150k, esattamente 1 camera reale, ≥1 locale (monolocali ≥55 m²).
-// minSuperficie 45 m² per entrambi i profili (D17, 09/12: abbassata da 55 —
-// sui 407 unici del run 09/12 ben 129 annunci erano esclusi solo/soprattutto per
-// superficie, e la banda 45-54 m² era la più densa). La soglia "monolocale vale
-// come camera" resta 55 m² (MONOLOCALE_MIN_MQ), separata da minSuperficie: sono
-// due regole diverse e non devono muoversi insieme.
-export const MONOLOCALE_MIN_MQ = 55;
+// SMA: ≤150k, esattamente 1 camera reale, ≥1 locale, ≥45 m².
+// MIC (decisione utente 10/12/2026): ≤130k, ZERO camere separate (ambiente
+// unico), ≥1 locale, ≥20 m². Il monolocale è un segmento a sé: la promozione
+// storica "monolocale ≥55 m² vale come 1 camera → SMA" è RIMOSSA (10/12) — un
+// monolocale, anche grande, non ha una camera separata e non entra in SMA.
+// monolocaleIsCamera è false su tutti i profili (campo mantenuto per i
+// consumatori esistenti). minSuperficie 45 m² resta invariata su BIG/SMA
+// (D17, 09/12). La costante MONOLOCALE_MIN_MQ non è più usata nei filtri.
 export const PROFILES = {
   big: { label: 'BIG', maxPrezzo: 160000, minCamere: 2, maxCamere: null, minLocali: 2, minSuperficie: 45, bilocaliRule: true, monolocaleIsCamera: false },
-  sma: { label: 'SMA', maxPrezzo: 150000, minCamere: 1, maxCamere: 1, minLocali: 1, minSuperficie: 45, bilocaliRule: false, monolocaleIsCamera: true },
+  sma: { label: 'SMA', maxPrezzo: 150000, minCamere: 1, maxCamere: 1, minLocali: 1, minSuperficie: 45, bilocaliRule: false, monolocaleIsCamera: false },
+  mic: { label: 'MIC', maxPrezzo: 130000, minCamere: 0, maxCamere: 0, minLocali: 1, minSuperficie: 20, bilocaliRule: false, monolocaleIsCamera: false },
 };
 
 export function applyFilters(ad, profile, { maxKm = 3, minPoi = MIN_POI_RANK, ignoreAffitto = false } = {}) {
@@ -487,23 +489,55 @@ export function applyFilters(ad, profile, { maxKm = 3, minPoi = MIN_POI_RANK, ig
 
   let convertibile = '';
   const rooms = ad.locali ?? 0;
-  // Camere AI (Fase 2 imbuto): campo verificato dal testo con confidence alta,
-  // registrato in ai-residui.json. Priorità: planimetria verificata > dato
-  // strutturato del portale > AI (riempie i buchi, non smentisce la planimetria).
-  const aiCamereUsate = ad.camerePlanimetria == null && ad.camere == null && ad.camereAI != null;
-  let bedrooms = ad.camerePlanimetria ?? ad.camere ?? ad.camereAI ?? 0;
+  // Regole camere (decisione utente 10/12/2026, valgono per tutti i profili):
+  // priorità planimetria verificata > dato strutturato del portale > AI (solo
+  // indizio, riempie i buchi e non smentisce mai un dato documentato).
   const planVerified = ad.camerePlanimetria != null;
-  if (aiCamereUsate) ad.fonteCamere = `AI (conf ${ad.camereAIConfidenza ?? '?'})`;
+  // Due fonti DOCUMENTATE discordanti: non si classifica in automatico, il
+  // sito mostrerà l'annuncio come DA VERIFICARE finché la fonte è chiarita.
+  const camereDiscordanti = planVerified && ad.camere != null && ad.camerePlanimetria !== ad.camere;
+  if (camereDiscordanti) {
+    reasons.push(`Camere discordanti: planimetria ${ad.camerePlanimetria} vs portale ${ad.camere} — verificare la fonte`);
+  }
+  const documentato = ad.camerePlanimetria ?? ad.camere ?? null;
+  const aiCamereUsate = documentato == null && ad.camereAI != null;
+  let bedrooms = documentato ?? ad.camereAI ?? 0;
+  if (aiCamereUsate) {
+    // Solo AI: conteggio usato ma provvisorio, da confermare sulla fonte.
+    ad.segmentoProvvisorio = true;
+    ad.fonteCamere = `AI (conf ${ad.camereAIConfidenza ?? '?'})`;
+  }
+  // AI in contraddizione col dato documentato: vince il documentato, la
+  // discrepanza è solo segnalata (non esclude).
+  if (documentato != null && ad.camereAI != null && ad.camereAI !== documentato) {
+    ad.camereDiscrepanzaAI = `AI: ${ad.camereAI} vs documentato: ${documentato}`;
+  }
+  // Valore mancante NON equivale a zero camere. Unico dato strutturato che
+  // documenta l'ambiente unico è locali=1 (monolocale dichiarato dal portale):
+  // vale come 0 camere per MIC, ma NON promuove il monolocale a camera per SMA
+  // (promozione ≥55 m² rimossa il 10/12/2026: il monolocale è segmento MIC).
+  const camereIgnoto = documentato == null && ad.camereAI == null;
+  const monoDaLocali = camereIgnoto && rooms === 1;
+  if (camereIgnoto) {
+    if (monoDaLocali) ad.fonteCamere = 'locali portale (monolocale)';
+    if (profile.label === 'SMA' || (profile.label === 'MIC' && !monoDaLocali)) {
+      reasons.push('Camere non documentate: segmento da verificare');
+    }
+  }
+  // SMA: un monolocale (1 locale, nessuna camera documentata) non ha camera
+  // separata a prescindere dalla superficie: appartiene al segmento MIC.
+  if (profile.label === 'SMA' && rooms === 1 && bedrooms < 1 && !camereIgnoto) {
+    reasons.push('Monolocale: nessuna camera separata (segmento MIC)');
+  }
+  // MIC: ambiente unico, zero camere separate. Con camere > 0 non è MIC.
+  if (profile.label === 'MIC' && bedrooms > 0) {
+    reasons.push(`MIC: ${bedrooms} camere separate presenti, non è un ambiente unico`);
+  }
   const mq = ad.superficieMq ?? null;
-  // Superficie minima 45 m² (D17). Se la superficie non è dichiarata non si
-  // esclude (dato mancante, non violazione accertata). Il monolocale vale come
-  // camera solo da MONOLOCALE_MIN_MQ (55 m²), soglia separata e più alta.
+  // Superficie minima per profilo (BIG/SMA 45 m² D17, MIC 20 m²). Se la
+  // superficie non è dichiarata non si esclude (dato mancante ≠ violazione).
   if (mq != null && profile.minSuperficie != null && mq < profile.minSuperficie) {
     reasons.push(`Superficie ${mq} m² < ${profile.minSuperficie} m²`);
-  }
-  if (profile.monolocaleIsCamera && rooms === 1 && bedrooms < 1) {
-    if (mq != null && mq >= MONOLOCALE_MIN_MQ) bedrooms = 1;
-    else reasons.push(`Monolocale: vano unico valido come camera solo da ${MONOLOCALE_MIN_MQ} m² (superficie ${mq ?? 'non dichiarata'})`);
   }
   if (rooms > 0 && rooms < profile.minLocali) {
     reasons.push(`Monolocale: minimo ${profile.minLocali} locali`);
@@ -555,13 +589,15 @@ export function applyFilters(ad, profile, { maxKm = 3, minPoi = MIN_POI_RANK, ig
   };
 }
 
-// Doppio esito: BIG (esito/motivazione/convertibile) + SMA (esitoSma/motivazioneSma).
+// Triplo esito: BIG (esito/motivazione/convertibile) + SMA (esitoSma/
+// motivazioneSma) + MIC (esitoMic/motivazioneMic, monolocali — 10/12/2026).
 export function applyProfiles(ad, { maxKm = 3, minPoi = MIN_POI_RANK, minBedrooms = 2 } = {}) {
   delete ad.motivazioneFiltro;
   const opts = { maxKm, minPoi };
   const big = applyFilters(ad, { ...PROFILES.big, minCamere: minBedrooms }, opts);
   const sma = applyFilters(ad, PROFILES.sma, opts);
-  return { ...big, esitoSma: sma.esito, motivazioneSma: sma.motivazione };
+  const mic = applyFilters(ad, PROFILES.mic, opts);
+  return { ...big, esitoSma: sma.esito, motivazioneSma: sma.motivazione, esitoMic: mic.esito, motivazioneMic: mic.motivazione };
 }
 
 // Lead privati da affitto (regola utente 23/11/2026): un annuncio di AFFITTO

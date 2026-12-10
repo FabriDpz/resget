@@ -121,6 +121,15 @@ export async function geocodeAds(ads, { log = () => {} } = {}) {
           ad.lon = parseFloat(hit.lon);
           ad.geocodeFonte = `Nominatim: ${q} → ${hit.display_name.split(',').slice(0, 3).join(',')} (${hit.addresstype})`
             + (place && PLACE_TYPES.has(hit.addresstype) ? '; precisione centro-località ~±1 km' : '');
+          // Comune risolto dal civico/via (jsonv2: hit.address.city/town/…):
+          // serve a V3-Zone per sciogliere i confini (Rastignano PI vs BO).
+          // Solo match a livello via/civico: un place di frazione è ~±1 km e
+          // NON prova il Comune catastale del singolo immobile.
+          const comuneOsm = hit.address?.city || hit.address?.town || hit.address?.municipality || hit.address?.village || '';
+          if (!place && comuneOsm && /^(?:house|building|road|residential|address)$/i.test(hit.addresstype || '')) {
+            ad.comuneRisolto = comuneOsm;
+            ad._comuneRisolto = true;
+          }
           ok++;
           break;
         }
