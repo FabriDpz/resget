@@ -60,6 +60,22 @@
   // MIC (10/12/2026): monolocali, priorità BIG > SMA > MIC.
   const selMicAds = () => flipAds().filter((a) => a.esito !== 'Selezionato' && a.esitoSma !== 'Selezionato' && a.esitoMic === 'Selezionato');
   const vz = (a) => a.flip?.vzone || null;
+  // Criteri "non pervenuti" (10/12): tassonomia per classificare i DA VERIFICARE.
+  // Ordine = priorità di sblocco (dal più numeroso/recuperabile al meno).
+  const MANCANZE = [
+    { id: 'zona', label: 'Zona da risolvere', re: /zona incerta|non mappata|base zona non disponibile|zona di confine/i },
+    { id: 'camere', label: 'Camere da documentare', re: /camere non documentate|segmento da verificare|segmento provvisorio|camere discordanti/i },
+    { id: 'comparabili', label: 'Comparabili mancanti', re: /comparabili insufficienti/i },
+    { id: 'prezzo', label: 'Prezzo da verificare', re: /prezzo (richiesto )?mancante|prezzo sotto mercato|valutazione economica sospesa/i },
+    { id: 'mq', label: 'Superficie mancante', re: /mq mancanti|superficieMq mancante/i },
+    { id: 'pertinenza', label: 'Pertinenza ambigua', re: /pertinenza/i },
+  ];
+  // Ritorna le categorie di mancanza di un annuncio (dai motivi vzone). [] = nessuna.
+  const mancanzeDi = (a) => {
+    const ms = vz(a)?.motivi || [];
+    return MANCANZE.filter((c) => ms.some((m) => c.re.test(m))).map((c) => c.id);
+  };
+  const mancanzaLabel = (id) => MANCANZE.find((c) => c.id === id)?.label || id;
 
   // ------------------------------------------------------------- colonne
   function col(key, label, render, sortVal, numeric) { return { key, label, render, sortVal, numeric }; }
@@ -186,22 +202,30 @@
       ],
     },
     vzoneDV: {
-      title: 'V3-ZONE DA VERIFICARE — zona/segmento/dati incerti',
+      title: 'V3-ZONE DA VERIFICARE — classificati per criterio non pervenuto',
       rows: () => {
         if (isGlobal() && D.vzone) return D.vzone.daVerificare;
         return targetAds().filter((a) => vz(a)?.stato === 'da_verificare');
       },
-      sortKey: 'prezzo', sortDir: 1,
-      extra: { label: 'Segmento', get: (a) => vz(a)?.segmento || 'n/d', options: ['MIC', 'SMA', 'BIG', 'n/d'] },
+      sortKey: 'mancanze', sortDir: 1,
+      // Filtro per CRITERIO mancante (un annuncio con più mancanze compare in
+      // ciascuna categoria scelta: la classificazione è per criterio, non per
+      // bucket esclusivo).
+      extra: { label: 'Criterio non pervenuto', get: (a) => mancanzaLabel(mancanzeDi(a)[0] || ''), options: MANCANZE.map((c) => c.label), multi: (a, sel) => mancanzeDi(a).some((id) => mancanzaLabel(id) === sel) },
       cols: () => [
-        col('vzseg', 'Segmento', (a) => badge((vz(a)?.segmento || '?') + (vz(a)?.provvisorio ? ' (provvisorio)' : ''), 'giallo'), (a) => vz(a)?.segmento),
+        col('mancanze', 'Criteri non pervenuti', (a) => {
+          const ids = mancanzeDi(a);
+          if (!ids.length) return badge('altro', 'giallo');
+          return ids.map((id) => `<span class="badge giallo" style="margin-right:3px">${esc(mancanzaLabel(id))}</span>`).join('');
+        }, (a) => mancanzeDi(a).length ? mancanzaLabel(mancanzeDi(a)[0]) : 'zz'),
+        col('vzseg', 'Segmento', (a) => badge((vz(a)?.segmento || '?') + (vz(a)?.provvisorio ? ' (provvisorio)' : ''), 'info'), (a) => vz(a)?.segmento),
         ...(isGlobal() ? [fonteCol()] : []),
         ...baseCols(),
         col('vztetti', 'Tetti (pre-screening)', (a) => {
           const v = vz(a); if (!v || v.tettoCompleti == null) return '—';
           return `<span title="Solo pre-screening: nessun punteggio definitivo finché i dati mancano">C ${eur(v.tettoCompleti)} · P ${eur(v.tettoParziali)}</span>`;
         }, (a) => vz(a)?.tettoCompleti, true),
-        col('vzmotivi', 'Cosa manca', (a) => esc((vz(a)?.motivi || []).join('; ')), (a) => (vz(a)?.motivi || []).join('; ')),
+        col('vzmotivi', 'Dettaglio', (a) => esc((vz(a)?.motivi || []).join('; ')), (a) => (vz(a)?.motivi || []).join('; ')),
       ],
     },
     sma: {
@@ -409,7 +433,7 @@
     ];
   }
   const isColliView = () => String(state.view).startsWith('colli');
-  const VIEW_LABELS = { dashboard: 'Dashboard', mappa: 'Mappa', novita: 'Novità', big: 'BIG', sma: 'SMA', mic: 'MIC', vzone: 'FLIP V3-ZONE', vzoneDV: 'V3 DA VERIFICARE', reno: 'FLIP RENO', stale: 'FLIP STALE', lead: 'Lead privati', affitto: 'Affitti → acquisto', tutti: 'Tutti', multi: 'Multi-portale', colliSel: 'Selezionati', colliQuasi: 'Quasi idonei', colliTutti: 'Tutti' };
+  const VIEW_LABELS = { dashboard: 'Dashboard', mappa: 'Mappa', novita: 'Novità', big: 'BIG', sma: 'SMA', mic: 'MIC', vzone: 'FLIP V3-ZONE', vzoneDV: 'Tutti i DA VERIFICARE', reno: 'FLIP RENO', stale: 'FLIP STALE', lead: 'Lead privati', affitto: 'Affitti → acquisto', tutti: 'Tutti', multi: 'Multi-portale', colliSel: 'Selezionati', colliQuasi: 'Quasi idonei', colliTutti: 'Tutti' };
 
   // ------------------------------------------------------------- sidebar
   function navButton(portalId, viewId, label, count) {
@@ -427,11 +451,27 @@
     state.portal = saved;
     html += '<div class="portal global-portal"><div class="portal-name">🌐 GLOBAL<span class="soon">dedup</span></div>';
     const novitaCount = D.novita ? (D.novita.nuovi + D.novita.ribassati.length) : null;
-    for (const id of ['dashboard', 'mappa', 'novita', 'big', 'sma', 'mic', 'vzone', 'vzoneDV', 'reno', 'stale', 'lead', 'affitto', 'multi', 'tutti']) {
+    for (const id of ['dashboard', 'mappa', 'novita', 'big', 'sma', 'mic', 'vzone', 'reno', 'stale', 'lead', 'affitto', 'multi', 'tutti']) {
       const count = id === 'dashboard' ? '' : id === 'novita' ? (novitaCount ?? '') : gc[id];
       html += navButton('global', id, VIEW_LABELS[id], count);
     }
     html += '</div>';
+
+    // Sezione speciale DA VERIFICARE (10/12): i candidati che matchano i criteri
+    // noti ma hanno uno o più dati non pervenuti, navigabili PER CRITERIO.
+    // data-extra preseleziona il filtro della vista vzoneDV al click.
+    {
+      const dv = D.vzone?.daVerificare || [];
+      const counts = MANCANZE.map((c) => ({ ...c, n: dv.filter((a) => mancanzeDi(a).includes(c.id)).length }))
+        .filter((c) => c.n > 0).sort((a, b) => b.n - a.n);
+      html += `<div class="portal dv-portal"><div class="portal-name">🔍 DA VERIFICARE<span class="soon">${dv.length}</span></div>`;
+      html += navButton('global', 'vzoneDV', VIEW_LABELS.vzoneDV, dv.length);
+      for (const c of counts) {
+        const active = state.portal === 'global' && state.view === 'vzoneDV' && state.extra === c.label;
+        html += `<button class="nav-item${active ? ' active' : ''}" data-portal="global" data-view="vzoneDV" data-extra="${esc(c.label)}">${esc(c.label)}<span class="n">${c.n}</span></button>`;
+      }
+      html += '</div>';
+    }
 
     // Portali attivi.
     for (const p of D.portals) {
@@ -485,8 +525,9 @@
       state.sortKey = null; state.expanded = null;
       state.chatFilter = null; state.chatRank = null;
       // BIG/SMA/MIC dalla navigazione: mostra subito i Selezionati (i "tutti"
-      // restano a un clic dal filtro Esito in alto).
-      state.extra = (state.view === 'big' || state.view === 'sma' || state.view === 'mic') ? 'Selezionato' : '';
+      // restano a un clic dal filtro Esito in alto). Le voci DA VERIFICARE
+      // passano il criterio mancante in data-extra.
+      state.extra = b.dataset.extra || ((state.view === 'big' || state.view === 'sma' || state.view === 'mic') ? 'Selezionato' : '');
       $('#q').value = '';
       closeNav();
       render();
@@ -512,7 +553,11 @@
     if (fz) rows = rows.filter((a) => subzona(a.zona) === fz);
     const fs = $('#f-stato').value;
     if (fs) rows = rows.filter((a) => (a.stato || 'n/d') === fs);
-    if (v.extra && state.extra) rows = rows.filter((a) => v.extra.get(a) === state.extra);
+    if (v.extra && state.extra) {
+      rows = v.extra.multi
+        ? rows.filter((a) => v.extra.multi(a, state.extra))
+        : rows.filter((a) => v.extra.get(a) === state.extra);
+    }
     // Filtro applicato dalla chat (AND con i filtri manuali della vista).
     if (state.chatFilter) rows = rows.filter((a) => chatMatch(a, state.chatFilter));
     // Classifica chat: ordine esplicito per id (gli annunci fuori lista in coda).
@@ -744,7 +789,7 @@
     : '';
 
   // ------------------------------------------------------------- dashboard
-  function kpi(v, l, view) { return `<div class="kpi${view ? ' clickable' : ''}" ${view ? `data-view="${view}"` : ''}><div class="v">${v}</div><div class="l">${l}</div></div>`; }
+  function kpi(v, l, view, extra) { return `<div class="kpi${view ? ' clickable' : ''}" ${view ? `data-view="${view}"` : ''}${extra ? ` data-extra="${esc(extra)}"` : ''}><div class="v">${v}</div><div class="l">${l}</div></div>`; }
   function mini(a, right, view) { return `<div class="mini-row" data-view="${view}" data-id="${esc(a.id)}"><span class="t">${esc(a.id)} — ${esc(subzona(a.zona) || a.comune)} · ${eur(a.prezzo)}</span><span class="v">${right}</span></div>`; }
 
   // ------------------------------------------------------------- vista Mappa
@@ -1179,6 +1224,33 @@
       </div>`;
     }
 
+    // Pannello "criteri non pervenuti" (10/12): i DA VERIFICARE classificati
+    // per ciò che manca, con conteggi cliccabili che aprono la vista filtrata.
+    // Un annuncio può avere più mancanze: i conteggi si sovrappongono (somma > totale).
+    let mancBlock = '';
+    if (isGlobal() && D.vzone) {
+      const dv = D.vzone.daVerificare || [];
+      const counts = MANCANZE.map((c) => ({ ...c, n: dv.filter((a) => mancanzeDi(a).includes(c.id)).length }))
+        .filter((c) => c.n > 0).sort((a, b) => b.n - a.n);
+      const altro = dv.filter((a) => !mancanzeDi(a).length).length;
+      const rows = counts.map((c) =>
+        `<div class="mini-row" data-view="vzoneDV" data-extra="${esc(c.label)}"><span class="t">${esc(c.label)}</span><span class="v">${c.n}</span></div>`).join('')
+        + (altro ? `<div class="mini-row" data-view="vzoneDV"><span class="t">Altro / motivo non classificato</span><span class="v">${altro}</span></div>` : '');
+      mancBlock = `
+      <div class="dash-grid" style="margin-bottom:14px">
+        <div class="card"><h3>DA VERIFICARE — per criterio non pervenuto (${dv.length})</h3>
+          <div class="motiv" style="margin-bottom:6px">Clicca un criterio per aprire l'elenco filtrato. Un annuncio con più mancanze compare in ogni categoria pertinente.</div>
+          ${rows || '<div class="motiv">Nessun dato mancante</div>'}
+        </div>
+        <div class="card"><h3>Match completi — dove guardare</h3>
+          <div class="mini-row" data-view="vzone"><span class="t">V3-ZONE: valutati con ROI ok / trattativa</span><span class="v">${D.vzone.counts.fasciaA + D.vzone.counts.fasciaB}</span></div>
+          <div class="mini-row" data-view="big" data-extra="Selezionato"><span class="t">Selezionati BIG (tutti i criteri ok)</span><span class="v">${selBig.length}</span></div>
+          <div class="mini-row" data-view="sma" data-extra="Selezionato"><span class="t">Selezionati SMA</span><span class="v">${selSma.length}</span></div>
+          <div class="mini-row" data-view="mic" data-extra="Selezionato"><span class="t">Selezionati MIC</span><span class="v">${selMic.length}</span></div>
+        </div>
+      </div>`;
+    }
+
     // Sintesi operativa (target + migliori FLIP) in cima alla dashboard: è
     // quello che si guarda per primo, sopra i numeri di copertura globale.
     const focusBlock = `
@@ -1207,6 +1279,7 @@
     // La mappa non è più nella dashboard: vive solo nella vista "mappa".
     $('#dashboard').innerHTML = `
       ${focusBlock}
+      ${mancBlock}
       ${globalBlock}`;
     $('#dashboard').querySelectorAll('[data-view]').forEach((el) => el.addEventListener('click', () => {
       state.view = el.dataset.view;
@@ -1214,7 +1287,7 @@
       state.chatFilter = null; state.chatRank = null;
       state.expanded = el.dataset.id || null;
       // I KPI "Selezionati BIG/SMA/MIC" aprono la vista già filtrata sui selezionati.
-      state.extra = (state.view === 'big' || state.view === 'sma' || state.view === 'mic') ? 'Selezionato' : '';
+      state.extra = el.dataset.extra || ((state.view === 'big' || state.view === 'sma' || state.view === 'mic') ? 'Selezionato' : '');
       render();
     }));
     $('#dashboard').querySelectorAll('[data-portal]').forEach((el) => el.addEventListener('click', () => {
