@@ -24,3 +24,28 @@
 
 ## BIG / SMA / FLIP / Dedup
 - Profili lato script + whitelist comuni. Generalista: priorità media in GLOBAL (perde contro le fonti primarie).
+
+## Query di listing — microzone NON supportate (10/12/2026)
+Obiettivo della passata: interrogare anche frazioni/quartieri (`core/microzone.mjs`,
+43 microzone su Bologna/Pianoro/San Lazzaro) perché la sola query comunale lascia
+scoperta una parte dell'area designata.
+
+- **NON SUPPORTATA.** Ricognizione browser reale 09/12 sulla listing filtrata
+  `/vendita-residenziale/dimensione-40-qualsiasi-per-0-160000-in-Bologna/lista-1`:
+  i soli path generati dal sito sono `lista-N` (paginazione) e `mappa-N` (vista
+  mappa). **Nessun link di zona/quartiere** è esposto in pagina → nessuna URL di
+  microzona verificabile da raccogliere.
+- **Il segmento `in-{Luogo}` è affidabile solo a livello comunale**: la "trappola
+  scoperta" documentata sopra (con il solo segmento location la listing è
+  **nazionale**) vale a maggior ragione per una frazione. Comporre
+  `in-Pian-di-Macina` senza verifica restituirebbe risultati ampliati fuori area →
+  annunci fuori whitelist (D2) e richieste sprecate che alzano il rischio di blocco
+  (D4). Non si forza.
+- **Comportamento adottato**: query comunali invariate; dedup per id/URL sul `seen`
+  Set esistente (già attivo) e **log esplicito** una volta per run:
+  `[attico] microzone non supportate: listing indicizzato solo su slug comunali
+  (lista-N/mappa-N), nessuna tassonomia di zona esposta`. Nessuna richiesta HTTP in più.
+- **Copertura microzona nei dati**: nell'output del run 09/12 (57 annunci) 39 card
+  dichiarano una zona, distribuite su `{bologna: 51, san-lazzaro: 5, pianoro: 1}` →
+  la zona arriva dalla **card** (`.zone`), non dalla query: la copertura esiste già
+  senza passare per il listing.

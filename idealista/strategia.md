@@ -45,3 +45,40 @@ nessun blocco). Endpoint JSON che la pagina chiama naturalmente:
 (prezzo/mq/id reali): il listing è server-rendered nel DOM; gli unici JSON sono
 template di telemetria e il menu utente. L'adapter resta DOM-based invariato.
 Il helper `core/response-capture.mjs` è disponibile per future ricognizioni.
+
+## Query di listing — passata per microzona (10/12/2026)
+L'area designata veniva interrogata solo con 3 query comunali. Ora c'è una
+**seconda passata per microzona/quartiere**, costruita su `core/microzone.mjs`
+(fonte nomi: `FRAZIONI_NOTE`; escluse le frazioni nelle `ZONE_ESCLUSE`).
+
+- **MICROZONA SUPPORTATA.** Verifica browser reale 09/12: idealista espone
+  `/vendita-case/bologna-bologna/{zona}/` e **i filtri si compongono nel path**
+  (`/vendita-case/bologna-bologna/zona-barca/con-prezzo_160000,dimensione_40/`):
+  la pagina resta filtrata, a differenza di wikicasa. 14 zone di Bologna
+  riconosciute come microzone interrogabili.
+- **Scoperta a costo zero**: i link di zona sono già nella pagina 1 del listing
+  comunale filtrato (nessuna richiesta in più). Vengono passati a
+  `microzonaDaSlug()` di core/microzone.mjs, che accetta solo slug contenenti una
+  microzona intera di `FRAZIONI_NOTE` e scarta: zone escluse dall'utente
+  (`zona-colli`, colli bolognesi), macro-aree di provincia e link "allarga la
+  ricerca" (`bologna-provincia`, `appennino-bolognese`, `circondario-imolese`,
+  `valle-del-reno`, `terre-di-pianura`…), link di agenzia/SEO (`…-immobiliare-…`).
+  Passano nel probe: `barca`, `borgo-panigale-aeroporto`, `centro`,
+  `costa-saragozza`, `mazzini-fossolo`, `murri`, `navile`, `pilastro`, `roveri`,
+  `san-donato-fiera`, `san-ruffillo-zona-toscana`, `san-vitale-massarenti`,
+  `santa-viola`, `savena`.
+- **Volume**: ≤2 pagine per zona (`MAX_PAGINE_PER_ZONA`), ≤12 pagine totali di
+  passata (`MAX_PAGINE_MICROZONE`), stop appena `cards.length >= maxAds` (tetto
+  200/run, D4), `humanPause(2500,4500)` tra una zona e l'altra. Pagine per run:
+  6 comunali (misurate il 09/12) + ≤12 = **≤18**, sotto le 40 di D4.
+- **Dedup**: stesso `seen` Set per passata comunale e microzone (l'annuncio
+  ricompare in entrambe): niente duplicati, niente dettagli ripetuti.
+- **Risultati ampliati**: la guardia esistente (`abbiamo ampliato` / `allargato la
+  ricerca` / `nessuna corrispondenza esatta`) vale anche sulle zone → area saltata
+  con log, mai annunci fuori whitelist.
+- **Fail-closed (D4)**: `checkBlocked` invariato (403/429/CAPTCHA → `BlockedError`,
+  stop dell'adapter). Solo l'**HTTP 404** sulla zona (slug inesistente) è trattato
+  come skip con log, non come blocco.
+- **Provenienza**: `card.area` resta il **nome del comune** (idealista lo usa come
+  fallback di `comune` in `scrapeDetail`); la zona interrogata va nel campo nuovo
+  `card.microzona`, usato solo per log/diagnostica.

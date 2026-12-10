@@ -127,17 +127,18 @@ node flatsearch\enrich-ids.mjs --headless
    identici) → il dedup interno usa **indirizzo + prezzo + mq**, non l'`id`.
 4. **Coordinate false da regex** — vedi sopra.
 5. **Mix dominato da monolocali 30-45 m²**: su 344 annunci ≤160k la maggioranza è sotto
-   la soglia §2 di 55 m². La card espone i m², quindi si applica un **pre-filtro in
-   `collectListings`** per non aprire centinaia di dettagli già destinati all'esclusione.
+   la soglia §2 (45 m² dal D17, 10/12; prima 55 m²). La card espone i m², quindi si
+   applica un **pre-filtro in `collectListings`** per non aprire centinaia di dettagli
+   già destinati all'esclusione.
 6. `mapStato` (core/schema.mjs) **ritorna l'input se non riconosce nulla**: passargli solo
    un estratto breve, mai la descrizione intera, altrimenti `stato` = descrizione.
 
 ## BIG / SMA / FLIP
 Criteri di progetto invariati (§2 requisiti), applicati da `core/filters.mjs`:
 - **BIG** ≤160k, ≥2 camere reali, ≥2 locali, bilocali solo se convertibili in trilocali.
-- **SMA** ≤130k, esattamente 1 camera, ≥1 locale; monolocale vale come camera **solo se ≥55 m²**.
-- Superficie minima **55 m²** per entrambi i profili.
-- Whitelist ≤3 km da POI ≥35; esclusi aste, nuda proprietà, seminterrati, non residenziale.
+- **SMA** ≤150k, esattamente 1 camera, ≥1 locale; monolocale vale come camera **solo se ≥55 m²**.
+- Superficie minima **45 m²** per entrambi i profili (D17; il pre-filtro sulle card usa 45).
+- Whitelist ≤3 km da POI ≥25 (o dentro il poligono D16); esclusi aste, nuda proprietà, seminterrati, non residenziale.
 - **RENO** 600 €/m², ROI verde ≥20%. **STALE**: `privato: true` quando manca "Proposto da".
 
 Il portale è particolarmente utile al flip perché espone **€/m² e confronto con la media

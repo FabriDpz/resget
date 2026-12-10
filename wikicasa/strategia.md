@@ -48,3 +48,41 @@
 ## Dedup
 - Fonte primaria. Coordinate native → matching indirizzo preciso. In GLOBAL vince su aggregatori.
 - Cross-portale reale osservato: annunci Tempocasa ricomparsi su Wikicasa (stessa agenzia "Bologna - Mazzini - Tempocasa") → dedup per prezzo+mq+indirizzo.
+
+## Query di listing — passata per microzona (10/12/2026)
+L'area designata veniva interrogata solo con 3 query comunali. Ora c'è una
+**seconda passata per microzona**, costruita su `core/microzone.mjs` (fonte nomi:
+`FRAZIONI_NOTE`; escluse le frazioni nelle `ZONE_ESCLUSE`).
+
+- **MICROZONA SUPPORTATA, con caveat sui filtri.** Verifica browser reale 09/12:
+  1. la pagina **filtrata** `/vendita-case/{comune}/prezzo-fino-a-160000/` NON
+     espone alcun link di zona;
+  2. quella **non filtrata** `/vendita-case/{comune}/` ne espone **17** su Bologna
+     (`/vendita-case/bologna/zona-*/`);
+  3. componendo i due segmenti (`/…/zona-aeroporto/prezzo-fino-a-160000/`) il
+     server **SCARTA il filtro prezzo** (`location.pathname` torna a `/…/zona-aeroporto/`).
+  → La scoperta delle zone costa **1 pagina non filtrata per comune**
+  (`MAX_PAGINE_SCOPERTA = 3`) e la passata di zona è **non filtrata**, appoggiata
+  alla rete client-side prezzo (>160000 €) e mq (<40) sulle card **già esistente**
+  in `collectListings`: stesse soglie, nessun filtro nuovo (D2).
+- **Riconoscimento zone**: `microzonaDaSlug()` accetta solo gli slug che contengono
+  una microzona intera di `FRAZIONI_NOTE` e scarta le zone collinari/escluse
+  (`zona-colli-*`), i link di agenzia/SEO (`/pro/santo-stefano-immobiliare-bologna/`)
+  e i slug ambigui non in tabella (`zona-aeroporto`, `zona-saffi`). Nel probe
+  passano 13 zone su Bologna (barca, battindarno-santa-viola, bolognina-arcoveggio-navile,
+  borgo-panigale-aeroporto-casteldebole, centro-storico, corticella-dozza,
+  costa-saragozza, lame-zanardi-pescarola, mazzini-fossolo-savena,
+  murri-cirenaica-sant-orsola-malpighi, san-donato-pilastro-fiera,
+  san-vitale-massarenti, toscana-san-ruffillo).
+- **Volume**: **1 pagina per zona** (`MAX_PAGINE_PER_ZONA` implicito = 1),
+  ≤8 pagine totali di passata (`MAX_PAGINE_MICROZONE`), ≤3 di scoperta, stop appena
+  `cards.length >= maxAds` (tetto 200/run, D4) e `humanPause` tra una zona e l'altra.
+  Pagine per run: 18 comunali (misurate il 09/12) + ≤3 scoperta + ≤8 zone = **≤29**,
+  sotto le 40 di D4. Se il sito rallenta o blocca, il backoff di `gotoResilient`
+  vale identico anche qui.
+- **Dedup**: stesso `seen` Set tra comunale e microzone → nessun annuncio doppio e
+  nessun dettaglio ripetuto.
+- **Fail-closed (D4)**: `checkBlocked` invariato (403/429/CAPTCHA → `BlockedError`,
+  stop). L'**HTTP 404** su una zona è trattato come skip con log, non come blocco.
+- **Provenienza**: `card.area` resta il nome del comune; la zona interrogata va nel
+  campo nuovo `card.microzona` (`"Bologna/zona-barca"`), usato solo per log/diagnostica.

@@ -33,3 +33,41 @@
 
 ## Dedup
 - Aggregatore: in GLOBAL perde contro la fonte primaria (immobiliare.it). Il realUrl decodificato aiuta il matching per URL/ID.
+
+## Query di listing — passata per microzona (10/12/2026)
+L'area designata veniva interrogata solo a livello comunale: gli aggregatori non
+restituiscono in modo affidabile gli annunci delle frazioni/periferie quando la
+query è il capoluogo. Ora c'è una **seconda passata per microzona** costruita su
+`core/microzone.mjs` (fonte nomi: `FRAZIONI_NOTE`; escluse le frazioni nelle
+`ZONE_ESCLUSE` di core/geo.mjs).
+
+- **MICROZONA SUPPORTATA — solo Bologna.** Verifica browser reale 09/12: il sito
+  espone una tassonomia di zona **esclusivamente per il capoluogo**, come path
+  `/bologna/bologna-zona-{slug}/appartamento/in-vendita.html`. Per Pianoro e San
+  Lazzaro di Savena nessun link di zona → restano sulla query comunale.
+- **Scoperta a costo zero**: i link di zona vengono letti dalla pagina del listing
+  comunale **già aperta** (nessuna richiesta HTTP in più), e passati a
+  `microzonaDaSlug()`, che accetta solo le zone contenenti una microzona intera di
+  `FRAZIONI_NOTE` e scarta i link di navigazione verso altri comuni/macro-aree
+  (es. `bologna-zona-castenaso`) e le zone escluse (colli, valle dello Zena).
+  Nel probe 09/12 passano `centro-storico`, `pilastro`, `v-mazzini`, `bolognina`,
+  `savena`; scartate `s-vitale` e `v-giuseppe-massarenti` (token abbreviati non
+  presenti in tabella: nessun nome inventato).
+- **Filtri preservati (D2)**: sui path di zona vengono ri-appesi **gli stessi**
+  `?euro-a=160000&mq-da=40` della query comunale. Il fatto che il sito li onori
+  anche su quel path NON è stato verificato live (budget live esaurito); se non li
+  onorasse, gli annunci fuori soglia vengono comunque scartati dal runner → nessun
+  annuncio sbagliato entra nel pool, al massimo pagine in più.
+- **Volume**: ≤2 pagine per zona (`MAX_PAGINE_PER_ZONA`), ≤8 pagine totali di
+  passata (`MAX_PAGINE_MICROZONE`), stop immediato appena `cards.length >= maxAds`
+  (tetto 200/run, D4) e `humanPause` tra una zona e l'altra. Pagine per run:
+  8 comunali (misurate nel run 09/12) + ≤8 di microzona = **≤16**, ben sotto le 40 di D4.
+- **Dedup**: stesso `seen` Set tra passata comunale e microzone (lo stesso annuncio
+  ricompare quasi sempre in entrambe) → nessun duplicato e nessun viaggio in
+  dettaglio ripetuto.
+- **Fail-closed (D4)**: `checkBlocked` invariato (403/429/CAPTCHA → `BlockedError`
+  e stop dell'adapter). Un **HTTP 404** sulla zona (slug inesistente) NON è un
+  blocco: viene saltata con log e si prosegue.
+- **Provenienza**: `card.area` resta il nome del comune (`Bologna`); la zona
+  interrogata finisce nel campo nuovo `card.microzona` (solo log/diagnostica, non
+  entra nelle soglie).

@@ -10,11 +10,11 @@
 
 ## D2 — Criteri identici su tutti i portali
 
-- BIG ≤160k, ≥2 camere reali; SMA ≤130k, 1 camera reale; priorità BIG; whitelist comuni; ≤3km dai centri abitati; POI rank ≥35; solo residenziale; no aste nella ricerca standard; no nuda proprietà; no seminterrati.
+- BIG ≤160k, ≥2 camere reali; SMA ≤150k, 1 camera reale; superficie minima 45 m²; priorità BIG; whitelist comuni; ≤3km dai centri abitati (o dentro l'area designata a poligono, D16); POI rank ≥25; solo residenziale; no aste nella ricerca standard; no nuda proprietà; no seminterrati. (Soglie aggiornate da D17, 10/12: prima SMA ≤130k, 55 m², POI ≥35.)
 - Dove il portale non espone un dato (es. planimetria, date, coordinate), l'annuncio resta **in valutazione**: il filtro corrispondente non inventa dati, viene marcato "non verificabile" e l'esito è deciso dai dati disponibili (fail-open sui dati mancanti, mai fail-closed silenzioso). Le camere non verificate su planimetria sono "dichiarate".
 - **ECCEZIONE prezzo (regola utente 22/11/2026): trattative riservate MAI accettate** (di solito nascondono budget fuori scala). Prezzo assente, "trattativa riservata", "prezzo su richiesta/in agenzia" → escluso BIG e SMA con motivazione esplicita (`detectTrattativaRiservata` in core/filters.mjs). Il prezzo è il criterio cardine: qui fail-closed, non "in valutazione".
 - **Stato senza margine flip (regola utente 22/11/2026): ottimo/ristrutturato/nuovo MAI nei target.** Un immobile già a posto non offre margine di rivalutazione → escluso BIG e SMA (`detectStatoFlipInutile` in core/filters.mjs) e **nascosto dalle liste del sito** (BIG/SMA/Tutti/Multi/Novità/RENO/STALE in site/app.js). Restano visibili: da ristrutturare, buono/abitabile, da demolire (escluso a parte), stato vuoto = in valutazione (D2).
-- Le ricerche server-side usano il superset (≤160k, ≥55m² se supportato, ≥1 locale) e i profili si applicano lato script, come su immobiliare.it.
+- Le ricerche server-side usano il superset (≤160k, ≥45m² se supportato, ≥1 locale) e i profili si applicano lato script, come su immobiliare.it.
 - **Geocoding profondo (22/11/2026)**: gli annunci "Coordinate non disponibili" si recuperano a 3 livelli (`geocodeAds` in core/enrich.mjs, rilanciabile offline con `node geocode-deep.mjs`): ① tabella frazioni/quartieri **verificata via Nominatim** (`node core/verify-frazioni.mjs` → core/frazione-cache.json; solo place tipizzati suburb/village/hamlet…, comune nel display_name, ≤12 km dai centri; MAI coordinate scritte a mano); ② Nominatim su indirizzo strutturato, indirizzo estratto dal titolo/descrizione (`indirizzoDaTitolo`); ③ zona come place (~±1 km, dichiarato in `geocodeFonte`). Il filtro ≤3 km resta il giudice. Run 22/11: 272/353 recuperati (trovit 174/180), 12 BIG + 3 SMA emersi; i residui sono località di ALTRI comuni (Suviana, Tivoli, Bisano…) listate sotto "Bologna" dall'aggregatore → esclusione corretta.
 - **Scheda vuota non valutabile (22/11/2026)**: descrizione assente o <25 caratteri (trovit "RIF") → escluso BIG e SMA, fail-closed come il prezzo. Emersi e corretti anche: seminterrato COME unità in vendita ("vendita ampio seminterrato"), cessione attività commerciale ("Forno in vendita – attività avviata"), comune fuori whitelist nel titolo ("A CASTEL BOLOGNESE").
 
@@ -32,6 +32,7 @@ Esiti reali dei probe in `probe-archive/probe-report.json` e nelle `strategia.md
 | Aste/NPL/enti                | prelios, dovalue, agenziademanio, invimit              | fuori dai criteri standard (noAste): sezione dedicata "ASTE & NPL", non entrano in BIG/SMA/RENO/STALE standard                                                                                                 |
 | Patrimonio bancario dismesso | proprieta.intesasanpaolo                               | **NON aste giudiziarie** (vendita diretta, "manifestazione di interesse"): entrerebbe nei criteri standard, ma a Bologna il patrimonio è **solo non residenziale** → DEFERRED con adapter pronto |
 | Rent-to-buy                  | caasa                                                  | verifica: se non ha listing di vendita, sezione informativa                                                                                                                                                    |
+| Fronte speciale (D15)        | colli (adapter sintetico multi-fonte)              | ricerca separata colli/appennino BO+MO ≤30k con criterio climatico hard; NON in run-all (`npm run radar:colli`); flatsearch attiva, wikicasa/subito differite (403 al probe HTTP 09/12) |
 
 *(la tabella viene aggiornata con gli esiti reali dei probe)*
 
@@ -1786,3 +1787,232 @@ dati reali. Un solo difetto grave, il resto regge.
   motivazione `Asta giudiziaria: "biliari Agenzie immobiliari ... CONDIZIONI DI
   SERVIZIO"` presa dal footer. I +25 unici sono annunci nuovi (33) meno le
   fusioni spurie che il boilerplate condiviso creava. Decision-model intatto.
+
+### 2026-12-09 — Risoluzione di ricerca: deroga al tetto D4 e `--max-ads`
+
+Richiesta utente: "non sono molto soddisfatto dei risultati. Cosa può aumentare la
+risoluzione di ricerca, come puoi aiutarmi a trovare altre soluzioni in questa area
+designata?" — analisi quantitativa dell'imbuto (1071 lordi → 407 unici → 10 promossi,
+2,4%) e simulazione di 12 scenari di soglia: **tutti danno gli stessi 10 promessi,
+0 nuovi, 0 persi**, perché 335 dei 397 esclusi hanno ≥2 blocchi indipendenti (il
+filtro a distanza, come unico blocco, conta **0** annunci). Alzare le soglie non
+aumenta la risoluzione: serve più materia prima e una geografia più fedele.
+
+- **Deroga a D4 sul volume (concessa dall'utente il 09/12/2026)**. `--max-ads N` con
+  `N > 200` è ora ammesso, confinato tra `TETTO_D4 = 200` e `MAX_ADS_DEROGA = 600`
+  (costanti esportate da `core/runner.mjs`): il default resta 200 (volume personale),
+  un valore oltre 600 viene ridimensionato, un valore non numerico o ≤0 ripiega sul
+  default con avviso. Ogni deroga è **dichiarata nel log del portale**
+  ("⚠ DEROGA a D4 …") e in quello globale di `run-all.mjs`; il `report.json` porta il
+  blocco `maxAds: { richiesti, effettivi, tettoD4, deroga }` così l'audit del run dice
+  sempre se si è usciti dal volume personale. Il limite sulle **pagine per area** resta
+  quello dell'adapter (`maxPages`): `--max-ads` da solo non allarga la copertura
+  geografica, solo la profondità sulle aree già interrogate.
+- **`run-all.mjs --help/-h`** ora stampa l'uso ed esce senza avviare un run (stesso
+  incidente già risolto in `scrape.mjs` l'08/12: senza guardia, un flag sconosciuto
+  partiva come raccolta reale).
+- **`ai-residui.mjs` `latestJson` per mtime, non per nome file** (allineato a
+  `run-all.mjs` e `vision-run.mjs`): due run nello stesso giorno possono avere stamp
+  fuori ordine rispetto alla fine reale, e il registro AI leggeva il JSON sbagliato.
+- **`casait` resta opt-in** (`OPT_IN` in `run-all.mjs`, fuori dal run automatico):
+  riverificato a freddo il 09/12 con una singola GET senza cookie sulla listing →
+  **HTTP 403 DataDome**. Il blocco è a monte del profilo Playwright e del ritmo D4,
+  quindi un run automatico consumerebbe solo cooldown e rischierebbe di estendere il
+  blocco. Condizione di riattivazione documentata in `casait/strategia.md`.
+
+### 2026-12-09 — D15: Fronte speciale "Colli" BO/MO, SEPARATO dal radar storico (richiesta utente)
+
+Richiesta utente: aprire un **secondo fronte di ricerca** per una casa sui colli/appennino
+bolognese e modenese, con vincoli propri (budget 25k / tetto 30k, discrete condizioni, posto
+camper ≥6,7 m, ingresso indipendente, orto, 2 camere/1 bagno/1 cucina; bonus soft per centri
+vitali, ferrovia, trekking) e un **criterio climatico HARD** aggiunto in un secondo momento:
+"a luglio almeno 5 °C in meno del quartiere Savena". Vincolo dominante dell'ultimo messaggio:
+**la sezione deve essere COMPLETAMENTE SEPARATA dal resto del radar e NON deve influenzare la
+versione originale**.
+
+**Architettura non invasiva (come la separazione è garantita):**
+- Moduli dedicati `core/colli-config.mjs` (fonte di verità geo/economica/climatica),
+  `core/colli-filters.mjs` (`applyColli`), `core/enrich-colli.mjs`, `core/clima-colli.mjs`,
+  `core/verify-colli.mjs`. **Nessuna modifica** a `core/geo.mjs`, `core/filters.mjs`,
+  `core/enrich.mjs`, `core/poi.mjs`, `core/dedup.mjs`, `run-all.mjs`, `ledger.json`.
+- Portale sintetico `colli/` (`adapter.mjs` con `id:'colli'`, **`profile:'colli'`**,
+  `scrape.mjs`, `strategia.md`). Il runner ha **un solo punto di contatto**:
+  `const COLLI = adapter.profile === 'colli'`; quando è falso il ramo storico
+  (`applyProfiles(ad, {maxKm,minPoi})`, `enrichAds`, dedup, flip) è byte-identico a prima.
+- **Non registrato in `run-all.mjs`**: il radar storico resta `npm run radar`; il fronte si
+  lancia con il nuovo script **`npm run radar:colli`** (= `node colli/scrape.mjs`). Cache
+  dedicate: `core/colli-cache.json`, `core/clima-cache.json`, `core/poi-cache-colli.json`
+  (tutte in `.gitignore`).
+- **Sito**: `build-site.mjs` aggiunge `buildColli()` che pubblica la chiave **`payload.colli`**
+  separata. Gli annunci Colli **NON** entrano in `global.ads`, nel dedup, nel ledger, né nei
+  profili BIG/SMA. In `site-src/app.js` gruppo di navigazione proprio `⛰️ COLLI BO/MO`,
+  viste `colliSel/colliQuasi/colliTutti`, `COLLI_VIEWS` per l'hash-routing (nessuna vista
+  storica raggiungibile dal fronte e viceversa), pagina criteri dedicata e blocco `colliHtml`
+  nel dettaglio. CSS: solo classi nuove (`.colli-portal`, `.portal-meta`).
+
+**Criterio climatico (12° hard) — misurato, non stimato:**
+- Riferimento `rif:savena` = Savena, Monte Donato, Bologna (suburb Nominatim 44.4669/11.3768,
+  quota 84 m). Open-Meteo ERA5-Land, luglio 2020-2024 (155 giorni): media massime **32,01 °C**
+  → un immobile è idoneo solo se la sua media delle massime di luglio è **≤ 27,01 °C**.
+- `climaAd` è async, `applyColli` sincrona → il runner timbra `ad.clima` via `applyClimaAds`
+  dopo il geocoding e ri-profila. Fail-open D2: senza coordinate/API il criterio è
+  "non valutabile" (`na`), **non può mai produrre "Selezionato"** ma non esclude l'annuncio.
+- Esiti: `Selezionato` (12/12 hard), `Quasi idoneo` (tutti gli hard valutabili ok con ≥1 `na`,
+  oppure ≥ max(5, tot-3-na)), `Escluso`. Il sito pubblica solo Selezionato + Quasi idoneo.
+- `node core/verify-colli.mjs`: **38/39** centri verificati (`stazione:Castelnuovo Rangone`
+  assente → riga null, ignorata dai bonus; linea dismessa). Da ricontrollare `stazione:Pianoro`.
+
+**Fonti e stato (probe HTTP 09/12, D4 fail-closed):**
+- **flatsearch = ATTIVA**: 16/28 comuni (tutti i BO) con slug `municipality-*` VERIFICATI da
+  `flatsearch/probe/recon-filtri.json` (spazi `%20`). `price_max=30000` onorato dal server;
+  `surface_min` volutamente NON imposto (rustici con mq assenti). **Nessun floor 15.000 €**
+  (quello storico è disattivato per il fronte: floor plausibilità 1.000 €). Dettaglio JSON-LD
+  `@graph` (geo reali; mai regex libere su "lat" che matchano `F-lat-search`). I 12 comuni MO
+  non hanno slug noto → probe differito di `/properties/sale/province-modena`.
+- **wikicasa / subito = DIFFERITE**: parser di dettaglio pronti ma listing non verificato per
+  il fronte (wikicasa `prezzo-fino-a-30000` + `provincia-mo`; subito path per tipo immobile +
+  provincia MO). Sondate con fetch diretto il 09/12 → **403** (WAF anti-client non-Playwright).
+  Si attivano (`FONTI.*`) solo dopo `npm run probe:verify -- --id colli --live` o Flusso 1 su
+  browser reale. **Mai aggiramenti** (D4). Test headed del fronte: flatsearch risponde,
+  aste/prezzi fuori target filtrati correttamente sulla card.
+- L'headless viene rilevato (403) come documentato il 15/11 ("headless rilevato → SEMPRE
+  headed"): il fronte si raccoglie in headed con profilo `colli/profile/`.
+
+
+### 2026-12-09 — D16: Area designata a POLIGONO, in UNIONE col raggio dai centri abitati
+
+**Richiesta utente**: aumentare la risoluzione di ricerca nell'area designata (insoddisfazione
+sui 10 promessi). Decisione utente: geografia a **poligono** (confini comunali di Bologna,
+Pianoro e San Lazzaro di Savena, `vrt`), non più solo raggio 3 km dagli 11 centri abitati.
+
+**Implementazione**: `core/area-designata.mjs` (nuovo, modulo puro + cache
+`core/area-cache.json` gitignored, 3 geometrie, 1341 vertici, `areaPronta()`=true),
+`core/verify-area-designata.mjs`, `test-area-designata.mjs` (17 casi OK). Wiring in
+`core/filters.mjs`: il rifiuto per distanza diventa
+`if (near.km > maxKm && inAreaDesignata(ad.lat, ad.lon) !== true)` — il poligono è in
+**UNIONE (OR)** col raggio, mai in sostituzione. `null` (cache non pronta) = fail-open
+sul raggio. `build-site.mjs` non richiede modifiche (passa tutto da `applyProfiles`
+→ `applyFilters`).
+
+**Perché UNIONE, misurato su 1074 annunci unici (dataset 09/12)**: dentro poligono 958,
+dentro raggio 927, **guadagno 42, perdita 11** — il poligono NON è un sovrainsieme del
+raggio (11 annunci entro 3 km dal centro restano fuori poligono), quindi la sostituzione
+avrebbe perso promessi. Verifica sui 10 promessi attuali: **tutti dentro il poligono,
+0 a rischio** (la stima precedente "3 a rischio" era su un dataset più vecchio).
+
+**Guadagno netto reale sugli annunci GIÀ raccolti: 0 guadagnati, 0 persi.** Su 43
+candidati oltre raggio ma dentro poligono, 42 sono bloccati dagli altri criteri (Rank POI
+insufficiente 24, Camere 10, Bilocale non convertibile 9, Zona esclusa 6, Monolocale 6,
+Comune non ammesso 6, Asta 4). Il 43° (`mitula-IT-4140002796465505856`, 142.501 €, 95 mq,
+Pilastro, 4,3 km) era sembrato un +1 BIG ma è un **FALSO GUADAGNO**: la copia mitula è
+`Selezionato` solo perché mitula non espone la descrizione; nella dedup cross-portale
+vince la fonte primaria **idealista** (`37703349`, stesse coordinate), che la riporta come
+**asta giudiziaria** ("Quadrilocale all'asta in Via Grazia Deledda") → il record globale
+resta correttamente `Escluso` (D7: aste fuori dai criteri standard).
+
+Il valore di D16 non è quindi sugli annunci già a pool, ma sulla **scoperta futura**: le
+microzone (sotto) e il poligono portano dentro l'area annunci che il raggio 3 km non
+poteva nemmeno intercettare (17 annunci di Pianoro su 23 sono dentro il poligono ma fuori
+raggio). Effetto misurabile solo al primo run completo successivo.
+
+**Conseguenza sulle microzone** (`core/microzone.mjs`, sub-task parallelo): `Livergnano`
+era esclusa perché "oltre il filtro distanza del runner". Con D16 il motivo decade:
+Livergnano è a 5,2 km da Pianoro Vecchio (fuori raggio) ma DENTRO il poligono
+(verificato su `frazione-cache.json`; 17 annunci di Pianoro su 23 guadagnati solo dal
+poligono). Rimossa da `ESCLUSIONI_EXTRA`: 42→**43** microzone interrogabili, 7→6
+esclusioni. Restano escluse valle dello Zena (Zebio, Botteghino di Zebio) e zone della
+regex `ZONE_ESCLUSE`: esclusioni di contenuto decise dall'utente, non di distanza.
+
+**Leva geocodifica CHIUSA come non conveniente**: dei 73 annunci lordi senza coordinate,
+la geocodifica nel comune dichiarato varrebbe 0 BIG + 1 SMA (21/73 sono fuori whitelist;
+blocchi residui Camere 27, Comune non ammesso 21, Bilocale 17). Non si eseguono le ~73
+richieste Nominatim per 1 SMA.
+
+**Resa onesta della passata "ripara portali"** (2 diagnosi read-only su 18 portali a resa
+zero, 9 muti + 9 che scartano card): resa massima teorica complessiva **1-2 annunci**.
+Fix applicati: `cavallo/adapter.mjs` (regex greedy che catturava "in vendita Bologna"
+come comune → 20 card su 20 scartate; resa certa **+1**: id 942, 133.000 €, Bologna),
+`kapitalre/adapter.mjs` (guard residenziale allargato a palazzina/cielo-terra, falso
+positivo t9147), `subito/adapter.mjs` (`szs=40`→`szs=55` + log diagnostico sul ramo
+`items === null`), `core/probe-verify.mjs` (criterio "pagina resa" sui conteggi numerici
+di `cardSelectors`, fallback pathname in `pickStep`, `evaluateChecks` esportato e
+testabile; exit 1 aggiunto alla legenda). 14 portali su 18 sono **sani con inventario
+strutturalmente fuori target** (es. kapitalre min 355.000 €, grandicase min 179.000 €,
+vivacasa 8 annunci in tutto): nessun fix possibile. Adapter da riscrivere:
+`reportimmobiliare` (sito migrato a ASP classico); `limmobiliare` (selettore card morto,
+confermato da probe live) in cooldown.
+
+**Dedup cross-portale verificata SANA** (misura su 1052 lordi → 409 cluster): 0 cluster
+con prezzo identico e ≥4 mq distinti (nessun complesso multi-unità collassato), 14 cluster
+con conflitto fisico debole (mq >3 o prezzo >5%, 85 annunci), 6 con conflitto forte — tutti
+causati da dati errati degli aggregatori (trovit che espone 5 mq su un 43 mq, prezzi con
+uno zero in più/mito: 10.000 € vs 100.000 €), non da over-merge dell'algoritmo.
+
+**Test**: 26/26 suite verdi dopo il wiring e le modifiche microzone/probe-verify
+(`test-browser-probe.mjs` portato a 13/13 con 4 casi su `evaluateChecks`); `npm run build`
+OK (1071 lordi → 407 unici, i 10 promessi invariati, 0 annunci scartati per distanza).
+
+### 2026-12-10 — D17: Alzata la risoluzione dei criteri BIG/SMA (superficie 45, SMA 150k, POI 25)
+
+**Richiesta utente**: insoddisfazione per i soli **10 promessi** del run 09/12 (407 unici).
+Diagnosi quantitativa (script read-only sui dati reali del run, non su stime): contati i
+motivi di esclusione annuncio per annuncio e simulate 12 combinazioni di soglia. Tre sole
+leve avevano resa reale; le altre (`maxPrezzo` BIG, `bilocali` BIG, `maxKm` 5, geocodifica,
+dedup su coordinate) rendevano **0**.
+
+**Decisioni utente** (via form, 09-10/12):
+- `minSuperficie` **55 → 45 m²** (per entrambi i profili). Misurato: sui 129 esclusi per
+  superficie la banda **40-54 m² è la più densa** (84 + 67 + 45). Sotto 45 m² il guadagno
+  si ferma (→40 non aggiunge nulla oltre →45).
+- tetto **SMA 130k → 150k**. Il tetto **BIG resta 160k** (invariato per decisione utente):
+  alzarlo non serve, perché **35 adapter su 37 passano `price_max=160000` server-side**,
+  quindi gli annunci sopra 160k non vengono nemmeno scaricati. Simulazione: BIG 180k → +0,
+  BIG 200k → +0; SMA 150k → +4 reali, SMA 170k → +21 (non adottato).
+- **POI rank minimo 35 → 25** (`core/poi-config.mjs` + copia `immobiliare.it/poi-config.mjs`
+  per D2). Non coincide più con l'etichetta "Discreto" (≥35): la soglia di ammissione ora è
+  sotto la fascia "Discreto". `build-site.mjs` leggeva un default hardcoded `'35'`: collegato
+  alla costante `MIN_POI_RANK` (import aggiunto) perché il sito globale la onori.
+- camere BIG **restano ≥2** (`minCamere 2→1` varrebbe +3 ma NON adottato dall'utente).
+- **nessun run completo** (`run_completo=no`): le modifiche valgono sugli annunci già in
+  pool e sul prossimo run; i fix `cavallo`/`subito`/microzone restano **non validati sul campo**.
+
+**Separazione `MONOLOCALE_MIN_MQ`**: abbassare `minSuperficie` a 45 non doveva trascinare
+con sé la regola "il monolocale vale come camera". Sono due concetti diversi: la prima è la
+superficie minima commerciabile, la seconda è la soglia oltre cui un vano unico è vivibile
+come camera. Introdotta la costante esplicita `export const MONOLOCALE_MIN_MQ = 55` in
+`core/filters.mjs`; la regola monolocale ora la usa, disaccoppiata da `minSuperficie`.
+
+**Effetto sui 407 unici del run 09/12** (stesso dataset, `build-site.mjs` rieseguito):
+
+| Profilo            | vecchi (55/130k/POI35) | nuovi (45/150k/POI25) |
+| ------------------ | ---------------------- | --------------------- |
+| Selezionato BIG    | 10                     | **17** (+7, 0 persi)  |
+| Selezionato SMA    | 0                      | **32**                |
+| Unione BIG ∪ SMA   | 10                     | **49** (+39, 0 persi) |
+
+Le tre leve sono **sinergiche, non additive**: isolate rendono superficie-45 +10,
+SMA-150k +4, POI-25 +6 (sull'unione); combinate +39. I 10 promessi storici restano tutti
+promessi (**0 persi**). Il BIG passa 10→17 recuperando 45-54 m² (San Ruffillo, Borgo
+Panigale, universitaria) e i 70 m² di Livergnano/Pianoro prima bloccati dal POI 35.
+
+**FALSI POSITIVI da dato errato (2 su 49, da monitorare)**: `idealista:37689174`
+(13.000 €) e `trovit:...2160003795256218268` (21.000 €) entrano come SMA solo perché
+l'adapter ha estratto il prezzo di un **box/posto auto** citato in descrizione ("POSTO AUTO
+... quotato a parte € 13.000", "Volendo autorimessa a Euro 21.000,00") invece del prezzo
+dell'appartamento. `detectAuction` non li intercetta (non sono aste). Erano già in pool ma
+esclusi per superficie (50/52 m² < 55); con la soglia a 45 passano. Prezzo/mq assurdo
+(260 e 404 €/mq vs media ~1.400-3.300). **Non corretti qui** (fuori scope della decisione
+soglie): segnalati all'utente; eventuale fix = guard prezzo/mq minimo plausibile o
+estrazione prezzo box-safe negli adapter coinvolti.
+
+**File modificati**: `core/filters.mjs` (PROFILES, MONOLOCALE_MIN_MQ), `core/poi-config.mjs`
++ `immobiliare.it/poi-config.mjs` (MIN_POI_RANK 25), `build-site.mjs` (default POI collegato),
+`immobiliare.it/scrape.mjs` (SMA 150k, `superficieMinima=45` server-side — la copia locale
+NON ha `minSuperficie`, filtra solo server-side), `subito/adapter.mjs` (`szs=55→45` +
+filtro client-side 45), `flatsearch/adapter.mjs` (pre-filtro card 55→45). Tutti gli altri
+adapter usano già `MIN_MQ=40` (superset, coerente con 45). Test aggiornati:
+`test-superficie.mjs` (casi 45/50 + SMA 150k), `test-qualita-dati.mjs` (fixture 29655698:
+145k ora è **Selezionato SMA** — effetto corretto, non regressione).
+
+**Test**: 26/26 suite verdi; `npm run build` OK (1071 lordi → 407 unici → **49 selezionati**
+di cui 17 BIG + 32 SMA).

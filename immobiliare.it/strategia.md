@@ -5,7 +5,7 @@
 - Requisiti completi in [requisiti-immobilare.md](./requisiti-immobilare.md) (§2 BIG/SMA, §2bis POI, §2quinquies flip, §5–§8 anti-bot).
 
 ## Accesso
-- Ricerca server-side con superset (≤160k, ≥55m², ≥1 locale) per comune (Bologna, Pianoro, San Lazzaro di Savena).
+- Ricerca server-side con superset (≤160k, ≥45m², ≥1 locale) per comune (Bologna, Pianoro, San Lazzaro di Savena).
 - Browser Playwright headed, profilo persistente, pause umane, scroll graduale. Cookie banner gestito.
 - CAPTCHA/403/429 → STOP graceful, salvataggio parziale, nessun aggiramento.
 - **Cooldown D4 allineato al core (23/11/2026)**: lo scraper legacy ora usa
@@ -24,8 +24,8 @@
 
 ## BIG / SMA
 - **BIG** ≤160k, ≥2 camere reali, ≥2 locali (bilocali solo convertibili).
-- **SMA** ≤130k, esattamente 1 camera (monolocale ≥55m² vale 1). Priorità BIG.
-- Whitelist comuni, ≤3km dai centri, POI rank ≥35, no aste/nuda proprietà/seminterrati/non residenziale.
+- **SMA** ≤150k, esattamente 1 camera (monolocale ≥55m² vale 1). Priorità BIG.
+- Whitelist comuni, ≤3km dai centri, POI rank ≥25, no aste/nuda proprietà/seminterrati/non residenziale.
 
 ## FLIP
 - **RENO**: lavori 600€/m², ROI verde ≥20%, ARV da mediane zona.

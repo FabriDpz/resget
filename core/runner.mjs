@@ -13,6 +13,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launchPortal, humanPause, sleep, rand, log, BlockedError, dismissCookies, setPace } from './human.mjs';
 import { applyProfiles } from './filters.mjs';
+import { applyColli } from './colli-filters.mjs';
+import { enrichColliAds } from './enrich-colli.mjs';
+import { applyClimaAds } from './clima-colli.mjs';
+import { MIN_POI_COLLI } from './colli-config.mjs';
 import { detectNonResidential, detectAffitto, detectAuction } from './filters.mjs';
 import { correggiPrezzoDaTesto, marcaSottoPrezzo, marcaPrezzoSpesaDaTesto } from './text-rules.mjs';
 import { analyzeFlip, loadPriceHistory, updatePriceHistory } from './flip.mjs';
@@ -24,6 +28,13 @@ import { verifyOrigins, DIRECT_LINK_AGGREGATORS } from './verify-source.mjs';
 import { recordBlock, recordSuccess, inCooldown } from './health.mjs';
 import { UNUSABLE_URL, trovitOwnPhotos } from './media-normalize.mjs';
 import { acquireRunLock } from './run-lock.mjs';
+
+// Tetto annunci per run. TETTO_D4 = volume personale ammesso dalla policy D4.
+// MAX_ADS_DEROGA è il limite di sicurezza oltre il quale un --max-ads esplicito
+// viene comunque ridimensionato (deroga concessa dall'utente il 09/12/2026 per
+// alzare la risoluzione di ricerca; resta un volume personale, non industriale).
+export const TETTO_D4 = 200;
+export const MAX_ADS_DEROGA = 600;
 
 export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)) {
   const dir = path.dirname(fileURLToPath(moduleUrl));
@@ -41,7 +52,8 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
   // scrape.mjs senza supporto --help avviava un run reale su flag sconosciuto).
   if (hasFlag('--help') || hasFlag('-h')) {
     console.log(`Uso: node <portale>/scrape.mjs [opzioni]
-  --max-ads N          tetto annunci (default 200)
+  --max-ads N          tetto annunci (default 200 = volume personale D4;
+                       N>200 è una deroga esplicita, limitata a 600 per run)
   --resume <json>      riprende da un file annunci esistente
   --retry-failed       riprova la coda falliti dell'ultimo run
   --redetail --resume <json>   riapre i dettagli degli annunci già raccolti
@@ -67,7 +79,19 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
     log(`⚠ Flag sconosciuto: ${a} (ignorato; --help per l'uso)`);
   }
   const HEADLESS = hasFlag('--headless');
-  const MAX_ADS = parseInt(getOpt('--max-ads', '200'), 10);
+  // Tetto annunci per run: default TETTO_D4 = volume personale (D4). Un valore più
+  // alto è una DEROGA esplicita a D4 e va dichiarata nel log del run.
+  const maxAdsRaw = parseInt(getOpt('--max-ads', String(TETTO_D4)), 10);
+  const MAX_ADS_RICHIESTI = Number.isFinite(maxAdsRaw) && maxAdsRaw > 0 ? maxAdsRaw : TETTO_D4;
+  const MAX_ADS = Math.min(MAX_ADS_RICHIESTI, MAX_ADS_DEROGA);
+  if (!Number.isFinite(maxAdsRaw) || maxAdsRaw <= 0) {
+    log(`⚠ --max-ads non numerico o non positivo (${getOpt('--max-ads', '')}): uso il default ${TETTO_D4}`);
+  }
+  if (MAX_ADS_RICHIESTI > TETTO_D4) {
+    log(`⚠ DEROGA a D4 (volume personale ≤${TETTO_D4} annunci/portale/run): --max-ads ${MAX_ADS_RICHIESTI}`
+      + (MAX_ADS < MAX_ADS_RICHIESTI ? ` → limitato a ${MAX_ADS} (tetto di sicurezza)` : '')
+      + '. Le pagine per area restano quelle dell\'adapter: per più volume serve anche maxPages.');
+  }
   const RESUME_FILE = getOpt('--resume', null);
   const REAPPLY = hasFlag('--reapply-filters');
   const VERIFY = hasFlag('--verify-origins');
@@ -81,6 +105,15 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
   const NO_POI = hasFlag('--no-poi');
   const REFRESH_POI = hasFlag('--refresh-poi');
   const POI_CACHE = path.join(dir, '..', 'core', 'poi-cache.json');
+
+  // Profilo "colli" (D15): l'adapter dichiara `profile: 'colli'` e il runner usa
+  // i criteri/geocoding del fronte collinare invece dei filtri BIG/SMA storici.
+  // Il radar Bologna/Pianoro/San Lazzaro non è toccato (profile assente).
+  const COLLI = adapter.profile === 'colli';
+  const profileAd = (ad) => {
+    if (COLLI) Object.assign(ad, applyColli(ad, { minPoi: MIN_POI_COLLI }));
+    else Object.assign(ad, applyProfiles(ad, { maxKm, minPoi }));
+  };
 
   fs.mkdirSync(OUTPUT_DIR, { recursive: true });
 
@@ -103,7 +136,7 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
       correggiPrezzoDaTesto(ad, { isAffitto });
       marcaPrezzoSpesaDaTesto(ad, { isAffitto });
       marcaSottoPrezzo(ad, { isAffitto });
-      Object.assign(ad, applyProfiles(ad, { maxKm, minPoi }));
+      profileAd(ad);
     }
     runFlip(prev);
     fs.writeFileSync(RESUME_FILE, JSON.stringify(prev, null, 2));
@@ -128,7 +161,7 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
     } finally {
       try { await context.close(); } catch { /* già chiuso */ }
     }
-    for (const ad of prev) Object.assign(ad, applyProfiles(ad, { maxKm, minPoi }));
+    for (const ad of prev) profileAd(ad);
     runFlip(prev);
     fs.writeFileSync(RESUME_FILE, JSON.stringify(prev, null, 2));
     log(`[${adapter.id}] Verifica origini completata su ${path.basename(RESUME_FILE)}.`);
@@ -221,7 +254,7 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
       correggiPrezzoDaTesto(ad, { isAffitto });
       marcaPrezzoSpesaDaTesto(ad, { isAffitto });
       marcaSottoPrezzo(ad, { isAffitto });
-      Object.assign(ad, applyProfiles(ad, { maxKm, minPoi }));
+      profileAd(ad);
     }
     runFlip(ads);
     fs.writeFileSync(jsonPath, JSON.stringify(ads, null, 2));
@@ -470,11 +503,29 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
       }
       if (i < targets.length) await humanPause(5000, 10000);
     }
-    // 3) arricchimento: geocoding (se mancano coordinate) + rank POI condivisi
+    // 3) arricchimento: geocoding (se mancano coordinate) + rank POI condivisi.
+    // Fronte colli: pipeline dedicata (bbox/plausibilità collinare, cache POI
+    // separata core/poi-cache-colli.json).
     if (!NO_GEOCODE || !NO_POI) {
       try {
-        await enrichAds(ads, { log, poiCache: NO_POI ? null : POI_CACHE, refreshPoi: REFRESH_POI, skipGeocode: NO_GEOCODE });
+        if (COLLI) {
+          await enrichColliAds(ads, { log, skipGeocode: NO_GEOCODE, skipPoi: NO_POI, refreshPoi: REFRESH_POI });
+          // Dopo il geocode/POI ricalcola i bonus soft (ferrovia/centri vitali).
+          for (const ad of ads) profileAd(ad);
+        } else {
+          await enrichAds(ads, { log, poiCache: NO_POI ? null : POI_CACHE, refreshPoi: REFRESH_POI, skipGeocode: NO_GEOCODE });
+        }
       } catch (e) { log(`Arricchimento parziale: ${e.message}`); }
+    }
+    // Fronte colli: criterio climatico hard (luglio ≥ 5 °C sotto il quartiere
+    // Savena, ERA5-Land sulle coordinate dell'immobile). Timbra ad.clima, poi
+    // la profilatura lo legge in modo sincrono. Fail-open: senza coordinate o
+    // senza API il criterio resta "non valutabile" e non esclude nulla.
+    if (COLLI) {
+      try {
+        await applyClimaAds(ads, { log });
+        for (const ad of ads) profileAd(ad);
+      } catch (e) { log(`[clima] valutazione parziale: ${e.message}`); }
     }
     save();
     // Aggregatori con idsOrigine: verifica che gli annunci selezionati esistano
@@ -494,11 +545,15 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
     save();
     const sel = ads.filter((a) => a.esito === 'Selezionato').length;
     const selSma = ads.filter((a) => a.esito !== 'Selezionato' && a.esitoSma === 'Selezionato').length;
+    const selColli = COLLI ? ads.filter((a) => a.esitoColli === 'Selezionato').length : 0;
+    const quasiColli = COLLI ? ads.filter((a) => a.esitoColli === 'Quasi idoneo').length : 0;
     if (blocked) {
       log(`[${adapter.id}] Interrotto da blocco: ${ads.length} annunci parziali salvati → ${jsonPath}`);
     } else {
       recordSuccess(adapter.id);
-      log(`[${adapter.id}] Completato: ${ads.length} annunci (${sel} BIG, ${selSma} SMA) → ${jsonPath}`);
+      log(COLLI
+        ? `[${adapter.id}] Completato: ${ads.length} annunci (${selColli} COLLI, ${quasiColli} quasi idonei) → ${jsonPath}`
+        : `[${adapter.id}] Completato: ${ads.length} annunci (${sel} BIG, ${selSma} SMA) → ${jsonPath}`);
     }
   } finally {
     try { await context.close(); } catch { /* già chiuso */ }
@@ -518,6 +573,10 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
         newAds: ads.length - adsAtStart,
         big: ads.filter((a) => a.esito === 'Selezionato').length,
         sma: ads.filter((a) => a.esito !== 'Selezionato' && a.esitoSma === 'Selezionato').length,
+        ...(COLLI ? {
+          colli: ads.filter((a) => a.esitoColli === 'Selezionato').length,
+          colliQuasi: ads.filter((a) => a.esitoColli === 'Quasi idoneo').length,
+        } : {}),
         resumed: adsAtStart,
         failed: failed.length,
         scartati: scarti.length,

@@ -14,11 +14,14 @@ import { sanitizeZona, zonaFromDescrizione } from './core/schema.mjs';
 import { fillTelefono } from './core/phone.mjs';
 import { analyzeFlip, loadPriceHistory } from './core/flip.mjs';
 import { detectNonResidential, applyProfiles, detectAuction, detectAffitto, leadAffittoPrivato } from './core/filters.mjs';
+import { MIN_POI_RANK } from './core/poi-config.mjs';
 // detectAuction: anche il backfill telefono salta le aste (il numero nel testo
 // è spesso del servizio consulenza, non dell'inserzionista — regola 09/12).
 import { correggiPrezzoDaTesto, marcaSottoPrezzo, marcaPrezzoSpesaDaTesto } from './core/text-rules.mjs';
 import { loadPhotoHashCache, savePhotoHashCache, hashesForAd, buildPhotoIndex } from './core/photo-hash.mjs';
 import { analyzeAffittiOpportunities } from './core/affitto.mjs';
+// Fronte Colli (D15): solo costanti di presentazione per la sezione separata.
+import { CLIMA_DELTA_MIN, CLIMA_ANNO_INIZIO, CLIMA_ANNO_FINE, COMUNI_COLLI } from './core/colli-config.mjs';
 import { applyVisionRegistry } from './core/vision-apply.mjs';
 import { applyDecisionRegistry } from './core/decision.mjs';
 import {
@@ -35,7 +38,7 @@ const getOpt = (name, def) => {
 const OUT_DIR = path.resolve(getOpt('--out', path.join(__dirname, 'site')));
 // Soglie geografiche: stessi default del runner (requisiti §2).
 const MAX_KM = parseFloat(getOpt('--max-km', '3'));
-const MIN_POI = parseFloat(getOpt('--min-poi', '35'));
+const MIN_POI = parseFloat(getOpt('--min-poi', String(MIN_POI_RANK)));
 // Ledger temporale unificato: memoria tra run (firstSeen, prezzi, sparizioni).
 // --no-ledger: build effimera (test/preview) senza leggere né scrivere memoria.
 const NO_LEDGER = args.includes('--no-ledger');
@@ -321,10 +324,57 @@ if (ledger) {
   console.log(`[ledger] ${Object.keys(ledger.entries).length} voci in memoria: +${diff.nuovi.length} nuovi, ${diff.ribassati.length} ribassati, ${diff.spariti.length} spariti (${diff.sparitiConfermati.length} confermati), ${diff.ripubblicati.length} ripubblicati, ${diff.fusi.length} fusi${guardMsg}`);
 }
 
+// ---------------------------------------------------------------------------
+// FRONTE COLLI (D15): sezione COMPLETAMENTE SEPARATA dal radar storico.
+// Non entra in allAds, non passa dal dedup, non tocca il ledger né i profili
+// BIG/SMA: legge colli/output/annunci-*.json (già profilato dal runner con
+// applyColli) e lo pubblica in payload.colli. Se la cartella non esiste o non
+// ha run, la chiave resta null e il sito mostra solo l'avviso informativo.
+// ---------------------------------------------------------------------------
+function buildColli() {
+  const f = latestJson('colli');
+  const clima = (() => {
+    try {
+      const c = JSON.parse(fs.readFileSync(path.join(__dirname, 'core', 'clima-cache.json'), 'utf8'));
+      return c.riferimento && Number.isFinite(c.riferimento.mediaMax) ? {
+        nome: c.riferimento.name,
+        mediaMax: +c.riferimento.mediaMax.toFixed(1),
+        mediaMin: c.riferimento.mediaMin != null ? +c.riferimento.mediaMin.toFixed(1) : null,
+        elev: c.riferimento.elev,
+        deltaMin: CLIMA_DELTA_MIN,
+        anni: `${CLIMA_ANNO_INIZIO}-${CLIMA_ANNO_FINE}`,
+      } : null;
+    } catch { return null; }
+  })();
+  if (!f) {
+    console.warn('[colli] nessun output: sezione vuota (esegui node colli/scrape.mjs)');
+    return { ads: [], totale: 0, selezionati: 0, quasi: 0, esclusi: 0, source: null, riferimentoClima: clima, comuni: COMUNI_COLLI.length };
+  }
+  const raw = JSON.parse(fs.readFileSync(f, 'utf8'));
+  const ads = raw.map((a) => ({ ...a, portale: a.portale || 'colli' }));
+  const sel = ads.filter((a) => a.esitoColli === 'Selezionato');
+  const quasi = ads.filter((a) => a.esitoColli === 'Quasi idoneo')
+    .sort((a, b) => (b.colli?.quasiRank ?? 0) - (a.colli?.quasiRank ?? 0));
+  console.log(`[colli] ${ads.length} annunci → ${sel.length} selezionati, ${quasi.length} quasi idonei (${path.basename(f)})`);
+  return {
+    ads: [...sel, ...quasi],
+    totale: ads.length,
+    selezionati: sel.length,
+    quasi: quasi.length,
+    esclusi: ads.length - sel.length - quasi.length,
+    source: path.basename(f),
+    riferimentoClima: clima,
+    comuni: COMUNI_COLLI.length,
+  };
+}
+const colli = buildColli();
+
 const payload = {
   generatedAt: new Date().toISOString(),
   source: 'multi-portale',
   portals,
+  // Fronte collinare/appenninico: sezione separata, fuori da global e ledger.
+  colli,
   global: { ads: globalAds, totaleLordo: allAds.length, duplicatiRimossi: removed, multiPortale: multi },
   // Lead privati da affitto: sezione dedicata (contatto manuale off-market).
   leadAffitti: leadAds,

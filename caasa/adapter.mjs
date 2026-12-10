@@ -4,13 +4,35 @@
 
 import { sleep, rand, humanPause, checkBlocked, gotoResilient } from '../core/human.mjs';
 import { bedroomsFromText } from '../core/schema.mjs';
+import { microzonaDaSlug } from '../core/microzone.mjs';
 
 const BASE = 'https://www.caasa.it';
 // Filtri NATIVI via query (probe 21/11: ?euro-a=prezzo max &mq-da=mq min;
 // h1 conferma "superficie maggiore di 40mq … meno di 160000€").
+// Soglie allineate al filtro BIG di core/filters.mjs (D2: criteri identici su
+// tutti i portali). Dichiarate qui una volta sola: servono anche alla passata
+// per microzona, che deve usare GLI STESSI filtri della query comunale.
+const PREZZO_MAX = 160000;
+const MQ_MIN = 40;
+const FILTRI = `?euro-a=${PREZZO_MAX}&mq-da=${MQ_MIN}`;
 // ATTENZIONE paginazione: CON i filtri query il vecchio /page-N.html dà 404;
 // il sito pagina con &page=N sulla URL .html (letto dai link reali in pagina).
-const LISTING = `${BASE}/bologna/bologna/appartamento/in-vendita.html?euro-a=160000&mq-da=40`;
+const LISTING = `${BASE}/bologna/bologna/appartamento/in-vendita.html${FILTRI}`;
+
+// ── Passata per microzona (zona/quartiere) ──
+// VERIFICA BROWSER REALE 09/12: caasa espone una tassonomia di zona solo per il
+// capoluogo (link /bologna/bologna-zona-{slug}/appartamento/in-vendita.html);
+// per Pianoro e San Lazzaro di Savena non c'è alcun link di zona → la passata
+// resta su Bologna. I link di zona vengono raccolti dalla pagina del listing
+// comunale GIÀ caricata (costo zero: nessuna richiesta in più per scoprirli) e
+// passati al matcher di core/microzone.mjs, che riconosce solo le zone che
+// contengono una microzona di FRAZIONI_NOTE e scarta quelle nelle ZONE_ESCLUSE
+// (colli/valle dello Zena) e i link di navigazione verso altri comuni.
+// Sui path di zona vengono ri-appesi GLI STESSI filtri euro-a/mq-da: se il sito
+// non li onorasse su quel path, il runner scarterebbe comunque gli annunci fuori
+// soglia (D2, stesse soglie) → nessun annuncio sbagliato entra nel pool.
+const MAX_PAGINE_MICROZONE = 8;  // tetto complessivo della passata microzone
+const MAX_PAGINE_PER_ZONA = 2;   // pagine per singola zona
 
 function realUrl(href) {
   const m = String(href).match(/[?&]url=([^&]+)/);
@@ -41,39 +63,93 @@ export default {
 
   async collectListings(page, { log, maxAds, dismissCookies }) {
     const cards = [];
-    const seen = new Set();
-    let pageNum = 1;
-    const maxPages = 8;
-    while (pageNum <= maxPages && cards.length < maxAds) {
-      const pageUrl = pageNum === 1 ? LISTING : `${LISTING}&page=${pageNum}`;
-      log(`[caasa] pag ${pageNum}: ${pageUrl}`);
-      const resp = await gotoResilient(page, pageUrl, { log, baseWait: 25000 });
-      await dismissCookies(page);
-      await humanPause(2500, 4000);
-      await checkBlocked(page, resp);
-      const items = await page.evaluate(() =>
-        [...document.querySelectorAll('.result-item, [id^="ID_"]')].map((el) => ({
-          id: el.id || el.getAttribute('data-id') || '',
-          txt: (el.innerText || '').replace(/\s+/g, ' '),
-          href: el.querySelector('a[href*="ClickTag"]')?.href || el.querySelector('a[href]')?.href || '',
-        }))
-      );
-      let added = 0;
-      for (const it of items) {
-        const idM = it.id.match(/ID_(\d+)/) || it.href.match(/adv=(\d+)/);
-        const id = idM ? idM[1] : it.id;
-        if (!id || seen.has(id)) continue;
-        seen.add(id);
-        cards.push({ id: `caasa-${id}`, url: realUrl(it.href), area: 'Bologna', data: it });
-        added++;
+    const seen = new Set();           // dedup per id annuncio: UNICO tra passata comunale e microzone
+    const zoneBologna = [];           // [{ zona, microzona }] scoperte dai link di zona
+    let pagineMicrozone = 0;
+
+    // Sfoglia un listing paginato e accumula in `cards`. Ritorna le pagine usate.
+    // `area` resta il NOME del comune (caasa la usa come provenienza), la zona va
+    // nel campo nuovo `microzona` (solo log/diagnostica: non entra nelle soglie).
+    async function sfoglia(baseUrl, area, micro, maxPages) {
+      let pageNum = 1;
+      let usate = 0;
+      while (pageNum <= maxPages && cards.length < maxAds) {
+        const pageUrl = pageNum === 1 ? baseUrl : `${baseUrl}&page=${pageNum}`;
+        log(`[caasa] ${micro} pag ${pageNum}: ${pageUrl}`);
+        const resp = await gotoResilient(page, pageUrl, { log, baseWait: 25000 });
+        usate++;
+        await dismissCookies(page);
+        await humanPause(2500, 4000);
+        // Fail-closed (D4) PRIMA di ogni altra valutazione dello status: un 403/429
+        // o una challenge si fermano qui, non vengono "saltati" come zona assente.
+        await checkBlocked(page, resp);
+        if (resp && resp.status() === 404) {
+          // Zona inesistente: non è un blocco (D4), si salta con log e si prosegue.
+          log(`[caasa] ${micro}: HTTP 404 su ${pageUrl} → zona saltata`);
+          return usate;
+        }
+        const items = await page.evaluate(() =>
+          [...document.querySelectorAll('.result-item, [id^="ID_"]')].map((el) => ({
+            id: el.id || el.getAttribute('data-id') || '',
+            txt: (el.innerText || '').replace(/\s+/g, ' '),
+            href: el.querySelector('a[href*="ClickTag"]')?.href || el.querySelector('a[href]')?.href || '',
+          }))
+        );
+        let added = 0;
+        for (const it of items) {
+          const idM = it.id.match(/ID_(\d+)/) || it.href.match(/adv=(\d+)/);
+          const id = idM ? idM[1] : it.id;
+          if (!id || seen.has(id)) continue;
+          seen.add(id);
+          cards.push({ id: `caasa-${id}`, url: realUrl(it.href), area, microzona: micro, data: it });
+          added++;
+        }
+        log(`[caasa] ${micro} pag ${pageNum}: +${added} (tot ${cards.length})`);
+        if (added === 0) break;
+        const hasNext = await page.evaluate((n) =>
+          [...document.querySelectorAll('a[href]')].some((a) => /[?&]page=/.test(a.href) && a.href.includes(`page=${n + 1}`)), pageNum);
+        if (!hasNext) break;
+        pageNum++;
+        await sleep(rand(2500, 4500));
       }
-      log(`[caasa] pag ${pageNum}: +${added} (tot ${cards.length})`);
-      if (added === 0) break;
-      const hasNext = await page.evaluate((n) =>
-        [...document.querySelectorAll('a[href]')].some((a) => /[?&]page=/.test(a.href) && a.href.includes(`page=${n + 1}`)), pageNum);
-      if (!hasNext) break;
-      pageNum++;
-      await sleep(rand(2500, 4500));
+      return usate;
+    }
+
+    // ── Passata 1: query comunale (invariata) ──
+    await sfoglia(LISTING, 'Bologna', 'Bologna', 8);
+
+    // Scoperta delle zone a COSTO ZERO: i link di zona stanno nella pagina del
+    // listing comunale GIÀ aperta (l'ultima pagina sfogliata), non serve una
+    // richiesta dedicata. Si legge solo il segmento di zona, non la coda del
+    // path: l'URL di interrogazione la ricostruiamo noi con i nostri filtri.
+    const hrefs = await page.evaluate(() =>
+      [...document.querySelectorAll('a[href]')].map((a) => a.href));
+    for (const h of hrefs) {
+      const m = h.match(new RegExp(`^${BASE}/bologna/(bologna-zona-[a-z0-9-]+?)/`, 'i'));
+      if (!m) continue;
+      const mz = microzonaDaSlug(m[1].replace(/^bologna-zona-/, ''), 'Bologna');
+      if (mz && !zoneBologna.some((z) => z.zona === m[1])) zoneBologna.push({ zona: m[1], microzona: mz.nome });
+    }
+    if (zoneBologna.length) {
+      log(`[caasa] Bologna: ${zoneBologna.length} zone/microzone interrogabili (${zoneBologna.map((z) => z.zona).join(', ')})`);
+    } else {
+      log('[caasa] microzone non supportate: il sito non espone link di zona riconosciuti come microzone (solo query comunale)');
+    }
+
+    // ── Passata 2: microzone (DOPO quella comunale) ──
+    if (cards.length >= maxAds) {
+      log('[caasa] microzone: budget maxAds già raggiunto nella passata comunale → passata saltata');
+    } else if (!zoneBologna.length) {
+      log('[caasa] microzone: nessuna zona da interrogare → passata saltata');
+    } else {
+      for (const z of zoneBologna) {
+        if (cards.length >= maxAds || pagineMicrozone >= MAX_PAGINE_MICROZONE) break;
+        const urlZona = `${BASE}/bologna/${z.zona}/appartamento/in-vendita.html${FILTRI}`;
+        log(`[caasa] Microzona ${z.zona} (${z.microzona}): ${urlZona}`);
+        pagineMicrozone += await sfoglia(urlZona, 'Bologna', `Bologna/${z.zona}`, MAX_PAGINE_PER_ZONA);
+        await humanPause(2500, 4000);   // pausa umana tra una microzona e l'altra
+      }
+      log(`[caasa] microzone: ${pagineMicrozone} pagine, tot ${cards.length} card`);
     }
     return cards;
   },
@@ -104,7 +180,7 @@ export default {
     return {
       id: card.id,
       url: card.url,
-      area: 'Bologna',
+      area: card.area || 'Bologna',
       titolo: `${zona ? 'Appartamento a ' + zona : 'Appartamento'}${indirizzo ? ', ' + indirizzo : ''}`,
       comune,
       provincia: 'BO',

@@ -38,3 +38,30 @@
 ## Dedup
 - **Trovit ≡ Mitula**: stesso DB. Dedup per prezzo/mq/zona.
 - Aggregatore: in GLOBAL perde contro la fonte primaria. Molti annunci Trovit sono duplicati di immobiliare.it/agenzie.
+
+## Query di listing — microzone NON supportate (10/12/2026)
+Obiettivo della passata: interrogare anche frazioni/quartieri (`core/microzone.mjs`,
+43 microzone su Bologna/Pianoro/San Lazzaro) perché la sola query comunale lascia
+scoperta una parte dell'area designata.
+
+- **NON SUPPORTATA — stesso backend Lifull di mitula.** Il luogo è espresso solo dal
+  `geoId` proprietario (`R43172`/`R43050`/`R43173`): nessun geoId per frazione è
+  derivabile qui, e il geoId composito `mitula-IT-poblacion-…#R43173` già provato
+  NON funziona (42797 risultati = nazionale).
+- **`freeText` vietato**: come documentato sopra, `freeText=bologna` matcha la
+  **PROVINCIA** (annunci di Monterenzio) → una passata testuale porterebbe annunci
+  fuori whitelist (D2) e volume sprecato. Non si forza.
+- **Comportamento adottato**: le 3 query comunali restano invariate; dedup per
+  `data-retis-id` sul `seen` Set esistente (già attivo) e **log esplicito** una
+  volta per run: `[trovit] microzone non supportate: geoId numerico proprietario
+  Lifull non derivabile per frazione; freeText matcha la provincia (fuori
+  whitelist)`. Nessuna richiesta HTTP in più.
+- **Copertura microzona già presente nei dati**: nell'output del run 09/12
+  (200 annunci) 194 card dichiarano una zona, con frazioni reali come `Livergnano`
+  (4 annunci) e località della valle dello Zena (`Zena`, 1 annuncio) — queste ultime
+  vengono poi scartate dalle `ZONE_ESCLUSE` di core/geo.mjs. La query comunale
+  Lifull restituisce quindi già il livello frazione.
+- **Nessuna verifica live**: trovit è in cooldown anti-bot (`core/portal-health.json`)
+  → la valutazione è fatta su documentazione precedente + output salvati, senza
+  toccare il sito (D4).
+- **Fail-closed invariato**: 403/429/CAPTCHA → `BlockedError` + cooldown.

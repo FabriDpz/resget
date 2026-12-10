@@ -47,7 +47,13 @@ core/portal-health.json
 core/poi-cache.json
 core/origini-cache.json
 core/frazione-cache.json
+core/area-cache.json
 ai-cache.json
+
+# Cache del fronte Colli (D10) — coordinate verificate, clima, POI collinari
+core/colli-cache.json
+core/clima-cache.json
+core/poi-cache-colli.json
 
 # Registri generati dagli script AI (dati dei lead)
 ai-residui.json

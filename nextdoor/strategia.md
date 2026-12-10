@@ -118,7 +118,7 @@ categoria "case/appartamenti" paragonabile a Marketplace o Subito.
 
 ## 8. BIG / SMA / FLIP
 
-Nessuna. Non ci sono immobili → nessun candidato BIG (≤160k, ≥2 camere) né SMA (≤130k, 1 camera).
+Nessuna. Non ci sono immobili → nessun candidato BIG (≤160k, ≥2 camere) né SMA (≤150k, 1 camera).
 Il valore residuo per STALE (privati senza provvigione) è **teorico**: i privati qui vendono mobili, non case.
 
 ## 9. Dedup

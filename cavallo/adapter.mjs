@@ -99,10 +99,17 @@ export default {
               // solo card risultato: hanno prezzo o superficie come entry_item
               if (!el.querySelector('.entry_desc') || !/Superficie|€/.test(txt)) return;
               const comuneM = txt.match(/([A-Za-zÀ-ú' ]+) \((BO|MO|MI|[A-Z]{2})\)/);
+              // La classe di caratteri è greedy e cattura anche il prefisso di
+              // contratto: "Bilocale, in vendita Bologna (BO)" → "in vendita
+              // Bologna", che non è in WHITELIST → card scartata (bug rilevato
+              // 09/12 su 20 card, tutte ≤160k: id 942 133.000 € perso così).
+              const comuneTxt = comuneM
+                ? comuneM[1].trim().replace(/^.*\b(?:in\s+vendita|in\s+affitto|vendita|affitto)\b\s*/i, '')
+                : '';
               out.push({
                 href: a.href,
                 testo: txt.slice(0, 300),
-                comune: comuneM ? comuneM[1].trim() : '',
+                comune: comuneTxt,
                 venduto: /\bVenduto\b/i.test(txt),
                 prezzo: (txt.match(/€\s*([\d.\s]+)/)?.[1] || '').trim(),
                 mq: txt.match(/Superficie:\s*(\d+)\s*mq/i)?.[1] || null,

@@ -1,5 +1,6 @@
-// Verifica la regola §2 "monolocale vale come camera solo se ≥55 m²" e la
-// superficie minima, che prima erano dichiarate ma non applicate.
+// Verifica la regola §2 "monolocale vale come camera solo se ≥55 m²" (soglia
+// MONOLOCALE_MIN_MQ, indipendente da minSuperficie) e la superficie minima 45 m²
+// (D17, abbassata da 55).
 import { applyFilters, PROFILES, applyProfiles } from './core/filters.mjs';
 
 const base = {
@@ -14,8 +15,13 @@ const cases = [
   ['mono 70 m²', { ...base, superficieMq: 70 }, 'sma', 'Selezionato'],
   ['mono senza mq dichiarati', { ...base, superficieMq: null }, 'sma', 'Escluso'],
   ['bilocale 60 m² 1 camera', { ...base, locali: 2, camere: 1, superficieMq: 60 }, 'sma', 'Selezionato'],
-  ['BIG trilocale 45 m² (sotto soglia)', { ...base, prezzo: 150000, locali: 3, camere: 2, superficieMq: 45 }, 'big', 'Escluso'],
+  ['mono 50 m² (≥ soglia 45 ma < 55: il vano unico non vale come camera)', { ...base, superficieMq: 50 }, 'sma', 'Escluso'],
+  ['BIG trilocale 44 m² (sotto soglia 45)', { ...base, prezzo: 150000, locali: 3, camere: 2, superficieMq: 44 }, 'big', 'Escluso'],
+  ['BIG trilocale 45 m² (soglia esatta)', { ...base, prezzo: 150000, locali: 3, camere: 2, superficieMq: 45 }, 'big', 'Selezionato'],
   ['BIG trilocale 70 m²', { ...base, prezzo: 150000, locali: 3, camere: 2, superficieMq: 70 }, 'big', 'Selezionato'],
+  // Tetto SMA 150k (D17): 145k ora entra, 155k no.
+  ['SMA bilocale 145k (entro il nuovo tetto 150k)', { ...base, prezzo: 145000, locali: 2, camere: 1, superficieMq: 50 }, 'sma', 'Selezionato'],
+  ['SMA bilocale 155k (oltre il tetto 150k)', { ...base, prezzo: 155000, locali: 2, camere: 1, superficieMq: 50 }, 'sma', 'Escluso'],
 ];
 
 let fail = 0;

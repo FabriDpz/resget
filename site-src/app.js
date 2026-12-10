@@ -117,7 +117,7 @@
       ],
     },
     sma: {
-      title: 'SMA — ≤130k, 1 camera',
+      title: 'SMA — ≤150k, 1 camera',
       rows: () => flipAds().filter((a) => a.esito !== 'Selezionato'),
       sortKey: 'pmq', sortDir: 1,
       extra: { label: 'Esito SMA', get: (a) => a.esitoSma, options: ['Selezionato', 'Escluso'] },
@@ -266,8 +266,61 @@
         col('pub', 'Pubblicato', (a) => esc((a.pubblicatoIl || '').slice(0, 10)), (a) => a.pubblicatoIl),
       ],
     },
+    // ------------------------------------------------- FRONTE COLLI (D15)
+    // Sezione COMPLETAMENTE SEPARATA dal radar storico: dati da payload.colli
+    // (mai da global/portals), criteri hard/soft di core/colli-filters.mjs,
+    // nessuna interazione con inTarget/BIG/SMA/ledger.
+    colliSel: {
+      title: 'COLLI — selezionati (tutti i criteri hard)',
+      rows: () => (D.colli?.ads || []).filter((a) => a.esitoColli === 'Selezionato'),
+      sortKey: 'prezzo', sortDir: 1,
+      cols: () => colliCols(),
+    },
+    colliQuasi: {
+      title: 'COLLI — quasi idonei (ordinati per criteri soddisfatti)',
+      rows: () => (D.colli?.ads || []).filter((a) => a.esitoColli === 'Quasi idoneo'),
+      sortKey: 'quasiRank', sortDir: -1,
+      cols: () => colliCols(),
+    },
+    colliTutti: {
+      title: 'COLLI — tutti gli annunci del fronte (selezionati + quasi idonei)',
+      rows: () => (D.colli?.ads || []),
+      sortKey: 'quasiRank', sortDir: -1,
+      extra: { label: 'Esito', get: (a) => a.esitoColli, options: ['Selezionato', 'Quasi idoneo'] },
+      cols: () => colliCols(),
+    },
   };
-  const VIEW_LABELS = { dashboard: 'Dashboard', mappa: 'Mappa', novita: 'Novità', big: 'BIG', sma: 'SMA', reno: 'FLIP RENO', stale: 'FLIP STALE', lead: 'Lead privati', affitto: 'Affitti → acquisto', tutti: 'Tutti', multi: 'Multi-portale' };
+  // Colonne del fronte Colli: badge per criterio (pattern segnaliAff) + dati
+  // essenziali. climaΔ e hardOk sono i due ordinamenti principali.
+  function colliCols() {
+    const criterioBadge = (c) => {
+      const cls = c.ok ? 'verde' : c.na ? 'info' : 'rosso';
+      const ico = c.ok ? '✓' : c.na ? '?' : '✗';
+      return `<span class="badge ${cls}" title="${esc(c.label)}: ${esc(c.evidenza || 'nessuna evidenza')}">${ico} ${esc(c.label.replace(/ \(.*\)$/, ''))}</span>`;
+    };
+    return [
+      col('esito', 'Esito', (a) => badge(a.esitoColli, a.esitoColli === 'Selezionato' ? 'verde' : 'giallo'), (a) => a.esitoColli),
+      col('hardOk', 'Hard', (a) => `<span class="badge ${a.colli?.hardOk === a.colli?.hardTot ? 'verde' : 'giallo'}" title="${esc((a.colli?.manca || []).join('\n'))}">${num(a.colli?.hardOk)}/${num(a.colli?.hardTot)}</span>`, (a) => a.colli?.hardOk, true),
+      col('clima', 'Clima Δ luglio', (a) => {
+        const c = a.clima;
+        if (!c || c.deltaMax == null) return '<span class="badge info" title="Coordinate assenti o API non raggiungibile: criterio non valutabile">n/d</span>';
+        return `<span class="badge ${c.ok ? 'verde' : 'rosso'}" title="${esc(c.motivazione)}">${c.deltaMax > 0 ? '+' : ''}${num(c.deltaMax, 1)} °C</span>`;
+      }, (a) => a.clima?.deltaMax, true),
+      col('quasiRank', 'Criteri', (a) => `${num(a.colli?.criteriSoddisfatti)}/${num(a.colli?.criteriTotali)} <span class="badge info" title="Punteggio bonus soft">★ ${num(a.colli?.score)}</span>`, (a) => a.colli?.quasiRank ?? a.colli?.criteriSoddisfatti, true),
+      col('hard', 'Criteri hard', (a) => (a.colli?.criteri || []).filter((c) => c.tipo === 'hard').map(criterioBadge).join(' '), (a) => a.colli?.hardOk, true),
+      col('id', 'Annuncio', (a) => `${mortoBadge(a)}<a class="id-link" href="${esc(a.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="${esc(a.id)}">${esc(shortId(a.id))}</a>`, (a) => a.id),
+      col('titolo', 'Titolo', (a) => esc(a.titolo), (a) => a.titolo),
+      col('comune', 'Comune', (a) => esc(a.comune || subzona(a.zona) || a.zona), (a) => a.comune),
+      col('prezzo', 'Prezzo', (a) => eur(a.prezzo), (a) => a.prezzo, true),
+      col('mq', 'm²', (a) => num(a.superficieMq), (a) => a.superficieMq, true),
+      col('camere', 'Camere', (a) => camereCell(a), (a) => a.camere ?? a.camereAI, true),
+      col('bagni', 'Bagni', (a) => num(a.bagni ?? a.bagniAI), (a) => a.bagni ?? a.bagniAI, true),
+      col('stato', 'Stato', (a) => esc(a.stato), (a) => a.stato),
+      col('fonte', 'Fonte', (a) => badge(a.portale || 'colli'), (a) => a.portale),
+    ];
+  }
+  const isColliView = () => String(state.view).startsWith('colli');
+  const VIEW_LABELS = { dashboard: 'Dashboard', mappa: 'Mappa', novita: 'Novità', big: 'BIG', sma: 'SMA', reno: 'FLIP RENO', stale: 'FLIP STALE', lead: 'Lead privati', affitto: 'Affitti → acquisto', tutti: 'Tutti', multi: 'Multi-portale', colliSel: 'Selezionati', colliQuasi: 'Quasi idonei', colliTutti: 'Tutti' };
 
   // ------------------------------------------------------------- sidebar
   function navButton(portalId, viewId, label, count) {
@@ -302,6 +355,31 @@
         const count = id === 'dashboard' ? '' : id === 'novita' ? VIEWS.novita.rows().length : c[id];
         html += navButton(p.id, id, VIEW_LABELS[id], count);
       }
+      html += '</div>';
+    }
+
+    // FRONTE COLLI (D15): gruppo di navigazione SEPARATO. Usa portal 'colli'
+    // e le viste colliSel/colliQuasi/colliTutti, che leggono solo D.colli.
+    // Nessuna vista storica (BIG/SMA/lead/affitto/mappa) è esposta qui, così
+    // il fronte non può contaminare né essere contaminato dal radar Bologna.
+    {
+      const cc = {
+        colliSel: VIEWS.colliSel.rows().length,
+        colliQuasi: VIEWS.colliQuasi.rows().length,
+        colliTutti: VIEWS.colliTutti.rows().length,
+      };
+      const rif = D.colli?.riferimentoClima;
+      const sottotitolo = D.colli?.totale
+        ? `${D.colli.totale} annunci · ${D.colli.comuni || 28} comuni`
+        : 'nessun run';
+      html += `<div class="portal colli-portal"><div class="portal-name">⛰️ COLLI BO/MO<span class="soon">${esc(sottotitolo)}</span></div>`;
+      if (rif) {
+        html += `<div class="portal-meta" title="Criterio hard: a luglio almeno ${num(rif.deltaMin)} °C in meno del quartiere Savena (media delle massime ${esc(rif.anni)}, ERA5-Land sulle coordinate dell'immobile)">🌡 Savena luglio: ${num(rif.mediaMax, 1)} °C → serve ≤ ${num(rif.mediaMax - rif.deltaMin, 1)} °C</div>`;
+      }
+      for (const id of ['colliSel', 'colliQuasi', 'colliTutti']) {
+        html += navButton('colli', id, VIEW_LABELS[id], cc[id]);
+      }
+      html += navButton('colli', 'info', 'Criteri e metodo', '');
       html += '</div>';
     }
 
@@ -485,6 +563,22 @@
       <div class="motiv" style="margin-bottom:10px">Il canone non è un prezzo di vendita: contattare ${a.privato === true ? 'il privato' : "l'agenzia per raggiungere il proprietario"} dal portale d'origine e chiedere se è disposto a vendere.</div>`;
     }
 
+    let colliHtml = '';
+    if (a.esitoColli && a.colli) {
+      const clsEs = a.esitoColli === 'Selezionato' ? 'verde' : a.esitoColli === 'Quasi idoneo' ? 'giallo' : 'rosso';
+      const riga = (c) => `<div><span>${c.ok ? '✓' : c.na ? '?' : '✗'} ${esc(c.label)}</span><span>${esc(c.evidenza || '—')}</span></div>`;
+      const hard = (a.colli.criteri || []).filter((c) => c.tipo === 'hard').map(riga).join('');
+      const soft = (a.colli.criteri || []).filter((c) => c.tipo === 'soft').map(riga).join('');
+      const cl = a.clima;
+      const climaTxt = cl && cl.deltaMax != null
+        ? `Δ luglio vs Savena: <b>${cl.deltaMax > 0 ? '+' : ''}${num(cl.deltaMax, 1)} °C</b> (media massime ${num(cl.mediaMax, 1)} °C, quota ${num(cl.elev)} m) — ${esc(cl.motivazione)}`
+        : `Clima non valutabile (${esc(cl?.motivazione || 'coordinate assenti')}).`;
+      colliHtml = `<h4>⛰️ FRONTE COLLI — ${badge(a.esitoColli.toUpperCase(), clsEs)} ${num(a.colli.criteriSoddisfatti)}/${num(a.colli.criteriTotali)} criteri · ★ ${num(a.colli.score)}</h4>
+      <div class="motiv" style="margin-bottom:8px">${esc(a.motivazioneColli || '')}<br>${climaTxt}</div>
+      <div class="cost-table" style="margin-bottom:8px;max-width:100%">${hard}</div>
+      <div class="cost-table" style="margin-bottom:12px;max-width:100%">${soft}</div>`;
+    }
+
     const motiv = [];
     if (a.leadAffitto) {
       const sp = a.leadAffitto.statoPrivato;
@@ -513,7 +607,7 @@
         ${fontiHtml}
         ${poiHtml}
         ${motiv.length ? `<div class="motiv" style="margin-bottom:10px">${motiv.join('<br>')}</div>` : ''}
-        ${opportunitaHtml}${flipHtml}${staleHtml}${ledgerHtml}
+        ${colliHtml}${opportunitaHtml}${flipHtml}${staleHtml}${ledgerHtml}
         <h4>Descrizione</h4><div class="desc">${esc(a.descrizione || 'n/d')}</div>
         ${a.urlOrigine ? `<a href="${esc(a.urlOrigine)}" target="_blank" rel="noopener">Apri l'annuncio ORIGINALE (contatto diretto) ↗</a> · ` : ''}
         <a href="${esc(a.url)}" target="_blank" rel="noopener">Apri l'annuncio su ${esc(portalName(a.portale))} ↗</a>
@@ -1009,7 +1103,9 @@
 
   // ------------------------------------------------------------- pagine informative
   function renderInfo() {
-    $('#view-title').textContent = state.portal === 'aste' ? 'Aste & NPL' : 'Portali differiti';
+    const isColli = state.portal === 'colli';
+    $('#view-title').textContent = isColli ? 'COLLI · Criteri e metodo'
+      : state.portal === 'aste' ? 'Aste & NPL' : 'Portali differiti';
     $('#dashboard').classList.add('hidden');
     $('#table-wrap').classList.add('hidden');
     document.querySelector('.controls').classList.add('hidden');
@@ -1025,7 +1121,44 @@
       document.querySelector('.main').appendChild(sec);
     }
     sec.classList.remove('hidden');
-    if (state.portal === 'aste') {
+    if (state.portal === 'colli') {
+      const c = D.colli || { ads: [], totale: 0, selezionati: 0, quasi: 0, esclusi: 0 };
+      const rif = c.riferimentoClima;
+      const climaRiga = rif
+        ? `<div class="mini-row"><span class="t">🌡 Clima (HARD)</span><span class="v" style="font-weight:400;color:var(--muted);max-width:640px;white-space:normal;text-align:right">Riferimento ${esc(rif.nome)}: luglio media massime <b>${num(rif.mediaMax, 1)} °C</b> (${esc(rif.anni)}, ERA5-Land, quota ${num(rif.elev)} m). Un immobile è idoneo solo se a luglio sta ≥ <b>${num(rif.deltaMin)} °C</b> sotto Savena, cioè media massime ≤ <b>${num(rif.mediaMax - rif.deltaMin, 1)} °C</b>, calcolato sulle coordinate dell'immobile. Fail-open: senza coordinate o con API irraggiungibile il criterio è "non valutabile" (mai Selezionato, resta nei Quasi idonei).</span></div>`
+        : `<div class="mini-row"><span class="t">🌡 Clima (HARD)</span><span class="v" style="font-weight:400;color:var(--muted);max-width:640px;white-space:normal;text-align:right">Riferimento Savena non ancora calcolato: esegui <code>node core/verify-colli.mjs</code>.</span></div>`;
+      const hard = [
+        ['Comune nel fronte', `${c.comuni || 28} comuni tra collina bolognese e modenese`],
+        ['Prezzo', `≤ 30.000 € (tetto hard); target 25.000 €`],
+        ['2 camere', 'almeno 2 camere da letto'],
+        ['1 bagno', 'almeno 1 bagno'],
+        ['Cucina', 'cucina/cucinotto/angolo cottura'],
+        ['Ingresso indipendente', 'casa singola, libero su N lati, cielo-terra, no condominio'],
+        ['Orto / terreno', 'orto, giardino, terreno, appezzamento'],
+        ['Posto camper ≥ 6,7 m', 'spazio esterno manovrabile; se i metri sono citati, almeno 6,7 m'],
+        ['Stato ≥ discreto', 'no ruderi / da demolire / collabente / inagibile'],
+        ['Vendita piena residenziale', 'no affitto, asta, nuda proprietà, locato, quota, trattativa riservata'],
+        ['Superficie ≥ 40 mq', 'solo se dichiarata (fail-open se assente)'],
+        ['Clima luglio −5 °C vs Savena', 'vedi riga sopra'],
+      ];
+      const soft = [
+        ['Ferrovia ≤ 10 km', 'stazione più vicina entro 10 km (bonus 30 pt)'],
+        ['Trekking / scorci', 'testo cita trekking, sentieri, parco, vista panoramica (bonus 20 pt)'],
+        ['Centri vitali', 'rank POI ≥ soglia o centro abitato ≤ 5 km (bonus 20 pt)'],
+        ['Prezzo ≤ 25.000 €', 'sotto il target (bonus 15 pt)'],
+      ];
+      const righe = (arr) => arr.map(([k, v]) => `<div class="mini-row"><span class="t">${esc(k)}</span><span class="v" style="font-weight:400;color:var(--muted);max-width:640px;white-space:normal;text-align:right">${esc(v)}</span></div>`).join('');
+      sec.innerHTML = `<div class="card" style="max-width:980px">
+        <h3>⛰️ Fronte Colli BO/MO — sezione separata dal radar storico</h3>
+        <p class="motiv" style="margin-bottom:12px">Ricerca dedicata per una casa sui colli/appennino bolognese e modenese. Non condivide filtri, comuni, dedup né ledger con il radar BIG/SMA di Bologna/Pianoro/San Lazzaro: i dati arrivano da <code>colli/output/</code> e vivono solo in <code>payload.colli</code>. Ultimo run: <b>${esc(c.source || 'nessuno')}</b> — ${num(c.totale)} annunci totali, <b>${num(c.selezionati)}</b> selezionati, <b>${num(c.quasi)}</b> quasi idonei, ${num(c.esclusi)} esclusi.</p>
+        <h4>Criteri HARD (tutti per essere "Selezionato")</h4>
+        ${righe(hard)}
+        ${climaRiga}
+        <h4 style="margin-top:14px">Bonus SOFT (punteggio, mai esclusione)</h4>
+        ${righe(soft)}
+        <p class="motiv" style="margin-top:12px">Esito "Quasi idoneo": passano tutti gli hard valutabili tranne al più 3 (i non valutabili non contano contro). La sottosezione è ordinata per numero di criteri soddisfatti. A 30k i "Selezionato" possono essere pochi o zero: è atteso.</p>
+      </div>`;
+    } else if (state.portal === 'aste') {
       // intesasanpaolo escluso: la ricognizione ha accertato che è vendita diretta
       // di patrimonio dismesso, non aste giudiziarie (resta nei Differiti).
       const aste = (D.deferred || []).filter((d) => ['prelios', 'agenziademanio', 'invimit', 'dovalue'].includes(d.id));
@@ -1074,8 +1207,11 @@
     return `#/${encodeURIComponent(state.portal)}/${encodeURIComponent(state.view)}${qs ? '?' + qs : ''}`;
   }
 
+  // Viste ammesse per il fronte Colli: solo le sue (mai big/sma/lead/mappa),
+  // così la sezione resta separata anche via URL condivisibile.
+  const COLLI_VIEWS = new Set(['colliSel', 'colliQuasi', 'colliTutti', 'info']);
   function knownPortal(id) {
-    return id === 'global' || id === 'aste' || id === 'differiti' || (D.portals || []).some((x) => x.id === id);
+    return id === 'global' || id === 'aste' || id === 'differiti' || id === 'colli' || (D.portals || []).some((x) => x.id === id);
   }
 
   function applyHash(hash) {
@@ -1085,7 +1221,10 @@
     try { portal = decodeURIComponent(m[1]); view = decodeURIComponent(m[2]); } catch { return false; }
     if (!knownPortal(portal)) return false;
     const infoOnly = portal === 'aste' || portal === 'differiti';
-    if (infoOnly ? view !== 'info' : !(view in VIEWS)) return false;
+    const viewOk = infoOnly ? view === 'info'
+      : portal === 'colli' ? COLLI_VIEWS.has(view)
+        : (view in VIEWS);
+    if (!viewOk) return false;
     const p = new URLSearchParams(m[3] || '');
     state.portal = portal;
     state.view = view;
@@ -1174,7 +1313,7 @@
     const v = VIEWS[state.view];
     const isMap = state.view === 'mappa';
     const isDash = state.view === 'dashboard';
-    $('#view-title').textContent = (isGlobal() ? 'GLOBAL · ' : portalName(state.portal) + ' · ') + v.title;
+    $('#view-title').textContent = (state.portal === 'colli' ? '' : isGlobal() ? 'GLOBAL · ' : portalName(state.portal) + ' · ') + v.title;
     // Vista Mappa: overlay a tutto schermo, la pagina sotto non scorre.
     const mapview = $('#mapview');
     if (mapview) mapview.classList.toggle('hidden', !isMap);
@@ -1586,7 +1725,7 @@
   });
 
   async function initChat() {
-    const chips = ['I 5 migliori per ROI', 'Trilocali a San Lazzaro sotto 130k', 'I più negoziabili', 'Novità di oggi'];
+    const chips = ['I 5 migliori per ROI', 'Trilocali a San Lazzaro sotto 150k', 'I più negoziabili', 'Novità di oggi'];
     try {
       let resp = await fetch('/api/chat/status', { headers: chatHeaders() });
       // 401 = cookie di sito scaduto o assente: il gate ora copre tutto il sito,

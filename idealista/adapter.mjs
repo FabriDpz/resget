@@ -8,6 +8,7 @@
 
 import { sleep, rand, humanPause, checkBlocked, gotoResilient } from '../core/human.mjs';
 import { mapStato, bedroomsFromText } from '../core/schema.mjs';
+import { microzonaDaSlug } from '../core/microzone.mjs';
 
 const BASE = 'https://www.idealista.it';
 // Slug col TRATTINO (provincia-comune), scoperto col browser agent-controlled.
@@ -59,18 +60,55 @@ export default {
   async collectListings(page, { log, maxAds, dismissCookies }) {
     const cards = [];
     const seen = new Set();
-    for (const c of COMUNI) {
-      const baseUrl = `${BASE}/vendita-case/${c.slug}/${FILTRI_PATH}/`;
-      log(`[idealista] Area ${c.name}: ${baseUrl}`);
+    // Zone (microzone) scoperte nelle pagine comunali: i link di zona di
+    // idealista sono già nella pagina FILTRATA e portano gli stessi token
+    // (verificato live 09/12: /vendita-case/bologna/{zona}/con-prezzo_160000,
+    // dimensione_40/). La scoperta quindi NON costa richieste HTTP extra.
+    const zonePerComune = new Map();   // c.slug -> [{ zona, microzona }]
+    // Budget della passata microzone: ≤12 pagine in tutto (1 per zona, 2 solo se
+    // la prima è piena) per restare dentro le ≤40 pagine/portale/run (D4).
+    const MAX_PAGINE_MICROZONE = 12;
+    const MAX_PAGINE_PER_ZONA = 2;
+    let pagineMicrozone = 0;
+
+    // Raccoglie le card di un listing paginato. Ritorna le pagine consumate.
+    // baseUrl: URL della pagina 1; slugComune: slug idealista del comune
+    //   ('bologna'|'pianoro'|'san-lazzaro-di-savena') per riconoscere i link di
+    //   zona; area: nome del comune (provenienza/fallback `comune` nel dettaglio);
+    // micro: etichetta di log della query (comune o "Comune/zona");
+    // maxPages: tetto pagine di questa query.
+    async function sfoglia(baseUrl, slugComune, area, micro, maxPages) {
       let pageNum = 1;
-      const maxPages = 15;
+      let usate = 0;
       while (pageNum <= maxPages && cards.length < maxAds) {
         // pag 1 = URL base; pag N = {baseUrl}lista-N.htm (token filtri preservati)
         const pageUrl = pageNum === 1 ? baseUrl : `${baseUrl}lista-${pageNum}.htm`;
         const resp = await gotoResilient(page, pageUrl, { log, baseWait: 25000 });
+        usate++;
         await dismissCookies(page);
         await humanPause(2500, 4200);
+        // Fail-closed (D4) PRIMA di ogni altra valutazione dello status: un 403/429
+        // o una challenge si fermano qui, non vengono "saltati" come zona assente.
         await checkBlocked(page, resp);
+        if (resp && resp.status() === 404) {
+          // Zona inesistente per il portale: non è un blocco (D4), si salta.
+          log(`[idealista] ${micro}: HTTP 404 su ${pageUrl} → zona saltata`);
+          return usate;
+        }
+        // Fallback "risultati ampliati": il portale ha allargato l'area, quegli
+        // annunci non sono della zona chiesta → la query di MICROZONA va saltata
+        // (D4). Vale solo per le microzone (micro !== area): sulla passata
+        // comunale il comportamento preesistente resta invariato.
+        if (micro !== area) {
+          const ampliati = await page.evaluate(() => {
+            const t = (document.body?.innerText || '').slice(0, 4000);
+            return /abbiamo ampliato|allargato la ricerca|nessuna corrispondenza esatta|non abbiamo trovato annunci/i.test(t);
+          });
+          if (ampliati) {
+            log(`[idealista] ${micro}: risultati ampliati/assenti → zona saltata (nessun annuncio esatto)`);
+            return usate;
+          }
+        }
         const rows = await page.evaluate(() =>
           [...document.querySelectorAll('article.item[data-element-id]')].map((a) => {
             const id = a.getAttribute('data-element-id');
@@ -88,23 +126,74 @@ export default {
         let added = 0;
         let skippedPrice = 0;
         for (const r of rows) {
-          if (!r.id || !r.url || seen.has(r.id)) continue;
+          if (!r.id || !r.url || seen.has(r.id)) continue;  // dedup: stesso Set per comune e zona
           seen.add(r.id);
           const p = parsePrice(r.price);
           if (p !== null && p > MAX_PREZZO) { skippedPrice++; continue; }
-          cards.push({ id: r.id, url: r.url, area: c.name, privato: r.privato });
+          cards.push({ id: r.id, url: r.url, area, microzona: micro, privato: r.privato });
           added++;
           if (cards.length >= maxAds) break;
         }
-        log(`[idealista] ${c.name} pag ${pageNum}: +${added} (tot ${cards.length}, ${skippedPrice} oltre budget)`);
+        log(`[idealista] ${micro} pag ${pageNum}: +${added} (tot ${cards.length}, ${skippedPrice} oltre budget)`);
         if (rows.length === 0) break;
+        // Prima pagina della passata COMUNALE: raccogli i link di zona (nessuna
+        // richiesta extra: sono già nel DOM della pagina filtrata).
+        if (pageNum === 1 && micro === area) {
+          const seg = slugComune;
+          const hrefs = await page.evaluate(() =>
+            [...document.querySelectorAll('a[href*="/vendita-case/"]')].map((a) => a.href));
+          const trovate = [];
+          for (const h of hrefs) {
+            const m = h.match(new RegExp(`^${BASE}/vendita-case/${seg}/([a-z0-9-]+?)/`));
+            if (!m) continue;
+            const mz = microzonaDaSlug(m[1], seg);
+            if (mz && !trovate.some((t) => t.zona === m[1])) trovate.push({ zona: m[1], microzona: mz.nome });
+          }
+          if (trovate.length) {
+            zonePerComune.set(seg, trovate);
+            log(`[idealista] ${area}: ${trovate.length} zone/microzone interrogabili (${trovate.map((t) => t.zona).join(', ')})`);
+          } else {
+            log(`[idealista] ${area}: nessun link di zona interrogabile → microzone non supportate qui`);
+          }
+        }
         const hasNext = await page.evaluate((n) =>
           [...document.querySelectorAll('a[href]')].some((a) => a.href.includes(`lista-${n + 1}.htm`)), pageNum);
         if (!hasNext) break;
         pageNum++;
         await sleep(rand(3000, 5500));
       }
+      return usate;
+    }
+
+    // ── Passata 1: query comunale (invariata) ──
+    for (const c of COMUNI) {
+      const seg = c.slug.replace(/^bologna-/, '');   // 'bologna', 'pianoro', 'san-lazzaro-di-savena'
+      const baseUrl = `${BASE}/vendita-case/${c.slug}/${FILTRI_PATH}/`;
+      log(`[idealista] Area ${c.name}: ${baseUrl}`);
+      await sfoglia(baseUrl, seg, c.name, c.name, 15);
       await sleep(rand(2500, 4500));
+    }
+
+    // ── Passata 2: microzone scoperte sopra (dopo quella comunale) ──
+    if (cards.length >= maxAds) {
+      log('[idealista] microzone: budget maxAds già raggiunto nella passata comunale → passata saltata');
+    } else {
+      for (const [seg, zone] of zonePerComune) {
+        // `area` resta il NOME del comune: idealista la usa come fallback di
+        // `comune` nel dettaglio, quindi non può diventare lo slug della zona.
+        const nomeComune = COMUNI.find((x) => x.slug.replace(/^bologna-/, '') === seg)?.name || seg;
+        for (const z of zone) {
+          if (cards.length >= maxAds || pagineMicrozone >= MAX_PAGINE_MICROZONE) break;
+          // Stessi token di filtro della query comunale: l'URL di zona li espone
+          // già, qui li ricostruiamo per non dipendere dalla forma del link.
+          const urlZona = `${BASE}/vendita-case/${seg}/${z.zona}/${FILTRI_PATH}/`;
+          log(`[idealista] Microzona ${z.zona} (${z.microzona}): ${urlZona}`);
+          pagineMicrozone += await sfoglia(urlZona, seg, nomeComune, `${nomeComune}/${z.zona}`, MAX_PAGINE_PER_ZONA);
+          await humanPause(2500, 4500);   // pausa umana tra una microzona e l'altra
+        }
+        if (cards.length >= maxAds || pagineMicrozone >= MAX_PAGINE_MICROZONE) break;
+      }
+      log(`[idealista] microzone: ${pagineMicrozone} pagine extra (tetto ${MAX_PAGINE_MICROZONE}), tot ${cards.length} card`);
     }
     return cards;
   },

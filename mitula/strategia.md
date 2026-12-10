@@ -63,3 +63,31 @@
   interna): il fallback su `ad.urlOrigine` già nota è la via affidabile; il
   backfill riuscito setta `descrizioneDaOrigine` (mai riaperto a ogni run) e il
   redetail notturno non lo risovrascrive.
+
+## Query di listing — microzone NON supportate (10/12/2026)
+Obiettivo della passata: interrogare anche frazioni/quartieri (`core/microzone.mjs`,
+43 microzone su Bologna/Pianoro/San Lazzaro) perché la sola query comunale lascia
+scoperta una parte dell'area designata.
+
+- **NON SUPPORTATA — id proprietario non derivabile.** Il luogo su mitula è espresso
+  **solo** dal `geoId` numerico/alfanumerico del gruppo Lifull (`R43172` Bologna,
+  `R43050` Pianoro, `R43173` San Lazzaro): **non esiste un geoId per frazione**
+  derivabile senza inventarlo, e inventare id è esplicitamente vietato (rischio di
+  query fuori area e di risultati ampliati).
+- **Nessun parametro testuale alternativo sicuro**: l'unico campo libero della
+  piattaforma (`freeText`) matcha la **PROVINCIA**, non il comune (vedi trovit:
+  `freeText=bologna` → annunci di Monterenzio). Usarlo porterebbe annunci fuori
+  whitelist, violando D2 e gonfiando il volume → **non si fa**.
+- **Comportamento adottato**: le 3 query comunali restano invariate; dedup per
+  `data-listingid` sul `seen` Set esistente (già attivo) e **log esplicito** una
+  volta per run: `[mitula] microzone non supportate: geoId numerico proprietario
+  Lifull non derivabile per frazione; nessun parametro testuale alternativo
+  (freeText matcha la provincia)`. Nessuna richiesta HTTP in più.
+- **Copertura microzona già presente nei dati**: nell'output del run 09/12
+  (200 annunci) 105 card dichiarano una zona e compaiono già frazioni reali come
+  `Pian di Macina`, `Musiano`, `Rastignano` → il DB Lifull espone la frazione nel
+  testo della card pur con query comunale. La copertura aggiuntiva qui sarebbe
+  limitata e non vale il rischio di blocco (D4).
+- **Fail-closed invariato**: la guardia "risultati ampliati"
+  (`l'abbiamo ampliata` / `Non abbiamo trovato corrispondenze esatte`) continua a
+  saltare l'area; 403/429/CAPTCHA → `BlockedError` + cooldown.

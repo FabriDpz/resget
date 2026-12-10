@@ -59,9 +59,26 @@ function sameUrl(a, b) {
   const norm = (u) => String(u || '').replace(/^(https?:\/\/)www\./, '$1').replace(/\/$/, '');
   return norm(a) === norm(b);
 }
+function pathnameOf(u) {
+  try { return new URL(String(u || '')).pathname.replace(/\/$/, ''); } catch { return null; }
+}
 function pickStep(record, url) {
   const steps = record.steps || [];
-  if (url) return steps.find((s) => sameUrl(s.url, url) || sameUrl(s.finalUrl, url)) || null;
+  if (url) {
+    const exact = steps.find((s) => sameUrl(s.url, url) || sameUrl(s.finalUrl, url));
+    if (exact) return exact;
+    // Query cambiata (es. subito szs=40 → 55): l'archivio resta utile per i
+    // conteggi dei selettori, ma non è più la stessa pagina. Avviso esplicito
+    // invece di un exit 2 "nessuno step utilizzabile" fuorviante.
+    const p = pathnameOf(url);
+    const loose = p && steps.find((s) => !s.blocked && (pathnameOf(s.url) === p || pathnameOf(s.finalUrl) === p));
+    if (loose) {
+      console.log(`⚠ probe archiviato su URL diversa (stessa pathname, query diversa): ${loose.url}`);
+      console.log(`   atteso: ${url} — per una verifica esatta, riesegui il probe agent-driven`);
+      return loose;
+    }
+    return null;
+  }
   return steps.find((s) => !s.blocked && (s.sampleLinks || []).length > 0)
     || steps.find((s) => !s.blocked)
     || steps[0] || null;
@@ -73,7 +90,7 @@ function pickDetailStep(record, listingStep) {
   return steps.find((s) => !s.blocked && (s.jsonLdTypes || []).length > 0 && s !== listingStep) || null;
 }
 
-function evaluateChecks(step, checks, { useDefaultCards = true } = {}) {
+export function evaluateChecks(step, checks, { useDefaultCards = true } = {}) {
   const results = [];
   // Sul dettaglio le card della listing non esistono: se non dichiarate,
   // non verificarle (default solo per la listing).
@@ -92,8 +109,23 @@ function evaluateChecks(step, checks, { useDefaultCards = true } = {}) {
     const min = checks.minLinks ?? 1;
     // sampleLinks è campionato: se il probe non ha usato lo stesso pattern,
     // 0 match su campioni piccoli è "inconcludente", non "rotto".
-    const ok = matching >= min ? true : (samples.length === 0 ? null : (matching > 0 ? true : false));
-    results.push({ check: `link /${checks.linkPattern}/`, ok, detail: `${matching} match su ${samples.length} campioni (min ${min})` });
+    // Eccezione: se il probe ha CONTATO le card della pagina (cardSelectors è una
+    // mappa nome→numero) e la pagina ha reso elementi (≥1 conteggio > 0) ma
+    // nessun link matcha il pattern, il selettore di scoperta è morto: non è un
+    // buco di campionamento. Caso reale limmobiliare (12/2026): rottura visibile
+    // nei log da 3 settimane ma il check restava "❓ inconcludente" (exit 0).
+    // Non usare topLinkPatterns: negli archivi vecchi è la lista dei pattern,
+    // non i conteggi (tempocasa: 1 voce, 0 card misurate → resterebbe falso-rosso).
+    const conteggiCard = Object.values(step.cardSelectors || {}).filter((v) => typeof v === 'number');
+    const paginaResa = conteggiCard.some((v) => v > 0);
+    const ok = matching >= min ? true
+      : (samples.length === 0 ? (paginaResa ? false : null) : (matching > 0 ? true : false));
+    results.push({
+      check: `link /${checks.linkPattern}/`,
+      ok,
+      detail: `${matching} match su ${samples.length} campioni (min ${min})` +
+        (samples.length === 0 && paginaResa ? '; la pagina rende card ma nessun link matcha: selettore rotto' : ''),
+    });
   }
   if (checks.jsonLdType) {
     const ok = (step.jsonLdTypes || []).includes(checks.jsonLdType);
@@ -224,4 +256,8 @@ async function main() {
   console.log(`\nOK (${results.length - unknown} verificati, ${unknown} inconcludenti).`);
 }
 
-main().catch((e) => { console.error(e.message); process.exit(1); });
+// Solo come script diretto: `evaluateChecks` è importabile dai test senza
+// lanciare un probe (l'import altrimenti eseguirebbe main → process.exit).
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
+  main().catch((e) => { console.error(e.message); process.exit(1); });
+}

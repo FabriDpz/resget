@@ -31,7 +31,7 @@
 ## BIG / SMA
 - Ricerca server-side = superset (tutti gli annunci vendita). Profili applicati lato script (`core/filters.mjs`):
   - **BIG** ≤160k, ≥2 camere reali, ≥2 locali.
-  - **SMA** ≤130k, esattamente 1 camera (monolocale ≥55m² vale 1).
+  - **SMA** ≤150k, esattamente 1 camera (monolocale ≥55m² vale 1).
 - Esito reale test: 24 annunci, 0 BIG / 0 SMA (fascia di prezzo alta della rete).
 
 ## FLIP

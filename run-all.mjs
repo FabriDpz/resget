@@ -10,6 +10,8 @@
 //   node run-all.mjs --site-only         solo build-site + validate-site
 //   node run-all.mjs --headless          (sconsigliato: i WAF rilevano l'headless)
 //   node run-all.mjs --max-ads 50 --no-verify   (passati agli scraper)
+//   node run-all.mjs --max-ads 600              deroga esplicita al tetto D4 (≤200),
+//                                               ridimensionata a 600 dal runner
 //   node run-all.mjs --no-vision         salta la fase vision a fine run
 //   node run-all.mjs --vision-provider ollama   vision locale invece del cloud
 //   node run-all.mjs --vision-max-minutes 120   budget della fase vision
@@ -23,12 +25,15 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { inCooldown } from './core/health.mjs';
+import { TETTO_D4, MAX_ADS_DEROGA } from './core/runner.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 
 // Portali attivi con scraper funzionante. Esclusi di default:
 // - intesasanpaolo: solo storico prezzi, non annunci (schema diverso)
-// - casait: WAF DataDome persistente → opt-in con --only casait (ritmo ≥20s già attivo)
+// - casait: WAF DataDome persistente → opt-in con --only casait (ritmo ≥20s già attivo).
+//   Riverificato a freddo il 09/12/2026: 403 anche su singola GET senza cookie
+//   (vedi casait/strategia.md §Stato per la condizione di riattivazione).
 const PORTALS = [
   'immobiliare.it', 'flatsearch', 'idealista', 'subito', 'wikicasa',
   'tecnocasa', 'tecnorete', 'tempocasa', 'remax', 'trovacasa',
@@ -56,6 +61,27 @@ const PASSTHROUGH = ['--headless', '--no-verify', '--no-geocode', '--no-poi', '-
 const PASS_OPTS = ['--max-ads', '--max-km', '--min-poi'];
 
 const log = (...a) => console.log(`[${new Date().toLocaleTimeString('it-IT')}]`, ...a);
+
+// --help/-h: mostra l'uso ed esce SENZA avviare un run (stesso incidente già
+// risolto in scrape.mjs l'08/12: un flag sconosciuto avviava un run reale).
+if (hasFlag('--help') || hasFlag('-h')) {
+  console.log(`Uso: node run-all.mjs [opzioni]
+  --parallel N         grado di parallelismo (default 8)
+  --only a,b           esegue solo i portali indicati (anche opt-in: casait, facebook)
+  --exclude a,b        esclude i portali indicati
+  --resume             riprende dall'ultimo JSON di ogni portale
+  --site-only          solo build-site + validate-site (nessuna raccolta)
+  --headless           sconsigliato: i WAF rilevano l'headless
+  --max-ads N          tetto annunci per portale (default ${TETTO_D4} = volume personale D4;
+                       N>${TETTO_D4} è una DEROGA esplicita, ridimensionata a ${MAX_ADS_DEROGA})
+  --max-km N --min-poi N   soglie dei filtri inoltrate agli scraper
+  --no-verify --no-geocode --no-poi --refresh-poi   inoltrati agli scraper
+  --retry-failed --redetail --force                 inoltrati agli scraper
+  --no-vision          salta la fase vision a fine run
+  --vision-provider ollama|--vision-max-minutes N   budget della fase vision
+  --no-decision        salta la fase decision-model a fine run`);
+  process.exit(0);
+}
 
 // Ultimo JSON per mtime (non per nome): due run nello stesso giorno possono
 // avere stamp fuori ordine rispetto alla fine reale (incidente 08/12: un run
@@ -210,6 +236,12 @@ async function main() {
     const logDir = path.join(ROOT, 'logs', `run-${stamp}`);
     fs.mkdirSync(logDir, { recursive: true });
     log(`Run globale: ${targets.length} portali, parallelismo ${PARALLEL}, headed${hasFlag('--headless') ? ' NO (headless)' : ''}${RESUME ? ', resume' : ''}`);
+    const maxAdsRichiesti = parseInt(getOpt('--max-ads', String(TETTO_D4)), 10);
+    const maxAdsEffettivi = Number.isFinite(maxAdsRichiesti) && maxAdsRichiesti > 0
+      ? Math.min(maxAdsRichiesti, MAX_ADS_DEROGA) : TETTO_D4;
+    if (maxAdsEffettivi > TETTO_D4) {
+      log(`⚠ DEROGA a D4 richiesta esplicitamente: --max-ads ${maxAdsRichiesti} → ${maxAdsEffettivi} per portale (tetto ${MAX_ADS_DEROGA})`);
+    }
     if (!ONLY.length) log(`Opt-in non inclusi: ${OPT_IN.join(', ')} (usare --only per includerli)`);
     const queue = [...targets];
     const workers = Array.from({ length: Math.min(PARALLEL, queue.length) }, async () => {
@@ -227,6 +259,7 @@ async function main() {
         runAt: new Date().toISOString(),
         parallel: PARALLEL,
         resume: RESUME,
+        maxAds: { richiesti: maxAdsRichiesti, effettivi: maxAdsEffettivi, tettoD4: TETTO_D4, deroga: maxAdsEffettivi > TETTO_D4 },
         portals: results.map((r) => ({
           portal: r.portal, exit: r.code, blocked: r.blocked,
           // newAds = delta del resume dello scraper (ads.length - adsAtStart):

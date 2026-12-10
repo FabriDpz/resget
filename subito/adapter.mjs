@@ -17,7 +17,11 @@ import { detectAffitto } from '../core/filters.mjs';
 
 const BASE = 'https://www.subito.it';
 // Ricerca provinciale (Emilia-Romagna / provincia di Bologna): include tutti i comuni.
-const SEARCH = '/annunci-emilia-romagna/vendita/appartamenti/bologna/?pe=160000&szs=40';
+// szs=45 (non 40): la superficie minima è 45 m² su ENTRAMBI i profili
+// (core/filters.mjs PROFILES, D17). Con szs=40 il 63% degli annunci raccolti
+// (38/60 nel run 08-12) era strutturalmente non selezionabile e consumava
+// maxPages + visite al dettaglio.
+const SEARCH = '/annunci-emilia-romagna/vendita/appartamenti/bologna/?pe=160000&szs=45';
 const COMUNI_OK = new Set(['bologna', 'pianoro', 'san lazzaro di savena']);
 
 function featVal(features, key) {
@@ -54,7 +58,7 @@ export default {
 
   // Dati da __NEXT_DATA__, non dal DOM: l'asserzione chiave è hasNextData.
   probeChecks: {
-    listingUrl: 'https://www.subito.it/annunci-emilia-romagna/vendita/appartamenti/bologna/?pe=160000&szs=40',
+    listingUrl: 'https://www.subito.it/annunci-emilia-romagna/vendita/appartamenti/bologna/?pe=160000&szs=45',
     cardSelectors: ['a[href$=".htm"]'],
     nextData: true,
   },
@@ -78,7 +82,22 @@ export default {
           return j.props?.pageProps?.initialState?.items?.originalList || [];
         } catch { return []; }
       });
-      if (!items) { log('[subito] __NEXT_DATA__ assente: possibile blocco. STOP.'); break; }
+      if (!items) {
+        // Il ramo copre 3 cause diverse (shell Next.js cambiata / soft-block con
+        // HTTP 200 / JSON spostato): senza evidenze non sono distinguibili. Log
+        // diagnostico per decidere al run successivo — D4: STOP, nessun retry.
+        const diag = await page.evaluate(() => ({
+          title: document.title,
+          anchorCard: document.querySelectorAll('a[href$=".htm"]').length,
+          anchorTot: document.querySelectorAll('a[href]').length,
+          body: (document.body?.innerText || '').replace(/\s+/g, ' ').slice(0, 300),
+        })).catch(() => null);
+        log(`[subito] __NEXT_DATA__ assente: possibile blocco. STOP.` +
+          ` url=${page.url()} status=${resp ? resp.status() : 'n/d'}` +
+          ` title="${diag?.title ?? 'n/d'}" card .htm=${diag?.anchorCard ?? 'n/d'}` +
+          ` anchor=${diag?.anchorTot ?? 'n/d'} body="${diag?.body ?? 'n/d'}"`);
+        break;
+      }
       let added = 0;
       for (const it of items) {
         const town = String(it.geo?.town?.value || '').toLowerCase();
@@ -109,7 +128,7 @@ export default {
         const affitto = detectAffitto({ titolo, descrizione: desc, prezzo });
         if (affitto && !privato) { seen.add(id); continue; }
         if (!affitto && prezzo !== null && prezzo > 160000) { seen.add(id); continue; }
-        if (size !== null && size < 40) { seen.add(id); continue; }
+        if (size !== null && size < 45) { seen.add(id); continue; }
         const comune = it.geo?.town?.value || '';
         const zona = zonaFromDescrizione(desc);
         const date = String(it.date || '').slice(0, 10);

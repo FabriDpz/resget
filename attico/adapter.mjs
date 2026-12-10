@@ -98,6 +98,12 @@ export default {
       }
       await sleep(rand(2000, 3500));
     }
+    // Microzone NON supportate: il listing è indicizzato solo da slug comunali
+    // (/lista-{Luogo}/, /mappa-{Luogo}/) e la pagina non espone alcun link di
+    // zona/quartiere da cui derivare una microzona verificata. Il segmento
+    // in-{Luogo} è stato visto funzionare solo a livello di comune → forzare una
+    // frazione restituirebbe risultati ampliati fuori area (D2/D4).
+    log('[attico] microzone non supportate: listing indicizzato solo su slug comunali (lista-N/mappa-N), nessuna tassonomia di zona esposta');
     return cards;
   },
 

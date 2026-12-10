@@ -129,6 +129,12 @@ export default {
       }
       await sleep(rand(2000, 4000));
     }
+    // Microzone NON supportate: la tassonomia di luogo del sito arriva solo al
+    // livello comunale (slug /case-in-vendita/{comune}/) e i path aggiuntivi
+    // esposti sono attributi (tipologia/prezzo/stato), non zone o frazioni.
+    // Comporre uno slug di frazione non verificato rischierebbe un redirect alla
+    // ricerca provinciale (fuori whitelist) → si resta sulle query comunali.
+    log('[trovacasa] microzone non supportate: tassonomia di luogo solo comunale, nessuno slug di zona/frazione');
     return cards;
   },
 

@@ -13,6 +13,7 @@
 
 import { sleep, rand, humanPause, checkBlocked, gotoResilient } from '../core/human.mjs';
 import { mapStato, zonaFromDescrizione } from '../core/schema.mjs';
+import { microzonaDaSlug } from '../core/microzone.mjs';
 
 const BASE = 'https://www.wikicasa.it';
 const COMUNI = [
@@ -20,6 +21,18 @@ const COMUNI = [
   { slug: 'pianoro', name: 'Pianoro' },
   { slug: 'san-lazzaro-di-savena', name: 'San Lazzaro di Savena' },
 ];
+
+// ── Passata per microzona (zona/quartiere) ──
+// VERIFICA BROWSER REALE 09/12: la pagina FILTRATA /vendita-case/bologna/
+// prezzo-fino-a-160000/ NON espone alcun link di zona; quella NON filtrata
+// /vendita-case/bologna/ ne espone 17 (/vendita-case/bologna/zona-*/). Inoltre
+// componendo i due segmenti (/…/zona-aeroporto/prezzo-fino-a-160000/) il server
+// SCARTA il filtro prezzo (location.pathname torna a /…/zona-aeroporto/).
+// Quindi la passata di zona è NON filtrata e si appoggia alla rete client-side
+// prezzo/mq già presente qui sotto (D2: stesse soglie, nessun filtro nuovo).
+// Costo: 1 pagina di scoperta per comune + 1 pagina per zona.
+const MAX_PAGINE_SCOPERTA = 3;   // una per comune
+const MAX_PAGINE_MICROZONE = 8;  // tetto complessivo della passata microzone
 
 function findListingNode(ld) {
   for (const block of ld) {
@@ -59,17 +72,28 @@ export default {
   async collectListings(page, { log, maxAds, dismissCookies }) {
     const cards = [];
     const seen = new Set();
-    for (const c of COMUNI) {
-      const url = `${BASE}/vendita-case/${c.slug}/prezzo-fino-a-160000/`;
-      log(`[wikicasa] Area ${c.name}: ${url}`);
+    const zonePerComune = new Map();   // c.slug -> [{ zona, microzona }]
+    let pagineScoperta = 0;
+    let pagineMicrozone = 0;
+
+    // Sfoglia un listing paginato e accumula in `cards`. Ritorna le pagine usate.
+    async function sfoglia(baseUrl, area, micro, maxPages) {
       let pageNum = 1;
-      const maxPages = 12;
+      let usate = 0;
       while (pageNum <= maxPages && cards.length < maxAds) {
-        const pageUrl = pageNum === 1 ? url : `${url}?p=${pageNum}`;
+        const pageUrl = pageNum === 1 ? baseUrl : `${baseUrl}?p=${pageNum}`;
         const resp = await gotoResilient(page, pageUrl, { log, baseWait: 30000 });
+        usate++;
         await dismissCookies(page);
         await humanPause(2500, 4000);
+        // Fail-closed (D4) PRIMA di ogni altra valutazione dello status: un 403/429
+        // o una challenge si fermano qui, non vengono "saltati" come zona assente.
         await checkBlocked(page, resp);
+        if (resp && resp.status() === 404) {
+          // Zona inesistente: non è un blocco (D4), si salta con log.
+          log(`[wikicasa] ${micro}: HTTP 404 su ${pageUrl} → zona saltata`);
+          return usate;
+        }
         // Card con prezzo CORRENTE e mq: la card contiene "€ 139.000" (corrente)
         // e "142.000 €-2,1%" (barrato pre-ribasso). Il corrente ha "€" PRIMA.
         const rows = await page.evaluate(() => {
@@ -100,17 +124,17 @@ export default {
         let skipped = 0;
         for (const r of rows) {
           const id = r.url.match(/\/annuncio\/(\d+)/)?.[1];
-          if (!id || seen.has(id)) continue;
+          if (!id || seen.has(id)) continue;   // dedup: stesso Set per comune e zona
           seen.add(id);
           // rete client-side: prezzo corrente > budget o mq < 40 → scarta PRIMA del dettaglio
           if (r.price !== null && r.price > 160000) { skipped++; continue; }
           if (r.mq !== null && r.mq < 40) { skipped++; continue; }
           // mq ASSENTE nella card: non scartare alla cieca (D2 fail-open), ma
           // il dettaglio verificherà floorSize e il runner scarterà se <40.
-          cards.push({ id, url: r.url, area: c.name });
+          cards.push({ id, url: r.url, area, microzona: micro });
           added++;
         }
-        log(`[wikicasa] ${c.name} pag ${pageNum}: +${added} (tot ${cards.length}, ${skipped} fuori filtro)`);
+        log(`[wikicasa] ${micro} pag ${pageNum}: +${added} (tot ${cards.length}, ${skipped} fuori filtro)`);
         if (rows.length === 0) break;
         const hasNext = await page.evaluate((n) =>
           [...document.querySelectorAll('a[href]')].some((a) => /[?&]p=/.test(a.href) && a.href.includes(`p=${n + 1}`)), pageNum);
@@ -118,7 +142,62 @@ export default {
         pageNum++;
         await sleep(rand(2500, 4500));
       }
+      return usate;
+    }
+
+    // ── Passata 1: query comunale (invariata) ──
+    for (const c of COMUNI) {
+      const url = `${BASE}/vendita-case/${c.slug}/prezzo-fino-a-160000/`;
+      log(`[wikicasa] Area ${c.name}: ${url}`);
+      await sfoglia(url, c.name, c.name, 12);
+
+      // Scoperta delle zone: serve la pagina NON filtrata (vedi nota in testa).
+      // 1 richiesta per comune, entro MAX_PAGINE_SCOPERTA.
+      if (cards.length < maxAds && pagineScoperta < MAX_PAGINE_SCOPERTA) {
+        const scoperta = `${BASE}/vendita-case/${c.slug}/`;
+        const resp = await gotoResilient(page, scoperta, { log, baseWait: 30000 });
+        pagineScoperta++;
+        await dismissCookies(page);
+        await humanPause(2500, 4000);
+        await checkBlocked(page, resp);
+        const hrefs = await page.evaluate(() =>
+          [...document.querySelectorAll('a[href*="/vendita-case/"]')].map((a) => a.href));
+        const trovate = [];
+        for (const h of hrefs) {
+          const m = h.match(new RegExp(`^${BASE}/vendita-case/${c.slug}/(zona-[a-z0-9-]+?)/`));
+          if (!m) continue;
+          const mz = microzonaDaSlug(m[1].replace(/^zona-/, ''), c.name);
+          if (mz && !trovate.some((t) => t.zona === m[1])) trovate.push({ zona: m[1], microzona: mz.nome });
+        }
+        if (trovate.length) {
+          zonePerComune.set(c.slug, trovate);
+          log(`[wikicasa] ${c.name}: ${trovate.length} zone/microzone interrogabili (${trovate.map((t) => t.zona).join(', ')})`);
+        } else {
+          log(`[wikicasa] ${c.name}: nessun link di zona interrogabile → microzone non supportate qui`);
+        }
+      }
       await sleep(rand(2000, 4000));
+    }
+
+    // ── Passata 2: microzone (DOPO quella comunale) ──
+    if (cards.length >= maxAds) {
+      log('[wikicasa] microzone: budget maxAds già raggiunto nella passata comunale → passata saltata');
+    } else {
+      for (const [slugComune, zone] of zonePerComune) {
+        const c = COMUNI.find((x) => x.slug === slugComune);
+        if (!c) continue;
+        for (const z of zone) {
+          if (cards.length >= maxAds || pagineMicrozone >= MAX_PAGINE_MICROZONE) break;
+          // Niente segmento prezzo: il server lo scarta sulla zona (verifica 09/12).
+          // Il filtro prezzo/mq resta client-side sulle card (stesse soglie, D2).
+          const urlZona = `${BASE}/vendita-case/${c.slug}/${z.zona}/`;
+          log(`[wikicasa] Microzona ${z.zona} (${z.microzona}): ${urlZona}`);
+          pagineMicrozone += await sfoglia(urlZona, c.name, `${c.name}/${z.zona}`, 1);
+          await humanPause(2500, 4000);   // pausa umana tra una microzona e l'altra
+        }
+        if (cards.length >= maxAds || pagineMicrozone >= MAX_PAGINE_MICROZONE) break;
+      }
+      log(`[wikicasa] microzone: ${pagineMicrozone} pagine (+${pagineScoperta} di scoperta), tot ${cards.length} card`);
     }
     return cards;
   },

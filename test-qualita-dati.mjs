@@ -217,7 +217,7 @@ check('canone 900 € non blocca il lead (budget ignorato)', leadAffittoPrivato(
 check('affitto con agenzia non è lead', leadAffittoPrivato({ ...baseAff, privato: false, agenzia: 'Tempocasa' }, { maxKm: 3, minPoi: 35 }) === null);
 check('affitto senza flag privato non è lead', leadAffittoPrivato({ ...baseAff, privato: undefined }, { maxKm: 3, minPoi: 35 }) === null);
 // Altri filtri restano fail-closed: superficie sotto minimo → niente lead.
-check('affitto 43 m² non è lead (superficie < 55)', leadAffittoPrivato({ ...baseAff, superficieMq: 43, locali: 2, camere: 1, descrizione: 'Privato affitta bilocale 43 mq, canone mensile 750 euro.' }, { maxKm: 3, minPoi: 35 }) === null);
+check('affitto 43 m² non è lead (superficie < 45)', leadAffittoPrivato({ ...baseAff, superficieMq: 43, locali: 2, camere: 1, descrizione: 'Privato affitta bilocale 43 mq, canone mensile 750 euro.' }, { maxKm: 3, minPoi: 35 }) === null);
 // Annuncio di vendita normale → mai lead.
 check('vendita normale non è lead', leadAffittoPrivato({ ...baseAff, prezzo: 140000, descrizione: 'Trilocale in vendita in via Mazzini a Bologna.' }, { maxKm: 3, minPoi: 35 }) === null);
 // Vendita "a reddito" (privato) → non è affitto, quindi non è lead.
@@ -267,7 +267,13 @@ check('29655698 camerePlanimetria=1 annotato', trium?.camerePlanimetria === 1);
 const rTrium = applyProfiles({ ...trium }, { maxKm: 3, minPoi: 35 });
 check('29655698 escluso BIG (1 camera reale)', rTrium.esito !== 'Selezionato', rTrium.esito);
 check('motivazione cita la planimetria', /Planimetria/.test(rTrium.motivazione || ''), rTrium.motivazione);
-check('29655698 escluso SMA (prezzo 145k > 130k)', rTrium.esitoSma !== 'Selezionato', rTrium.esitoSma);
+// D17: il tetto SMA è 150k, quindi 145k rientra. L'annuncio è 1 camera reale
+// (planimetria), 65 m², POI 100: la planimetria resta la fonte, il profilo SMA
+// lo accetta per merito e non per tolleranza sul prezzo.
+check('29655698 selezionato SMA (145k ≤ tetto 150k, 1 camera da planimetria)', rTrium.esitoSma === 'Selezionato', rTrium.esitoSma);
+// Sopra il tetto SMA resta escluso per prezzo anche con planimetria a favore.
+const rTriumCaro = applyProfiles({ ...trium, prezzo: 165000 }, { maxKm: 3, minPoi: 35 });
+check('29655698 a 165k escluso SMA (oltre il tetto 150k)', rTriumCaro.esitoSma !== 'Selezionato', rTriumCaro.esitoSma);
 
 console.log('— Camere AI (Fase 2 imbuto): riempie i buchi, non smentisce planimetria/dato portale —');
 const baseAI = { titolo: 'Appartamento Bologna', descrizione: 'Trilocale luminoso da ristrutturare in contesto servito, ottime potenzialità.', comune: 'Bologna', prezzo: 140000, superficieMq: 70, locali: 3, lat: 44.49, lon: 11.34, poi: { rank: 60 } };

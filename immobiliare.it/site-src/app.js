@@ -41,7 +41,7 @@
       ],
     },
     sma: {
-      title: 'SMA — ≤130k, 1 camera',
+      title: 'SMA — ≤150k, 1 camera',
       rows: () => targetAds().filter((a) => a.esito !== 'Selezionato'),
       sortKey: 'pmq', sortDir: 1,
       extra: { label: 'Esito SMA', get: (a) => a.esitoSma, options: ['Selezionato', 'Escluso'] },

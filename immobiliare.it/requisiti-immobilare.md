@@ -35,13 +35,13 @@ dall'utente). Un annuncio viene valutato rispetto a **entrambi** i profili.
 |---|---|---|
 | Contratto | Vendita (`idContratto=1`) | = BIG |
 | Categoria | Case / Appartamenti (`idCategoria=1`) | = BIG |
-| Budget massimo | **€ 160.000** | **€ 130.000** |
+| Budget massimo | **€ 160.000** | **€ 150.000** |
 | Camere da letto | **minimo 2 camere reali, verificate sulla planimetria** (§2ter) | **esattamente 1 camera reale, verificata sulla planimetria** (§2ter); in un monolocale il vano unico vale come camera **solo se ≥55 m² e la superficie è dichiarata** |
 | Locali minimi | 2 (bilocali solo se convertibili, §2bis) | **1 — anche monolocali ≥55 m²** |
 | Tipo proprietà | Piena proprietà (`ownershipTypes[0]=1`) | = BIG |
 | Stato immobile | Buono stato / abitabile oppure da ristrutturare | = BIG |
-| Superficie minima | 55 m² (`superficieMinima=55`) | = BIG |
-| ↳ implementazione | `minSuperficie: 55` su entrambi i profili in `core/filters.mjs`. Se la superficie **non è dichiarata** l'annuncio non è escluso per la soglia (dato mancante ≠ violazione accertata), ma il monolocale non viene contato come camera. Test: `test-superficie.mjs`. | = BIG |
+| Superficie minima | 45 m² (`superficieMinima=45`) | = BIG |
+| ↳ implementazione | `minSuperficie: 45` su entrambi i profili in `core/filters.mjs` (D17, 10/12: abbassata da 55). Se la superficie **non è dichiarata** l'annuncio non è escluso per la soglia (dato mancante ≠ violazione accertata), ma il monolocale non viene contato come camera. La soglia "il monolocale vale come camera" resta **55 m²** (`MONOLOCALE_MIN_MQ`), separata da `minSuperficie`. Test: `test-superficie.mjs`. | = BIG |
 | Bagni | almeno 1 (`bagni=1`) | = BIG |
 | Aste | escluse (`noAste=1`) | = BIG |
 | Piano | **esclusi seminterrati** (filtro sul campo "Piano" del dettaglio) | = BIG |
@@ -145,7 +145,7 @@ proprietà" con nuda proprietà dichiarata solo in descrizione).
 - I bilocali convertibili vanno marcati con flag e motivazione; quelli non convertibili esclusi.
 - Trilocali e superiori: inclusi se rispettano gli altri criteri.
 - **SMA**: la regola non si applica. Un bilocale con 1 camera reale verificata
-  (e prezzo ≤130k) è un candidato SMA; un monolocale ≥55 m² vale come 1 camera
+  (e prezzo ≤150k) è un candidato SMA; un monolocale ≥55 m² vale come 1 camera
   (vano unico). Immobili con 2+ camere reali sono esclusi da SMA ("esattamente 1").
 
 ## 2ter. Verifica delle camere da letto sulla planimetria (valida su QUALSIASI sito)
@@ -198,7 +198,8 @@ guardando la **planimetria**, e quel dato prevale sul numero dichiarato.
 
 Per ogni immobile si censisce la distanza dai principali punti di interesse
 (POI) e si calcola un **rank di vicinanza 0–100**, usato sia come informazione
-sia come filtro (**rank minimo 35**, etichetta "Discreto"; `--min-poi`).
+sia come filtro (**rank minimo 25**, D17 — sotto l'etichetta "Discreto" ≥35;
+`--min-poi`).
 
 1. **Fonte dati**: OpenStreetMap via **Overpass API** (gratuita, senza chiave).
    Una sola query sul bounding box dei comuni target + buffer 3 km — MAI una
@@ -227,8 +228,8 @@ sia come filtro (**rank minimo 35**, etichetta "Discreto"; `--min-poi`).
    del POI più vicino.
 5. **Rank** = media pesata dei punteggi categoria (pesi della tabella), 0–100.
    Etichette: **Ottimo ≥ 75 / Buono ≥ 55 / Discreto ≥ 35 / Scarso < 35**.
-6. **Filtro**: rank < 35 → escluso con motivazione
-   "Rank POI insufficiente: X/100 (minimo 35)". Il filtro è attivo solo quando
+6. **Filtro**: rank < 25 → escluso con motivazione
+   "Rank POI insufficiente: X/100 (minimo 25)". Il filtro è attivo solo quando
    il campo `poi` è presente nel JSON (run senza censimento POI invariati).
    Annunci senza coordinate: POI non calcolabile (già esclusi per distanza
    non verificabile).
@@ -311,8 +312,10 @@ Parametri effettivi dopo il redirect del sito:
 `idContratto=1&idCategoria=1&prezzoMassimo=160000&superficieMinima=55&localiMinimo=2&bathrooms[0]=1&ownershipTypes[0]=1&noAste=1&__lang=it` + `vrt`.
 
 **Raccolta come superset BIG+SMA**: lo script usa gli stessi URL ma con
-`localiMinimo=1` (anziché 2) per includere anche i monolocali ≥55 m² candidati
-SMA; il budget resta 160k (il tetto più alto, BIG). I criteri per profilo
+`localiMinimo=1` (anziché 2) e `superficieMinima=45` (anziché 55, D17 — la
+ricerca salvata resta un fatto storico dell'account) per includere anche i
+monolocali ≥55 m² candidati SMA e gli immobili 45-54 m²; il budget resta 160k
+(il tetto più alto, BIG). I criteri per profilo
 (§2: prezzo, camere, locali) sono applicati **lato script sul dettaglio di ogni
 annuncio**, non delegati ai parametri URL — la fonte di verità è questo documento.
 La ricerca salvata dell'utente sul sito resta quella originale (localiMinimo=2).
@@ -388,7 +391,7 @@ Certificazione energetica (classe APE, es. "Esente", "G", ecc.).
   (Selezionato/Escluso) e motivazione; ordinamento di default €/m² crescente.
   I bilocali convertibili in trilocali sono Selezionati (§2bis).
 - **Vista SMA**: pool SMA = annunci target NON selezionati dal BIG (priorità
-  BIG, scelta dell'utente), con Esito SMA (≤130k, esattamente 1 camera reale,
+  BIG, scelta dell'utente), con Esito SMA (≤150k, esattamente 1 camera reale,
   anche monolocali ≥55 m²) e motivazione SMA. Il campo "Convertibile in
   trilocale" (concetto solo BIG) è mostrato solo nel dettaglio dove rilevante.
 - **Partizioni**: Selezionati BIG + Esclusi BIG = tutti gli annunci dei 3
@@ -640,7 +643,7 @@ immobiliare.it/
 
 ### 11.5 Criteri invariati
 - I criteri business (§2–§2quinquies) sono **identici** per tutti i portali
-  attivi: BIG ≤160k ≥2 camere, SMA ≤130k 1 camera, whitelist comuni, ≤3km centri,
-  POI rank ≥35, RENO ROI verde ≥20%, STALE score.
+  attivi: BIG ≤160k ≥2 camere, SMA ≤150k 1 camera, superficie ≥45 m², whitelist comuni, ≤3km centri
+  (o dentro il poligono D16), POI rank ≥25, RENO ROI verde ≥20%, STALE score.
 - Le aste/NPL **non entrano** in BIG/SMA/FLIP/dedup standard (modello di vendita
   diverso, prezzo base ≠ prezzo di vendita, rischi legali).

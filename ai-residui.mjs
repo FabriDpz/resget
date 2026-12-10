@@ -44,8 +44,12 @@ const PATTERNS = [/camer/i, /letto/i, /van[io]/i, /monolocale|bilocale|trilocale
 function latestJson(dir) {
   const out = path.join(__dirname, dir, 'output');
   if (!fs.existsSync(out)) return null;
-  const files = fs.readdirSync(out).filter((f) => /^annunci-.*\.json$/i.test(f)).sort();
-  return files.length ? path.join(out, files[files.length - 1]) : null;
+  // Ultimo per mtime, non per nome: due run nello stesso giorno possono avere
+  // stamp fuori ordine rispetto alla fine reale (stesso incidente di run-all.mjs).
+  const files = fs.readdirSync(out).filter((f) => /^annunci-.*\.json$/i.test(f))
+    .map((f) => ({ f, m: fs.statSync(path.join(out, f)).mtimeMs }))
+    .sort((a, b) => a.m - b.m);
+  return files.length ? path.join(out, files[files.length - 1].f) : null;
 }
 
 const DIRS = fs.readdirSync(__dirname).filter((d) => {
@@ -73,11 +77,16 @@ for (const dir of DIRS) {
   for (const a of ads) {
     const ad = { ...a, portale: id };
     const pf = applyProfiles(ad);
+    // Già BIG = esito ottimo: nessuna lettura AI può migliorarlo. Senza questo
+    // guard un BIG selezionato ma escluso da SMA (es. "Camere da letto: 2,
+    // SMA ne vuole esattamente 1") entrava come residuo e pagava una chiamata
+    // che non poteva cambiare nulla (run 09/12: 6 accettati su 6 erano già BIG).
+    if (pf.esito === 'Selezionato') continue;
     const reasons = [];
-    if (pf.esito === 'Escluso') reasons.push(...String(pf.motivazione || '').split('; '));
+    reasons.push(...String(pf.motivazione || '').split('; '));
     if (pf.esitoSma === 'Escluso') reasons.push(...String(pf.motivazioneSma || '').split('; '));
     const uniq = [...new Set(reasons.filter(Boolean))];
-    if (!uniq.length) continue; // già selezionato: l'AI non serve
+    if (!uniq.length) continue; // selezionato SMA senza motivi BIG: l'AI non serve
     const soloCamere = uniq.every((r) => CAMERE_RE.test(r));
     const soloStato = uniq.every((r) => STATO_RE.test(r));
     const soloCoord = uniq.every((r) => COORD_RE.test(r));

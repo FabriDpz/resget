@@ -120,7 +120,7 @@ function comuneFromText(t) {
 }
 function isNonResidential(title, tipo) {
   const t = `${tipo || ''} ${title || ''}`;
-  if (/appartamento|villa|casa|attico|mansarda|loft|mono|bilocale|trilocale|quadrilocale|plurilocale|rustico|casale|porzione/i.test(t)) return false;
+  if (/appartamento|villa|casa|attico|mansarda|loft|mono|bilocale|trilocale|quadrilocale|plurilocale|rustico|casale|porzione|palazzina|cielo[- ]terra|intero\s+fabbricato|immobile\s+residenziale/i.test(t)) return false;
   return /\b(box|garage|cantina|posto\s*auto|magazzino|negozio|ufficio|capannone|terreno|locale\s+commerciale|chiosco|bar\/|licenza|attivita|attività|cedesi|cede)\b/i.test(t);
 }
 //_xt### = attività commerciali (verificato: xt307 era un chiosco bar); ct### = cantine/box.

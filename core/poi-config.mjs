@@ -10,8 +10,11 @@ export const POI_BBOX = { south: 44.30, west: 11.12, north: 44.62, east: 11.50 }
 export const NEAR_M = 300;
 export const FAR_M = 2000;
 
-// Rank minimo per superare i filtri (etichetta "Discreto").
-export const MIN_POI_RANK = 35;
+// Rank minimo per superare i filtri. D17 (09/12): abbassato da 35 a 25 su scelta
+// dell'utente — a 35 la banda 25-34 escludeva immobili dentro l'area designata ma
+// in zone collinari meno servite (es. Livergnano/Pianoro, rank 29). Non coincide
+// più con l'etichetta "Discreto" (≥35): la soglia di ammissione è ora sotto.
+export const MIN_POI_RANK = 25;
 
 // Etichette qualitative del rank.
 export const RANK_LABELS = [

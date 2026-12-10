@@ -28,9 +28,15 @@ flowchart TD
     T["site-src/ — sorgenti dell'interfaccia"] --> S
     R --> V["validate-site.mjs — controllo dei dati generati"]
     S --> V
+    K["npm run radar:colli — fronte speciale Colli (D15)"] --> P2["colli/ — adapter multi-fonte, profile:'colli'"]
+    P2 --> C
+    C --> NC["colli: enrich-colli.mjs → clima-colli.mjs → colli-filters.mjs"]
+    NC --> O
+    O --> BC["build-site.mjs → buildColli() — payload.colli separato"]
+    BC --> S
 ```
 
-Il diagramma sintetizza il flusso principale. Durante la raccolta il runner salva anche risultati intermedi e riapplica filtri e analisi; il build li ricalcola sui dati disponibili. Gli script AI sono passaggi separati, non vengono eseguiti automaticamente da `run-all.mjs`.
+Il diagramma sintetizza il flusso principale. Durante la raccolta il runner salva anche risultati intermedi e riapplica filtri e analisi; il build li ricalcola sui dati disponibili. Gli script AI sono passaggi separati, non vengono eseguiti automaticamente da `run-all.mjs`. Il fronte Colli (D15) condivide `core/runner.mjs` ma non `run-all.mjs`, né dedup/ledger/BIG-SMA: i suoi annunci vivono nella chiave separata `payload.colli` e nella sezione `⛰️ COLLI BO/MO` del sito.
 
 ## Struttura del repository
 
@@ -47,6 +53,9 @@ resget/
 │   ├── strategia.md          Evidenze, filtri, limiti e scelte operative
 │   ├── output/               Annunci, storico prezzi, riepiloghi e fallimenti
 │   └── profile/              Profilo browser persistente
+├── colli/                    Fronte speciale Colli BO/MO (D15): adapter sintetico
+│                             multi-fonte con `profile:'colli'`; NON in run-all,
+│                             si lancia con `npm run radar:colli`
 ├── immobiliare.it/           Scraper autonomo e componenti storici dedicati
 ├── site-src/                 Sorgenti della dashboard globale
 ├── site/                     Dashboard generata, esclusa da Git
@@ -113,6 +122,11 @@ La struttura `<portale>/` è un modello comune, non uniforme: alcune fonti diffe
 | [probe-verify.mjs](core/probe-verify.mjs) | Verifica le asserzioni `probeChecks` degli adattatori, da archivio oppure dal vivo. |
 | [ai.mjs](core/ai.mjs) | Esegue richieste AI con prompt mirati, risposte JSON, cache, soglie di confidenza e limite di chiamate. |
 | [ai-config.mjs](core/ai-config.mjs) | Risolve provider, modello e configurazione per Token Plan, DeepSeek oppure Ollama. |
+| [colli-config.mjs](core/colli-config.mjs) | Fronte Colli (D15): 28 comuni BO/MO, soglie prezzo/mq, regex dei criteri testuali, stazioni e bonus soft, parametri del criterio climatico. Fonte di verità unica del fronte; non tocca `geo.mjs`. |
+| [colli-filters.mjs](core/colli-filters.mjs) | `applyColli`: 12 criteri hard + 4 soft, esiti Selezionato/Quasi idoneo/Escluso; indipendente da `filters.mjs`. |
+| [enrich-colli.mjs](core/enrich-colli.mjs) | Geocoding Nominatim con fallback capoluogo e rank POI su bbox collinare; cache POI dedicata `core/poi-cache-colli.json`. |
+| [clima-colli.mjs](core/clima-colli.mjs) | Criterio climatico hard: media massime di luglio (Open-Meteo ERA5-Land 2020-2024, celle 0,01°) sulle coordinate dell'immobile vs riferimento Savena; cache `core/clima-cache.json`, fail-open. |
+| [verify-colli.mjs](core/verify-colli.mjs) | Verifica via Nominatim (1 req/s) di capoluoghi, stazioni ferroviarie e del riferimento climatico `rif:savena`; popola `core/colli-cache.json`. |
 
 ## Portali e adattatori
 
@@ -128,6 +142,7 @@ Il runner elenca **34 portali predefiniti**; il build configura **35 fonti**, in
 | Agenzie locali e affiliate | `gabetti/`, `toscano/`, `professionecasa/`, `grimaldi/`, `livingin/`, `mondore/`, `immobiliaresanlazzaro/`, `grandicase/`, `vivacasa/`, `reportimmobiliare/`, `ars/`, `kapitalre/`, `limmobiliare/`, `giacopini/`, `abitarebologna/`, `millecase/`, `cavallo/`, `alfaeomega/` | Diciotto integrazioni per i siti proprietari delle agenzie, con filtri e selettori specifici documentati nelle rispettive `strategia.md`. |
 | Attivazione esplicita | `casait/` | Adattatore presente e fonte inclusa nel build; escluso dalla raccolta predefinita per blocchi persistenti documentati. Selezionabile con `--only casait`. |
 | Fonti differite | `casaclick/`, `facebook/`, `nextdoor/`, `dovalue/`, `intesasanpaolo/`, `prelios/`, `agenziademanio/`, `invimit/` | Mostrate dal build come fonti informative con una motivazione: alias, contenuto non pertinente, assenza di residenziale utile o modello di vendita differente. La presenza della cartella non implica raccolta attiva. |
+| Fronte speciale (D15) | `colli/` | Adapter sintetico multi-fonte per la ricerca separata colli/appennino BO+MO ≤30k (flatsearch attiva su 16 comuni BO; wikicasa/subito differite, parser pronti). `profile:'colli'` commuta il runner sul ramo Colli (enrich/clima/applyColli); escluso da `run-all.mjs`, si lancia con `npm run radar:colli`; nel sito occupa la chiave separata `payload.colli` (fuori da dedup/ledger/BIG-SMA). |
 
 Il contratto tipico di un adattatore comprende `id`, `name`, `collectListings(page, opts)` e `scrapeDetail(page, card, opts)`. Può aggiungere `pace` e `probeChecks`. Un esempio compatto del collegamento al runner è [wikicasa/scrape.mjs](wikicasa/scrape.mjs); i dettagli della fonte sono in [wikicasa/adapter.mjs](wikicasa/adapter.mjs).
 
@@ -157,7 +172,7 @@ Per modificare la dashboard globale si interviene in `site-src/` e si rigenera `
 
 ## Regole e passaggi complementari
 
-I profili correnti sono definiti in `core/filters.mjs`: BIG ha prezzo massimo 160.000 € e almeno due camere; SMA ha prezzo massimo 130.000 € e una camera. Entrambi hanno superficie minima configurata di 55 m², con regole aggiuntive per i diversi casi. I valori geografici predefiniti sono distanza massima 3 km dai centri di riferimento e punteggio POI minimo 35.
+I profili correnti sono definiti in `core/filters.mjs`: BIG ha prezzo massimo 160.000 € e almeno due camere; SMA ha prezzo massimo 150.000 € e una camera. Entrambi hanno superficie minima configurata di 45 m² (la regola "il monolocale vale come camera" resta a 55 m²), con regole aggiuntive per i diversi casi. I valori geografici predefiniti sono distanza massima 3 km dai centri di riferimento (o dentro l'area designata a poligono) e punteggio POI minimo 25.
 
 Le esclusioni comprendono, tra le altre, trattativa riservata, aste, affitti nelle selezioni di vendita, nuda proprietà e immobili già ristrutturati o nuovi. Gli affitti privati idonei possono comparire nella vista separata dei lead. Gli esiti dipendono anche dalla verificabilità dei campi: per il dettaglio operativo valgono le funzioni dei filtri e [DECISIONI.md](DECISIONI.md).
 
@@ -190,6 +205,7 @@ Da eseguire nella radice del repository:
 | `npm run radar:resume` | Ripresa dagli ultimi JSON disponibili, poi build e validazione. |
 | `npm run radar -- --only wikicasa,subito` | Raccolta limitata ai portali indicati. |
 | `npm run radar -- --site-only` | Build e validazione sui dati presenti, senza nuova raccolta. |
+| `npm run radar:colli` | Run del fronte speciale Colli BO/MO (D15): `node colli/scrape.mjs`, headed, profilo `colli/profile/`. Il radar storico (`npm run radar`) non lo include. |
 | `npm run build` | Generazione della dashboard; aggiorna anche il ledger. |
 | `node build-site.mjs --no-ledger --out site-preview` | Generazione separata senza leggere né scrivere la memoria del ledger. |
 | `npm run login:check` | Controllo delle sessioni tramite il flusso di login. |
@@ -208,6 +224,7 @@ Le verifiche sono script Node separati: `test-qualita-dati.mjs` per filtri e qua
 | Cambiare costi e soglie delle analisi | `core/flip-config.mjs` e `core/flip.mjs`. |
 | Correggere l'estrazione di una fonte | `<portale>/adapter.mjs`, le sue `probeChecks` e `<portale>/strategia.md`. |
 | Aggiungere un portale | Contratto dell'adattatore e registri in `run-all.mjs`, `build-site.mjs`, `core/dedup.mjs`; registro autenticazione se necessario. |
+| Modificare il fronte Colli (D15) | `core/colli-config.mjs` (comuni/soglie/clima), `core/colli-filters.mjs` (criteri), `colli/adapter.mjs` (fonti: flag `FONTI`); il sito legge `payload.colli` generato da `buildColli()` in `build-site.mjs` e reso da `site-src/app.js`. Nessun registro storico da toccare. |
 | Correggere raggruppamenti o continuità storica | `core/dedup.mjs` e `core/ledger.mjs`. |
 | Modificare viste, colonne o CSV | `site-src/app.js`, con struttura e stile negli altri file di `site-src/`. |
 | Cambiare modello o interpretazione AI | `core/ai-config.mjs`, `core/ai.mjs` e lo script AI relativo al compito. |

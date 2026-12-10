@@ -102,6 +102,13 @@ export default {
       }
       await sleep(rand(2000, 3500));
     }
+    // Microzone NON supportate: stesso backend del gruppo Lifull di mitula. Il
+    // luogo è espresso solo con il geoId numerico proprietario (R43172/R43050/
+    // R43173) e non ne esiste uno per frazione derivabile qui; l'alternativa
+    // testuale `freeText` matcha la provincia → annunci fuori whitelist.
+    // Le frazioni compaiono comunque nel testo delle card (es. Livergnano),
+    // quindi la query comunale le raccoglie già senza richieste in più.
+    log('[trovit] microzone non supportate: geoId numerico proprietario Lifull non derivabile per frazione; freeText matcha la provincia (fuori whitelist)');
     return cards;
   },
 

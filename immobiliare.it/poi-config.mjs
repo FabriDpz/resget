@@ -10,8 +10,10 @@ export const POI_BBOX = { south: 44.30, west: 11.12, north: 44.62, east: 11.50 }
 export const NEAR_M = 300;
 export const FAR_M = 2000;
 
-// Rank minimo per superare i filtri (etichetta "Discreto").
-export const MIN_POI_RANK = 35;
+// Rank minimo per superare i filtri. D17 (09/12): abbassato da 35 a 25 su scelta
+// dell'utente, allineato a core/poi-config.mjs. Copia locale dello scraper
+// standalone immobiliare.it (D2: criteri identici su tutti i portali).
+export const MIN_POI_RANK = 25;
 
 // Etichette qualitative del rank.
 export const RANK_LABELS = [

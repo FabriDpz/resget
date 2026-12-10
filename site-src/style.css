@@ -118,6 +118,10 @@ body { margin: 0; font: 14px/1.45 "Segoe UI", system-ui, sans-serif; background:
 .portal.disabled { opacity: .45; }
 .global-portal .portal-name { color: var(--global-ink); }
 .global-portal { border-bottom: 1px solid var(--nav-line); padding-bottom: 6px; margin-bottom: 10px; }
+/* Fronte Colli (D10): gruppo separato nella sidebar, stili propri. */
+.colli-portal .portal-name { color: var(--global-ink); }
+.colli-portal { border-bottom: 1px solid var(--nav-line); padding-bottom: 6px; margin-bottom: 10px; }
+.portal-meta { padding: 0 10px 5px; font-size: 10.5px; line-height: 1.35; color: var(--muted); }
 #info-section { padding: 4px 0; }
 #info-section .card h3 { font-size: 16px; }
 .nav-item { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; margin: 2px 0; border-radius: 8px; cursor: pointer; color: var(--sidebar-ink); border: 0; background: none; width: 100%; text-align: left; font: inherit; }

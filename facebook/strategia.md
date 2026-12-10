@@ -366,7 +366,8 @@ usati come gate da `probe/filter-marketplace.mjs`.
 ### Esito raccolta (589 card, query multiple)
 - 286 + 303 card raccolte, 72 candidate ≤160k, **7 in zona**, **0 BIG, 0 SMA**.
 - L'unica vendita residenziale reale in zona è il bilocale via Zanardi 196 (43 m², €149.000, privato
-  Antonio Parisi, no agenzia) → **fuori criteri** (1 camera ma >130k).
+  Antonio Parisi, no agenzia) → **fuori criteri** (1 camera ma >130k; dal D17 il tetto SMA è 150k,
+  ma resta escluso per superficie 43 m² < 45 m²).
 
 ## Decisione
 - **Nessun aggiramento del login**. Sezione nel sito con istruzioni manuali.

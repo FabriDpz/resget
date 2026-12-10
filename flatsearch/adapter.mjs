@@ -182,11 +182,11 @@ export default {
           if (why === 'seminterrato') { skipSemi++; continue; }
           if (why) { skipExcl++; continue; }
           if (NON_RESIDENZIALI.test(r.title)) { skipType++; continue; }
-          // Pre-filtro §2: superficie minima 55 m² per entrambi i profili. La card
-          // espone i m², quindi si evita di aprire il dettaglio di annunci che
-          // applyFilters scarterebbe comunque (la maggioranza su questo portale).
+          // Pre-filtro §2: superficie minima 45 m² per entrambi i profili (D17).
+          // La card espone i m², quindi si evita di aprire il dettaglio di annunci
+          // che applyFilters scarterebbe comunque (la maggioranza su questo portale).
           const mqCard = parseNum((r.txt.match(/([\d.,]+)\s*m²/) || [])[1]);
-          if (mqCard !== null && mqCard < 55) { skipMq++; continue; }
+          if (mqCard !== null && mqCard < 45) { skipMq++; continue; }
           cards.push({
             id: r.id,
             url: `${BASE}/property/${r.id}`,
@@ -198,7 +198,7 @@ export default {
           added++;
           if (cards.length >= maxAds) break;
         }
-        log(`[flatsearch] ${c.name} pag ${pageNum}: +${added} (tot ${cards.length}/${declaredTotal ?? '?'}, ${skipPrice} prezzo, ${skipMq} <55m², ${skipExcl} esclusi, ${skipSemi} semint., ${skipType} non res.)`);
+        log(`[flatsearch] ${c.name} pag ${pageNum}: +${added} (tot ${cards.length}/${declaredTotal ?? '?'}, ${skipPrice} prezzo, ${skipMq} <45m², ${skipExcl} esclusi, ${skipSemi} semint., ${skipType} non res.)`);
         if (rows.out.length === 0 || rows.empty) break;
         // ci si ferma quando il contatore dichiara di aver visto tutto
         if (declaredTotal !== null && pageNum * 20 >= declaredTotal) break;

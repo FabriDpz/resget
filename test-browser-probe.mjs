@@ -5,6 +5,7 @@
 
 import assert from 'node:assert';
 import { summarizeProbe, probeInPage, extractLinksInPage } from './core/browser-probe.mjs';
+import { evaluateChecks } from './core/probe-verify.mjs';
 
 let n = 0;
 const ok = (name, fn) => { fn(); n++; console.log(`✅ ${name}`); };
@@ -75,6 +76,56 @@ ok('probeInPage: rileva challenge (D4, nessun aggiramento)', () => {
 ok('extractLinksInPage: unici, assoluti, senza query', () => {
   assert.deepEqual(extractLinksInPage({ pattern: '\\/a\\/\\d+$' }),
     ['https://x.it/a/12345', 'https://x.it/a/67890']);
+});
+
+// probe-verify: 0 campioni non è sempre "inconcludente". Caso limmobiliare
+// (12/2026): adapter rotto da 3 settimane ma check ❓ → exit 0 invece di 2.
+ok('evaluateChecks: card misurate ma nessun link matcha il pattern → ROTTO (exit 2)', () => {
+  const step = {
+    cardSelectors: { 'a[href*="/property/"]': 0, 'span.price': 4 },
+    topLinkPatterns: [['/ricerca-immobili/', 6], ['/', 3]],
+    sampleLinks: [],
+  };
+  const checks = {
+    cardSelectors: ['a[href*="/property/"]', 'span.price'],
+    linkPattern: '\\/property\\/[^/]+\\/',
+    minLinks: 1, minCards: 0,
+  };
+  const res = evaluateChecks(step, checks);
+  const link = res.find((r) => r.check.startsWith('link'));
+  assert.equal(link.ok, false, 'deve essere rotto, non inconcludente');
+  assert.match(link.detail, /selettore rotto/);
+});
+
+ok('evaluateChecks: archivio vecchio (cardSelectors array, nessun conteggio) → inconcludente', () => {
+  // tempocasa: cardSelectors è la LISTA dei selettori, non una mappa di conteggi.
+  const step = { cardSelectors: ['a[href*="/it/vendita/"]'], topLinkPatterns: ['/it/vendita/'], sampleLinks: [] };
+  const res = evaluateChecks(step, { linkPattern: '\\/it\\/vendita\\/', minLinks: 5 }, { useDefaultCards: false });
+  assert.equal(res.find((r) => r.check.startsWith('link')).ok, null);
+});
+
+ok('evaluateChecks: pagina senza card (tutti i conteggi 0) → inconcludente, non falso-rosso', () => {
+  const step = { cardSelectors: { article: 0 }, topLinkPatterns: [['/', 2]], sampleLinks: [] };
+  const res = evaluateChecks(step, { linkPattern: '\\/a\\/\\d+$', minLinks: 1, minCards: 0 }, { useDefaultCards: false });
+  assert.equal(res.find((r) => r.check.startsWith('link')).ok, null);
+});
+
+ok('evaluateChecks: probe Playwright senza conteggi → inconcludente (non falso-rosso)', () => {
+  const step = { cardSelectors: {}, topLinkPatterns: [], sampleLinks: [] };
+  const res = evaluateChecks(step, { linkPattern: '\\/a\\/\\d+$', minLinks: 1 }, { useDefaultCards: false });
+  assert.equal(res.find((r) => r.check.startsWith('link')).ok, null);
+});
+
+ok('evaluateChecks: minLinks 0 (remax, listing vuota legittima) → verde anche senza anchor', () => {
+  const step = { cardSelectors: {}, topLinkPatterns: [], sampleLinks: [] };
+  const res = evaluateChecks(step, { linkPattern: 'x', minLinks: 0, minCards: 0 }, { useDefaultCards: false });
+  assert.equal(res.find((r) => r.check.startsWith('link')).ok, true);
+});
+
+ok('evaluateChecks: campioni con ≥1 match → verde', () => {
+  const step = { cardSelectors: {}, topLinkPatterns: [['/a/{id}', 2]], sampleLinks: ['https://x.it/a/12'] };
+  const res = evaluateChecks(step, { linkPattern: '\\/a\\/\\d+$', minLinks: 1 }, { useDefaultCards: false });
+  assert.equal(res.find((r) => r.check.startsWith('link')).ok, true);
 });
 
 console.log(`\ntest-browser-probe: ${n}/${n} OK`);

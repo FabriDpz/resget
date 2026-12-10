@@ -11,7 +11,7 @@
 //   la forma semplice R43173 è equivalente). Paginazione ?page=N.
 // ⚠️ FALLBACK: se i risultati esatti sono 0 il sito mostra "l'abbiamo ampliata"
 //   con annunci fuori filtro → guardia sul messaggio + rete client-side.
-// Una sola fascia ≤160k: gli SMA ≤130k sono sottoinsieme, il profilo li separa.
+// Una sola fascia ≤160k: gli SMA ≤150k sono sottoinsieme, il profilo li separa.
 
 import { sleep, rand, humanPause, checkBlocked, gotoResilient } from '../core/human.mjs';
 import { bedroomsFromText } from '../core/schema.mjs';
@@ -149,6 +149,16 @@ export default {
       }
       await sleep(rand(2000, 3500));
     }
+    // Microzone NON supportate da questo portale: il luogo è espresso SOLO con il
+    // geoId numerico proprietario del gruppo Lifull (R43172 Bologna, R43050
+    // Pianoro, R43173 San Lazzaro) e non esiste un id per frazione/quartiere
+    // derivabile senza inventarlo. L'unico parametro testuale alternativo
+    // (`freeText`) matcha la PROVINCIA, non il comune: interrogarlo porterebbe
+    // annunci fuori whitelist (D4/D2). Si resta quindi sulle 3 query comunali.
+    // NOTA: mitula espone già la frazione nel testo della card (es. "Pian di
+    // Macina", "Rastignano"), quindi parte della copertura microzona arriva lo
+    // stesso, senza richieste in più.
+    log('[mitula] microzone non supportate: geoId numerico proprietario Lifull non derivabile per frazione; nessun parametro testuale alternativo (freeText matcha la provincia)');
     return cards;
   },
 

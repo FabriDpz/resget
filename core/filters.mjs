@@ -3,6 +3,7 @@
 // Uso: applyProfiles(ad, opts) con opts {maxKm, minPoi, minBedrooms}.
 
 import { ALLOWED_COMUNI, COMUNI_FUORI, nearestCenter, comuneContraddetto, zonaEsclusa } from './geo.mjs';
+import { inAreaDesignata } from './area-designata.mjs';
 import { MIN_POI_RANK } from './poi-config.mjs';
 import { detectQuotaParziale, detectAbitabilitaNegata, comuneFuoriDaTesto } from './text-rules.mjs';
 
@@ -369,11 +370,16 @@ export function detectAuction(ad) {
 }
 
 // BIG: ≤160k, ≥2 camere reali, ≥2 locali (bilocali solo se convertibili).
-// SMA: ≤130k, esattamente 1 camera reale, ≥1 locale (monolocali ≥55 m²).
-// minSuperficie: §2 dei requisiti fissa 55 m² per entrambi i profili.
+// SMA: ≤150k, esattamente 1 camera reale, ≥1 locale (monolocali ≥55 m²).
+// minSuperficie 45 m² per entrambi i profili (D17, 09/12: abbassata da 55 —
+// sui 407 unici del run 09/12 ben 129 annunci erano esclusi solo/soprattutto per
+// superficie, e la banda 45-54 m² era la più densa). La soglia "monolocale vale
+// come camera" resta 55 m² (MONOLOCALE_MIN_MQ), separata da minSuperficie: sono
+// due regole diverse e non devono muoversi insieme.
+export const MONOLOCALE_MIN_MQ = 55;
 export const PROFILES = {
-  big: { label: 'BIG', maxPrezzo: 160000, minCamere: 2, maxCamere: null, minLocali: 2, minSuperficie: 55, bilocaliRule: true, monolocaleIsCamera: false },
-  sma: { label: 'SMA', maxPrezzo: 130000, minCamere: 1, maxCamere: 1, minLocali: 1, minSuperficie: 55, bilocaliRule: false, monolocaleIsCamera: true },
+  big: { label: 'BIG', maxPrezzo: 160000, minCamere: 2, maxCamere: null, minLocali: 2, minSuperficie: 45, bilocaliRule: true, monolocaleIsCamera: false },
+  sma: { label: 'SMA', maxPrezzo: 150000, minCamere: 1, maxCamere: 1, minLocali: 1, minSuperficie: 45, bilocaliRule: false, monolocaleIsCamera: true },
 };
 
 export function applyFilters(ad, profile, { maxKm = 3, minPoi = MIN_POI_RANK, ignoreAffitto = false } = {}) {
@@ -408,7 +414,12 @@ export function applyFilters(ad, profile, { maxKm = 3, minPoi = MIN_POI_RANK, ig
     const near = nearestCenter(ad.lat, ad.lon);
     centroVicino = near.name;
     distanzaKm = Math.round(near.km * 10) / 10;
-    if (near.km > maxKm) {
+    // D16: il poligono dell'area designata (vrt utente + confini comunali di
+    // Pianoro e San Lazzaro, core/area-designata.mjs) è in UNIONE col raggio
+    // dai centri abitati: non ne è un sovrainsieme (11 annunci entro 3 km dal
+    // centro restano fuori poligono, simulazione 09/12 su 1074 unici), quindi
+    // l'OR evita perdite. `null` (cache non pronta) = fail-open sul raggio.
+    if (near.km > maxKm && inAreaDesignata(ad.lat, ad.lon) !== true) {
       reasons.push(`Troppo distante dal centro abitato: ${distanzaKm} km da ${near.name} (max ${maxKm} km)`);
     }
   } else if (!comune || ALLOWED_COMUNI.includes(comune)) {
@@ -484,15 +495,15 @@ export function applyFilters(ad, profile, { maxKm = 3, minPoi = MIN_POI_RANK, ig
   const planVerified = ad.camerePlanimetria != null;
   if (aiCamereUsate) ad.fonteCamere = `AI (conf ${ad.camereAIConfidenza ?? '?'})`;
   const mq = ad.superficieMq ?? null;
-  // §2: superficie minima 55 m². Se la superficie non è dichiarata non si esclude
-  // (dato mancante, non violazione accertata), ma il monolocale non può valere
-  // come camera senza una superficie verificata.
+  // Superficie minima 45 m² (D17). Se la superficie non è dichiarata non si
+  // esclude (dato mancante, non violazione accertata). Il monolocale vale come
+  // camera solo da MONOLOCALE_MIN_MQ (55 m²), soglia separata e più alta.
   if (mq != null && profile.minSuperficie != null && mq < profile.minSuperficie) {
     reasons.push(`Superficie ${mq} m² < ${profile.minSuperficie} m²`);
   }
   if (profile.monolocaleIsCamera && rooms === 1 && bedrooms < 1) {
-    if (mq != null && mq >= profile.minSuperficie) bedrooms = 1;
-    else reasons.push(`Monolocale: vano unico valido come camera solo da ${profile.minSuperficie} m² (superficie ${mq ?? 'non dichiarata'})`);
+    if (mq != null && mq >= MONOLOCALE_MIN_MQ) bedrooms = 1;
+    else reasons.push(`Monolocale: vano unico valido come camera solo da ${MONOLOCALE_MIN_MQ} m² (superficie ${mq ?? 'non dichiarata'})`);
   }
   if (rooms > 0 && rooms < profile.minLocali) {
     reasons.push(`Monolocale: minimo ${profile.minLocali} locali`);
