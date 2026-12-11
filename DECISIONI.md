@@ -2767,3 +2767,52 @@ seleziona `item_count, title` e `introPage` accetta `title`.
 La prova in LAN resta possibile (`npm run cf:dev:lan`) ma non è più il percorso
 di collaudo: su `http://` il cookie admin esiste solo grazie al fix `Secure`
 condizionale descritto in D13.
+
+## D30 — Stato «visitato»: terzo registro locale (14/12/2026)
+
+**Richiesta utente.** «Vi è anche la possibilità di promuovere gli annunci a
+stato visitato per non doverli rivedere in gioco?» Il visitato non è un
+rifiuto e non è un preferito: è memoria operativa (ci sono già stato, non
+serve rivalutarlo a ogni run) senza perdere l'annuncio.
+
+**Perché un terzo registro e non un riuso degli scarti.** Gli scarti alimentano
+il report di affinamento (D29): se un visitato entrasse in `radar-scarti`
+inquinerebbe i conteggi `affinabile`/`solo-convenienza` e imporrebbe un motivo
+che non esiste. I preferiti (`radar-preferiti`, D26) non nascondono nulla.
+Serve quindi un registro gemello con la stessa struttura di chiavi:
+
+| Registro | Nasconde | Motivo | Alimenta il filtro |
+|---|---|---|---|
+| `radar-scarti` | sì | necessario per affinare | sì (D29) |
+| `radar-preferiti` | no | non previsto | no |
+| `radar-visitati` | sì | non previsto | no |
+
+**Chiavi condivise, semantica distinta.** `core/scarti.mjs` e
+`core/scarti-core.js` espongono ora `isMarcato(a, registro)`, alias neutro di
+`isScartato`: le chiavi (`portale:id` + tutte le `fonti` + URL normalizzato)
+sopravvivono ai rebuild e al dedup cross-portale, ma il significato resta del
+registro che si interroga. Un immobile presente su più portali risulta visitato
+anche se lo stesso annuncio arriva da un'altra fonte.
+
+**Comportamento nel sito.** Terza colonna di servizio 🏠 in tabella
+(`td.svc`, esclusa dal sort e dal CSV come `__sel`/`__pref`), box nel dettaglio
+(riga espansa e pannello Mappa) con «🏠 Segna come visitato» / «🏠 Visitato»,
+vista dedicata `#/global/visitati` e `#/colli/visitati` (colonna «Visitato il»
++ «↩ Rimetti in gioco»), toggle «mostra visitati» in topbar gemello di «mostra
+scarti», nota nel contatore. L'export CSV aggiunge la colonna `Visitato`
+(valore `S`) dopo `Preferito`, senza spostare le altre.
+
+**Regola di visibilità.** `notNascosto = notScartato && notVisitato`; la vista
+Scarti ignora i visitati (un annuncio scartato resta visibile lì anche se
+marcato visitato), la vista Visitati ignora gli scarti. Nessuna delle due liste
+nasconde l'altra: i registri sono indipendenti.
+
+**Cosa NON cambia.** Nessun dato di portale, nessun filtro di selezione, nessuna
+route Cloudflare, nessuna migrazione D1. Il registro vive solo nel browser
+(localStorage) come scarti e preferiti: non è sincronizzato tra dispositivi.
+
+**Collaudo.** `test-scarti.mjs` (18 test, `isMarcato` ESM+UMD gemelli),
+`test-sito-selezione.mjs` (38 test, terza colonna `__vis` + colonna CSV
+`Visitato`) e il nuovo `test-sito-visitati.mjs` (38 test: marcatura dalla riga
+senza aprire il dettaglio, uscita dalle liste operative, toggle, vista dedicata,
+ripristino, persistenza dopo reload, nessun errore JS). Tutti verdi.

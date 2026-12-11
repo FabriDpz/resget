@@ -52,7 +52,7 @@
     return;
   }
 
-  const state = { portal: 'global', view: 'dashboard', sortKey: null, sortDir: 1, expanded: null, chatFilter: null, chatRank: null, extra: '', mostraScarti: false, selected: new Set() };
+  const state = { portal: 'global', view: 'dashboard', sortKey: null, sortDir: 1, expanded: null, chatFilter: null, chatRank: null, extra: '', mostraScarti: false, mostraVisitati: false, selected: new Set() };
 
   // ------------------------------------------------------------- scarti manuali
   // Pulsante 🗑 per nascondere annunci già valutati (es. posizione reale fuori
@@ -421,6 +421,40 @@
   // Vista Preferiti: registro dedicato, come per gli scarti.
   const isPreferitiView = () => state.view === 'preferiti';
 
+  // ------------------------------------------------------------------ visitati 🏠
+  // Terzo registro locale: annunci già visti di persona. A differenza dello scarto
+  // non esprime un rifiuto (niente motivo obbligatorio) e non è un preferito:
+  // serve solo a togliere l'annuncio dai giochi senza perderlo, così non lo si
+  // rivaluta a ogni run. Stesse chiavi di scarti/preferiti (portale:id + fonti +
+  // URL normalizzato) via RADAR_SCARTI.isMarcato: un immobile multi-portale
+  // resta visitato anche se lo stesso annuncio arriva da un altro portale.
+  const VISITATI_LS = 'radar-visitati';
+  let visitati = {};
+  try { visitati = SC.normalizeScarti(JSON.parse(localStorage.getItem(VISITATI_LS))); } catch { /* registro assente/corrotto */ }
+  const saveVisitati = () => { try { localStorage.setItem(VISITATI_LS, JSON.stringify(visitati)); } catch { /* quota */ } };
+  const isVisitato = (a) => SC.isMarcato(a, visitati);
+  const voceVisitato = (a) => visitati[SC.chiaviAd(a).find((k) => visitati[k])] || null;
+  const segnaVisitato = (a, on = true) => {
+    if (on) {
+      for (const k of SC.chiaviAd(a)) {
+        visitati[k] = { motivo: '', data: new Date().toISOString().slice(0, 10), url: a.url || '', titolo: a.titolo || '' };
+      }
+    } else {
+      for (const k of SC.chiaviAd(a)) delete visitati[k];
+      const u = SC.normUrl(a.url);
+      for (const [k, s] of Object.entries(visitati)) if (u && SC.normUrl(s.url) === u) delete visitati[k];
+    }
+    saveVisitati();
+    return on;
+  };
+  const toggleVisitato = (a) => segnaVisitato(a, !isVisitato(a));
+  const visitatiCountFor = (portalId) => (portalId === 'colli' ? (D.colli?.ads || []) : (D.global?.ads || [])).filter(isVisitato).length;
+  // Totale: il registro ha più chiavi per annuncio (id + fonti + URL), quindi il
+  // conteggio utile è quello degli annunci realmente presenti nei dati.
+  const visitatiCount = () => visitatiCountFor('global') + visitatiCountFor('colli') || Object.keys(visitati).length;
+  // Vista Visitati: registro dedicato, come per scarti e preferiti.
+  const isVisitatiView = () => state.view === 'visitati';
+
   // --------------------------------------------- selezione per export selettivo
   // Checkbox per riga + toolbar in topbar. La selezione è effimera (non in
   // localStorage): serve solo a scegliere cosa esportare col pulsante CSV.
@@ -440,13 +474,20 @@
   const isGlobal = () => state.portal === 'global';
   // Vista Scarti: registro dedicato, unico punto in cui gli scartati restano visibili.
   const isScartiView = () => state.view === 'scarti';
+  // Gli scarti sono esclusi ovunque tranne nella loro vista (o col toggle attivo).
   const notScartato = (a) => isScartiView() || state.mostraScarti || !isScartato(a);
-  // Conteggi Top V3-ZONE coerenti con gli scarti (i counts nel data.js sono lordi).
-  const vzoneTopCount = () => (D.vzone ? [...D.vzone.top.MIC, ...D.vzone.top.SMA, ...D.vzone.top.BIG].filter(notScartato).length : 0);
+  // I visitati escono dalle liste operative ma restano nella loro vista: il
+  // toggle "mostra visitati" li riporta temporaneamente, come per gli scarti.
+  const notVisitato = (a) => isVisitatiView() || state.mostraVisitati || !isVisitato(a);
+  const notNascosto = (a) => isScartiView() || (notScartato(a) && notVisitato(a));
+  // Conteggi Top V3-ZONE coerenti con scarti e visitati (i counts nel data.js sono lordi).
+  const vzoneTopCount = () => (D.vzone ? [...D.vzone.top.MIC, ...D.vzone.top.SMA, ...D.vzone.top.BIG].filter(notNascosto).length : 0);
   const rawAds = () => {
     const ads = isGlobal() ? (D.global?.ads || []) : (D.portals.find((p) => p.id === state.portal)?.ads || []);
     if (isScartiView()) return (D.global?.ads || []).filter(isScartato);
-    return state.mostraScarti ? ads : ads.filter((a) => !isScartato(a));
+    if (isVisitatiView()) return (D.global?.ads || []).filter(isVisitato);
+    if (state.mostraScarti || state.mostraVisitati) return ads;
+    return ads.filter((a) => !isScartato(a) && !isVisitato(a));
   };
   const targetAds = () => rawAds().filter((a) => (isScartiView() || inTarget(a)) && !isAffitto(a));
   // Liste operative del flip: oltre al comune, escludono gli stati senza margine.
@@ -517,8 +558,10 @@
   function svcCells(a) {
     const sel = isSelected(a);
     const pref = isPreferito(a);
+      const vis = isVisitato(a);
     return `<td class="svc"><input type="checkbox" class="row-sel" data-sel="${esc(a.id)}"${sel ? ' checked' : ''} aria-label="Seleziona ${esc(a.id)} per l'export"></td>`
-      + `<td class="svc"><button type="button" class="star${pref ? ' on' : ''}" data-pref="${esc(a.id)}" aria-pressed="${pref}" aria-label="${pref ? 'Togli dai preferiti' : 'Segna come preferito'}" title="${pref ? 'Togli dai preferiti' : 'Segna come preferito'}">${pref ? '★' : '☆'}</button></td>`;
+        + `<td class="svc"><button type="button" class="star${pref ? ' on' : ''}" data-pref="${esc(a.id)}" aria-pressed="${pref}" aria-label="${pref ? 'Togli dai preferiti' : 'Segna come preferito'}" title="${pref ? 'Togli dai preferiti' : 'Segna come preferito'}">${pref ? '★' : '☆'}</button></td>`
+        + `<td class="svc"><button type="button" class="visita-btn${vis ? ' on' : ''}" data-visita="${esc(a.id)}" aria-pressed="${vis}" aria-label="${vis ? 'Rimetti in gioco' : 'Segna come visitato'}" title="${vis ? 'Rimetti in gioco' : 'Segna come visitato (esce dalle liste operative)'}">🏠</button></td>`;
   }
   function paintStar(btn, on) {
     btn.classList.toggle('on', on);
@@ -527,6 +570,16 @@
     const t = on ? 'Togli dai preferiti' : 'Segna come preferito';
     btn.title = t; btn.setAttribute('aria-label', t);
   }
+    // Bottone 🏠 della riga e del dettaglio: stessa icona, etichetta diversa.
+    function paintVisita(btn, on, testo = false) {
+      btn.classList.toggle('on', on);
+      btn.setAttribute('aria-pressed', String(on));
+      const t = on ? 'Rimetti in gioco' : 'Segna come visitato';
+      if (testo) btn.textContent = on ? '🏠 Visitato' : '🏠 Segna come visitato';
+      else btn.textContent = '🏠';
+      btn.title = on ? 'Rimetti in gioco: torna nelle liste operative' : 'Segna come visitato (esce dalle liste operative)';
+      btn.setAttribute('aria-label', t);
+    }
   // Toolbar di selezione + stato del checkbox "tutti" + titolo del pulsante CSV.
   function updateSelUi(rows) {
     const n = selectionCount();
@@ -584,7 +637,34 @@
       });
     });
         bindScartoEditor(root, a);
+            bindVisitaActions(root, a);
   }
+          // Bottone 🏠 dentro i pannelli di dettaglio (riga espansa e vista Mappa).
+  function bindVisitaActions(root, a) {
+    if (!root) return;
+    root.querySelectorAll('[data-visita]').forEach((btn) => btn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const on = toggleVisitato(a);
+      paintVisita(btn, on, true);
+      const rowBtn = root === document ? null : document.querySelector(`#tbl tbody tr.row .visita-btn[data-visita="${CSS.escape(String(a.id))}"]`);
+      if (rowBtn) paintVisita(rowBtn, on);
+      refreshVisitatiCounts();
+      // Righe di tabella: il visitato deve sparire subito dalla lista (o entrare
+      // nella vista dedicata), quindi si ri-renderizza. Pannello mappa: il
+      // chiamante si occupa del refresh, qui basta lo stato del bottone.
+      if (isVisitatiView() || (!on && !state.mostraVisitati)) render();
+    }));
+  }
+  // Conteggi 🏠 nella sidebar: gemello di refreshPrefCounts, senza re-render.
+          function refreshVisitatiCounts() {
+            document.querySelectorAll('#portal-nav [data-view="visitati"]').forEach((b) => {
+              const n = visitatiCountFor(b.dataset.portal);
+              const el = b.querySelector('.n');
+              if (!n) { if (el) el.remove(); return; }
+              if (el) el.textContent = String(n);
+              else b.insertAdjacentHTML('beforeend', `<span class="n">${n}</span>`);
+            });
+          }
   // Conteggi ★ nella sidebar: ricalcolati senza ri-renderizzare la navigazione.
   const prefPool = (portalId) => (portalId === 'colli' ? (D.colli?.ads || []) : (D.global?.ads || []));
   function prefCountFor(portalId) { return prefPool(portalId).filter(isPreferito).length; }
@@ -637,7 +717,7 @@
       title: 'FLIP V3-ZONE — tetti d\'offerta per zona (MIC/SMA/BIG)',
       rows: () => {
         if (isGlobal() && D.vzone) {
-          return [...D.vzone.top.MIC, ...D.vzone.top.SMA, ...D.vzone.top.BIG].filter(notScartato);
+          return [...D.vzone.top.MIC, ...D.vzone.top.SMA, ...D.vzone.top.BIG].filter(notNascosto);
         }
         return targetAds().filter((a) => vz(a)?.stato === 'valutato' && (vz(a).fascia === 'A' || vz(a).fascia === 'B'));
       },
@@ -689,7 +769,7 @@
     vzoneDV: {
       title: 'V3-ZONE DA VERIFICARE — classificati per criterio non pervenuto',
       rows: () => {
-        if (isGlobal() && D.vzone) return D.vzone.daVerificare.filter(notScartato);
+        if (isGlobal() && D.vzone) return D.vzone.daVerificare.filter(notNascosto);
         return targetAds().filter((a) => vz(a)?.stato === 'da_verificare');
       },
       sortKey: 'mancanze', sortDir: 1,
@@ -803,8 +883,8 @@
     preferiti: {
       title: 'Preferiti — annunci con la stella (registro del browser)',
       rows: () => state.portal === 'colli'
-        ? (D.colli?.ads || []).filter(isPreferito).filter(notScartato)
-        : (D.global?.ads || []).filter(isPreferito).filter(notScartato),
+        ? (D.colli?.ads || []).filter(isPreferito).filter(notNascosto)
+        : (D.global?.ads || []).filter(isPreferito).filter(notNascosto),
       sortKey: 'prefData', sortDir: -1,
       cols: () => state.portal === 'colli'
         ? colliCols()
@@ -816,6 +896,20 @@
             ...(isGlobal() ? [fonteCol()] : []),
             ...baseCols(),
           ],
+    },
+    // Vista Visitati (🏠): registro locale degli immobili già visti di persona.
+    // Non è un rifiuto (niente motivo): serve solo a togliere l'annuncio dai
+    // giochi, così non lo si rivaluta a ogni run. Il ripristino qui è l'unico
+    // modo per rimetterlo in gioco senza perdere lo storico.
+    visitati: {
+      title: 'Visitati — immobili già visti (fuori dai giochi, ripristinabili)',
+      rows: () => (state.portal === 'colli' ? (D.colli?.ads || []) : (D.global?.ads || [])).filter(isVisitato),
+      sortKey: 'visData', sortDir: -1,
+      cols: () => [
+        col('visData', 'Visitato il', (a) => esc((voceVisitato(a) || {}).data || ''), (a) => (voceVisitato(a) || {}).data || ''),
+        ...(state.portal === 'colli' ? colliCols() : [...(isGlobal() ? [fonteCol()] : []), ...baseCols()]),
+        col('nonvisitato', '', (a) => `<button type="button" class="btn-visita" data-nonvisitato="${esc(a.id)}" title="Rimetti in gioco: torna nelle liste operative">↩ Rimetti in gioco</button>`, () => ''),
+      ],
     },
     // Vista Valutazioni: elenco dei lotti inviati all'agente (D1, non data.js).
     valutazioni: { title: 'Valutazioni — esiti dell\'agente', custom: true },
@@ -849,7 +943,7 @@
     lead: {
       title: 'LEAD PRIVATI — affitti in scope, contatto manuale',
       rows: () => {
-        if (isGlobal()) return (D.leadAffitti || []).filter(inTarget).filter(notScartato);
+        if (isGlobal()) return (D.leadAffitti || []).filter(inTarget).filter(notNascosto);
         return rawAds().filter((a) => inTarget(a) && a.leadAffitto);
       },
       sortKey: 'canone', sortDir: 1,
@@ -879,7 +973,7 @@
     affitto: {
       title: 'AFFITTI → ACQUISTO — datati o sotto mercato, contatto manuale',
       rows: () => {
-        if (isGlobal()) return (D.opportunitaAffitti || []).filter(inTarget).filter(notScartato);
+        if (isGlobal()) return (D.opportunitaAffitti || []).filter(inTarget).filter(notNascosto);
         return rawAds().filter((a) => inTarget(a) && a.opportunitaAffitto);
       },
       sortKey: 'scoreAff', sortDir: -1,
@@ -916,19 +1010,19 @@
     // nessuna interazione con inTarget/BIG/SMA/ledger.
     colliSel: {
       title: 'COLLI — selezionati (tutti i criteri hard)',
-      rows: () => (D.colli?.ads || []).filter((a) => a.esitoColli === 'Selezionato').filter(notScartato),
+      rows: () => (D.colli?.ads || []).filter((a) => a.esitoColli === 'Selezionato').filter(notNascosto),
       sortKey: 'prezzo', sortDir: 1,
       cols: () => colliCols(),
     },
     colliQuasi: {
       title: 'COLLI — quasi idonei (ordinati per criteri soddisfatti)',
-      rows: () => (D.colli?.ads || []).filter((a) => a.esitoColli === 'Quasi idoneo').filter(notScartato),
+      rows: () => (D.colli?.ads || []).filter((a) => a.esitoColli === 'Quasi idoneo').filter(notNascosto),
       sortKey: 'quasiRank', sortDir: -1,
       cols: () => colliCols(),
     },
     colliTutti: {
       title: 'COLLI — tutti gli annunci del fronte (selezionati + quasi idonei)',
-      rows: () => (D.colli?.ads || []).filter(notScartato),
+      rows: () => (D.colli?.ads || []).filter(notNascosto),
       sortKey: 'quasiRank', sortDir: -1,
       extra: { label: 'Esito', get: (a) => a.esitoColli, options: ['Selezionato', 'Quasi idoneo'] },
       cols: () => colliCols(),
@@ -969,7 +1063,7 @@
     ];
   }
   const isColliView = () => String(state.view).startsWith('colli');
-  const VIEW_LABELS = { dashboard: 'Dashboard', mappa: 'Mappa', novita: 'Novità', big: 'BIG', sma: 'SMA', mic: 'MIC', vzone: 'FLIP V3-ZONE', vzoneDV: 'Tutti i DA VERIFICARE', reno: 'FLIP RENO', stale: 'FLIP STALE', lead: 'Lead privati', affitto: 'Affitti → acquisto', tutti: 'Tutti', multi: 'Multi-portale', preferiti: 'Preferiti', scarti: 'Scarti manuali', valutazioni: 'Valutazioni', colliSel: 'Selezionati', colliQuasi: 'Quasi idonei', colliTutti: 'Tutti' };
+  const VIEW_LABELS = { dashboard: 'Dashboard', mappa: 'Mappa', novita: 'Novità', big: 'BIG', sma: 'SMA', mic: 'MIC', vzone: 'FLIP V3-ZONE', vzoneDV: 'Tutti i DA VERIFICARE', reno: 'FLIP RENO', stale: 'FLIP STALE', lead: 'Lead privati', affitto: 'Affitti → acquisto', tutti: 'Tutti', multi: 'Multi-portale', preferiti: 'Preferiti', visitati: 'Visitati', scarti: 'Scarti manuali', valutazioni: 'Valutazioni', colliSel: 'Selezionati', colliQuasi: 'Quasi idonei', colliTutti: 'Tutti' };
 
   // ------------------------------------------------------------- sidebar
   function navButton(portalId, viewId, label, count) {
@@ -1022,6 +1116,7 @@
     }
     // Scarti manuali: sempre presente (anche a 0) per ritrovare gli annunci nascosti.
     globalBody += navButton('global', 'preferiti', '★ ' + VIEW_LABELS.preferiti, prefCountFor('global') || '');
+    globalBody += navButton('global', 'visitati', '🏠 ' + VIEW_LABELS.visitati, visitatiCountFor('global') || '');
     globalBody += navButton('global', 'scarti', '🗑 ' + VIEW_LABELS.scarti, scartiCount() || '');
         // Valutazioni: i lotti inviati all'agente (D1 lato Cloudflare, fuori da data.js).
         globalBody += navButton('global', 'valutazioni', '📤 ' + VIEW_LABELS.valutazioni, '');
@@ -1032,7 +1127,7 @@
     // noti ma hanno uno o più dati non pervenuti, navigabili PER CRITERIO.
     // data-extra preseleziona il filtro della vista vzoneDV al click.
     {
-      const dv = (D.vzone?.daVerificare || []).filter((a) => !isScartato(a));
+      const dv = (D.vzone?.daVerificare || []).filter(notNascosto);
       const counts = MANCANZE.map((c) => ({ ...c, n: dv.filter((a) => mancanzeDi(a).includes(c.id)).length }))
         .filter((c) => c.n > 0).sort((a, b) => b.n - a.n);
       let dvBody = navButton('global', 'vzoneDV', VIEW_LABELS.vzoneDV, dv.length);
@@ -1092,6 +1187,7 @@
         colliBody += navButton('colli', id, VIEW_LABELS[id], cc[id]);
       }
       colliBody += navButton('colli', 'preferiti', '★ ' + VIEW_LABELS.preferiti, prefCountFor('colli') || '');
+      colliBody += navButton('colli', 'visitati', '🏠 ' + VIEW_LABELS.visitati, visitatiCountFor('colli') || '');
       colliBody += navButton('colli', 'info', 'Criteri e metodo', '');
       html += navGroup('colli', 'colli-portal', '⛰️ COLLI BO/MO', esc(sottotitolo), colliBody, { activeHere: state.portal === 'colli', metaHtml: colliMeta });
     }
@@ -1385,11 +1481,20 @@
       <span class="motiv">registro del browser: sopravvive ai rebuild</span>
     </div>`;
 
+      // Visitato (🏠): terzo stato accanto a preferito e scarto. Non chiede un
+      // motivo perché non è un rifiuto: toglie solo l'annuncio dai giochi.
+      const visOn = isVisitato(a);
+      const visHtml = `<div class="visita-box">
+        <button type="button" class="btn-visita${visOn ? ' on' : ''}" data-visita="${esc(a.id)}" aria-pressed="${visOn}">${visOn ? '🏠 Visitato' : '🏠 Segna come visitato'}</button>
+        <span class="motiv">${visOn ? 'escluso dalle liste operative — ' + esc((voceVisitato(a) || {}).data || '') : 'già visto di persona: esce dai giochi finché non lo rimetti in gioco'}</span>
+      </div>`;
+
     return `<div class="detail"><div class="detail-grid">
       <div class="detail-imgs">${imgsHtml}<div class="motiv">${esc(a.indirizzo || '')} — ${esc(a.comune || '')}<br>${a.agenzia ? 'Agenzia: ' + esc(a.agenzia) : 'Privato'}<br>Pubblicato: ${esc((a.pubblicatoIl || '').slice(0, 10))} · Aggiornato: ${esc((a.aggiornatoIl || '').slice(0, 10))}</div></div>
       <div>
         ${telHtml}
         ${prefHtml}
+        ${visHtml}
         ${scartoHtml}
         <div class="chips">${chips.join('')}</div>
         ${fontiHtml}
@@ -1874,7 +1979,7 @@
     // Un annuncio può avere più mancanze: i conteggi si sovrappongono (somma > totale).
     let mancBlock = '';
     if (isGlobal() && D.vzone) {
-      const dv = (D.vzone.daVerificare || []).filter((a) => !isScartato(a));
+      const dv = (D.vzone.daVerificare || []).filter(notNascosto);
       const counts = MANCANZE.map((c) => ({ ...c, n: dv.filter((a) => mancanzeDi(a).includes(c.id)).length }))
         .filter((c) => c.n > 0).sort((a, b) => b.n - a.n);
       const altro = dv.filter((a) => !mancanzeDi(a).length).length;
@@ -1905,7 +2010,7 @@
         ${kpi(selSma.length, 'Selezionati SMA', 'sma')}
         ${kpi(selMic.length, 'Selezionati MIC', 'mic')}
         ${isGlobal() && D.vzone ? kpi(vzoneTopCount(), 'V3-ZONE Top (ROI ok / trattativa)', 'vzone') : ''}
-        ${isGlobal() && D.vzone ? kpi((D.vzone.daVerificare || []).filter((a) => !isScartato(a)).length, 'V3 DA VERIFICARE', 'vzoneDV') : ''}
+        ${isGlobal() && D.vzone ? kpi((D.vzone.daVerificare || []).filter(notNascosto).length, 'V3 DA VERIFICARE', 'vzoneDV') : ''}
         ${kpi(reno.length, 'Candidati FLIP RENO', 'reno')}
         ${kpi(reno.filter((a) => a.flip.reno.semaforo !== 'rosso').length, 'RENO verdi/gialli', 'reno')}
         ${kpi(stale.filter((a) => a.flip.stale.score >= 60).length, 'STALE negoziabilità alta', 'stale')}
@@ -2057,7 +2162,7 @@
 
   // Viste ammesse per il fronte Colli: solo le sue (mai big/sma/lead/mappa),
   // così la sezione resta separata anche via URL condivisibile.
-  const COLLI_VIEWS = new Set(['colliSel', 'colliQuasi', 'colliTutti', 'preferiti', 'info']);
+  const COLLI_VIEWS = new Set(['colliSel', 'colliQuasi', 'colliTutti', 'preferiti', 'visitati', 'info']);
   function knownPortal(id) {
     return id === 'global' || id === 'aste' || id === 'differiti' || id === 'colli' || (D.portals || []).some((x) => x.id === id);
   }
@@ -2213,23 +2318,33 @@
     const sortDir = state.sortKey ? state.sortDir : (v.sortDir || 1);
     const chatNote = state.chatFilter ? ' · 💬 filtro chat attivo (cambia vista per azzerarlo)' : '';
     const scartiNote = !isScartiView() && scartiCount() ? ` · 🗑 ${scartiCount()} scarti manuali nascosti${state.mostraScarti ? ' (visibili: toggle attivo)' : ''}` : '';
-    $('#count').textContent = `${rows.length} annunci${rows.length !== ads.length ? ` (filtrati da ${ads.length})` : ''}${chatNote}${scartiNote} — clic su una riga per il dettaglio, clic sulle intestazioni per ordinare`
+    const visitatiNote = !isVisitatiView() && visitatiCount() ? ` · 🏠 ${visitatiCount()} visitati nascosti${state.mostraVisitati ? ' (visibili: toggle attivo)' : ''}` : '';
+    $('#count').textContent = `${rows.length} annunci${rows.length !== ads.length ? ` (filtrati da ${ads.length})` : ''}${chatNote}${scartiNote}${visitatiNote} — clic su una riga per il dettaglio, clic sulle intestazioni per ordinare`
       + (state.view === 'lead' ? ' · 💬 Affitti da privato in scope BIG/SMA: verificare CASO PER CASO chi pubblica (badge Privato), poi contattare MANUALMENTE dal portale per chiedere interesse alla vendita. Il canone non è un prezzo di vendita.' : '')
       + (state.view === 'affitto' ? ' · 🏚 Affitti datati o sotto mercato (privati E agenzie): score da keyword testo, canone vs mediana zona, permanenza/ribassi e foto AI. Contatto MANUALMENTE dal portale per chiedere se il proprietario vende. Il canone non è un prezzo di vendita.' : '')
       + (state.view === 'scarti' ? ' · 🗑 Annunci scartati manualmente: restano qui (registro del browser, sopravvive ai rebuild). ↩ Ripristina li rimette nelle liste.' : '')
+      + (isVisitatiView() ? ' · 🏠 Immobili già visti di persona: escono dalle liste operative (registro del browser, sopravvive ai rebuild). ↩ Rimetti in gioco li riporta nei giochi; da lì 🏠 li rimarca.' : '')
       + (isPreferitiView() ? ' · ★ Annunci marcati come preferiti: registro del browser, sopravvive ai rebuild. Clic sulla stella per toglierli.' : '');
-    // Toggle "mostra scarti": visibile solo se esistono scarti e non nella vista Scarti.
+    // Toggle "mostra scarti" e "mostra visitati": visibili solo se il registro
+    // corrispondente non è vuoto e non siamo nella vista dedicata.
     const lblS = $('#lbl-scarti');
     if (lblS) {
       lblS.classList.toggle('hidden', !scartiCount() || isScartiView());
       const chk = $('#chk-scarti');
       if (chk) chk.checked = state.mostraScarti;
     }
+    const lblV = $('#lbl-visitati');
+    if (lblV) {
+      lblV.classList.toggle('hidden', !visitatiCount() || isVisitatiView());
+      const chk = $('#chk-visitati');
+      if (chk) chk.checked = state.mostraVisitati;
+    }
     // Due colonne di servizio sempre in testa: ☑ selezione per l'export e ★ preferito.
     // Non sono ordinabili (data-key dedicati, esclusi dal sort) e non entrano nel CSV.
     $('#tbl thead').innerHTML = '<tr>'
       + `<th class="svc" data-key="__sel" title="Seleziona/deseleziona tutte le righe visibili"><input type="checkbox" id="sel-all" aria-label="Seleziona tutte le righe visibili"></th>`
       + `<th class="svc" data-key="__pref" title="Preferiti (★)">★</th>`
+            + `<th class="svc" data-key="__vis" title="Visitati (🏠): escono dalle liste operative">🏠</th>`
       + cols.map((c) =>
       `<th data-key="${c.key}">${esc(c.label)}${c.key === sortKey ? ` <span class="arrow">${sortDir > 0 ? '▲' : '▼'}</span>` : ''}</th>`).join('') + '</tr>';
     const tb = $('#tbl tbody');
@@ -2239,6 +2354,16 @@
     tb.onclick = async (ev) => {
       const bs = ev.target.closest('[data-scarta]');
       const br = ev.target.closest('[data-ripristina]');
+      const bn = ev.target.closest('[data-nonvisitato]');
+      if (bn) {
+      ev.stopPropagation();
+      const id = bn.dataset.nonvisitato;
+      const a = rows.find((x) => String(x.id) === id) || rawAds().find((x) => String(x.id) === id);
+      if (!a) return;
+      segnaVisitato(a, false);
+      render();
+      return;
+      }
       if (!bs && !br) return;
       ev.stopPropagation();
       const id = (bs || br).dataset.scarta || (bs || br).dataset.ripristina;
@@ -2278,6 +2403,14 @@
         // Nella vista Preferiti l'annuncio appena smarcato esce dalla lista.
         if (isPreferitiView()) render();
       });
+        const visBtn = tr.querySelector('[data-visita]');
+        if (visBtn) visBtn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        toggleVisitato(a);
+        // Il visitato esce dalle liste operative (o entra nella vista dedicata):
+        // il re-render è sempre necessario, anche per il contatore in sidebar.
+        render();
+        });
       tr.addEventListener('click', () => {
         state.expanded = state.expanded === a.id ? null : a.id;
         render();
@@ -2304,7 +2437,7 @@
     refreshPrefCounts();
     $('#tbl thead').querySelectorAll('th').forEach((th) => th.addEventListener('click', () => {
       const k = th.dataset.key;
-      if (k === '__sel' || k === '__pref') return; // colonne di servizio: non ordinabili
+      if (k === '__sel' || k === '__pref' || k === '__vis') return; // colonne di servizio: non ordinabili
       if (state.sortKey === k || (!state.sortKey && k === v.sortKey)) {
         state.sortDir = (state.sortKey ? state.sortDir : (v.sortDir || 1)) * -1;
       } else {
@@ -2558,7 +2691,7 @@
               <span class="badge ${esc(st.cls)}">${esc(st.label)}</span>
               <span class="crm-progress">${done}/${r.itemCount}</span>
             </div>
-          </div>`;
+      </div>`;
         }).join('')}</div>` : '<p class="motiv">Nessuna valutazione inviata: seleziona gli immobili in una vista e usa «Invia in valutazione».</p>'}
         <div id="crm-detail"></div>
       </div>`;
@@ -2638,8 +2771,8 @@
       return /[";\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
     };
     const lines = [
-      [...cols.map((c) => c.label), 'Preferito', 'Portale', 'Link annuncio'].map(cell).join(';'),
-      ...rows.map((a) => [...cols.map((c) => c.sortVal(a)), isPreferito(a) ? 'S' : '', portalName(a.portale), a.url].map(cell).join(';')),
+          [...cols.map((c) => c.label), 'Preferito', 'Visitato', 'Portale', 'Link annuncio'].map(cell).join(';'),
+          ...rows.map((a) => [...cols.map((c) => c.sortVal(a)), isPreferito(a) ? 'S' : '', isVisitato(a) ? 'S' : '', portalName(a.portale), a.url].map(cell).join(';')),
     ];
     const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const link = document.createElement('a');
@@ -2656,6 +2789,8 @@
   if (btnSelClear) btnSelClear.addEventListener('click', () => { clearSelection(); render(); });
   const chkScarti = $('#chk-scarti');
   if (chkScarti) chkScarti.addEventListener('change', () => { state.mostraScarti = chkScarti.checked; render(); });
+  const chkVisitati = $('#chk-visitati');
+  if (chkVisitati) chkVisitati.addEventListener('change', () => { state.mostraVisitati = chkVisitati.checked; render(); });
 
   // Vista Mappa: ritorno alla dashboard (la mappa viene distrutta da render()).
   const mapBack = $('#mapview-back');

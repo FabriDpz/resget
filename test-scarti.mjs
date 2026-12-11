@@ -90,4 +90,18 @@ both('chiaviAd: principale + fonti, senza duplicati', (M) => {
   assert.deepEqual(M.chiaviAd(multi), ['trovit:8350002796292847678', 'immobiliare:134']);
 });
 
+// isMarcato: nome neutro usato dal registro "visitati" (app.js). Deve essere
+// esattamente isScartato, così i tre registri locali condividono le chiavi
+// senza condividerne il significato (scarto = rifiuto, visitato = già visto).
+both('isMarcato: alias neutro di isScartato sul registro passato', (M) => {
+  assert.equal(typeof M.isMarcato, 'function', 'isMarcato non esportato');
+  const registro = { 'trovit:8350002796292847678': { motivo: '', data: '2026-12-10', url: '', titolo: '' } };
+  assert.equal(M.isMarcato(ad(), registro), true);
+  assert.equal(M.isMarcato(ad({ id: 'altro' }), registro), false);
+  assert.equal(M.isMarcato(ad(), {}), false);
+  assert.equal(M.isMarcato(ad(), null), false);
+  // Il registro dei visitati non deve mai leggere gli scarti reali: sono oggetti distinti.
+  assert.equal(M.isMarcato(ad(), { 'trovit:x': {} }), false);
+});
+
 console.log(`\nTUTTI OK: ${n} test passati (ESM + UMD gemelli).`);

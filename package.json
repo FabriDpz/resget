@@ -30,6 +30,7 @@
     "crm:migrate:tags": "node node_modules/wrangler/bin/wrangler.js d1 execute radar-crm --remote --file migrations/0002_crm_note_tags.sql",
     "test:crm": "node test-crm.mjs",
     "test:motivi": "node test-motivi-scarto.mjs",
+    "test:sito": "node test-sito-selezione.mjs && node test-sito-visitati.mjs",
     "motivi": "node scripts/motivi-scarto.mjs"
   },
   "dependencies": {

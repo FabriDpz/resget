@@ -29,6 +29,13 @@ export function chiaviAd(a) {
   return out;
 }
 
+// Nome neutro della stessa regola: serve ai registri che riusano le chiavi degli
+// scarti senza condividerne il significato (preferiti ★, visitati 🏠). Tenerla
+// qui evita che ogni registro reimplementi il match per chiave/URL.
+export function isMarcato(a, registro) {
+  return isScartato(a, registro);
+}
+
 // L'annuncio è scartato? scarti = { 'portale:id': {motivo, data, url, titolo} }.
 // Match per chiave (anche fonti multi-portale) o per URL normalizzato.
 export function isScartato(a, scarti) {

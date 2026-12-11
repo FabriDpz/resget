@@ -43,6 +43,12 @@
     });
   }
 
+  // Nome neutro della stessa regola: usato dai registri che condividono le
+  // chiavi degli scarti senza condividerne il significato (★ preferiti, 🏠 visitati).
+  function isMarcato(a, registro) {
+    return isScartato(a, registro);
+  }
+
   function normalizeScarti(raw) {
     var out = {};
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
@@ -59,5 +65,5 @@
     return out;
   }
 
-  return { scartoKey: scartoKey, normUrl: normUrl, chiaviAd: chiaviAd, isScartato: isScartato, normalizeScarti: normalizeScarti };
+  return { scartoKey: scartoKey, normUrl: normUrl, chiaviAd: chiaviAd, isScartato: isScartato, isMarcato: isMarcato, normalizeScarti: normalizeScarti };
 }));

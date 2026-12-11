@@ -479,6 +479,16 @@ tr.row.is-selected > td { background: var(--accent-soft); }
 .btn-pref { border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink); padding: 5px 12px; font: inherit; font-size: calc(12.5px * var(--fs, 1)); cursor: pointer; white-space: nowrap; }
 .btn-pref:hover { border-color: var(--giallo); color: var(--giallo); }
 .btn-pref.on { border-color: var(--giallo); color: var(--giallo); font-weight: 600; }
+/* Visitati (🏠): annuncio già visto. Non è un rifiuto né un preferito: il
+   pulsante lo toglie dai giochi e il gemello lo rimette in gioco. */
+.visita-box { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; font-size: calc(12.5px * var(--fs, 1)); }
+.btn-visita { border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink); padding: 5px 12px; font: inherit; font-size: calc(12.5px * var(--fs, 1)); cursor: pointer; white-space: nowrap; }
+.btn-visita:hover { border-color: var(--accent); color: var(--accent); }
+.btn-visita.on { border-color: var(--verde); color: var(--verde); font-weight: 600; }
+.btn-visita.on:hover { border-color: var(--giallo); color: var(--giallo); }
+.visita-btn { border: 0; background: none; padding: 0 2px; font-size: calc(14px * var(--fs, 1)); line-height: 1; cursor: pointer; opacity: .45; }
+.visita-btn:hover { opacity: 1; transform: scale(1.15); }
+.visita-btn.on { opacity: 1; filter: drop-shadow(0 0 5px var(--verde-bg)); }
 .sel-label { display: inline-flex; align-items: center; gap: 5px; font-size: calc(12px * var(--fs, 1)); color: var(--ink); cursor: pointer; }
 .sel-label input { accent-color: var(--accent); cursor: pointer; }
 

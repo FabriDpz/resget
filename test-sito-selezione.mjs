@@ -45,11 +45,11 @@ await page.waitForSelector('#tbl tbody tr.row', { timeout: 90000 });
 
 // --- 1. struttura: celle di servizio in testa e in ogni riga
 const head = await page.evaluate(() => Array.from(document.querySelectorAll('#tbl thead th')).map((th) => th.dataset.key || th.textContent.trim()));
-t('thead: prime due colonne di servizio __sel/__pref', head[0] === '__sel' && head[1] === '__pref', JSON.stringify(head.slice(0, 3)));
+t('thead: prime tre colonne di servizio __sel/__pref/__vis', head[0] === '__sel' && head[1] === '__pref' && head[2] === '__vis', JSON.stringify(head.slice(0, 4)));
 const rowCount = await page.locator('#tbl tbody tr.row').count();
-const svcOk = await page.evaluate(() => Array.from(document.querySelectorAll('#tbl tbody tr.row')).every((tr) => tr.querySelectorAll('td.svc').length === 2 && tr.querySelector('.row-sel') && tr.querySelector('.star')));
-t('ogni riga ha checkbox + stella', svcOk && rowCount > 0, `righe=${rowCount}`);
-t('CSV non contiene le colonne di servizio', !head.slice(2).some((h) => h.includes('__')));
+const svcOk = await page.evaluate(() => Array.from(document.querySelectorAll('#tbl tbody tr.row')).every((tr) => tr.querySelectorAll('td.svc').length === 3 && tr.querySelector('.row-sel') && tr.querySelector('.star') && tr.querySelector('.visita-btn')));
+t('ogni riga ha checkbox + stella + visitato', svcOk && rowCount > 0, `righe=${rowCount}`);
+t('CSV non contiene le colonne di servizio', !head.slice(3).some((h) => h.includes('__')));
 
 // --- 2. stella: segna un preferito senza aprire il dettaglio
 const firstId = await page.locator('#tbl tbody tr.row .star').first().getAttribute('data-pref');
@@ -101,19 +101,22 @@ const parseCsv = (txt) => (txt || '').split('\r\n').filter(Boolean).map((line) =
 });
 const csvRows = parseCsv(csv);
 const prefCol = csvRows[0].indexOf('Preferito');
+const visCol = csvRows[0].indexOf('Visitato');
 t('CSV: solo le 2 righe selezionate + header', csvRows.length === 3, `righe=${csvRows.length}`);
 t('CSV: colonna Preferito presente', prefCol > 0, csvRows[0].join('|').slice(0, 160));
+t('CSV: colonna Visitato presente', visCol > 0, csvRows[0].join('|').slice(0, 200));
+t('CSV: nessun visitato in questo lotto', csvRows.slice(1).every((r) => r[visCol] === ''), JSON.stringify(csvRows.slice(1).map((r) => r[visCol])));
 t('CSV: una riga marcata S (la preferita)', csvRows.slice(1).filter((r) => r[prefCol] === 'S').length === 1, JSON.stringify(csvRows.slice(1).map((r) => r[prefCol])));
 t('CSV: l\'altra riga non marcata', csvRows.slice(1).filter((r) => r[prefCol] === '').length === 1);
-t('CSV: le colonne di servizio non finiscono nel file', !csvRows[0].some((h) => h.startsWith('__') || h === '★'), csvRows[0].slice(0, 3).join('|'));
+t('CSV: le colonne di servizio non finiscono nel file', !csvRows[0].some((h) => h.startsWith('__') || h === '★' || h === '🏠'), csvRows[0].slice(0, 3).join('|'));
 
 // --- 5. sel-all e persistenza al riordino
 await page.locator('#sel-all').check();
 await page.waitForTimeout(200);
 const allSel = await page.evaluate(() => ({ n: document.querySelectorAll('#tbl tbody tr.row.is-selected').length, tot: document.querySelectorAll('#tbl tbody tr.row').length, lbl: document.querySelector('#sel-count').textContent }));
 t('#sel-all seleziona tutte le righe visibili', allSel.n === allSel.tot && allSel.tot > 2, `${allSel.n}/${allSel.tot}`);
-const nth = await page.locator('#tbl thead th').nth(3).getAttribute('data-key');
-await page.locator('#tbl thead th').nth(3).click();
+const nth = await page.locator('#tbl thead th').nth(4).getAttribute('data-key');
+await page.locator('#tbl thead th').nth(4).click();
 await page.waitForSelector('#tbl tbody tr.row');
 await page.waitForTimeout(200);
 const afterSort = await page.evaluate(() => ({ n: document.querySelectorAll('#tbl tbody tr.row.is-selected').length, lbl: document.querySelector('#sel-count').textContent }));
@@ -226,9 +229,10 @@ await page.waitForSelector('#mapview-side .btn-pref', { timeout: 30000 });
 const mapSide = await page.evaluate(() => ({
   pref: !!document.querySelector('#mapview-side .btn-pref'),
   sel: !!document.querySelector('#mapview-side .sel-label input'),
+  visita: !!document.querySelector('#mapview-side .btn-visita'),
   scarta: !!document.querySelector('#mapview-side [data-scarta],[data-ripristina]'),
 }));
-t('Mappa: pannello laterale ha stella e selezione', mapSide.pref && mapSide.sel, JSON.stringify(mapSide));
+t('Mappa: pannello laterale ha stella, selezione e visitato', mapSide.pref && mapSide.sel && mapSide.visita, JSON.stringify(mapSide));
 await page.locator('#mapview-side .btn-pref').click();
 await page.waitForTimeout(250);
 const mapState = await page.evaluate(() => ({
