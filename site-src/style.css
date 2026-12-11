@@ -513,6 +513,14 @@ tr.row.is-selected > td { background: var(--accent-soft); }
 .crm-label { display: block; margin: 10px 0 4px; font-size: calc(12px * var(--fs, 1)); color: var(--muted); }
 .crm-msg { resize: vertical; min-height: 120px; font-size: calc(12.5px * var(--fs, 1)); line-height: 1.5; }
 .crm-list { display: flex; flex-direction: column; gap: 6px; margin: 12px 0; }
+/* Riga aggiunta in blocco ma esclusa dall'invio: resta visibile e reversibile. */
+.crm-row.off { opacity: .5; }
+.crm-row.off .crm-row-t { text-decoration: line-through; }
+.crm-bulk { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 12px 0 0; }
+.crm-bulk .crm-ghost[disabled] { opacity: .5; cursor: not-allowed; }
+.crm-chk { display: inline-flex; align-items: center; gap: 6px; font-size: calc(12.5px * var(--fs, 1));
+  color: var(--muted); cursor: pointer; user-select: none; }
+.crm-chk input[type="checkbox"] { width: 15px; height: 15px; margin: 0; accent-color: var(--accent); cursor: pointer; }
 .crm-row, .crm-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px;
   border: 1px solid var(--line); border-radius: 9px; background: var(--bg); }
 .crm-item { align-items: flex-start; }

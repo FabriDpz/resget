@@ -2456,7 +2456,12 @@
   // tocca preferiti né scarti personali (registri localStorage separati).
   const CRM = { detail: null, busy: false };
   const CRM_LS = 'radar-crm-drafts';
+  // Tetto per richiesta, allineato a MAX_ITEMS in core/crm.mjs: il modale non
+  // lascia superarlo, altrimenti il server tronca e la creazione sorprende.
+  const CRM_MAX_ITEMS = 60;
 
+  // netError distingue "server irraggiungibile" da una risposta HTTP: senza
+  // questa distinzione un fetch fallito diventava un'eccezione non gestita.
   const crmFetch = (path, opts = {}) => fetch(`/api/crm${path}`, {
     credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) },
@@ -2465,7 +2470,21 @@
     let body = null;
     try { body = await r.json(); } catch { body = null; }
     return { status: r.status, ok: r.ok, body };
-  });
+  }).catch(() => ({ status: 0, ok: false, body: null, netError: true }));
+
+  // Messaggi che dicono cosa fare: 404/405 sulle API CRM non sono un bug dei
+  // dati ma un server solo statico (Live Server / file://), dove /api/crm non
+  // esiste e ogni POST risponde 405.
+  function crmErrorText(res, action = 'Creazione') {
+    if (res.netError) {
+      return 'Server non raggiungibile: avvia il worker locale con `npm run cf:dev` (http://127.0.0.1:8789).';
+    }
+    if (res.status === 404 || res.status === 405) {
+      return `Questa pagina non espone le API /api/crm (HTTP ${res.status}): è un server solo statico. ` +
+        'Usa il worker locale: `npm run cf:dev` → http://127.0.0.1:8789.';
+    }
+    return res.body?.error || `${action} non riuscita (HTTP ${res.status}).`;
+  }
 
   const crmDate = (ms) => (ms ? new Date(Number(ms)).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
 
@@ -2479,10 +2498,9 @@
     return { id: 'in attesa', label: 'In attesa', cls: '' };
   }
 
-  // Immobili selezionati nella forma attesa da /api/crm/requests. Le fonti
-  // arrivano da a.fonti (stessa forma del dedup), con fallback sul singolo ad.
-  function crmItemsFromSelection() {
-    const rows = currentRows().filter(isSelected);
+  // Immobili nella forma attesa da /api/crm/requests. Le fonti arrivano da
+  // a.fonti (stessa forma del dedup), con fallback sul singolo ad.
+  function crmItemsFromRows(rows) {
     const pool = rawAds();
     return rows.map((sel) => {
       const a = pool.find((x) => String(x.id) === String(sel.id)) || sel;
@@ -2501,6 +2519,14 @@
         sources: fonti,
       };
     });
+  }
+  function crmItemsFromSelection() {
+    return crmItemsFromRows(currentRows().filter(isSelected));
+  }
+  // Righe della vista corrente (filtri e ricerca inclusi) non ancora nel modale.
+  function crmViewMissing() {
+    const inModal = new Set((CRM.items || []).map((it) => String(it.adId)));
+    return crmItemsFromRows(currentRows()).filter((it) => !inModal.has(String(it.adId)));
   }
 
   // ------------------------------------------------------------ modale invio
@@ -2525,22 +2551,38 @@
   function crmRenderModal() {
     const body = $('#crm-body');
     if (!body) return;
+    // I campi di testo si conservano tra un re-render e l'altro (aggiunta di
+    // righe, toggle di selezione): senza questo si perderebbe quanto digitato.
+    const prevTitle = $('#crm-title')?.value;
+    const prevRecipient = $('#crm-recipient')?.value;
+    if (prevTitle !== undefined) CRM.draft = prevTitle;
+    if (prevRecipient !== undefined) CRM.keepRecipient = prevRecipient;
     const n = CRM.items.length;
+    const missing = n < CRM_MAX_ITEMS ? crmViewMissing() : [];
+    const addable = missing.length ? Math.min(missing.length, CRM_MAX_ITEMS - n) : 0;
+    const full = n >= CRM_MAX_ITEMS;
     body.innerHTML = `
       <p class="motiv" style="margin:0 0 12px">L'elenco è congelato adesso: aggiornamenti del radar non cambieranno ciò che l'agente vede.
       Puoi togliere una riga prima di creare il link.</p>
       <label class="crm-label" for="crm-title">Titolo della richiesta</label>
       <input id="crm-title" type="text" maxlength="200" value="${esc(CRM.draft || '')}" placeholder="Es. Valutazione trilocali Bologna">
       <label class="crm-label" for="crm-recipient">Nome dell'agente (facoltativo)</label>
-      <input id="crm-recipient" type="text" maxlength="120" placeholder="Es. Marco">
+      <input id="crm-recipient" type="text" maxlength="120" value="${esc(CRM.keepRecipient || '')}" placeholder="Es. Marco">
+      <div class="crm-bulk">
+        <button type="button" class="crm-ghost" id="crm-add-all"${addable ? '' : ' disabled'}
+          title="${addable ? 'Aggiunge tutte le righe della vista corrente (filtri e ricerca inclusi)' : 'Nessun\'altra riga da aggiungere dalla vista corrente'}">＋ Aggiungi tutte le righe della vista${addable ? ` (${addable})` : ''}</button>
+        <label class="crm-chk"><input type="checkbox" id="crm-sel-all" aria-label="Seleziona o deseleziona tutte le righe del modale"> seleziona tutte</label>
+      </div>
       <div class="crm-list">${CRM.items.map((it, i) => `
-        <div class="crm-row" data-i="${i}">
+        <div class="crm-row${it.off ? ' off' : ''}" data-i="${i}">
+          <span class="crm-chk"><input type="checkbox" class="crm-row-chk" data-chk="${i}"${it.off ? '' : ' checked'} aria-label="Includi ${esc(it.title)}"></span>
           <div class="crm-row-main">
             <div class="crm-row-t">${esc(it.title)}</div>
             <div class="crm-row-m">${esc(it.zone || '')}${it.price ? ` · ${eur(it.price)}` : ''}${it.sqm ? ` · ${num(it.sqm)} m²` : ''}${it.rooms != null ? ` · ${num(it.rooms)} cam.` : ''}</div>
           </div>
           <button type="button" class="crm-del" data-del="${i}" aria-label="Togli ${esc(it.title)}">✕</button>
         </div>`).join('')}</div>
+      ${full ? `<p class="motiv">Limite di ${CRM_MAX_ITEMS} immobili per richiesta: togli una riga per aggiungerne altre.</p>` : ''}
       <button type="button" class="crm-primary" id="crm-create"${n ? '' : ' disabled'}>Crea link (${n})</button>
       <p class="motiv" id="crm-err" style="min-height:18px;margin:8px 0 0"></p>`;
     body.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', () => {
@@ -2548,13 +2590,55 @@
       CRM.draft = $('#crm-title')?.value || CRM.draft;
       crmRenderModal();
     }));
+    // Checkbox di riga: esclude dall'invio senza perdere la riga, così una
+    // deselezione per errore si annulla senza ricostruire l'elenco.
+    body.querySelectorAll('[data-chk]').forEach((chk) => chk.addEventListener('change', () => {
+      const i = Number(chk.dataset.chk);
+      if (CRM.items[i]) CRM.items[i].off = !chk.checked;
+      crmSyncCreate();
+    }));
+    const bulk = $('#crm-add-all');
+    if (bulk) bulk.addEventListener('click', () => {
+      CRM.items = CRM.items.concat(missing.slice(0, CRM_MAX_ITEMS - CRM.items.length));
+      crmRenderModal();
+    });
+    // "Seleziona tutte": azzera il flag off di ogni riga (o le marca tutte, se
+    // il toggle è su "tutte spente") senza toccare l'appartenenza all'elenco.
+    const selAll = $('#crm-sel-all');
+    if (selAll) selAll.addEventListener('change', () => {
+      CRM.items.forEach((it) => { if (selAll.checked) delete it.off; else it.off = true; });
+      crmRenderModal();
+    });
     const create = $('#crm-create');
     if (create) create.addEventListener('click', crmCreate);
+    crmSyncCreate();
+  }
+
+  // Conteggio delle righe incluse: la CTA segue le checkbox, non il totale.
+  function crmSyncCreate() {
+    const items = CRM.items || [];
+    const inc = items.filter((it) => !it.off).length;
+    const btn = $('#crm-create');
+    if (btn) {
+      btn.disabled = inc === 0 || CRM.busy;
+      btn.textContent = `Crea link (${inc})`;
+      btn.title = inc === 0 ? 'Includi almeno un immobile con la checkbox' : `Crea il link per ${inc} immobili`;
+    }
+    const selAll = $('#crm-sel-all');
+    if (selAll) {
+      selAll.checked = inc > 0 && inc === items.length;
+      selAll.indeterminate = inc > 0 && inc < items.length;
+    }
+    const errEl = $('#crm-err');
+    if (errEl && inc === 0) errEl.textContent = 'Nessun immobile incluso: spunta almeno una riga.';
+    else if (errEl && errEl.textContent === 'Nessun immobile incluso: spunta almeno una riga.') errEl.textContent = '';
   }
 
   async function crmCreate() {
     const btn = $('#crm-create');
     if (!btn || CRM.busy) return;
+    const included = (CRM.items || []).filter((it) => !it.off);
+    if (!included.length) { crmSyncCreate(); return; }
     // Idempotenza lato server: lo stesso clientRequestId non crea due richieste,
     // quindi un secondo tocco (o un doppio tap) non duplica nulla.
     CRM.busy = true;
@@ -2568,15 +2652,15 @@
       body: JSON.stringify({
         title: $('#crm-title')?.value || '',
         recipient: $('#crm-recipient')?.value || '',
-        items: CRM.items,
+        items: included,
         clientRequestId: CRM.clientRequestId,
       }),
     });
     CRM.busy = false;
     if (!res.ok || !res.body?.ok) {
-      if (errEl) errEl.textContent = res.body?.error || `Creazione non riuscita (HTTP ${res.status}).`;
+      if (errEl) errEl.textContent = crmErrorText(res);
       btn.disabled = false;
-      btn.textContent = `Crea link (${CRM.items.length})`;
+      btn.textContent = `Crea link (${included.length})`;
       return;
     }
     CRM.clientRequestId = null;
@@ -2631,7 +2715,7 @@
     const res = await crmFetch(`/requests/${encodeURIComponent(id)}/${kind}`, { method: 'POST', body: '{}' });
     if (!res.ok) {
       const errEl = $('#crm-err') || document.querySelector('#crm-detail [data-detail-err]');
-      if (errEl) errEl.textContent = res.body?.error || `Operazione non riuscita (HTTP ${res.status}).`;
+      if (errEl) errEl.textContent = crmErrorText(res, 'Operazione');
       return;
     }
     if (kind === 'reissue') { crmRenderResult(res.body); return; }
@@ -2666,7 +2750,7 @@
     const res = await crmFetch('/requests');
     if (!res.ok) {
       sec.innerHTML = `<div class="card"><h3>Valutazioni</h3>
-        <p class="motiv">${esc(res.body?.error || `Errore HTTP ${res.status}.`)}</p>
+        <p class="motiv">${esc(crmErrorText(res, 'Elenco'))}</p>
         <button type="button" class="crm-ghost" id="crm-refresh">Aggiorna</button></div>`;
       $('#crm-refresh')?.addEventListener('click', () => loadCrmList(sec));
       return;

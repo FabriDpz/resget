@@ -2816,3 +2816,51 @@ route Cloudflare, nessuna migrazione D1. Il registro vive solo nel browser
 `Visitato`) e il nuovo `test-sito-visitati.mjs` (38 test: marcatura dalla riga
 senza aprire il dettaglio, uscita dalle liste operative, toggle, vista dedicata,
 ripristino, persistenza dopo reload, nessun errore JS). Tutti verdi.
+## D31 — «Invia in valutazione»: errore HTTP 405 spiegato e aggiunta in blocco (15/12/2026)
+
+**Sintomo riportato.** Nella modale «Invia in valutazione» la pressione di
+«Crea link (8)» restituiva «Creazione non riuscita (HTTP 405)», più la richiesta
+di poter selezionare tutti gli immobili invece di uno per volta.
+
+**Diagnosi.** 405 non viene da nessuna route CRM: `functions/api/crm/requests.js`
+accetta GET e POST e risponde 400/401/413, mai 405. Il 405 arrivava dal server
+statico. La modale chiama `/api/crm/requests` in relativo, quindi:
+`http://127.0.0.1:5500/site/index.html` (Live Server di VS Code) serve solo file
+e risponde 405 a ogni POST (`/api/*` non esiste); il worker locale
+(`npm run cf:dev` → `http://127.0.0.1:8789`, `functions/` + D1 locale) risponde
+200 con `url` e messaggio WhatsApp. Verificato con `Invoke-WebRequest` su
+entrambi i server, stesso payload. Non è un bug del CRM né dei dati.
+
+**Fix lato UI, non lato server.** Il server resta com'è; il client spiega
+l'ambiente. `crmErrorText(res, action)` distingue tre casi:
+`netError` (fetch fallito, server spento) → «avvia il worker locale con
+`npm run cf:dev`»; 404/405 → «questa pagina non espone le API /api/crm: è un
+server solo statico»; altrimenti il messaggio del server. Usato da creazione,
+riemissione/revoca e caricamento elenco. `crmFetch` non lascia più uscire
+un'eccezione non gestita: il fallimento di rete diventa `{ netError: true }`.
+
+**Aggiunta in blocco.** Nella modale:
+- pulsante «＋ Aggiungi tutte le righe della vista (N)» che accoda le righe della
+  vista corrente (`currentRows()`, quindi filtri, ricerca e ordinamento inclusi)
+  non ancora presenti, conservando titolo e destinatario già digitati;
+- checkbox per riga: deselezionare non rimuove la riga ma la esclude dall'invio
+  (`it.off`), quindi un errore si annulla senza ricostruire l'elenco. La riga
+  esclusa resta visibile, attenuata e barrata;
+- «seleziona tutte» con stato `indeterminate` sincronizzato;
+- la CTA segue le righe incluse (`Crea link (n)`), non il totale, e a zero è
+  disabilitata con avviso «spunta almeno una riga».
+
+**Tetto 60, allineato al server.** `CRM_MAX_ITEMS = 60` lato client rispecchia
+`MAX_ITEMS` in `core/crm.mjs`: il pulsante si ferma a 60 e avvisa, invece di
+lasciar costruire un payload che il server troncherebbe (o rifiuterebbe a
+`readJson(400_000)`: la vista GLOBAL sono 490 annunci, ≈ 439 KB).
+
+**Cosa NON cambia.** Nessuna route, nessun limite server, nessuna migrazione D1,
+nessun dato di portale. Live Server resta un'anteprima solo statica: per usare il
+CRM serve `npm run cf:dev`.
+
+**Collaudo.** `test-sito-selezione.mjs` passa da 38 a 51 test (modale: checkbox
+per riga, «seleziona tutte» nei due versi, aggiunta in blocco con titolo
+conservato e tetto 60, messaggio d'errore con l'indicazione del worker locale,
+CTA che torna cliccabile). `npm run test:sito` 51+38 verdi,
+`test-crm.mjs` 28 verdi, `test-crm-e2e.mjs` 25 verdi su worker locale.

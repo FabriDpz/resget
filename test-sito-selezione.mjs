@@ -26,7 +26,9 @@ const page = await browser.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 // Il fetch di /api/chat/status fallisce sempre su file:// (comportamento noto, pre-esistente).
-page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('/api/chat/status')) errors.push('console: ' + m.text()); });
+// Il fetch delle API fallisce sempre su file:// (nessun server): il test del
+// modale verifica proprio il messaggio d'errore dedicato.
+page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('/api/chat/status') && !m.text().includes('/api/crm')) errors.push('console: ' + m.text()); });
 
 // Intercetta il CSV: cattura il testo del Blob invece di scaricare il file.
 await page.addInitScript(() => {
@@ -248,7 +250,72 @@ await page.waitForTimeout(200);
 const mapSel = await page.evaluate(() => ({ bar: !document.querySelector('#sel-bar').className.includes('hidden'), lbl: document.querySelector('#sel-count').textContent }));
 t('Mappa: selezione dal pannello aggiorna la toolbar', mapSel.bar && /1 selezionat/.test(mapSel.lbl), JSON.stringify(mapSel));
 
-// --- 12. errori runtime
+// --- 12. modale "Invia in valutazione": selezione righe + aggiunta in blocco
+await page.evaluate(() => { location.hash = '#/global/big'; });
+await page.waitForSelector('#tbl tbody tr.row', { timeout: 90000 });
+const viewRows = await page.locator('#tbl tbody tr.row').count();
+await page.locator('#tbl tbody tr.row .row-sel').first().check();
+await page.waitForTimeout(150);
+const crmBtn = await page.evaluate(() => ({ txt: document.querySelector('#btn-crm').textContent, dis: document.querySelector('#btn-crm').disabled }));
+t('#btn-crm attivo con 1 riga selezionata', crmBtn.dis === false && /\(1\)/.test(crmBtn.txt), JSON.stringify(crmBtn));
+await page.locator('#btn-crm').click();
+await page.waitForSelector('#crm-modal:not(.hidden)', { timeout: 30000 });
+const modal1 = await page.evaluate(() => ({
+  rows: document.querySelectorAll('#crm-body .crm-row').length,
+  chks: document.querySelectorAll('#crm-body .crm-row-chk').length,
+  selAll: document.querySelector('#crm-sel-all')?.checked,
+  addAll: !!document.querySelector('#crm-add-all'),
+  cta: document.querySelector('#crm-create')?.textContent,
+}));
+t('modale: riga con checkbox e CTA coerente', modal1.rows === 1 && modal1.chks === 1 && /Crea link \(1\)/.test(modal1.cta), JSON.stringify(modal1));
+t('modale: "seleziona tutte" spuntato quando tutte le righe sono incluse', modal1.selAll === true);
+t('modale: pulsante "Aggiungi tutte le righe della vista"', modal1.addAll);
+
+// deselezionare tutte blocca la creazione
+await page.locator('#crm-sel-all').uncheck();
+await page.waitForTimeout(150);
+const noneSel = await page.evaluate(() => ({
+  cta: document.querySelector('#crm-create').textContent,
+  dis: document.querySelector('#crm-create').disabled,
+  err: document.querySelector('#crm-err').textContent,
+  ind: document.querySelector('#crm-sel-all').indeterminate,
+}));
+t('nessuna riga inclusa → CTA disabilitata e avviso', noneSel.dis === true && /Crea link \(0\)/.test(noneSel.cta) && /spunta almeno una riga/.test(noneSel.err), JSON.stringify(noneSel));
+await page.locator('#crm-sel-all').check();
+await page.waitForTimeout(150);
+const crmAllSel = await page.evaluate(() => ({ cta: document.querySelector('#crm-create').textContent, dis: document.querySelector('#crm-create').disabled }));
+t('"seleziona tutte" riabilita la CTA', crmAllSel.dis === false && /Crea link \(1\)/.test(crmAllSel.cta), JSON.stringify(crmAllSel));
+
+// aggiunta in blocco: porta nel modale tutte le righe della vista (tetto 60)
+await page.fill('#crm-title', 'Titolo digitato');
+await page.locator('#crm-add-all').click();
+await page.waitForTimeout(300);
+const bulk = await page.evaluate(() => ({
+  rows: document.querySelectorAll('#crm-body .crm-row').length,
+  title: document.querySelector('#crm-title').value,
+  cta: document.querySelector('#crm-create').textContent,
+  addAllDis: document.querySelector('#crm-add-all')?.disabled,
+}));
+const expected = Math.min(viewRows, 60);
+t('"Aggiungi tutte" porta nel modale tutte le righe della vista', bulk.rows === expected, `attese=${expected} trovate=${bulk.rows} vista=${viewRows}`);
+t('"Aggiungi tutte" conserva il titolo digitato', bulk.title === 'Titolo digitato', bulk.title);
+t('"Aggiungi tutte" aggiorna il conteggio della CTA', bulk.cta === `Crea link (${expected})`, bulk.cta);
+if (viewRows <= 60) t('"Aggiungi tutte" si disabilita quando la vista è tutta dentro', bulk.addAllDis === true, String(bulk.addAllDis));
+else t('"Aggiungi tutte" si disabilita al tetto di 60 righe', bulk.addAllDis === true, String(bulk.addAllDis));
+
+// su file:// le API non esistono: il messaggio deve indirizzare al worker locale
+await page.locator('#crm-create').click();
+await page.waitForTimeout(1200);
+const createErr = await page.evaluate(() => ({ err: document.querySelector('#crm-err')?.textContent || '', cta: document.querySelector('#crm-create')?.textContent || '' }));
+t('creazione fallita: messaggio che indica come avere le API', /cf:dev|non riuscita/.test(createErr.err), createErr.err);
+t('creazione fallita: la CTA torna cliccabile', /Crea link/.test(createErr.cta), createErr.cta);
+await page.locator('#crm-modal .crm-x').click();
+await page.waitForTimeout(200);
+t('modale chiudibile senza errori', await page.evaluate(() => document.querySelector('#crm-modal').classList.contains('hidden')));
+await page.locator('#btn-sel-clear').click();
+await page.waitForTimeout(150);
+
+// --- 13. errori runtime
 t('nessun errore JS a runtime', errors.length === 0, errors.slice(0, 4).join(' | '));
 
 // Pulizia: il test non lascia preferiti nel profilo del browser.
