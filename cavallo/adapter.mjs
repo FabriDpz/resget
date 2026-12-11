@@ -24,7 +24,8 @@ import { telefonoDaJsonLd, telefonoDaHrefTel } from '../core/phone.mjs';
 
 const BASE = 'https://www.immobiliarecavallo.it';
 const MAX_PREZZO = 160000;
-const MIN_MQ = 40;
+// MIC: min 20 m² (D18); BIG/SMA filtrati a valle (45)
+const MIN_MQ = 20;
 const COMUNI = [
   { code: '37006', name: 'Bologna' },
   { code: '37047', name: 'Pianoro' },

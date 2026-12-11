@@ -37,7 +37,32 @@ export const COMUNI_FUORI = [
   'Castiglione dei Pepoli', 'Gaggio Montano', 'Lizzano in Belvedere',
   'Porretta Terme', 'Alto Reno Terme', 'Vergato', 'Grizzana Morandi',
   'San Benedetto Val di Sambro', 'Monghidoro', 'Pievepelago',
+  // Fuori provincia (cercacasa v000935, segnalato 11/12: "TROVO: IN CENTRO
+  // CASA INDIPENDENTE" listato sotto Bologna — Trovo è in provincia di Pavia,
+  // 25 min da Milano). Comuni extra-regione che gli aggregatori geocodificano
+  // sull'omonimo o sul centro della ricerca.
+  'Trovo', 'Casorate Primo', 'Trivolzio', 'Marcignago',
 ];
+
+// Province/regioni extra-area citate nel testo come LUOGO dell'immobile
+// ("provincia di Pavia", "in Lombardia", "nel Pavese"): il comune può non
+// essere nella lista COMUNI_FUORI, la provincia dichiarata è già una prova di
+// fuori area. Si applica per frase, con lo stesso guard agenzie/mercato di
+// comuneContraddetto ("prezzi come a Milano" non parla dell'immobile).
+export const PROVINCE_FUORI_RE = /\bprovincia\s+di\s+(?:pavia|milano|monza|bergamo|brescia|como|cremona|lecco|lodi|mantova|sondrio|varese|padova|verona|vicenza|treviso|venezia|rovigo|belluno|firenze|prato|pistoia|livorno|pisa|arezzo|lucca|genova|savona|imperia|la\s+spezia|torino|cuneo|alessandria|novara|asti|verbano|perugia|terni|ancona|pesaro|ascoli|macerata|fermo|roma|latina|frosinone|rieti|viterbo|napoli|salerno|caserta|avellino|benevento|bari|lecce|taranto|foggia|brindisi)\b|\bin\s+lombardia\b|\bnel\s+pavese\b/i;
+
+// Ritorna la menzione di provincia/regione fuori area nel testo, altrimenti ''.
+export function provinciaFuoriDaTesto(ad) {
+  const text = `${ad.titolo || ''} ${ad.descrizione || ''}`;
+  if (!text.trim()) return '';
+  const NON_LUOGO = /\b(?:agenzia|sede|ufficio|filiale|rispetto|media|prezzi|mercato|confronto|come|distanza|km\s+da|minuti\s+da)\b/i;
+  for (const raw of text.split(/(?<=[.!?])\s+|\n+/)) {
+    if (NON_LUOGO.test(raw)) continue;
+    const m = raw.match(PROVINCE_FUORI_RE);
+    if (m) return m[0];
+  }
+  return '';
+}
 
 // Zone collinari escluse dall'utente: bassa piazzabilità per lo split viste le
 // alluvioni del 2024 in valle dello Zena; Colli bolognesi esclusi per scelta.
@@ -46,6 +71,21 @@ export const COMUNI_FUORI = [
 export const ZONE_ESCLUSE = [
   { name: 'Valle dello Zena (rischio alluvione)', re: /\b(?:zena|tazzola|crocione|gorgognano|rastignolo)\b/i, zonaRe: /\b(?:zena|tazzola|crocione|gorgognano|rastignolo)\b/i },
   { name: 'Colli bolognesi', re: /\bcolli(?:\s+(?:bolognesi|murri))?\b|\b(?:barbiano|paderno|gaibola)\b/i, zonaRe: /\bcolli\b|\b(?:barbiano|paderno|gaibola)\b/i },
+  // Livergnano (utente 11/12: "effettivamente fuori mano", immobiliare
+  // 130708652): ~5 km da Pianoro Vecchio, dentro il poligono comunale D16 ma
+  // senza piazzabilità per lo split. Il nome proprio di frazione basta, come
+  // Tazzola/Barbiano; "Castello" (zona flatsearch della stessa via della
+  // Chiesa 8) è incluso solo nella variante appenninica "Castello di
+  // Livergnano", il match per coordinate è nel filtro (LOCALITA_FUORI_MANO).
+  { name: 'Livergnano (fuori mano)', re: /\blivergnano\b|\bcastello\s+di\s+livergnano\b/i, zonaRe: /\blivergnano\b/i },
+];
+
+// Località "fuori mano" per COORDINATE: il nome della zona può essere assente
+// o diverso (flatsearch 153a432a: zona "Castello", descrizione truncata prima
+// di "Livergnano"), ma il punto cade nella località esclusa. Raggio dal centro
+// verificato Nominatim (frazione-cache), non geometria scritta a mano.
+export const LOCALITA_FUORI_MANO = [
+  { name: 'Livergnano', lat: 44.3249394, lon: 11.3313448, raggioKm: 1.2 },
 ];
 
 // Ritorna il nome della zona esclusa in cui cade l'annuncio, altrimenti ''.
@@ -69,7 +109,7 @@ export function zonaEsclusa(ad) {
     for (const z of ZONE_ESCLUSE) {
       if (!z.re.test(s)) continue;
       // Nome proprio di frazione/via: basta la menzione non-agenzia.
-      if (/\b(?:tazzola|crocione|gorgognano|rastignolo|barbiano|paderno|gaibola)\b/i.test(s)) return z.name;
+      if (/\b(?:tazzola|crocione|gorgognano|rastignolo|barbiano|paderno|gaibola|livergnano)\b/i.test(s)) return z.name;
       // "Zena"/"colli" generici: contesto di luogo, non panorama ("vista sui colli").
       if (/\b(?:via|localit[àa]|frazione|zona|quartiere|borgo|a|presso)\s+(?:santa\s+maria\s+di\s+|pieve\s+di\s+)?(?:zena|colli)\b/i.test(s)) return z.name;
       // Etichetta di zona appiccicata all'indirizzo: "via X, 2 Colli San Mamolo".
@@ -112,6 +152,17 @@ export function nearestCenter(lat, lon) {
     if (!best || km < best.km) best = { name: c.name, km };
   }
   return best;
+}
+
+// Località "fuori mano" colpita dalle coordinate dell'annuncio (raggio dal
+// centro verificato). Ritorna il nome o ''. Complementare a zonaEsclusa:
+// copre le card con zona assente/diversa ma punto dentro la località.
+export function localitaFuoriMano(lat, lon) {
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return '';
+  for (const l of LOCALITA_FUORI_MANO) {
+    if (distanceKm(lat, lon, l.lat, l.lon) <= l.raggioKm) return l.name;
+  }
+  return '';
 }
 
 // Parsing numeri da stringhe italiane ("1.234", "55 m²", "2.129 €/m²").

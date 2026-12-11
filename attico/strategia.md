@@ -1,5 +1,12 @@
 # Strategia di scraping — Attico.it (ATTIVO)
 
+## Aggiornamento 11/12/2026 — soglia mq per MIC (D18/D27)
+- `MIN_MQ` 40 → **20** (minimo MIC; BIG/SMA 45 m² filtrati a valle): URL
+  `dimensione-20-qualsiasi-...` e rete client-side `< 20`. Il token
+  `dimensione-20` non è verificato live (il pattern accetta {mqMin} arbitrario,
+  ma al primo run va confermato; un 404 si tratta fail-closed, D4).
+  I riferimenti a `dimensione-40` sotto sono storici (probe 22/11).
+
 ## Stato
 - **ATTIVO dal 21/11**, filtri server-side corretti il **22/11 (audit filtri)**.
 - ⚠️ **TRAPPOLA SCOPERTA**: `/vendita-residenziale/in-{comune}/lista-N` è una listing **NAZIONALE**

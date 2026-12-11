@@ -1,5 +1,10 @@
 # Strategia di scraping — Bakeca
 
+## Aggiornamento 11/12/2026 — soglia mq per MIC (D18/D27)
+- Slug `mqcaseinvendita/40-0` → **`mqcaseinvendita/20-0`** (minimo MIC 20 m²;
+  BIG/SMA 45 m² filtrati a valle). Lo slug `{min}-{max}` è parametrico, ma il
+  valore 20 va confermato al primo run live. I "40-0" sotto sono storici.
+
 ## Filtri nativi — 2026-11-21 (ricognizione browser reale, D9)
 - **URL filtrata**: `/annunci/vendita-case/mqcaseinvendita/40-0/prezzoimmobile/0-160000/`.
 - I filtri viaggiano come **slug di path `{campo}/{min}-{max}/`**, NON query string:

@@ -1157,16 +1157,6 @@
       "2b3f393b539e9b13"
     ]
   },
-  "millecase:f85306f5-2b52-4f60-b033-02b236cebabe": {
-    "sig": "https://uxpqdfkyzotqnxvquayp.supabase.co/storage/v1/object/public/properties/f85306f5-2b52-4f60-b033-02b236cebabe/f1b746b6-76fe-440e-98da-13d50ee2c550.jpeg",
-    "sha": [
-      "f59dadd15676f977"
-    ],
-    "d": [
-      "7f0c040c3e86870f",
-      "01cfdfcf839e1e0f"
-    ]
-  },
   "millecase:ab03721b-4ec7-4a7a-9d5f-58a9f4f4a035": {
     "sig": "https://uxpqdfkyzotqnxvquayp.supabase.co/storage/v1/object/public/properties/ab03721b-4ec7-4a7a-9d5f-58a9f4f4a035/8ebad68a-e6d6-4a11-96bd-d8aefe36dc49.jpg",
     "sha": [
@@ -1207,16 +1197,6 @@
       "e38261032062e383",
       "070f169236344c03",
       "1f0f97b693d3cd3f"
-    ]
-  },
-  "trovit:trovit-IT-3210001759749448816": {
-    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMzIxMDAwMTc1OTc0OTQxNDU4Mi5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==",
-    "sha": [
-      "c8a8d0afb53958e2"
-    ],
-    "d": [
-      "d4c8c88cc8d8dada",
-      "d4ececceece4a4a4"
     ]
   },
   "trovit:trovit-IT-7200000795256018544": {
@@ -1715,16 +1695,6 @@
       "262e0e232313330f"
     ]
   },
-  "trovit:trovit-IT-7260000775566753833": {
-    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNzI2MDAwMDc3NTU2NjcxOTU5OS5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==",
-    "sha": [
-      "8254daaa715132b2"
-    ],
-    "d": [
-      "b5b2b536d945a494",
-      "52b25293645ddad6"
-    ]
-  },
   "trovit:trovit-IT-3150000786702592942": {
     "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMzE1MDAwMDc4NjcwMjU1ODcwOC5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMzE1MDAwMDc4NjcwMjU1ODcwOGkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMzE1MDAwMDc4NjcwMjU1ODcwOGkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
     "sha": [
@@ -2125,39 +2095,6 @@
       "313333333b333733"
     ]
   },
-  "trovit:trovit-IT-6790002796206492034": {
-    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9kaV84MF9tX2luX3ZpYV9kaV9jb3J0aWNlbGxhXzY3OTAwMDI3OTYyMDY0NTc4MDAuanBnIiwiYnJhbmQiOiJ0cm92aXQiLCJjb3VudHJ5IjoiSVQiLCJ3aWR0aCI6NjQwLCJoZWlnaHQiOjQ4MH0=|https://statics.trovit.com/front/be88226d/adform/assets/images/trovit/flags/it.png",
-    "sha": [
-      "43092e23d306555e",
-      "1eda42402b4a08ba"
-    ],
-    "d": [
-      "43675e5c15772567",
-      "3d1985c557115b19",
-      "0f0e4d8e8e4d0e0f",
-      "0f8f4d8e8e4d8f0f"
-    ]
-  },
-  "trovit:trovit-IT-8350002796292847678": {
-    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9kaV85NV9tX2luX3ZpYV92YXNjb19kYV9nYW1hXzRfODM1MDAwMjc5NjI5MjgxMzQ0NC5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==",
-    "sha": [
-      "d9e96b41559ee32a"
-    ],
-    "d": [
-      "3323636171f161e1",
-      "333b397971707978"
-    ]
-  },
-  "trovit:trovit-IT-1600002795687731291": {
-    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9kaV84MF9tX2luX3ZpYV9kaV9jb3J0aWNlbGxhXzQ1XzM0MjAwMDI3OTY0NjU2Nzk0ODQuanBnIiwiYnJhbmQiOiJ0cm92aXQiLCJjb3VudHJ5IjoiSVQiLCJ3aWR0aCI6NjQwLCJoZWlnaHQiOjQ4MH0=",
-    "sha": [
-      "aad600659ec81a0a"
-    ],
-    "d": [
-      "0746261319b9830f",
-      "1f9d9b3767623e0f"
-    ]
-  },
   "trovit:trovit-IT-5050003790935953859": {
     "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfNTA1MDAwMzc5MDkzNTkxOTYyNS5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfNTA1MDAwMzc5MDkzNTkxOTYyNWkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfNTA1MDAwMzc5MDkzNTkxOTYyNWkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
     "sha": [
@@ -2188,16 +2125,6 @@
       "872327a7bb31b139",
       "691c9c9c4c24c2c1",
       "69c7c6c6cddbbc7c"
-    ]
-  },
-  "trovit:trovit-IT-8870001793009361797": {
-    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJ0cmlsb2NhbGVfaW5fdmVuZGl0YV9hX2JvbG9nbmFfc2FuX3J1ZmZpbGxvXzg4NzAwMDE3OTMwMDkzMjc1NjMuanBnIiwiYnJhbmQiOiJ0cm92aXQiLCJjb3VudHJ5IjoiSVQiLCJ3aWR0aCI6NjQwLCJoZWlnaHQiOjQ4MH0=",
-    "sha": [
-      "2d54f739121a81ec"
-    ],
-    "d": [
-      "a0d9c9e4652747c7",
-      "fa646cd8591b1d1c"
     ]
   },
   "trovit:trovit-IT-8410002781950597047": {
@@ -2314,26 +2241,6 @@
       "92d9d6d2d3d31a9a"
     ]
   },
-  "trovit:trovit-IT-5540002796465460698": {
-    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9kaV81MF9tX2luX3ZpYV9yYWdhenppX2RlbF9hcG9zXzk5XzEyXzU1NDAwMDI3OTY0NjU0MjY0NjQuanBnIiwiYnJhbmQiOiJ0cm92aXQiLCJjb3VudHJ5IjoiSVQiLCJ3aWR0aCI6NjQwLCJoZWlnaHQiOjQ4MH0=",
-    "sha": [
-      "da5ed58c5419ab54"
-    ],
-    "d": [
-      "4c3004a2c0809008",
-      "cdf3dfbafcfef6ef"
-    ]
-  },
-  "trovit:trovit-IT-2240002796379294539": {
-    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9kaV81MF9tX2luX3ZpYV9yYWdhenppX2RlbF9hcG9zXzk5XzIyNDAwMDI3OTYzNzkyNjAzMDUuanBnIiwiYnJhbmQiOiJ0cm92aXQiLCJjb3VudHJ5IjoiSVQiLCJ3aWR0aCI6NjQwLCJoZWlnaHQiOjQ4MH0=",
-    "sha": [
-      "3cdf8a4018ecc758"
-    ],
-    "d": [
-      "63176f69783b0627",
-      "39170969e1239f1b"
-    ]
-  },
   "trovit:trovit-IT-4350002793614168362": {
     "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9kaV81NV9tX2luX3ZpYV9kZWxfbWlsbGlhcmlvXzQzNTAwMDI3OTM2MTQxMzQxMjguanBnIiwiYnJhbmQiOiJ0cm92aXQiLCJjb3VudHJ5IjoiSVQiLCJ3aWR0aCI6NjQwLCJoZWlnaHQiOjQ4MH0=",
     "sha": [
@@ -2360,16 +2267,6 @@
       "a1c5c59d9d147393"
     ]
   },
-  "trovit:trovit-IT-1500002786011179276": {
-    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9kaV84MF9tX2luX3ZpYV90b21tYXNvX21hcnRlbGxpXzE1MDAwMDI3ODYwMTExNDUwNDIuanBnIiwiYnJhbmQiOiJ0cm92aXQiLCJjb3VudHJ5IjoiSVQiLCJ3aWR0aCI6NjQwLCJoZWlnaHQiOjQ4MH0=",
-    "sha": [
-      "84c9bc0faa08ffd8"
-    ],
-    "d": [
-      "0367131331f60703",
-      "3f19373773901f3f"
-    ]
-  },
   "trovit:trovit-IT-8450002788516697363": {
     "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9kaV84MF9tX2luX3ZpYV9kZWxsX2Fwb3NfaW5kdXN0cmlhXzgwXzg0NTAwMDI3ODg1MTY2NjMxMjkuanBnIiwiYnJhbmQiOiJ0cm92aXQiLCJjb3VudHJ5IjoiSVQiLCJ3aWR0aCI6NjQwLCJoZWlnaHQiOjQ4MH0=",
     "sha": [
@@ -2378,16 +2275,6 @@
     "d": [
       "b9d0dddc68786d8e",
       "62f444c4e9e1498e"
-    ]
-  },
-  "trovit:trovit-IT-1090002796206475374": {
-    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9kaV82OF9tX2luX3ZpYV9kZWxfcm9zYXNwaW5hXzEwOTAwMDI3OTYyMDY0NDExNDAuanBnIiwiYnJhbmQiOiJ0cm92aXQiLCJjb3VudHJ5IjoiSVQiLCJ3aWR0aCI6NjQwLCJoZWlnaHQiOjQ4MH0=",
-    "sha": [
-      "217c7f9a36989d1c"
-    ],
-    "d": [
-      "f0d0d0d0d0f0e0f0",
-      "f0f4f4f4f4f0f8f0"
     ]
   },
   "trovit:trovit-IT-8440002796120068492": {
@@ -2464,16 +2351,6 @@
       "fefce72723131b19"
     ]
   },
-  "trovit:trovit-IT-7040002784369362266": {
-    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9kaV80M19tXzcwNDAwMDI3ODQzNjkzMjgwMzIuanBnIiwiYnJhbmQiOiJ0cm92aXQiLCJjb3VudHJ5IjoiSVQiLCJ3aWR0aCI6NjQwLCJoZWlnaHQiOjQ4MH0=",
-    "sha": [
-      "db94dc97f8790808"
-    ],
-    "d": [
-      "919216161c11878f",
-      "76b69797c7771e0e"
-    ]
-  },
   "trovit:trovit-IT-4610001795601408461": {
     "sig": "https://images.trovit.com/v1/eyJrZXkiOiJiaWxvY2FsZV9pbl92ZW5kaXRhX2FfYm9sb2duYV92aWFfcGlldHJhbGF0YV8zOF9zYW5fZmVsaWNlXzQ2MTAwMDE3OTU2MDEzNzQyMjcuanBnIiwiYnJhbmQiOiJ0cm92aXQiLCJjb3VudHJ5IjoiSVQiLCJ3aWR0aCI6NjQwLCJoZWlnaHQiOjQ4MH0=|https://images.trovit.com/v1/eyJrZXkiOiJiaWxvY2FsZV9pbl92ZW5kaXRhX2FfYm9sb2duYV92aWFfcGlldHJhbGF0YV8zOF9zYW5fZmVsaWNlXzQ2MTAwMDE3OTU2MDEzNzQyMjdpMi5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJiaWxvY2FsZV9pbl92ZW5kaXRhX2FfYm9sb2duYV92aWFfcGlldHJhbGF0YV8zOF9zYW5fZmVsaWNlXzQ2MTAwMDE3OTU2MDEzNzQyMjdpMy5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==",
     "sha": [
@@ -2532,16 +2409,6 @@
       "731f0f6da71d1b0f"
     ]
   },
-  "trovit:trovit-IT-2260002796379375516": {
-    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9kaV81MF9tX2luX3ZpYV9yYWdhenppX2RlbF9hcG9zXzk5XzEyXzIyNjAwMDI3OTYzNzkzNDEyODIuanBnIiwiYnJhbmQiOiJ0cm92aXQiLCJjb3VudHJ5IjoiSVQiLCJ3aWR0aCI6NjQwLCJoZWlnaHQiOjQ4MH0=",
-    "sha": [
-      "5f228cdb7fb31a76"
-    ],
-    "d": [
-      "532be9ed6933b9e9",
-      "352b684869336268"
-    ]
-  },
   "trovit:trovit-IT-1710001794046085074": {
     "sig": "https://images.trovit.com/v1/eyJrZXkiOiJ2ZW5kZXNpX2JpbG9jYWxlX2FfYm9sb2duYV92aWFfYnJ1bm9fbW9udGVydW1pY2lfc2FmZmlfMTcxMDAwMTc5NDA0NjA1MDg0MC5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJ2ZW5kZXNpX2JpbG9jYWxlX2FfYm9sb2duYV92aWFfYnJ1bm9fbW9udGVydW1pY2lfc2FmZmlfMTcxMDAwMTc5NDA0NjA1MDg0MGkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJ2ZW5kZXNpX2JpbG9jYWxlX2FfYm9sb2duYV92aWFfYnJ1bm9fbW9udGVydW1pY2lfc2FmZmlfMTcxMDAwMTc5NDA0NjA1MDg0MGkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
     "sha": [
@@ -2558,26 +2425,6 @@
       "7d39393931789988"
     ]
   },
-  "trovit:trovit-IT-1110002796120283124": {
-    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9kaV81MF9tX2luX3ZpYV9yb2JlcnRvX2xvbmdoaV8xMTEwMDAyNzk2MTIwMjQ4ODkwLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
-    "sha": [
-      "7285b336ddea150a"
-    ],
-    "d": [
-      "cf7fdf4e8e3f3f7f",
-      "0c01048d8e030301"
-    ]
-  },
-  "trovit:trovit-IT-1100002796120283123": {
-    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9kaV82Nl9tX2luX3ZpYV9kZWxfcm9zYXNwaW5hXzZfMTEwMDAwMjc5NjEyMDI0ODg4OS5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==",
-    "sha": [
-      "59953b7ff2f01f71"
-    ],
-    "d": [
-      "e790b8f0e4e667ec",
-      "18f6e2f0d89819c8"
-    ]
-  },
   "trovit:trovit-IT-4570001796206269800": {
     "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfbWFyY29uaV80NTcwMDAxNzk2MjA2MjM1NTY2LmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfbWFyY29uaV80NTcwMDAxNzk2MjA2MjM1NTY2aTIuanBnIiwiYnJhbmQiOiJ0cm92aXQiLCJjb3VudHJ5IjoiSVQiLCJ3aWR0aCI6NjQwLCJoZWlnaHQiOjQ4MH0=|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfbWFyY29uaV80NTcwMDAxNzk2MjA2MjM1NTY2aTMuanBnIiwiYnJhbmQiOiJ0cm92aXQiLCJjb3VudHJ5IjoiSVQiLCJ3aWR0aCI6NjQwLCJoZWlnaHQiOjQ4MH0=",
     "sha": [
@@ -2592,22 +2439,6 @@
       "9f9f1f170f370f4b",
       "070f0f2f2f2f2f0f",
       "1f0f0f0b0b0b0b0f"
-    ]
-  },
-  "trovit:trovit-IT-4190001796120551185": {
-    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJwdWJibGljaV9lc2VyY2l6aV9yaXN0b3JhemlvbmVfYV9tb2xpbmVsbGFfNDE5MDAwMTc5NjEyMDUxNjk1MS5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJwdWJibGljaV9lc2VyY2l6aV9yaXN0b3JhemlvbmVfYV9tb2xpbmVsbGFfNDE5MDAwMTc5NjEyMDUxNjk1MWkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJwdWJibGljaV9lc2VyY2l6aV9yaXN0b3JhemlvbmVfYV9tb2xpbmVsbGFfNDE5MDAwMTc5NjEyMDUxNjk1MWkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
-    "sha": [
-      "d08774306fc68dac",
-      "cce46c4f4634a96f",
-      "0ece29537bc0ec02"
-    ],
-    "d": [
-      "4e0e9bb3ab9f1f3f",
-      "8d8f26322a060703",
-      "09060262629c2540",
-      "6f9fbfb9b9c65bfd",
-      "0f9c9c9ade8e9f1e",
-      "0fc6c6a6848e0687"
     ]
   },
   "trovit:trovit-IT-3020004796724796030": {
@@ -2630,16 +2461,6 @@
       "1bbbb6b3b303e77d"
     ]
   },
-  "trovit:trovit-IT-7050002792231839197": {
-    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9kaV81Nl9tX2luX3ZpYV90cmF2ZXJzYV83MDUwMDAyNzkyMjMxODA0OTYzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
-    "sha": [
-      "c90461bbcfa169cd"
-    ],
-    "d": [
-      "03e766666761b11c",
-      "3f189999197972c7"
-    ]
-  },
   "trovit:trovit-IT-5620002783418936052": {
     "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9kaV83Ml9tX2luX3ZpYV9hZ3VjY2hpXzU2MjAwMDI3ODM0MTg5MDE4MTguanBnIiwiYnJhbmQiOiJ0cm92aXQiLCJjb3VudHJ5IjoiSVQiLCJ3aWR0aCI6NjQwLCJoZWlnaHQiOjQ4MH0=",
     "sha": [
@@ -2648,16 +2469,6 @@
     "d": [
       "3f8fceccccc88d8d",
       "030e8cccccec4e4e"
-    ]
-  },
-  "trovit:trovit-IT-4310002795947152747": {
-    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9kaV82OV9tX2luX3ZpYV9kZWxfcm9zYXNwaW5hXzZfNDMxMDAwMjc5NTk0NzExODUxMy5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==",
-    "sha": [
-      "550184ed80a72cb4"
-    ],
-    "d": [
-      "0706476703c79f58",
-      "1f9f1d193f1c06e5"
     ]
   },
   "trovit:trovit-IT-2160003795256218268": {
@@ -2684,16 +2495,6 @@
     "d": [
       "0f303060f8b6e08c",
       "0ff3f3f9e092f8ce"
-    ]
-  },
-  "trovit:trovit-IT-1180002784455704955": {
-    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9kaV81MF9tX2luX3ZpYV9tYXJjb19lbWlsaW9fbGVwaWRvXzExODAwMDI3ODQ0NTU2NzA3MjEuanBnIiwiYnJhbmQiOiJ0cm92aXQiLCJjb3VudHJ5IjoiSVQiLCJ3aWR0aCI6NjQwLCJoZWlnaHQiOjQ4MH0=",
-    "sha": [
-      "ddd3599d851f09ca"
-    ],
-    "d": [
-      "deec263626e6cef7",
-      "84c89b939b988c10"
     ]
   },
   "trovit:trovit-IT-6860002790762960777": {
@@ -2750,36 +2551,6 @@
     "d": [
       "d3b5dcb0253c1981",
       "3452c4f25bc3677e"
-    ]
-  },
-  "trovit:trovit-IT-4140002796465540090": {
-    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9kaV85NV9tX2luX3ZpYV9ncmF6aWFfZGVsZWRkYV80MTQwMDAyNzk2NDY1NTA1ODU2LmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
-    "sha": [
-      "c32f1d329a789897"
-    ],
-    "d": [
-      "cecf879f870f0cc6",
-      "8c0c1e061e0fcf9c"
-    ]
-  },
-  "trovit:trovit-IT-2420002786356742961": {
-    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9kaV83Nl9tX2luX3ZpYV9waWV0cmFsYXRhXzM4XzI0MjAwMDI3ODYzNTY3MDg3MjcuanBnIiwiYnJhbmQiOiJ0cm92aXQiLCJjb3VudHJ5IjoiSVQiLCJ3aWR0aCI6NjQwLCJoZWlnaHQiOjQ4MH0=",
-    "sha": [
-      "56f92730fa842e40"
-    ],
-    "d": [
-      "00181d1267462607",
-      "ffe747b7199d9b1f"
-    ]
-  },
-  "trovit:trovit-IT-1840005789726289873": {
-    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9fYm9sb2duYV9yaWZfZTE0dnJnXzgzNjAwMDU3OTI4MzY2Njk3MjkuanBnIiwiYnJhbmQiOiJ0cm92aXQiLCJjb3VudHJ5IjoiSVQiLCJ3aWR0aCI6NjQwLCJoZWlnaHQiOjQ4MH0=",
-    "sha": [
-      "33e17467c4e3efb3"
-    ],
-    "d": [
-      "6c555b7b670d3dfd",
-      "c9552521194f4340"
     ]
   },
   "trovit:trovit-IT-1600004787998385634": {
@@ -3537,16 +3308,6 @@
       "1f1f939b6ae2b313"
     ]
   },
-  "attico:55384053": {
-    "sig": "https://images-1.casa.it/655x483/listing/0/d4/9d/2f/865512708.jpg|https://images-1.casa.it/70x50/listing/0/d4/9d/2f/865512708.jpg|https://images-1.casa.it/70x50/listing/0/1a/e7/36/865512718.jpg",
-    "sha": [
-      "263da16fb4458f43"
-    ],
-    "d": [
-      "4666a6131999070f",
-      "9d999a3767661f0f"
-    ]
-  },
   "attico:55379695": {
     "sig": "https://images-1.casa.it/655x483/listing/0/b8/a6/28/865381467.jpg|https://images-1.casa.it/70x50/listing/0/b8/a6/28/865381467.jpg|https://images-1.casa.it/70x50/listing/0/ea/2e/14/865381426.jpg",
     "sha": [
@@ -3715,16 +3476,6 @@
     "d": [
       "b584c46263747273",
       "52dedcb939d1b131"
-    ]
-  },
-  "attico:55025346": {
-    "sig": "https://images-1.casa.it/655x483/listing/0/01/65/ee/857623521.jpg|https://images-1.casa.it/70x50/listing/0/01/65/ee/857623521.jpg|https://images-1.casa.it/70x50/listing/0/47/2c/2a/857623579.jpg",
-    "sha": [
-      "d4b1bb4da186c549"
-    ],
-    "d": [
-      "07073627a9b83233",
-      "1f1f931b6ae2b333"
     ]
   },
   "attico:54996637": {
@@ -5735,6 +5486,4085 @@
     "d": [
       "f1e6462586c65667",
       "70989d5b9e9c9519"
+    ]
+  },
+  "trovit:trovit-IT-3210001759749448816": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMzIxMDAwMTc1OTc0OTQxNDU4Mi5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://statics.trovit.com/front/2694124d/adform/assets/images/trovit/flags/it.png",
+    "sha": [
+      "c8a8d0afb53958e2"
+    ],
+    "d": [
+      "d4c8c88cc8d8dada",
+      "d4ececceece4a4a4"
+    ]
+  },
+  "trovit:trovit-IT-7260000775566753833": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNzI2MDAwMDc3NTU2NjcxOTU5OS5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://statics.trovit.com/front/2694124d/adform/assets/images/trovit/flags/it.png",
+    "sha": [
+      "8254daaa715132b2"
+    ],
+    "d": [
+      "b5b2b536d945a494",
+      "52b25293645ddad6"
+    ]
+  },
+  "trovit:trovit-IT-6790002796206492034": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9kaV84MF9tX2luX3ZpYV9kaV9jb3J0aWNlbGxhXzY3OTAwMDI3OTYyMDY0NTc4MDAuanBnIiwiYnJhbmQiOiJ0cm92aXQiLCJjb3VudHJ5IjoiSVQiLCJ3aWR0aCI6NjQwLCJoZWlnaHQiOjQ4MH0=|https://statics.trovit.com/front/2694124d/adform/assets/images/trovit/flags/it.png",
+    "sha": [
+      "43092e23d306555e"
+    ],
+    "d": [
+      "43675e5c15772567",
+      "3d1985c557115b19"
+    ]
+  },
+  "trovit:trovit-IT-8350002796292847678": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9kaV85NV9tX2luX3ZpYV92YXNjb19kYV9nYW1hXzRfODM1MDAwMjc5NjI5MjgxMzQ0NC5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://statics.trovit.com/front/2694124d/adform/assets/images/trovit/flags/it.png",
+    "sha": [
+      "d9e96b41559ee32a"
+    ],
+    "d": [
+      "3323636171f161e1",
+      "333b397971707978"
+    ]
+  },
+  "trovit:trovit-IT-8870001793009361797": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJ0cmlsb2NhbGVfaW5fdmVuZGl0YV9hX2JvbG9nbmFfc2FuX3J1ZmZpbGxvXzg4NzAwMDE3OTMwMDkzMjc1NjMuanBnIiwiYnJhbmQiOiJ0cm92aXQiLCJjb3VudHJ5IjoiSVQiLCJ3aWR0aCI6NjQwLCJoZWlnaHQiOjQ4MH0=|https://statics.trovit.com/front/2694124d/adform/assets/images/trovit/flags/it.png",
+    "sha": [
+      "2d54f739121a81ec"
+    ],
+    "d": [
+      "a0d9c9e4652747c7",
+      "fa646cd8591b1d1c"
+    ]
+  },
+  "trovit:trovit-IT-5540002796465460698": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9kaV81MF9tX2luX3ZpYV9yYWdhenppX2RlbF9hcG9zXzk5XzEyXzU1NDAwMDI3OTY0NjU0MjY0NjQuanBnIiwiYnJhbmQiOiJ0cm92aXQiLCJjb3VudHJ5IjoiSVQiLCJ3aWR0aCI6NjQwLCJoZWlnaHQiOjQ4MH0=|https://statics.trovit.com/front/2694124d/adform/assets/images/trovit/flags/it.png",
+    "sha": [
+      "da5ed58c5419ab54"
+    ],
+    "d": [
+      "4c3004a2c0809008",
+      "cdf3dfbafcfef6ef"
+    ]
+  },
+  "trovit:trovit-IT-2240002796379294539": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9kaV81MF9tX2luX3ZpYV9yYWdhenppX2RlbF9hcG9zXzk5XzIyNDAwMDI3OTYzNzkyNjAzMDUuanBnIiwiYnJhbmQiOiJ0cm92aXQiLCJjb3VudHJ5IjoiSVQiLCJ3aWR0aCI6NjQwLCJoZWlnaHQiOjQ4MH0=|https://statics.trovit.com/front/2694124d/adform/assets/images/trovit/flags/it.png",
+    "sha": [
+      "3cdf8a4018ecc758"
+    ],
+    "d": [
+      "63176f69783b0627",
+      "39170969e1239f1b"
+    ]
+  },
+  "trovit:trovit-IT-1500002786011179276": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9kaV84MF9tX2luX3ZpYV90b21tYXNvX21hcnRlbGxpXzE1MDAwMDI3ODYwMTExNDUwNDIuanBnIiwiYnJhbmQiOiJ0cm92aXQiLCJjb3VudHJ5IjoiSVQiLCJ3aWR0aCI6NjQwLCJoZWlnaHQiOjQ4MH0=|https://statics.trovit.com/front/2694124d/adform/assets/images/trovit/flags/it.png",
+    "sha": [
+      "84c9bc0faa08ffd8"
+    ],
+    "d": [
+      "0367131331f60703",
+      "3f19373773901f3f"
+    ]
+  },
+  "trovit:trovit-IT-1090002796206475374": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9kaV82OF9tX2luX3ZpYV9kZWxfcm9zYXNwaW5hXzEwOTAwMDI3OTYyMDY0NDExNDAuanBnIiwiYnJhbmQiOiJ0cm92aXQiLCJjb3VudHJ5IjoiSVQiLCJ3aWR0aCI6NjQwLCJoZWlnaHQiOjQ4MH0=|https://statics.trovit.com/front/2694124d/adform/assets/images/trovit/flags/it.png",
+    "sha": [
+      "217c7f9a36989d1c"
+    ],
+    "d": [
+      "f0d0d0d0d0f0e0f0",
+      "f0f4f4f4f4f0f8f0"
+    ]
+  },
+  "trovit:trovit-IT-7040002784369362266": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9kaV80M19tXzcwNDAwMDI3ODQzNjkzMjgwMzIuanBnIiwiYnJhbmQiOiJ0cm92aXQiLCJjb3VudHJ5IjoiSVQiLCJ3aWR0aCI6NjQwLCJoZWlnaHQiOjQ4MH0=|https://statics.trovit.com/front/2694124d/adform/assets/images/trovit/flags/it.png",
+    "sha": [
+      "db94dc97f8790808"
+    ],
+    "d": [
+      "919216161c11878f",
+      "76b69797c7771e0e"
+    ]
+  },
+  "trovit:trovit-IT-1110002796120283124": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9kaV81MF9tX2luX3ZpYV9yb2JlcnRvX2xvbmdoaV8xMTEwMDAyNzk2MTIwMjQ4ODkwLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://statics.trovit.com/front/2694124d/adform/assets/images/trovit/flags/it.png",
+    "sha": [
+      "7285b336ddea150a"
+    ],
+    "d": [
+      "cf7fdf4e8e3f3f7f",
+      "0c01048d8e030301"
+    ]
+  },
+  "trovit:trovit-IT-1100002796120283123": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9kaV82Nl9tX2luX3ZpYV9kZWxfcm9zYXNwaW5hXzZfMTEwMDAwMjc5NjEyMDI0ODg4OS5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://statics.trovit.com/front/2694124d/adform/assets/images/trovit/flags/it.png",
+    "sha": [
+      "59953b7ff2f01f71"
+    ],
+    "d": [
+      "e790b8f0e4e667ec",
+      "18f6e2f0d89819c8"
+    ]
+  },
+  "trovit:trovit-IT-7050002792231839197": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9kaV81Nl9tX2luX3ZpYV90cmF2ZXJzYV83MDUwMDAyNzkyMjMxODA0OTYzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://statics.trovit.com/front/2694124d/adform/assets/images/trovit/flags/it.png",
+    "sha": [
+      "c90461bbcfa169cd"
+    ],
+    "d": [
+      "03e766666761b11c",
+      "3f189999197972c7"
+    ]
+  },
+  "trovit:trovit-IT-4310002795947152747": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9kaV82OV9tX2luX3ZpYV9kZWxfcm9zYXNwaW5hXzZfNDMxMDAwMjc5NTk0NzExODUxMy5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://statics.trovit.com/front/2694124d/adform/assets/images/trovit/flags/it.png",
+    "sha": [
+      "550184ed80a72cb4"
+    ],
+    "d": [
+      "0706476703c79f58",
+      "1f9f1d193f1c06e5"
+    ]
+  },
+  "trovit:trovit-IT-1180002784455704955": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9kaV81MF9tX2luX3ZpYV9tYXJjb19lbWlsaW9fbGVwaWRvXzExODAwMDI3ODQ0NTU2NzA3MjEuanBnIiwiYnJhbmQiOiJ0cm92aXQiLCJjb3VudHJ5IjoiSVQiLCJ3aWR0aCI6NjQwLCJoZWlnaHQiOjQ4MH0=|https://statics.trovit.com/front/2694124d/adform/assets/images/trovit/flags/it.png",
+    "sha": [
+      "ddd3599d851f09ca"
+    ],
+    "d": [
+      "deec263626e6cef7",
+      "84c89b939b988c10"
+    ]
+  },
+  "trovit:trovit-IT-4140002796465540090": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9kaV85NV9tX2luX3ZpYV9ncmF6aWFfZGVsZWRkYV80MTQwMDAyNzk2NDY1NTA1ODU2LmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://statics.trovit.com/front/2694124d/adform/assets/images/trovit/flags/it.png",
+    "sha": [
+      "c32f1d329a789897"
+    ],
+    "d": [
+      "cecf879f870f0cc6",
+      "8c0c1e061e0fcf9c"
+    ]
+  },
+  "trovit:trovit-IT-2420002786356742961": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9kaV83Nl9tX2luX3ZpYV9waWV0cmFsYXRhXzM4XzI0MjAwMDI3ODYzNTY3MDg3MjcuanBnIiwiYnJhbmQiOiJ0cm92aXQiLCJjb3VudHJ5IjoiSVQiLCJ3aWR0aCI6NjQwLCJoZWlnaHQiOjQ4MH0=|https://statics.trovit.com/front/2694124d/adform/assets/images/trovit/flags/it.png",
+    "sha": [
+      "56f92730fa842e40"
+    ],
+    "d": [
+      "00181d1267462607",
+      "ffe747b7199d9b1f"
+    ]
+  },
+  "trovit:trovit-IT-1840005789726289873": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9fYm9sb2duYV9yaWZfZTE0dnJnXzgzNjAwMDU3OTI4MzY2Njk3MjkuanBnIiwiYnJhbmQiOiJ0cm92aXQiLCJjb3VudHJ5IjoiSVQiLCJ3aWR0aCI6NjQwLCJoZWlnaHQiOjQ4MH0=|https://statics.trovit.com/front/2694124d/adform/assets/images/trovit/flags/it.png",
+    "sha": [
+      "33e17467c4e3efb3"
+    ],
+    "d": [
+      "6c555b7b670d3dfd",
+      "c9552521194f4340"
+    ]
+  },
+  "attico:55409251": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/91/94/96/866885049.jpg|https://images-1.casa.it/70x50/listing/0/91/94/96/866885049.jpg|https://images-1.casa.it/70x50/listing/0/28/e8/19/866885050.jpg",
+    "sha": [
+      "f2825619a4b3a49d",
+      "05503da91cede5f0",
+      "77d6437925eaa209"
+    ],
+    "d": [
+      "03070f15150c3f47",
+      "3f1f0f5757cf031d",
+      "071907351d16060e",
+      "1f671f5347979f8f",
+      "3f370fcf7b4b1919",
+      "03130f0c212d6767"
+    ]
+  },
+  "flatsearch:95bd4fb0-38cb-4bd7-b654-b5868077a8d1": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/7b/7bd79906-c275-479f-8aa3-d500067eadff?rule=gallery-desktop-3x-auto",
+    "sha": [
+      "e98b550b38163958"
+    ],
+    "d": [
+      "1dcbe626ecd899b8",
+      "472c989bc8e466e2"
+    ]
+  },
+  "flatsearch:0128fe16-de79-483e-8c14-4e2546f1e4f4": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/fe/80/db/850837530.jpg",
+    "sha": [
+      "26886c7d0726f2f3"
+    ],
+    "d": [
+      "9b1e1c1f9bcb66c7",
+      "2687c707262c991c"
+    ]
+  },
+  "flatsearch:951d0666-c1bf-4930-878e-20db6f10a2df": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/9f/00/98/860104338.jpg",
+    "sha": [
+      "437875ec5867e322"
+    ],
+    "d": [
+      "f1794d3776727a7e",
+      "70614d1391b1a181"
+    ]
+  },
+  "flatsearch:05e9789f-9be4-4444-b7eb-3b6b4aa31354": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/a7/0c/db/862929475.jpg",
+    "sha": [
+      "63d9f015fac69f23"
+    ],
+    "d": [
+      "61e1713171e9d928",
+      "79787173716864eb"
+    ]
+  },
+  "flatsearch:2e832d18-2e87-499b-86bf-12fe9fdfe0ed": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/4d/9d/dc/835050215.jpg",
+    "sha": [
+      "dc2c7b0a580b7392"
+    ],
+    "d": [
+      "0edebeb5f70e2f5f",
+      "8f848252108f0b05"
+    ]
+  },
+  "flatsearch:d1e9f799-0074-4172-ae1d-cda460a9ad7f": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/d0/05/8b/835048681.jpg",
+    "sha": [
+      "dc2c7b0a580b7392"
+    ],
+    "d": [
+      "0edebeb5f70e2f5f",
+      "8f848252108f0b05"
+    ]
+  },
+  "flatsearch:153a432a-14ec-4341-95c1-f3e18a89e7d6": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/77/62/72/832622518.jpg",
+    "sha": [
+      "fa32322f9b5aa100"
+    ],
+    "d": [
+      "0039383a89ca0f0b",
+      "ff63e3a36eac0f2f"
+    ]
+  },
+  "flatsearch:7ddf5764-30b1-45fc-9735-9127df5beb83": {
+    "sig": "https://static.bakeca.it/immagini/6ae/6ae98a2243dc7311343b080cd57f32j3.jpg?context=case_VVF8a4Shfym9Nrz1",
+    "sha": [
+      "929dca06e2fb481b"
+    ],
+    "d": [
+      "5939e9c9c9ae272f",
+      "6563686c6c8a1b0b"
+    ]
+  },
+  "flatsearch:f72f1423-ba97-49a0-b9cd-d0b4a38eb6d0": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/09/1d/0b/862087454.jpg",
+    "sha": [
+      "c12cadb04a539e2c"
+    ],
+    "d": [
+      "4ece8cac8edad1e1",
+      "8d8cceca8ea47478"
+    ]
+  },
+  "flatsearch:899ecef0-dbea-4dfc-8233-fad06f2c0b89": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/a0/4c/90/834687664.jpg",
+    "sha": [
+      "63607250484fd049"
+    ],
+    "d": [
+      "af73a7a3a3b3b373",
+      "0a311a3a3a323231"
+    ]
+  },
+  "flatsearch:f38777e1-2b15-4853-a7a3-2c7c96da2a11": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/2f/eb/d3/865504856.jpg",
+    "sha": [
+      "89d42c0d49f45f75"
+    ],
+    "d": [
+      "8c30202020002424",
+      "cef3fbfbfbffdbdb"
+    ]
+  },
+  "flatsearch:f8748c7b-1341-4a0c-9a5a-bbfbbe58d89e": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/a9/3a/0e/864986290.jpg",
+    "sha": [
+      "e2f65abfc5100f10"
+    ],
+    "d": [
+      "240dbd2c2c2c2c3c",
+      "db4f42cbcbcbcbc3"
+    ]
+  },
+  "flatsearch:d2ded0f0-e6e9-4eb7-b73d-338d8c41cbce": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/ba/13/c2/864203983.jpg",
+    "sha": [
+      "76f2033d63dfe076"
+    ],
+    "d": [
+      "43674e5c15772567",
+      "3d198dc557115b19"
+    ]
+  },
+  "flatsearch:3fa62f54-b2a5-4dc1-bd30-1e7c2e9427e7": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/c0/5c/61/863680391.jpg",
+    "sha": [
+      "ecbea9965a1a3646"
+    ],
+    "d": [
+      "47e36353b3332302",
+      "1d38393532333bbf"
+    ]
+  },
+  "flatsearch:4173a35c-cdc7-44eb-90c2-3075bec90958": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/98/3d/7a/854578516.jpg",
+    "sha": [
+      "0a85e776b385aefc"
+    ],
+    "d": [
+      "8c0eb3d7c7243333",
+      "ce8f32141cdb3333"
+    ]
+  },
+  "flatsearch:78610fa1-4ae2-4c10-b6ec-04a4154b2590": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/01/65/ee/857623521.jpg",
+    "sha": [
+      "b3769470836143b3"
+    ],
+    "d": [
+      "0707332729387332",
+      "1f1f331b6be331b3"
+    ]
+  },
+  "flatsearch:3e3d3685-4a1f-4223-bd95-1ca8042d55a2": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/50/b5/e7/853500723.jpg",
+    "sha": [
+      "7373af0b48d447f0"
+    ],
+    "d": [
+      "848c8a988d4dc490",
+      "deceaee64e4ddcf6"
+    ]
+  },
+  "flatsearch:58f2f4df-1c1e-40bf-b4d0-4ac1c08f4661": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/88/e4/45/850846066.jpg",
+    "sha": [
+      "ba44316bbfbff8f4"
+    ],
+    "d": [
+      "a0d949e4672747c7",
+      "fa646dd8191b1d1c"
+    ]
+  },
+  "flatsearch:083b59b3-0ec3-4fcf-be51-0bcde047c9ad": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/49/49/66/848307184.jpg",
+    "sha": [
+      "2e8bef676bbdbe17"
+    ],
+    "d": [
+      "c2929353131f5739",
+      "bcb6363537071563"
+    ]
+  },
+  "flatsearch:2bee8103-70b6-4e05-86c6-c281e68501ca": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/75/8f/79/835673851.jpg",
+    "sha": [
+      "c388d2f9869e283f"
+    ],
+    "d": [
+      "0c16132377d4cc04",
+      "cf97373b11d4ccdf"
+    ]
+  },
+  "immobiliare:134849411": {
+    "sig": "https://pwm.im-cdn.it/image/2059541397/xxl.jpg|https://pwm.im-cdn.it/image/2059569765/xxl.jpg|https://pwm.im-cdn.it/image/2059569771/xxl.jpg",
+    "sha": [
+      "3ab764130ad2426e",
+      "38c3e41876c913c5",
+      "ce6806d376fea8c6"
+    ],
+    "d": [
+      "a7251514121e3821",
+      "1a5b57d7b787e37b",
+      "dcdd599e1c0f5f57",
+      "c4446586c70f0515",
+      "9498d8d8da8adb78",
+      "d6e6e4e4a4ae24e1"
+    ]
+  },
+  "immobiliare:134946411": {
+    "sig": "https://pwm.im-cdn.it/image/2063618415/xxl.jpg|https://pwm.im-cdn.it/image/2063618385/xxl.jpg|https://pwm.im-cdn.it/image/2063618397/xxl.jpg",
+    "sha": [
+      "3d052abb25ee07d1",
+      "c842fb335417e995",
+      "ca943f709e82a52c"
+    ],
+    "d": [
+      "0b4e2c0c0e1b1905",
+      "2f8dcbcf8f27675f",
+      "8fc585955583b596",
+      "0e5c5e56553e5296",
+      "d3ded8d9dbdf6d33",
+      "3484e46424044933"
+    ]
+  },
+  "immobiliare:129942738": {
+    "sig": "https://pwm.im-cdn.it/image/1945698644/xxl.jpg|https://pwm.im-cdn.it/image/1945698692/xxl.jpg|https://pwm.im-cdn.it/image/1945698496/xxl.jpg",
+    "sha": [
+      "a99a61bd0e2be9de",
+      "9f22c8a04c756d30",
+      "2f24ab0b14466ba0"
+    ],
+    "d": [
+      "9ab2b2a2d0b4f69a",
+      "a6b2b2baf4d290a6",
+      "83e36bc3d3d3673a",
+      "3e38293c343419a3",
+      "a5a98d4fce8e8f8b",
+      "5a6a4e0d8c8e0e2e"
+    ]
+  },
+  "immobiliare:133480992": {
+    "sig": "https://pwm.im-cdn.it/image/2027452918/xxl.jpg|https://pwm.im-cdn.it/image/2027452924/xxl.jpg|https://pwm.im-cdn.it/image/2027452928/xxl.jpg",
+    "sha": [
+      "825ce5f9e57d78b5",
+      "e3697c44aad22a4a",
+      "5e278509f1bf94ba"
+    ],
+    "d": [
+      "ffaf37b7373e9c9f",
+      "000a13121383c606",
+      "3f273737369f9f87",
+      "031b13139306061e",
+      "d9dcd8c9c9cc3ffe",
+      "64c4e46c6ccc0380"
+    ]
+  },
+  "immobiliare:131282036": {
+    "sig": "https://pwm.im-cdn.it/image/1977323666/xxl.jpg|https://pwm.im-cdn.it/image/1977323996/xxl.jpg|https://pwm.im-cdn.it/image/1977324000/xxl.jpg",
+    "sha": [
+      "6c628d8df174bc13",
+      "ebfe663ff6b6c313",
+      "10fe6577a2b0ccf3"
+    ],
+    "d": [
+      "07b1e8587a272d6b",
+      "1f72e8e5a11b4b29",
+      "ff9eb2b6ae1e1e7e",
+      "0086b2928a878781",
+      "01c246ccd330343f",
+      "7fbc9dcc34f3d303"
+    ]
+  },
+  "immobiliare:133412224": {
+    "sig": "https://pwm.im-cdn.it/image/2025875588/xxl.jpg|https://pwm.im-cdn.it/image/2025875600/xxl.jpg|https://pwm.im-cdn.it/image/2025875606/xxl.jpg",
+    "sha": [
+      "c3c9f8f983fff8be",
+      "29da40cd04ecdb5a",
+      "d832a3f33242c16d"
+    ],
+    "d": [
+      "ca0c047c383c3c3c",
+      "accfdfc1e3c3c3c3",
+      "25354f4674757472",
+      "5b530d9dd151d1b1",
+      "cfcd9194d4d2c3d1",
+      "0c4c76d6d4b43c74"
+    ]
+  },
+  "immobiliare:130118268": {
+    "sig": "https://pwm.im-cdn.it/image/1950153802/xxl.jpg|https://pwm.im-cdn.it/image/1950153810/xxl.jpg|https://pwm.im-cdn.it/image/1950153778/xxl.jpg",
+    "sha": [
+      "53083b8f6230e655",
+      "fe2ec573bd1349a4",
+      "6ecdbd24da25c6cf"
+    ],
+    "d": [
+      "8f392b69e9030c9f",
+      "0e632b69683fcf06",
+      "9ccadbd2d88c8e23",
+      "c6ac24b4e4ce8e3b",
+      "6c69cd8da1ad0b41",
+      "c9694c4e7a4a2f7d"
+    ]
+  },
+  "immobiliare:135331305": {
+    "sig": "https://pwm.im-cdn.it/image/2071580647/xxl.jpg|https://pwm.im-cdn.it/image/2071580683/xxl.jpg|https://pwm.im-cdn.it/image/2071580539/xxl.jpg",
+    "sha": [
+      "51b05a86f2ab5182",
+      "da64a8c4ef09f6cd",
+      "52f4bbd7ba0152d7"
+    ],
+    "d": [
+      "336dd4d4cccf1fcf",
+      "3349d4d4cc0c070c",
+      "d162667827279c19",
+      "74b999e11b1bc667",
+      "0719595999df8393",
+      "1f67656566043e36"
+    ]
+  },
+  "immobiliare:130768856": {
+    "sig": "https://pwm.im-cdn.it/image/1965364800/xxl.jpg|https://pwm.im-cdn.it/image/1965364228/xxl.jpg|https://pwm.im-cdn.it/image/1965364236/xxl.jpg",
+    "sha": [
+      "a3604c75b86b04ff",
+      "3e0b41ad11d30d40",
+      "1843a6da38dd0a2f"
+    ],
+    "d": [
+      "0dc94b4b4f2e2783",
+      "4f6c2d2d0d8b1b3e",
+      "f0e8cc2c4c4c0802",
+      "f0e8cccbcdcdefbf",
+      "309c38227a71cede",
+      "f3c6e3bba1718c84"
+    ]
+  },
+  "immobiliare:134440501": {
+    "sig": "https://pwm.im-cdn.it/image/2075647699/xxl.jpg|https://pwm.im-cdn.it/image/2049495647/xxl.jpg|https://pwm.im-cdn.it/image/2075647903/xxl.jpg",
+    "sha": [
+      "88aa903505f989b1",
+      "4dfb86f3930dbee4",
+      "69b970191a0f7990"
+    ],
+    "d": [
+      "e16163e2aea29e9c",
+      "787939b88aba86c6",
+      "e3f2d2d2e2c36383",
+      "38b0b4b4b83c393e",
+      "1e5e5ede4e1d3f76",
+      "878585848d470391"
+    ]
+  },
+  "immobiliare:133513702": {
+    "sig": "https://pwm.im-cdn.it/image/2028185128/xxl.jpg|https://pwm.im-cdn.it/image/2028185152/xxl.jpg|https://pwm.im-cdn.it/image/2028185166/xxl.jpg",
+    "sha": [
+      "862231a5eb1645ea",
+      "fc7809496474ab63",
+      "677f051120632564"
+    ],
+    "d": [
+      "a49513969e192d07",
+      "da56379686674b1f",
+      "d88888c0d89998df",
+      "e4eeeefce466e604",
+      "733332868c9ab28e",
+      "3133b39ecea6b28e"
+    ]
+  },
+  "immobiliare:131240178": {
+    "sig": "https://pwm.im-cdn.it/image/1976353146/xxl.jpg|https://pwm.im-cdn.it/image/1976353034/xxl.jpg|https://pwm.im-cdn.it/image/1976349514/xxl.jpg",
+    "sha": [
+      "504f144a13ddf594",
+      "4ff089d44ba48d52",
+      "edaae9326fdaa9ee"
+    ],
+    "d": [
+      "0f4d6d2ded352c87",
+      "0f4d494b4853cb1e",
+      "5e7a69696b99392d",
+      "85a169692966634b",
+      "1d4d4d2725072108",
+      "474d4d1b5b1f7bef"
+    ]
+  },
+  "immobiliare:135347361": {
+    "sig": "https://pwm.im-cdn.it/image/2072257841/xxl.jpg|https://pwm.im-cdn.it/image/2072266477/xxl.jpg|https://pwm.im-cdn.it/image/2072266495/xxl.jpg",
+    "sha": [
+      "64886e4ea68f3e60",
+      "0a51f256387bf1d9",
+      "774138fa60c499ec"
+    ],
+    "d": [
+      "24b278313910940d",
+      "dbb2e17363f7d64f",
+      "00239b8c99f867b1",
+      "ff3b26ce66e01972",
+      "8c8ccdccc48c848e",
+      "cece4cccdccede8e"
+    ]
+  },
+  "immobiliare:134938885": {
+    "sig": "https://pwm.im-cdn.it/image/2061581461/xxl.jpg|https://pwm.im-cdn.it/image/2061585065/xxl.jpg|https://pwm.im-cdn.it/image/2061585075/xxl.jpg",
+    "sha": [
+      "22d97f478dee5df3",
+      "48a4dcb0218723c1",
+      "2e861ab63dfbe4f7"
+    ],
+    "d": [
+      "606249543414160d",
+      "f9b96dd5d3d7974f",
+      "67e5c35b19181939",
+      "19583c2567e76763",
+      "4d6d6d6967f3b373",
+      "4d49496919303231"
+    ]
+  },
+  "immobiliare:135489179": {
+    "sig": "https://pwm.im-cdn.it/image/2075612317/xxl.jpg|https://pwm.im-cdn.it/image/2075612975/xxl.jpg|https://pwm.im-cdn.it/image/2075612985/xxl.jpg",
+    "sha": [
+      "14bc7e5ffa839fbf",
+      "e189a31c5e33a1e5",
+      "e61d7453a9bf7136"
+    ],
+    "d": [
+      "03070f15150c3747",
+      "3f1f0f5757cf131d",
+      "070f3f5f5b1b7f9f",
+      "1f0f030525270106",
+      "070f075f5b1b3f5f",
+      "1f0f1f0525270305"
+    ]
+  },
+  "immobiliare:132232360": {
+    "sig": "https://pwm.im-cdn.it/image/1999995454/xxl.jpg|https://pwm.im-cdn.it/image/1999995424/xxl.jpg|https://pwm.im-cdn.it/image/1999995600/xxl.jpg",
+    "sha": [
+      "e5b32dc0520f949c",
+      "9dd4dd17d7622b91",
+      "62c660a6997d470c"
+    ],
+    "d": [
+      "4e68696969484e4f",
+      "8de9696969ed8d0d",
+      "c5731a9a981a830b",
+      "5c31a7a6e6a73e2f",
+      "cce9f95959d8cc87",
+      "cc68606565e4cc1e"
+    ]
+  },
+  "immobiliare:135261721": {
+    "sig": "https://pwm.im-cdn.it/image/2070076043/xxl.jpg|https://pwm.im-cdn.it/image/2070076049/xxl.jpg|https://pwm.im-cdn.it/image/2070076053/xxl.jpg",
+    "sha": [
+      "a7db44953bce7339",
+      "160c7314f6cbd596",
+      "83655e95f9fdd411"
+    ],
+    "d": [
+      "4c501c5c5828cccc",
+      "cdf5c7c5e5ebcccc",
+      "0ed4e6868cae6ece",
+      "8fd4989ece8a898c",
+      "4f8eec6d4c2d0d0f",
+      "0d8ec849cd4b4f0f"
+    ]
+  },
+  "tecnocasa:61307173": {
+    "sig": "https://cdn-media.medialabtc.it/it/agencies/bocd6/estates/61307173/images/67414828/detail.jpeg",
+    "sha": [
+      "20ba2bd2d902d916"
+    ],
+    "d": [
+      "43b4909119081707",
+      "3dd2f67667ef171f"
+    ]
+  },
+  "tecnocasa:61273402": {
+    "sig": "https://cdn-media.medialabtc.it/it/agencies/bocfd/estates/61273402/images/66413738/detail.jpeg",
+    "sha": [
+      "76be071ced1107c9"
+    ],
+    "d": [
+      "424e6d2767c0264f",
+      "bd8d491b19fc9b0d"
+    ]
+  },
+  "tecnocasa:61291408": {
+    "sig": "https://cdn-media.medialabtc.it/it/agencies/boca6/estates/61291408/images/66944679/detail.jpeg",
+    "sha": [
+      "84152dbdeca55f79"
+    ],
+    "d": [
+      "a3a4b98929070f0f",
+      "3ada626e6b1f0f0f"
+    ]
+  },
+  "tecnocasa:61183660": {
+    "sig": "https://cdn-media.medialabtc.it/it/agencies/bocg3/estates/61183660/images/63746410/detail.jpeg",
+    "sha": [
+      "f2e5c35624792980"
+    ],
+    "d": [
+      "6c94c7fedb9c4c4b",
+      "c9d61c8024c6cd2d"
+    ]
+  },
+  "tecnocasa:61253701": {
+    "sig": "https://cdn-media.medialabtc.it/it/agencies/bocg3/estates/61253701/images/65833160/detail.jpeg",
+    "sha": [
+      "715c208e83a30059"
+    ],
+    "d": [
+      "2c2424841c3a2834",
+      "cbdbdbdec7a3ebd3"
+    ]
+  },
+  "tecnocasa:61194338": {
+    "sig": "https://cdn-media.medialabtc.it/it/agencies/boca6/estates/61194338/images/64060152/detail.jpeg",
+    "sha": [
+      "08c95a352f779935"
+    ],
+    "d": [
+      "dd2f2d3d35537eff",
+      "440b4b4353358100"
+    ]
+  },
+  "tecnocasa:61119389": {
+    "sig": "https://cdn-media.medialabtc.it/it/agencies/bocgb/estates/61119389/images/61909660/detail.jpeg",
+    "sha": [
+      "ccd96cac450cf560"
+    ],
+    "d": [
+      "f0b32727a5647c32",
+      "f0321b1b5ad9c1b3"
+    ]
+  },
+  "tecnocasa:61250584": {
+    "sig": "https://cdn-media.medialabtc.it/it/agencies/bocc2/estates/61250584/images/65740593/detail.jpeg",
+    "sha": [
+      "7582dcb188e7b330"
+    ],
+    "d": [
+      "69396f6671720a9d",
+      "6963099971b1af46"
+    ]
+  },
+  "tecnorete:61307173": {
+    "sig": "https://cdn-media.medialabtc.it/it/agencies/bocd6/estates/61307173/images/67414828/detail.jpeg",
+    "sha": [
+      "20ba2bd2d902d916"
+    ],
+    "d": [
+      "43b4909119081707",
+      "3dd2f67667ef171f"
+    ]
+  },
+  "tecnorete:61273402": {
+    "sig": "https://cdn-media.medialabtc.it/it/agencies/bocfd/estates/61273402/images/66413738/detail.jpeg",
+    "sha": [
+      "76be071ced1107c9"
+    ],
+    "d": [
+      "424e6d2767c0264f",
+      "bd8d491b19fc9b0d"
+    ]
+  },
+  "tecnorete:61291408": {
+    "sig": "https://cdn-media.medialabtc.it/it/agencies/boca6/estates/61291408/images/66944679/detail.jpeg",
+    "sha": [
+      "84152dbdeca55f79"
+    ],
+    "d": [
+      "a3a4b98929070f0f",
+      "3ada626e6b1f0f0f"
+    ]
+  },
+  "tecnorete:61183660": {
+    "sig": "https://cdn-media.medialabtc.it/it/agencies/bocg3/estates/61183660/images/63746410/detail.jpeg",
+    "sha": [
+      "f2e5c35624792980"
+    ],
+    "d": [
+      "6c94c7fedb9c4c4b",
+      "c9d61c8024c6cd2d"
+    ]
+  },
+  "tecnorete:61253701": {
+    "sig": "https://cdn-media.medialabtc.it/it/agencies/bocg3/estates/61253701/images/65833160/detail.jpeg",
+    "sha": [
+      "715c208e83a30059"
+    ],
+    "d": [
+      "2c2424841c3a2834",
+      "cbdbdbdec7a3ebd3"
+    ]
+  },
+  "tecnorete:61194338": {
+    "sig": "https://cdn-media.medialabtc.it/it/agencies/boca6/estates/61194338/images/64060152/detail.jpeg",
+    "sha": [
+      "08c95a352f779935"
+    ],
+    "d": [
+      "dd2f2d3d35537eff",
+      "440b4b4353358100"
+    ]
+  },
+  "tecnorete:61119389": {
+    "sig": "https://cdn-media.medialabtc.it/it/agencies/bocgb/estates/61119389/images/61909660/detail.jpeg",
+    "sha": [
+      "ccd96cac450cf560"
+    ],
+    "d": [
+      "f0b32727a5647c32",
+      "f0321b1b5ad9c1b3"
+    ]
+  },
+  "tecnorete:61250584": {
+    "sig": "https://cdn-media.medialabtc.it/it/agencies/bocc2/estates/61250584/images/65740593/detail.jpeg",
+    "sha": [
+      "7582dcb188e7b330"
+    ],
+    "d": [
+      "69396f6671720a9d",
+      "6963099971b1af46"
+    ]
+  },
+  "trovit:trovit-IT-8270000794306008925": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fODI3MDAwMDc5NDMwNTk3NDY5MS5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fODI3MDAwMDc5NDMwNTk3NDY5MWkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fODI3MDAwMDc5NDMwNTk3NDY5MWkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "02e7dde48776ba2e",
+      "e644a72492c5419f",
+      "cbc65b1fc9967390"
+    ],
+    "d": [
+      "c7e3c9ccc8cb8b8c",
+      "1c386cccec2c2ece",
+      "0e1b1b1a22727263",
+      "8f2727a7bbb1b139",
+      "691c9c9c4c24c2c1",
+      "69c7c6c6cddbbc7c"
+    ]
+  },
+  "trovit:trovit-IT-3340000793096440547": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMzM0MDAwMDc5MzA5NjQwNjMxMy5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMzM0MDAwMDc5MzA5NjQwNjMxM2kyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMzM0MDAwMDc5MzA5NjQwNjMxM2kzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "ca613ce3e7031731",
+      "b90c5319df1518c6",
+      "2aa6421934d8a429"
+    ],
+    "d": [
+      "3b7753537bb77551",
+      "2311353521125175",
+      "00090b0b83830b43",
+      "ff6f2f2f3e3e2f3d",
+      "391b1b2b67677963",
+      "6327272b19196139"
+    ]
+  },
+  "trovit:trovit-IT-7040000793874097402": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNzA0MDAwMDc5Mzg3NDA2MzE2OC5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNzA0MDAwMDc5Mzg3NDA2MzE2OGkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNzA0MDAwMDc5Mzg3NDA2MzE2OGkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "540a9633119e80bc",
+      "18885e6e9bfb9324",
+      "bc47420543efaa71"
+    ],
+    "d": [
+      "b10f363737775b6b",
+      "720f931313112529",
+      "6e6627a62f6f93b7",
+      "89991b9a0b093612",
+      "337fbcf54dcee767",
+      "3301c2504d8c1819"
+    ]
+  },
+  "trovit:trovit-IT-6200000794393910843": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNjIwMDAwMDc5NDM5Mzg3NjYwOS5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNjIwMDAwMDc5NDM5Mzg3NjYwOWkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNjIwMDAwMDc5NDM5Mzg3NjYwOWkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "b94abe1e095db10e",
+      "f227a10d356df34e",
+      "e5eb67445601c647"
+    ],
+    "d": [
+      "3f9fc9cd65271f2f",
+      "03066c4c591b070b",
+      "070b1b1f09cd0f0f",
+      "1f2f27076f4c0f0f",
+      "6f8c8c8c84858406",
+      "09cececede5ede9f"
+    ]
+  },
+  "trovit:trovit-IT-4570000775989009842": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNDU3MDAwMDc3NTk4ODk3NTYwOC5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNDU3MDAwMDc3NTk4ODk3NTYwOGkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNDU3MDAwMDc3NTk4ODk3NTYwOGkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "fc6e2f348bd87e0f",
+      "38c1ca29d2fdc6b4",
+      "574a9c8d1f3e1ebc"
+    ],
+    "d": [
+      "f8d9dad858139b9f",
+      "e064a4e4e5372606",
+      "2d382c2c942b0999",
+      "4be3cbcbd62b6f66",
+      "2f0707066761090c",
+      "0b1f1f9f19796fcf"
+    ]
+  },
+  "trovit:trovit-IT-2820000793614845563": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMjgyMDAwMDc5MzYxNDgxMTMyOS5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMjgyMDAwMDc5MzYxNDgxMTMyOWkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMjgyMDAwMDc5MzYxNDgxMTMyOWkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "5e2ca43fa4418962",
+      "92693d510951a7eb",
+      "9d09e21fa3df8aee"
+    ],
+    "d": [
+      "848c8a988d4dc494",
+      "deceaee64e4ddcd6",
+      "93d6163b31313435",
+      "369497237373d353",
+      "35353937c2c8b094",
+      "53536313bcecf2d6"
+    ]
+  },
+  "trovit:trovit-IT-4150000788516610237": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNDE1MDAwMDc4ODUxNjU3NjAwMy5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNDE1MDAwMDc4ODUxNjU3NjAwM2kyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNDE1MDAwMDc4ODUxNjU3NjAwM2kzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "9c8f59ca07a77398",
+      "efda0d2b84781ecc",
+      "6be6c4241064f5cb"
+    ],
+    "d": [
+      "99d0dddc68786d8e",
+      "66f444c4e9e1498e",
+      "848c64642468891c",
+      "deced9d9dbe96ec7",
+      "93b2949283811127",
+      "36b2d6b63e7e771b"
+    ]
+  },
+  "trovit:trovit-IT-7380000795515443492": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNzM4MDAwMDc5NTUxNTQwOTI1OC5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNzM4MDAwMDc5NTUxNTQwOTI1OGkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNzM4MDAwMDc5NTUxNTQwOTI1OGkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "d967bc5fd9a8eaa8",
+      "f9a5057f430c1d5e",
+      "3fb0180bfe637d45"
+    ],
+    "d": [
+      "0c89d398ce9c9fbf",
+      "cf6e34e68cc60602",
+      "088d4c696d4c0c5e",
+      "ef4ecd6949cdcf85",
+      "86c64e66e7c3a714",
+      "9e9c8d99183c1ad7"
+    ]
+  },
+  "trovit:trovit-IT-3940000792491704892": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMzk0MDAwMDc5MjQ5MTY3MDY1OC5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMzk0MDAwMDc5MjQ5MTY3MDY1OGkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMzk0MDAwMDc5MjQ5MTY3MDY1OGkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "c1504d3ee3454eeb",
+      "e4154be2cbe4d9c4",
+      "bc50bfc14b506f0e"
+    ],
+    "d": [
+      "f7dfcb4b090836e7",
+      "10042c2d6fef9318",
+      "9786a1a9988cc9c9",
+      "169e7a6ae6ce6c6c",
+      "0d631a0e989a361c",
+      "4f39a78fe6a693c7"
+    ]
+  },
+  "trovit:trovit-IT-7640000796120633064": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNzY0MDAwMDc5NjEyMDU5ODgzMC5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNzY0MDAwMDc5NjEyMDU5ODgzMGkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNzY0MDAwMDc5NjEyMDU5ODgzMGkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "28fb99bdd29f5043",
+      "b0f4d7aab2d9b67e",
+      "89dd3d621f4eaa98"
+    ],
+    "d": [
+      "0f1713139c8c8d1c",
+      "0f173737c6ce4ec7",
+      "cf7fdf4e8e3f3f7f",
+      "0c01048d8e030301",
+      "31070f491a47270f",
+      "731f0f6da71d1b0f"
+    ]
+  },
+  "trovit:trovit-IT-8360000792145863364": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fODM2MDAwMDc5MjE0NTgyOTEzMC5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fODM2MDAwMDc5MjE0NTgyOTEzMGkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fODM2MDAwMDc5MjE0NTgyOTEzMGkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "99cfb0e8c9efc806",
+      "abcc889aea6d12ce",
+      "95e66203ba1e8567"
+    ],
+    "d": [
+      "c14909a9882e2b39",
+      "7c6d6f6aee8b2b63",
+      "794f5a4f69787c67",
+      "610da50d69e1c119",
+      "03e766666761b11c",
+      "3f189999197972c7"
+    ]
+  },
+  "trovit:trovit-IT-4720000796206765427": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNDcyMDAwMDc5NjIwNjczMTE5My5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNDcyMDAwMDc5NjIwNjczMTE5M2kyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNDcyMDAwMDc5NjIwNjczMTE5M2kzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "29bef6d4658c1b18",
+      "70ae822d24b48d29",
+      "dfb9a989f675d57c"
+    ],
+    "d": [
+      "47e36343b3330302",
+      "1d38393d32333fbf",
+      "99503812524c1c3c",
+      "66f5e3b7b5cdc7c3",
+      "2924656b03933b3a",
+      "6bdb59293f3623a3"
+    ]
+  },
+  "trovit:trovit-IT-2050000784110482342": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMjA1MDAwMDc4NDExMDQ0ODEwOC5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMjA1MDAwMDc4NDExMDQ0ODEwOGkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMjA1MDAwMDc4NDExMDQ0ODEwOGkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "0302a8efbfe83c68",
+      "28fe452defdeb41d",
+      "84354e49ef2acde0"
+    ],
+    "d": [
+      "3f8fceccccc88d8d",
+      "030e8cccccec4e4e",
+      "1b8e13939182e383",
+      "278e373676be383e",
+      "1c0c889b8bcd9993",
+      "c7cfee262e4c6636"
+    ]
+  },
+  "trovit:trovit-IT-6560000796033855851": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNjU2MDAwMDc5NjAzMzgyMTYxNy5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNjU2MDAwMDc5NjAzMzgyMTYxN2kyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNjU2MDAwMDc5NjAzMzgyMTYxN2kzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "193ad5d3f37541da",
+      "d9319333ad774048",
+      "a77d50d8c07ce203"
+    ],
+    "d": [
+      "c723191444464efc",
+      "1c3b67d7dd9d8dc0",
+      "cfc7c7c7c3db8f9d",
+      "0c1c1c1c3c240e46",
+      "3383d3d3d3d3d300",
+      "333e3434343434ff"
+    ]
+  },
+  "trovit:trovit-IT-7890001753959152992": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNzg5MDAwMTc1Mzk1OTExODc1OC5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNzg5MDAwMTc1Mzk1OTExODc1OGkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNzg5MDAwMTc1Mzk1OTExODc1OGkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "08fb22e9b4e3d18f",
+      "e31c71e860f57201",
+      "c3a7038c36566b1a"
+    ],
+    "d": [
+      "783913db6e1c3663",
+      "e163372489c79339",
+      "86c4c646c6d9d1ca",
+      "9edc9c9d9c6474ac",
+      "64b07336445a9d37",
+      "d9f23193dda54613"
+    ]
+  },
+  "trovit:trovit-IT-2450000793182497279": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMjQ1MDAwMDc5MzE4MjQ2MzA0NS5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMjQ1MDAwMDc5MzE4MjQ2MzA0NWkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMjQ1MDAwMDc5MzE4MjQ2MzA0NWkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "dbb1b1f7e2c56211",
+      "6b9dcb3c5f71bb76",
+      "d79ab769b5e45eba"
+    ],
+    "d": [
+      "3f1f3737231f3333",
+      "030713133b073333",
+      "0787c54747470333",
+      "1f1e5c1d1d1d3f33",
+      "19071613178f1373",
+      "671f9737170e3731"
+    ]
+  },
+  "trovit:trovit-IT-1030000790763416486": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNzQ2MDAwMDc5NTY4ODI0NjEzOS5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNzQ2MDAwMDc5NTY4ODI0NjEzOWkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNzQ2MDAwMDc5NTY4ODI0NjEzOWkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "acd81c7e52876f9f",
+      "4049e4ecaa9f318c",
+      "7165705d559d76ff"
+    ],
+    "d": [
+      "e6e6cea626262e2f",
+      "98988c9a9b9b8b0b",
+      "c0c1f1e129cdddff",
+      "fc7c70786b4c4400",
+      "0f3333733373f297",
+      "0f3333313331b016"
+    ]
+  },
+  "trovit:trovit-IT-8080002765450489511": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fODA4MDAwMjc2NTQ1MDQ1NTI3Ny5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fODA4MDAwMjc2NTQ1MDQ1NTI3N2kyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fODA4MDAwMjc2NTQ1MDQ1NTI3N2kzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "d081c8d0b7dee42a",
+      "d5fe9fb1e09821d9",
+      "955645d56c35ee48"
+    ],
+    "d": [
+      "06061296b2264646",
+      "9f9fb796b29b9d9d",
+      "919216161c11878f",
+      "76b69797c7771e0e",
+      "9ba4b390fc7c071e",
+      "26da32f6c0c11f87"
+    ]
+  },
+  "trovit:trovit-IT-5620000789726577197": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNTYyMDAwMDc4OTcyNjU0Mjk2My5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNTYyMDAwMDc4OTcyNjU0Mjk2M2kyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNTYyMDAwMDc4OTcyNjU0Mjk2M2kzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "ab046cf1c416c79f",
+      "ac8527f0603141ac",
+      "cf045b038198127e"
+    ],
+    "d": [
+      "8f6e6c7ccce635bc",
+      "0e89c9c1cc9853c2",
+      "1b11783030786466",
+      "2777e1f3f3e1d999",
+      "07058dcd19b32d0e",
+      "1f5f4e4c67324b8f"
+    ]
+  },
+  "trovit:trovit-IT-4080000795169850139": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNDA4MDAwMDc5NTE2OTgxNTkwNS5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNDA4MDAwMDc5NTE2OTgxNTkwNWkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNDA4MDAwMDc5NTE2OTgxNTkwNWkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "c5c1d313c4fb9419",
+      "8745f2443e90fe37",
+      "06006ee411e315b6"
+    ],
+    "d": [
+      "5006476bec6e6f37",
+      "f59f1d29c8890913",
+      "6ceecc8c990d9cb5",
+      "c988ccce664fc652",
+      "3c6dbd6d2ded9a38",
+      "c34942494b48a6e3"
+    ]
+  },
+  "trovit:trovit-IT-8870000784197151939": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fODg3MDAwMDc4NDE5NzExNzcwNS5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fODg3MDAwMDc4NDE5NzExNzcwNWkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fODg3MDAwMDc4NDE5NzExNzcwNWkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "15951822a7fee0af",
+      "9da10fb515983468",
+      "988891c8c02f58fc"
+    ],
+    "d": [
+      "632c2c2f3b3d4f1f",
+      "39cbcb0b23430d07",
+      "20f87232b272728f",
+      "fbe0b1b3b2b1b10e",
+      "00000a8a8a42480d",
+      "ffffafaeaebded4f"
+    ]
+  },
+  "trovit:trovit-IT-7280000783505819847": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNzI4MDAwMDc4MzUwNTc4NTYxMy5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNzI4MDAwMDc4MzUwNTc4NTYxM2kyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNzI4MDAwMDc4MzUwNTc4NTYxM2kzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "8c507ff3f3099d08",
+      "e8e0b26c558bd8e7",
+      "67527c14413ff84d"
+    ],
+    "d": [
+      "c3c1cdcdc9c9c71c",
+      "3c7c4c4c6c6c1cc7",
+      "e9f19195858199d9",
+      "687076565e7e6664",
+      "c313232f2f36774f",
+      "3c373b0b0b93110d"
+    ]
+  },
+  "trovit:trovit-IT-1890000794306023028": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMTg5MDAwMDc5NDMwNTk4ODc5NC5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMTg5MDAwMDc5NDMwNTk4ODc5NGkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMTg5MDAwMDc5NDMwNTk4ODc5NGkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "5ee38a5cd71557a5",
+      "1e4028a9971fecb1",
+      "9f35f76466f58075"
+    ],
+    "d": [
+      "1e11252dc7425969",
+      "87775b4b1cbd6569",
+      "0f153135353be888",
+      "0f5773535323e8ee",
+      "c286cdcc6e66f88c",
+      "bc9e4ccc8999e0ce"
+    ]
+  },
+  "trovit:trovit-IT-4450002771411962273": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNDQ1MDAwMjc3MTQxMTkyODAzOS5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNDQ1MDAwMjc3MTQxMTkyODAzOWkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNDQ1MDAwMjc3MTQxMTkyODAzOWkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "559cd073411b9880",
+      "b9a8a1b5c0b3ab97",
+      "63f984ec1e41698e"
+    ],
+    "d": [
+      "181f244e8e8c4dcf",
+      "e707db8d8ece4d0c",
+      "99e9c9494948dcbe",
+      "66686c6d6dedc482",
+      "2f8493d33333430f",
+      "0bde363433333d0f"
+    ]
+  },
+  "trovit:trovit-IT-2460000788948973656": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMjQ2MDAwMDc4ODk0ODkzOTQyMi5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMjQ2MDAwMDc4ODk0ODkzOTQyMmkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMjQ2MDAwMDc4ODk0ODkzOTQyMmkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "b771c48d7a578ab5",
+      "fe397d0a295572ab",
+      "67941014deb681ec"
+    ],
+    "d": [
+      "eca6e7f79396b637",
+      "c89a181036969213",
+      "f6d2d8d8f8b4f8e8",
+      "90b4e4e4e0d2e0e8",
+      "c2d0c06049bfe1c2",
+      "bcf4fcf96d0278bc"
+    ]
+  },
+  "trovit:trovit-IT-2340000796898801565": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMjM0MDAwMDc5Njg5ODc2NzMzMS5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMjM0MDAwMDc5Njg5ODc2NzMzMWkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMjM0MDAwMDc5Njg5ODc2NzMzMWkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "db2b19fd799f19df",
+      "bf9b08be1dfe2f31",
+      "1600f477460c27e1"
+    ],
+    "d": [
+      "cdedf5e1e2e2b338",
+      "4c485078b8b832e3",
+      "975a5e1c180d0d1d",
+      "16a585c7e74f4f47",
+      "79397961d1f17944",
+      "61636179747061dd"
+    ]
+  },
+  "trovit:trovit-IT-6860000796466010760": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNjg2MDAwMDc5NjQ2NTk3NjUyNi5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNjg2MDAwMDc5NjQ2NTk3NjUyNmkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNjg2MDAwMDc5NjQ2NTk3NjUyNmkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "0cec193ba23d70b9",
+      "1575f02c5191ea21",
+      "a6a156faa6f453c5"
+    ],
+    "d": [
+      "bbcfcfcbdfd3f6ce",
+      "220c0c2c0434908c",
+      "6316d293535f1e77",
+      "3997b43635058711",
+      "499ba654140bdfdf",
+      "6d269ad5d72f0404"
+    ]
+  },
+  "trovit:trovit-IT-6020000796120594741": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNjAyMDAwMDc5NjEyMDU2MDUwNy5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNjAyMDAwMDc5NjEyMDU2MDUwN2kyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNjAyMDAwMDc5NjEyMDU2MDUwN2kzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "e6a36073afdc7d57",
+      "216a2d6afa32beec",
+      "ead139f17dff115b"
+    ],
+    "d": [
+      "27229232323f1841",
+      "1bbbb6b3b303e77d",
+      "9cded99e0e2f5fd7",
+      "c68464868f0b0514",
+      "929adad8d88bd9f9",
+      "b6a6a4e4e42e6460"
+    ]
+  },
+  "trovit:trovit-IT-2730000779963528780": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMjczMDAwMDc3OTk2MzQ5NDU0Ni5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMjczMDAwMDc3OTk2MzQ5NDU0NmkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMjczMDAwMDc3OTk2MzQ5NDU0NmkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "986de7978f1655df",
+      "12adec94f938e834",
+      "8ae84b8e6dfa8110"
+    ],
+    "d": [
+      "1f0f0f1f0d0f0d0c",
+      "070f0f074f0f4fcf",
+      "2d37353e3f3d2f37",
+      "4b13538303430b13",
+      "91a3939393999d9d",
+      "763a363636664646"
+    ]
+  },
+  "trovit:trovit-IT-7880000796206771661": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNzg4MDAwMDc5NjIwNjczNzQyNy5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNzg4MDAwMDc5NjIwNjczNzQyN2kyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNzg4MDAwMDc5NjIwNjczNzQyN2kzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "8f605025644d9c96",
+      "c3dee640198e3379",
+      "b00f5926b477b281"
+    ],
+    "d": [
+      "4c501c585828cccc",
+      "cdf5c7e5e5ebcccc",
+      "0ed4e6868cae6ece",
+      "8fd4989ece8a898c",
+      "4f8eec6d4c0d0d0f",
+      "0d8ec849cd4f4f0f"
+    ]
+  },
+  "trovit:trovit-IT-5450000796898800843": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNTQ1MDAwMDc5Njg5ODc2NjYwOS5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNTQ1MDAwMDc5Njg5ODc2NjYwOWkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNTQ1MDAwMDc5Njg5ODc2NjYwOWkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "ad56253d2bcf07f6",
+      "c20b58b558f711d5",
+      "ecb5d286cf09848d"
+    ],
+    "d": [
+      "1c10141414121292",
+      "c7f7d7d7d7b7b7b6",
+      "8418139890173529",
+      "dee737e6f617536b",
+      "1e8fcfce4e2ec3cf",
+      "870e0c8c8d8b3c0c"
+    ]
+  },
+  "trovit:trovit-IT-4140000793182850544": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNDE0MDAwMDc5MzE4MjgxNjMxMC5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNDE0MDAwMDc5MzE4MjgxNjMxMGkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNDE0MDAwMDc5MzE4MjgxNjMxMGkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "53e28487ba8fdd17",
+      "369428be21c910a9",
+      "4076479da8d59006"
+    ],
+    "d": [
+      "01093d0d3316a420",
+      "7f6f434f3397dafb",
+      "d2dbda3ec6d3591d",
+      "b424a4839c346547",
+      "b584c46263747272",
+      "52dedcb939d1b1b1"
+    ]
+  },
+  "trovit:trovit-IT-1410000796379764283": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMTQxMDAwMDc5NjM3OTczMDA0OS5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMTQxMDAwMDc5NjM3OTczMDA0OWkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMTQxMDAwMDc5NjM3OTczMDA0OWkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "e2665afba0a0dc70",
+      "be253a7fab3b7391",
+      "3e6429592cf13f53"
+    ],
+    "d": [
+      "98a4b2d0d1c1c3e4",
+      "e6dab2f4747c3cd8",
+      "4ecc8cbc6bc98d89",
+      "8dcccec2296c4e6e",
+      "936311913177db89",
+      "363977767311246e"
+    ]
+  },
+  "trovit:trovit-IT-6130000793355492521": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNjEzMDAwMDc5MzM1NTQ1ODI4Ny5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNjEzMDAwMDc5MzM1NTQ1ODI4N2kyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNjEzMDAwMDc5MzM1NTQ1ODI4N2kzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "4168f9e22661ba67",
+      "94bad5b81669f826",
+      "a9781af0e344c025"
+    ],
+    "d": [
+      "304c46c706060d4d",
+      "f3cd9d1c9f9f4f4d",
+      "404ae0e0a121a121",
+      "fdadf8f87a7b7a7b",
+      "796b2b2f797179dd",
+      "61292b0b61716144"
+    ]
+  },
+  "trovit:trovit-IT-4870003758624170847": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNDg3MDAwMzc1ODYyNDEzNjYxMy5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNDg3MDAwMzc1ODYyNDEzNjYxM2kyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNDg3MDAwMzc1ODYyNDEzNjYxM2kzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "c0a806e845152e08",
+      "96d625efd9f8858d",
+      "c5ac18d459ce28a9"
+    ],
+    "d": [
+      "cfa3332f27c7cbf6",
+      "0c3a330b1b1c2c90",
+      "93b3b1b113316752",
+      "36327272377319b5",
+      "80e098989898da98",
+      "fef8e6e6e6e6a4e6"
+    ]
+  },
+  "trovit:trovit-IT-4530000793269099886": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNTQxMDAwMDc5NjM3OTczMTA1NC5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNTQxMDAwMDc5NjM3OTczMTA1NGkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNTQxMDAwMDc5NjM3OTczMTA1NGkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "0a18ec347fe09561",
+      "aaa30a29ed9ef338",
+      "e4c4515489cba2d4"
+    ],
+    "d": [
+      "243379713811961c",
+      "db336171e37796c7",
+      "00a1998c98f8e7b1",
+      "ff7a66cee6e01872",
+      "0e8c8c8c848c868d",
+      "8fcececedece9e4e"
+    ]
+  },
+  "trovit:trovit-IT-4380000796898802128": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNDM4MDAwMDc5Njg5ODc2Nzg5NC5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNDM4MDAwMDc5Njg5ODc2Nzg5NGkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNDM4MDAwMDc5Njg5ODc2Nzg5NGkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "cd2bb9715b094615",
+      "628d9cc77642db8d",
+      "c021bffe11028817"
+    ],
+    "d": [
+      "071b17351d060c0e",
+      "1f271753479fcf8f",
+      "1f370fde7b1b1b3f",
+      "07130f8421272703",
+      "0f370fdf7e1b1b1f",
+      "0f130f0481272707"
+    ]
+  },
+  "trovit:trovit-IT-2020000796898801547": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMjAyMDAwMDc5Njg5ODc2NzMxMy5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://statics.trovit.com/front/2694124d/adform/assets/images/trovit/flags/it.png",
+    "sha": [
+      "cec476bb9a32cc4b",
+      "1eda42402b4a08ba"
+    ],
+    "d": [
+      "9f33ec948aba50c9",
+      "0633c8d6aea2f56c",
+      "0f0e4d8e8e4d0e0f",
+      "0f8f4d8e8e4d8f0f"
+    ]
+  },
+  "trovit:trovit-IT-7120000774347965028": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNDUxMDAwMDc5Mzk2MDQ2ODg3NS5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNDUxMDAwMDc5Mzk2MDQ2ODg3NWkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNDUxMDAwMDc5Mzk2MDQ2ODg3NWkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "b586b29989989582",
+      "3f6d3342d8b542ae",
+      "1600fcd8501d7acb"
+    ],
+    "d": [
+      "130fa9a59072764e",
+      "370f6a5af6b1918d",
+      "fdfde5ed2d0d1d4d",
+      "404058484b4f474d",
+      "8b9c9e8fc3c1e4e3",
+      "2ec6860e3c7cd838"
+    ]
+  },
+  "trovit:trovit-IT-4610000794046646397": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNDYxMDAwMDc5NDA0NjYxMjE2My5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNDYxMDAwMDc5NDA0NjYxMjE2M2kyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNDYxMDAwMDc5NDA0NjYxMjE2M2kzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "ef66e9be2d36cbf6",
+      "abbb0f299c392d0c",
+      "53f65431828d83d5"
+    ],
+    "d": [
+      "3e3e3c35361b1703",
+      "8383c3539327173f",
+      "4c2c8090c000184c",
+      "cdcbfef6fcffe7cd",
+      "f969e896daec4f11",
+      "6069e896a4c80d77"
+    ]
+  },
+  "trovit:trovit-IT-6910000789899321695": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNjkxMDAwMDc4OTg5OTI4NzQ2MS5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNjkxMDAwMDc4OTg5OTI4NzQ2MWkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNjkxMDAwMDc4OTg5OTI4NzQ2MWkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "6ed80154ed07f180",
+      "60c814d4a0f8619b",
+      "223fe09a2d367e17"
+    ],
+    "d": [
+      "c4dc073bb98182e0",
+      "dcc41f23627ebef8",
+      "7278979cd8ccde7e",
+      "b1e116c6e4cc8481",
+      "322262626424a4a4",
+      "b3bbb9b9d9dbdada"
+    ]
+  },
+  "trovit:trovit-IT-6740000790936225815": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNjc0MDAwMDc5MDkzNjE5MTU4MS5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNjc0MDAwMDc5MDkzNjE5MTU4MWkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNjc0MDAwMDc5MDkzNjE5MTU4MWkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "9ef881973b302b73",
+      "58c2328d3857b72b",
+      "714f5112d86a3765"
+    ],
+    "d": [
+      "7a3a6a6aca9ecde9",
+      "a1a3a9a9ac864c68",
+      "11333c2c03c72332",
+      "7733c3cb3f1c3bb3",
+      "cdf2b2223a58080a",
+      "4cb0b2bba3e5efaf"
+    ]
+  },
+  "trovit:trovit-IT-5670000796120633460": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNTY3MDAwMDc5NjEyMDU5OTIyNi5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNTY3MDAwMDc5NjEyMDU5OTIyNmkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNTY3MDAwMDc5NjEyMDU5OTIyNmkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "696b6d0f6cd37dd1",
+      "ac8a3a01441c4eae",
+      "a2366ea2ae45735b"
+    ],
+    "d": [
+      "f1b1b3b5b4988d0c",
+      "70723252d2e64ecf",
+      "9b83d3d3c98e8fc7",
+      "263e34346c8e0e1c",
+      "1e030f0b0b333333",
+      "873f0f2f2f333333"
+    ]
+  },
+  "trovit:trovit-IT-1300000791022764202": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMTMwMDAwMDc5MTAyMjcyOTk2OC5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMTMwMDAwMDc5MTAyMjcyOTk2OGkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMTMwMDAwMDc5MTAyMjcyOTk2OGkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "d3a373230b6b470a",
+      "b68e12fa31ecb05e",
+      "c6406c32ebe72bae"
+    ],
+    "d": [
+      "37b7ddbfb3b93973",
+      "1312440232626331",
+      "db7be9f9c9e1e3dd",
+      "242168606c783844",
+      "334464656464a415",
+      "33ddd959d9d9da57"
+    ]
+  },
+  "trovit:trovit-IT-5480000793874097961": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMTMyMDAwMDc5NTc3NDkwNDY2Ni5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMTMyMDAwMDc5NTc3NDkwNDY2NmkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMTMyMDAwMDc5NTc3NDkwNDY2NmkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "da6ccfa79fccc87d",
+      "5ae55573bff2e1dc",
+      "dd1c13e9b617e491"
+    ],
+    "d": [
+      "c9490c4c8c32320f",
+      "6c6dcfcdceb3b30f",
+      "c9c949696949686c",
+      "6c6c6d69696de9c9",
+      "ccc4c4c48dcde5d5",
+      "ccdcdcdc4e4c5854"
+    ]
+  },
+  "trovit:trovit-IT-5200000795688279741": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNTIwMDAwMDc5NTY4ODI0NTUwNy5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNTIwMDAwMDc5NTY4ODI0NTUwN2kyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNTIwMDAwMDc5NTY4ODI0NTUwN2kzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "40eb1cf323101ac7",
+      "8a23d1861b739902",
+      "535999df79bcda29"
+    ],
+    "d": [
+      "9ccf6f7b72dbccb6",
+      "c60c0921b124cc92",
+      "dc5e5c5ace4a322a",
+      "c485c5a58cadb3ab",
+      "cf8d0f194925238b",
+      "0c4e0f676d5b3b2e"
+    ]
+  },
+  "trovit:trovit-IT-8430000791973050440": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fODQzMDAwMDc5MTk3MzAxNjIwNi5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fODQzMDAwMDc5MTk3MzAxNjIwNmkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fODQzMDAwMDc5MTk3MzAxNjIwNmkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "d0c867a80fe995fb",
+      "fd31e1a05d5a28b2",
+      "1fe74837afb98127"
+    ],
+    "d": [
+      "261233132e380c07",
+      "9bb733378be3cf1f",
+      "8888c88890d8db98",
+      "eeeeeceef6e424e6",
+      "3332b2cccc9e9a9e",
+      "33b3b2cccc86a686"
+    ]
+  },
+  "trovit:trovit-IT-6770004770806759816": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNjc3MDAwNDc3MDgwNjcyNTU4Mi5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNjc3MDAwNDc3MDgwNjcyNTU4MmkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNjc3MDAwNDc3MDgwNjcyNTU4MmkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "547a0118e16251c4",
+      "bf6ecf980807b8f8",
+      "5902bee42a4de19a"
+    ],
+    "d": [
+      "64c8cccee062a283",
+      "d9eccc8cf8b9ba3e",
+      "82471a3232f06862",
+      "be1da7b3b3f0e9b9",
+      "5377dddd4d4d5d5d",
+      "351144444d4d4545"
+    ]
+  },
+  "trovit:trovit-IT-5110000790417717844": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMzQ1MDAwMDc5NjIwNjczMzE2My5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMzQ1MDAwMDc5NjIwNjczMzE2M2kyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMzQ1MDAwMDc5NjIwNjczMzE2M2kzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "01cc71e561e4ffb0",
+      "6b33e551fb0e7269",
+      "6b58866b311e0649"
+    ],
+    "d": [
+      "7f5c517b73ef2d39",
+      "01c5752131084b63",
+      "b981ad331351171f",
+      "627e4a3337751707",
+      "666624253329090c",
+      "9999db5b336b6fcf"
+    ]
+  },
+  "trovit:trovit-IT-2900000762859341905": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMjkwMDAwMDc2Mjg1OTMwNzY3MS5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMjkwMDAwMDc2Mjg1OTMwNzY3MWkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMjkwMDAwMDc2Mjg1OTMwNzY3MWkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "bb078b8d5e3555f9",
+      "77e22fa8b3b054f6",
+      "4a7978c76c327189"
+    ],
+    "d": [
+      "7d4646ddd919f91d",
+      "419d9d4464676047",
+      "4303030303331038",
+      "3d3f3f3f3f33f7e3",
+      "04e0c5c5c1e1c199",
+      "dff85c5c7c787c66"
+    ]
+  },
+  "trovit:trovit-IT-3780000793874099877": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMzc4MDAwMDc5Mzg3NDA2NTY0My5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMzc4MDAwMDc5Mzg3NDA2NTY0M2kyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMzc4MDAwMDc5Mzg3NDA2NTY0M2kzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "f12c91eda142b36c",
+      "afa56056bf68b531",
+      "5a8ae2eea656b818"
+    ],
+    "d": [
+      "5b1b176626265a8c",
+      "252717999b9ba5ce",
+      "dede9e9ebe9880f3",
+      "8484868682e6fe30",
+      "39393131e39f1b8b",
+      "636373733806272e"
+    ]
+  },
+  "trovit:trovit-IT-8150000796466008337": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fODE1MDAwMDc5NjQ2NTk3NDEwMy5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fODE1MDAwMDc5NjQ2NTk3NDEwM2kyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fODE1MDAwMDc5NjQ2NTk3NDEwM2kzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "eef90b4ca7a79783",
+      "a0303980cd1eb580",
+      "f06bb87fdf6fec60"
+    ],
+    "d": [
+      "0f69f9f959937141",
+      "0f6960606536717d",
+      "5c59796b195bec34",
+      "c56561296725c8d3",
+      "df9b8f919696969e",
+      "04260e7696969686"
+    ]
+  },
+  "trovit:trovit-IT-1600002795687731291": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9kaV84MF9tX2luX3ZpYV9kaV9jb3J0aWNlbGxhXzQ1XzY4MjAwMDI3OTY4OTgyOTkwMDkuanBnIiwiYnJhbmQiOiJ0cm92aXQiLCJjb3VudHJ5IjoiSVQiLCJ3aWR0aCI6NjQwLCJoZWlnaHQiOjQ4MH0=|https://statics.trovit.com/front/2694124d/adform/assets/images/trovit/flags/it.png",
+    "sha": [
+      "d54da40b3e47a40a",
+      "1eda42402b4a08ba"
+    ],
+    "d": [
+      "696969736969697a",
+      "69696931696969a1",
+      "0f0e4d8e8e4d0e0f",
+      "0f8f4d8e8e4d8f0f"
+    ]
+  },
+  "trovit:trovit-IT-6350003796898551264": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfNjM1MDAwMzc5Njg5ODUxNzAzMC5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfNjM1MDAwMzc5Njg5ODUxNzAzMGkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfNjM1MDAwMzc5Njg5ODUxNzAzMGkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "8584a2b6147d0449",
+      "bc011337c3929905",
+      "a6ebb9fc3d06e776"
+    ],
+    "d": [
+      "cff67223335383c3",
+      "0c90b13b33353e3c",
+      "1e06676727a7ef67",
+      "879f19191b1a0819",
+      "cc488c8dedede6ef",
+      "ccedce4e48489808"
+    ]
+  },
+  "trovit:trovit-IT-3360002796898514119": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9kaV83Ml9tX2luX3ZpYV9lbGVvbm9yYV9kdXNlXzZfMzM2MDAwMjc5Njg5ODQ3OTg4NS5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://statics.trovit.com/front/2694124d/adform/assets/images/trovit/flags/it.png",
+    "sha": [
+      "ffa96dd25592b4c8",
+      "1eda42402b4a08ba"
+    ],
+    "d": [
+      "074b7e76436a7697",
+      "1f2d81913da99116",
+      "0f0e4d8e8e4d0e0f",
+      "0f8f4d8e8e4d8f0f"
+    ]
+  },
+  "trovit:trovit-IT-2260002796379375516": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9kaV81MF9tX2luX3ZpYV9yYWdhenppX2RlbF9hcG9zXzk5XzEyXzYxMjAwMDI3OTY4MTI0OTk5NTQuanBnIiwiYnJhbmQiOiJ0cm92aXQiLCJjb3VudHJ5IjoiSVQiLCJ3aWR0aCI6NjQwLCJoZWlnaHQiOjQ4MH0=|https://statics.trovit.com/front/2694124d/adform/assets/images/trovit/flags/it.png",
+    "sha": [
+      "70725c235ae218d7",
+      "1eda42402b4a08ba"
+    ],
+    "d": [
+      "a1682c9e98089b26",
+      "7ae9cb86e6ef269b",
+      "0f0e4d8e8e4d0e0f",
+      "0f8f4d8e8e4d8f0f"
+    ]
+  },
+  "trovit:trovit-IT-4190001796120551185": {
+    "sig": "https://case.trovit.it/trovit_is_failing/master.jpg",
+    "sha": [
+      "2f2ad478695dfc31"
+    ],
+    "d": [
+      "c0a8a9e9d1e9aca0",
+      "fcea6a687468cafa"
+    ]
+  },
+  "subito:671474231": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/ad/ad70ab93-b937-47ec-897e-0de875bc5449?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/33/33a51124-00bb-4cd8-b965-7c44e2ba250b?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/11/11d6beb4-065a-4c01-b3d2-92bb8e507ddc?rule=large-fixed-card-2x-auto&format=jpg",
+    "sha": [
+      "6d4625eb08277f4b",
+      "bb535c945f861ac6",
+      "98711a6f767703c4"
+    ],
+    "d": [
+      "cf4f4f4b2bbdfd35",
+      "0c0d0d2d2b424053",
+      "4d65658591394383",
+      "4d59595e76633d3e",
+      "e1e2626069e8e8ee",
+      "78b8b9f969e8e888"
+    ]
+  },
+  "subito:671384341": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/b5/b5a43b92-4001-494d-85c4-6d01cae247a6?rule=large-fixed-card-2x-auto&format=jpg",
+    "sha": [
+      "a6081cdfbbe51125"
+    ],
+    "d": [
+      "489f32494d59234c",
+      "ed06b36d4d653bcd"
+    ]
+  },
+  "subito:671323385": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/52/52701a91-11a9-465d-8f14-326b7adc480a?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/1e/1ef6009c-9d07-4c33-a677-7ea8b9401e74?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/29/296ee0d6-8885-465f-a688-a347cd85e1f9?rule=large-fixed-card-2x-auto&format=jpg",
+    "sha": [
+      "e9334d55d46e6afa",
+      "037f3972a494556d",
+      "df9b1c683881d4b4"
+    ],
+    "d": [
+      "4fcf4f6fac684890",
+      "0d0c0d09cae9edf6",
+      "cfcd4c4e4c71f0c3",
+      "0c4ccd8dcd71f03c",
+      "e607afae86a4244e",
+      "981f0a8a9edadb8d"
+    ]
+  },
+  "subito:670814967": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/45/45006cd3-4daf-4ff5-8f92-6d418bd6aed7?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/4e/4eab437a-b928-49c1-b469-172fc95c7a41?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/e9/e986dd13-d78d-48f4-90a2-3d1bb35e1448?rule=large-fixed-card-2x-auto&format=jpg",
+    "sha": [
+      "0f2008b864777382",
+      "ae7eea24f1b61175",
+      "6ac7be5378ff2a06"
+    ],
+    "d": [
+      "181a1e0e060e4e8f",
+      "e7a7878f9f8f8d0e",
+      "c9e1f1d9d1f1f18d",
+      "6c7870647470704e",
+      "99d393dfddd93672",
+      "66343604446493b1"
+    ]
+  },
+  "subito:670618322": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/eb/eb9f6907-907b-4c11-8fd5-e10032b5373b?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/4b/4bd191c5-e57b-4a97-bc3a-44a89771a84f?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/7a/7aaa8dbf-d05f-43aa-b086-c0ab40a9f685?rule=large-fixed-card-2x-auto&format=jpg",
+    "sha": [
+      "bf0d829ccb4c8b16",
+      "a821b272d14eb849",
+      "7733630328d3c2cf"
+    ],
+    "d": [
+      "96c6c67060906a6b",
+      "969c9cf1f9f6a929",
+      "47c6c7a5e199989a",
+      "1d9c1c5a7866e6a6",
+      "3d51b38bcb836325",
+      "4375322e2c3e395b"
+    ]
+  },
+  "subito:670596114": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/ac/ac414af7-1b36-43b0-bd44-4053b16c4a43?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/f5/f5de28cc-079a-41dd-a5e5-84fe81b3a603?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/2e/2e530650-7c43-4216-8f82-1b9f6716623a?rule=large-fixed-card-2x-auto&format=jpg",
+    "sha": [
+      "bd081a0c5fc17f46",
+      "75f8fb2a2be966c2",
+      "6551f7c06094dd5d"
+    ],
+    "d": [
+      "dce86919494c8e8e",
+      "c4e869676dcd8e8e",
+      "39c98fac7d24818f",
+      "636c0eca41db7e0e",
+      "aa8e86e4c4d0dcc8",
+      "aa8e9ed8dcf4c4ec"
+    ]
+  },
+  "subito:670349919": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/91/91a59e13-5fb7-418b-805a-7385500f9fbc?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/c6/c6090680-ba31-47a8-80fb-151bd0537c9c?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/e7/e7b591b3-02cc-49c7-ab59-f44500ec4c07?rule=large-fixed-card-2x-auto&format=jpg",
+    "sha": [
+      "7fd54f76cb7255ad",
+      "49b87d2b146d0b24",
+      "72c63d162372a9a6"
+    ],
+    "d": [
+      "4390901119081607",
+      "3df6f67767ef971f",
+      "070d4189c9c90636",
+      "1f4f7d6e6c6c9f93",
+      "3c396666658ab436",
+      "c363999959aed293"
+    ]
+  },
+  "subito:670275205": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/80/80a6d1e8-f353-40f0-9900-4a6dab7072a0?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/24/249ee536-af33-41c9-9f7f-c16db1431c30?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/98/9850aa88-ec87-4c7c-a73f-ee375c60ae3b?rule=large-fixed-card-2x-auto&format=jpg",
+    "sha": [
+      "020974caf6b3566c",
+      "f6ba362d0fb66e3e",
+      "89bc996a2f145bc5"
+    ],
+    "d": [
+      "69e1f0e4644727ad",
+      "6978f0d8d91d1b4a",
+      "4545890b19610a8e",
+      "5d5d6e2f6779af8e",
+      "8488c080a6809080",
+      "deeefcfe9afef6fe"
+    ]
+  },
+  "subito:670255905": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/59/595b6b58-1e1c-4c37-8a5b-396c573531a4?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/36/3634acdc-4127-421e-a66d-71a09b6acb42?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/06/06ddede8-9bdb-4064-a705-7adcdad4d24f?rule=large-fixed-card-2x-auto&format=jpg",
+    "sha": [
+      "c26abcd83997004e",
+      "8b29d00efe3959fe",
+      "e935b9c554f2347b"
+    ],
+    "d": [
+      "c86459cbd9d15819",
+      "ecd9652c6474e567",
+      "d94acedc5e9a3c8e",
+      "64ad8cc485a6c38e",
+      "66e7ef6f67632321",
+      "9918080919393b7b"
+    ]
+  },
+  "subito:669910500": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/32/32ddc848-cf3a-40e6-be90-967c281b8b3d?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/7e/7e26bf65-af5a-4380-82df-34962f3629e2?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/6f/6ffb8271-1013-48ad-b678-d1b80686e7c8?rule=large-fixed-card-2x-auto&format=jpg",
+    "sha": [
+      "e40f9e7f02e2638c",
+      "e34f6ed917c232c7",
+      "2d7e18c95afee925"
+    ],
+    "d": [
+      "7939f9f9e4ecbce6",
+      "61636060d8c8c298",
+      "a38cc1c16969f1d3",
+      "3ace7c7c69697034",
+      "f0797959696899d9",
+      "f061616569e96664"
+    ]
+  },
+  "subito:668795125": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/cd/cd48617c-698f-4c78-ad7b-02aa8b2714a2?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/86/86b958aa-36c0-40a8-b032-a942db46b8df?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/cd/cd47d082-5d0c-41a1-b32c-3878ec31f709?rule=large-fixed-card-2x-auto&format=jpg",
+    "sha": [
+      "7b0684ccb67ebfeb",
+      "995852a6ab39d178",
+      "9c23b85231bd40ad"
+    ],
+    "d": [
+      "98dced55d9d64a4c",
+      "e6c448556494adcd",
+      "fc7074fa6a6bf3fa",
+      "c0f1d1a0a92930a0",
+      "dfd5e6e665666b2d",
+      "045498985999294b"
+    ]
+  },
+  "subito:668245207": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/dc/dc10d3fd-c9b7-4b91-ab22-4d30023469b3?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/8c/8ccbbb59-0716-45e6-b3c6-9923c529a1a3?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/5a/5aad5d2e-824a-46d4-b72e-74ed52856b5f?rule=large-fixed-card-2x-auto&format=jpg",
+    "sha": [
+      "11e8480f2d02ed4a",
+      "5ed0cb6ef50b9d2d",
+      "11553f2b76318fb4"
+    ],
+    "d": [
+      "90dbdb8346564573",
+      "f624243e9d955d31",
+      "0b03032564743c3c",
+      "2f3f3f5bd9d1c3c3",
+      "db9be7e39bc6969c",
+      "24261838269c96c6"
+    ]
+  },
+  "subito:668174306": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/50/5096760a-883d-4f8f-9062-1d216bc4b5b8?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/30/3068a1ce-4100-4037-9d92-0ecb4e0a6c0d?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/8b/8beab777-62fa-4fc1-9a19-8fba5773682f?rule=large-fixed-card-2x-auto&format=jpg",
+    "sha": [
+      "0c755b0d2c85b828",
+      "12716807b1ac1508",
+      "53bca7f4b7397896"
+    ],
+    "d": [
+      "84c440dc8cf6963a",
+      "dedcfdc4ce9096a3",
+      "a6ce8eece0ece4f2",
+      "9a8c8ec8f8c8d8b0",
+      "09323c3db5b48c87",
+      "6fb3c34352d2ce1e"
+    ]
+  },
+  "subito:667318378": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/aa/aa9a0b3c-b656-4411-b5e4-559cb117ca73?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/37/378ba402-2ad9-4ebe-a686-a2c41a070c3a?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/b3/b3af7068-7da7-4ae5-a995-02990e2edebb?rule=large-fixed-card-2x-auto&format=jpg",
+    "sha": [
+      "7e19c1ba4e92bb21",
+      "43b30bf087b7f2d1",
+      "3f221102a2e194ac"
+    ],
+    "d": [
+      "0f0f4d4d4dcd0e0f",
+      "0f0f4d4d4d4c8f0f",
+      "0f0f098b1a8d1d0e",
+      "0f0f6f2ea74e478f",
+      "9fcde5662de5cf0f",
+      "064c58994b580c0f"
+    ]
+  },
+  "subito:666290384": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/d7/d78772a6-2cf6-4c3b-8812-27e826c956ec?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/9a/9a49962c-1a19-43e7-9eef-4dc9a0e124c3?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/0b/0b9284a3-5361-4ba8-aaa2-d5a7744d3b37?rule=large-fixed-card-2x-auto&format=jpg",
+    "sha": [
+      "03360a60206744b8",
+      "f8eb9e4aed6d1fca",
+      "b8d2830314300345"
+    ],
+    "d": [
+      "e7737a6c8c8c9eae",
+      "1831a1c9cece868a",
+      "36686c78383c3420",
+      "93e9c9e1e3c3d3fb",
+      "616d6e2838244e4c",
+      "794989ebe3db8dcd"
+    ]
+  },
+  "subito:666047049": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/b4/b4ff7a27-5111-47a0-a3f0-7b94747f3970?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/bd/bda3834a-fe96-42fe-bdac-2d0a408a5a60?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/c2/c20db64c-5265-4699-a07d-29d93254e0d9?rule=large-fixed-card-2x-auto&format=jpg",
+    "sha": [
+      "bce4a9b7d416c1cc",
+      "7029092d915d1cc8",
+      "144f82aa08d78ed3"
+    ],
+    "d": [
+      "a3b5999b0b070707",
+      "3a5266262f1f1f1f",
+      "9317372535270f07",
+      "3617135b531b0f1f",
+      "686132626c68486e",
+      "e979b3b9c9e9ed89"
+    ]
+  },
+  "subito:662500773": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/25/25f60db5-0fcd-4607-a8e5-d85a496a6d7e?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/17/172afc0e-782b-42f1-a58d-91c6d6693a16?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/db/db200e1d-a57f-4e7d-8807-d2f2779c2c92?rule=large-fixed-card-2x-auto&format=jpg",
+    "sha": [
+      "8d0dabe9612d6cd8",
+      "7d49ea9b2700a17b",
+      "2364eea895cc27b1"
+    ],
+    "d": [
+      "0e0fb3b2b3b34d9b",
+      "8f0f32b232324d26",
+      "d49c8cdcccd4cccc",
+      "d4c6cec4ccd4cccc",
+      "f292929092919089",
+      "b0b6b6f6b676f66e"
+    ]
+  },
+  "subito:661628011": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/f2/f2e1b71b-44d3-472a-8165-1753c1165f42?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/13/135db4b9-5def-43dd-988b-944e01acafad?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/42/42b61510-7748-4cce-9938-22ea3db21462?rule=large-fixed-card-2x-auto&format=jpg",
+    "sha": [
+      "538780d00befc1f2",
+      "6a9d90104f5e9d9d",
+      "92c7857e6b4ecd1d"
+    ],
+    "d": [
+      "466e6e266641246e",
+      "9d89899b997ddb89",
+      "8f8ad0dc4c6c0a9c",
+      "0eaef4c4cdc9afc6",
+      "962f9b9b95862fcd",
+      "960b2626569e0b4c"
+    ]
+  },
+  "subito:655238328": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/1e/1e69ef36-5c9e-4152-b30d-0dda850d9f46?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/16/16ae336b-9a4e-4830-a731-81de61732ab9?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/ad/ad9b060c-287f-4e92-a525-3016179cf805?rule=large-fixed-card-2x-auto&format=jpg",
+    "sha": [
+      "891fb4dc4bf358e9",
+      "5e6b93eadcfeb11f",
+      "b80eeb64a024b031"
+    ],
+    "d": [
+      "7e7747073e6ebb93",
+      "81111d1f83892236",
+      "3e3e3e1c7cf4346c",
+      "838383c7c1d0d3c9",
+      "219359998d94939b",
+      "7b3665664ed63626"
+    ]
+  },
+  "subito:655222985": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/82/8292df6f-241a-44c4-8d01-fac1ddb9dd06?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/e3/e3371cb7-73ff-48cc-a546-b260347533bd?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/6e/6e10dbbf-7a56-448c-9b91-d9b6ea7d9355?rule=large-fixed-card-2x-auto&format=jpg",
+    "sha": [
+      "f5e5a34f584a6768",
+      "a29f48420fdb6a27",
+      "38dcad22f1d0682d"
+    ],
+    "d": [
+      "69e1f064644727bd",
+      "6978f0d9d91d1b42",
+      "010d252929220223",
+      "7f4f5b6b6bbbbf3b",
+      "3ff333b3f66f37f8",
+      "03303332900913e0"
+    ]
+  },
+  "subito:655134730": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/15/15058383-c7fa-4aee-a61d-fb74635c6b70?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/87/87bd7170-2026-42e3-be19-dacddcd1f1e2?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/0e/0eb8f72e-bfdf-4fbd-a0f5-4cb8d95e6588?rule=large-fixed-card-2x-auto&format=jpg",
+    "sha": [
+      "8a3cda62a595de98",
+      "37f3926e158cf516",
+      "2e2d98e370f10a60"
+    ],
+    "d": [
+      "2e262626af696c26",
+      "8b9b9b9b0a69c99b",
+      "c2dac2c6cdd7e3e1",
+      "bca4bc9c4c143878",
+      "1a1a3939bcd86a0e",
+      "a7a76363c2e4a98f"
+    ]
+  },
+  "subito:654383913": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/14/14d1f927-78b1-48dc-9f94-60b5561c3878?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/11/117ec303-cb2b-48b9-b5a5-140aedcba848?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/a3/a38b0a52-974c-4502-837e-298ed8a5fc69?rule=large-fixed-card-2x-auto&format=jpg",
+    "sha": [
+      "6682321e43efce18",
+      "6521daebc9c4c20a",
+      "aac3fb508b0ea3b3"
+    ],
+    "d": [
+      "793b272771724a49",
+      "61231b1b71b1ad6d",
+      "7fd696cec7dfdb1f",
+      "0194968c1c042407",
+      "18696919c9c1c198",
+      "e76969676c7c7ce6"
+    ]
+  },
+  "subito:652504769": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/2d/2d7cc6d0-82f9-4e12-ac5f-2628c3c3804a?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/2f/2f5b0f36-419b-44e3-9e9f-00f1091d2079?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/91/91062fc9-4618-4edc-988b-f755708ee9a4?rule=large-fixed-card-2x-auto&format=jpg",
+    "sha": [
+      "d6fa667468434587",
+      "17aadacc82d4c9d6",
+      "80a1db4a2d2bb8ff"
+    ],
+    "d": [
+      "7133272725653c32",
+      "71331b1b5b59c3b3",
+      "2101a1a19112383d",
+      "7b7f7a7a76b7e343",
+      "787a6e6faf749480",
+      "e1a189090ad1d6fe"
+    ]
+  },
+  "subito:652158024": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/90/902206e4-84e5-4569-b3fe-962cdc8b0ea6?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/ad/ad8dbe8a-431c-4dc7-aa48-e88dff8fa920?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/6c/6c84c469-c103-4727-bfbe-3849c0ba770c?rule=large-fixed-card-2x-auto&format=jpg",
+    "sha": [
+      "7d151f8a54e183e3",
+      "623e9fe0bc1cecf4",
+      "009d0d0a209adc0c"
+    ],
+    "d": [
+      "00c0bbaee6800000",
+      "fffc228a98feffff",
+      "d34f5f575f5f1f1f",
+      "340d051505050707",
+      "1317160c1c144367",
+      "371797cfc7d73d19"
+    ]
+  },
+  "attico:55414772": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/13/7e/a2/867167237.jpg|https://images-1.casa.it/70x50/listing/0/13/7e/a2/867167237.jpg|https://images-1.casa.it/70x50/listing/0/2e/3f/d7/867167147.jpg",
+    "sha": [
+      "9af48c721a78c1f3",
+      "5a8c533618ca2a3f",
+      "0ca33c7d30d44748"
+    ],
+    "d": [
+      "27322b3323230b0f",
+      "1bb32b333b3b2f0f",
+      "32332b2b23232b0f",
+      "b3332b2b3b3b2b0f",
+      "47463ccc9efe0607",
+      "1d9dc3cc86809f1f"
+    ]
+  },
+  "attico:55411625": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/c2/99/a7/866956849.jpg|https://images-1.casa.it/70x50/listing/0/c2/99/a7/866956849.jpg|https://images-1.casa.it/70x50/listing/0/69/4e/96/866957007.jpg",
+    "sha": [
+      "690df0089a960674",
+      "b7e0a88fc2444482",
+      "ff09796729f0e119"
+    ],
+    "d": [
+      "050b3e35052f3c55",
+      "5f2f83535f0bc355",
+      "060b7a36476e7a16",
+      "9f2fa1931d89a197",
+      "26347a584aa23c7f",
+      "9bd3a1e5adbac301"
+    ]
+  },
+  "attico:55409116": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/43/7f/6c/866880827.jpg|https://images-1.casa.it/70x50/listing/0/43/7f/6c/866880827.jpg|https://images-1.casa.it/70x50/listing/0/fa/1c/8f/866880772.jpg",
+    "sha": [
+      "e77cf5885ffa7de7",
+      "881cdadd7ed67a51",
+      "b503b0d77c98d4b1"
+    ],
+    "d": [
+      "91b3ade3cfddde92",
+      "76324a380c4484b6",
+      "58506e47c5a4d5b1",
+      "e5f5891d5cda5472",
+      "e3f1e1e2eeeaf0f8",
+      "387078b888a8f0e0"
+    ]
+  },
+  "attico:55384053": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/d2/2a/01/866945895.jpg|https://images-1.casa.it/70x50/listing/0/d2/2a/01/866945895.jpg|https://images-1.casa.it/70x50/listing/0/ff/c8/67/866945896.jpg",
+    "sha": [
+      "bcfdcf1d7493a9fe",
+      "00b8d8ec91a8d5fc",
+      "ff09796729f0e119"
+    ],
+    "d": [
+      "2b6b2b3368292b7a",
+      "2b292b33e96b2ba1",
+      "6969691369696969",
+      "6969693769696969",
+      "26347a584aa23c7f",
+      "9bd3a1e5adbac301"
+    ]
+  },
+  "attico:55355254": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/17/94/0d/864463239.jpg|https://images-1.casa.it/655x483/listing/0/08/1a/27/864463240.jpg|https://images-1.casa.it/70x50/listing/0/17/94/0d/864463239.jpg",
+    "sha": [
+      "a054f320f7392685",
+      "9d0069665283293e",
+      "af10c4b2782b1b45"
+    ],
+    "d": [
+      "8cc86839498c8e0f",
+      "ceece9636dce8e0f",
+      "78a98fac6d248d8f",
+      "e16a0eca49db4e0e",
+      "84ec6838494c8e8e",
+      "dec8e9e36dcd8e8e"
+    ]
+  },
+  "attico:55321575": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/09/97/06/862897458.jpg|https://images-1.casa.it/70x50/listing/0/09/97/06/862897458.jpg|https://images-1.casa.it/70x50/listing/0/cc/db/0e/862897432.jpg",
+    "sha": [
+      "5d6b6575eea5f1ee",
+      "ba98177fa94eca30",
+      "fa7b507b3d92f4f7"
+    ],
+    "d": [
+      "be9cf3f3f3f9fcfe",
+      "82c630303060c080",
+      "be9cf1f3f3f9fcfe",
+      "82c670303060c080",
+      "f9cce5e56567634f",
+      "60cc58585919390d"
+    ]
+  },
+  "attico:55303142": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/7e/53/fa/862083649.jpg|https://images-1.casa.it/70x50/listing/0/7e/53/fa/862083649.jpg|https://images-1.casa.it/70x50/listing/0/91/84/4b/862083650.jpg",
+    "sha": [
+      "31a801c09c198a4c",
+      "a4dd17d7fedb62ef",
+      "d12214629ead1277"
+    ],
+    "d": [
+      "1f85cd8da9af4727",
+      "075e4c4e6a0a1d1b",
+      "1f84cc8c8dad2727",
+      "07deccce4e4a1b1b",
+      "6461a7878a8a8707",
+      "d9791a1eaeae1e1f"
+    ]
+  },
+  "attico:55285469": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/d1/80/ac/861123385.jpg|https://images-1.casa.it/70x50/listing/0/d1/80/ac/861123385.jpg|https://images-1.casa.it/70x50/listing/0/5b/73/cc/861123387.jpg",
+    "sha": [
+      "a1aa16718f2a0166",
+      "4b3a746bd20e10b8",
+      "762752f698387d5e"
+    ],
+    "d": [
+      "e3e7f3f353c80d75",
+      "3818303035ec4f51",
+      "e3e3f3f373cc8c75",
+      "3838303031ccce51",
+      "198989c989868f1b",
+      "676e6e6c6e9e0e27"
+    ]
+  },
+  "attico:55283534": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/bf/39/83/861019857.jpg|https://images-1.casa.it/70x50/listing/0/bf/39/83/861019857.jpg|https://images-1.casa.it/70x50/listing/0/a3/d7/b5/861019883.jpg",
+    "sha": [
+      "9e84c7987b918394",
+      "7d2fc03d92bdb240",
+      "1d1f4133ac972dc1"
+    ],
+    "d": [
+      "a4cc4949c9c1c8c4",
+      "dacc6d6d6c7cecdc",
+      "84e469c9c9e1e8cc",
+      "ded8696c6c78e8cc",
+      "6b2b038332333149",
+      "292b3f3eb333736d"
+    ]
+  },
+  "attico:55282311": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/09/63/18/850871490.jpg|https://images-1.casa.it/70x50/listing/0/09/63/18/850871490.jpg|https://images-1.casa.it/70x50/listing/0/b4/d3/af/850871553.jpg",
+    "sha": [
+      "def1a99749f89b06",
+      "58e8677b6375c393",
+      "37ced6b5f66b93b0"
+    ],
+    "d": [
+      "98a12073535d0008",
+      "e67afb313545ffef",
+      "a022137353d54d01",
+      "fabb373135544d7f",
+      "601b1e0e1ef87a74",
+      "f927878f87e0a1d1"
+    ]
+  },
+  "attico:55251317": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/ee/b9/89/859535365.jpg|https://images-1.casa.it/70x50/listing/0/ee/b9/89/859535365.jpg|https://images-1.casa.it/70x50/listing/0/7b/8d/d8/859535366.jpg",
+    "sha": [
+      "5eae4f533242a0b0",
+      "2d820f291703506f",
+      "f5ea6e2d570dabc7"
+    ],
+    "d": [
+      "ecece6acacec8dec",
+      "c8c898cacac84ec8",
+      "e4e4e6a4a4e4ede5",
+      "d8d898dadad84858",
+      "a4e4e4e4a484a4a4",
+      "dad8d8d8dadedada"
+    ]
+  },
+  "attico:55239715": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/85/69/41/859078147.jpg|https://images-1.casa.it/70x50/listing/0/85/69/41/859078147.jpg|https://images-1.casa.it/70x50/listing/0/9e/6f/25/859078153.jpg",
+    "sha": [
+      "346ccab89eb6a27f",
+      "116ff2547e24558a",
+      "bd96c82da708654d"
+    ],
+    "d": [
+      "c0a82f6c6d6c9e8a",
+      "fcea0bc949c986ae",
+      "092e4d6dd9df6a4d",
+      "6f8b4d496404a94d",
+      "dfd5e6e266666f6f",
+      "045498b899990909"
+    ]
+  },
+  "attico:55237209": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/0d/ec/9c/859014343.jpg|https://images-1.casa.it/70x50/listing/0/0d/ec/9c/859014343.jpg|https://images-1.casa.it/70x50/listing/0/37/b6/2d/859014355.jpg",
+    "sha": [
+      "76519d4f20bf14e3",
+      "4dd11ddbec2d77c5",
+      "918dffba6ba0b000"
+    ],
+    "d": [
+      "000000030e0e0f00",
+      "ffffff3f8f8f0fff",
+      "0201030706060e0f",
+      "bf7f3f1f9f9f8f0f",
+      "8080808282020004",
+      "fefefebebebfffdf"
+    ]
+  },
+  "attico:55237063": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/7e/73/e7/859010601.jpg|https://images-1.casa.it/655x483/listing/0/a5/d8/4a/859010673.jpg|https://images-1.casa.it/655x483/listing/0/e8/8b/ce/859010602.jpg",
+    "sha": [
+      "494386831ea846b5",
+      "895e5f50a7c37e6b",
+      "da1deb1da55d2ee2"
+    ],
+    "d": [
+      "f4216346c9421130",
+      "d07b399d6cbd77f3",
+      "9a191b9b1b178d29",
+      "a667272627174e6b",
+      "d4d03c6cc0809088",
+      "d4f4c3c9fcfef6ee"
+    ]
+  },
+  "attico:55233655": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/16/4f/04/865221984.jpg|https://images-1.casa.it/70x50/listing/0/16/4f/04/865221984.jpg|https://images-1.casa.it/70x50/listing/0/fb/77/3d/865221917.jpg",
+    "sha": [
+      "ee3c062d76ddbd6f",
+      "07544cc8da198993",
+      "290ee63440e9bcc1"
+    ],
+    "d": [
+      "8ec686c6f6f6ceee",
+      "8e9c9e9c90908c88",
+      "cec686c6f6f66ec6",
+      "8c9c9e9c9090899c",
+      "1d0d0d0d1d3d0d4d",
+      "474f4f4f47434f4d"
+    ]
+  },
+  "attico:55207066": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/ef/62/44/857367433.jpg|https://images-1.casa.it/70x50/listing/0/ef/62/44/857367433.jpg|https://images-1.casa.it/70x50/listing/0/e3/30/fe/857367414.jpg",
+    "sha": [
+      "36ebbacad1a2352f",
+      "e97d70066b721f61",
+      "45748ab2f68f5d99"
+    ],
+    "d": [
+      "039f898b9bd3c303",
+      "3f066e2e26343c3f",
+      "839f89099bd3c383",
+      "3e066e6f26343c3e",
+      "198b800a4961c193",
+      "672efeaf6d797c36"
+    ]
+  },
+  "attico:55180891": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/df/53/ec/856394664.jpg|https://images-1.casa.it/70x50/listing/0/df/53/ec/856394664.jpg|https://images-1.casa.it/70x50/listing/0/dd/1a/df/856394632.jpg",
+    "sha": [
+      "344331b22308ca07",
+      "3aea2a86b6bd5d5c",
+      "8530da3cefb09433"
+    ],
+    "d": [
+      "b1b3a7a9981b23c3",
+      "72321a6ae6273b3c",
+      "b1b3a58d98093363",
+      "72325a4ee66f3339",
+      "613933243c8ca3a3",
+      "796333dbc3ce3a3a"
+    ]
+  },
+  "attico:55146126": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/9c/85/bb/866848688.jpg|https://images-1.casa.it/70x50/listing/0/9c/85/bb/866848688.jpg|https://images-1.casa.it/70x50/listing/0/31/84/a2/866848690.jpg",
+    "sha": [
+      "5b44c3f2246a00d7",
+      "5425c44b6142441a",
+      "1addb2f7d0c2d67c"
+    ],
+    "d": [
+      "0703dacd8c8c0c0f",
+      "1f3fa44ccececf0f",
+      "0743dacd8c8e0c8e",
+      "1f3da44cce8ecf8e",
+      "a6262dad2d2d170f",
+      "9a9b4b4a4b4b170f"
+    ]
+  },
+  "attico:55116100": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/c8/bd/35/853500710.jpg|https://images-1.casa.it/70x50/listing/0/c8/bd/35/853500710.jpg|https://images-1.casa.it/70x50/listing/0/72/11/6a/853500712.jpg",
+    "sha": [
+      "c915b2896c6f60bf",
+      "c5ba2cf77fc12847",
+      "54163cd3c8bf7f18"
+    ],
+    "d": [
+      "59791f4e6f733369",
+      "6561078d09313369",
+      "6d791f4e6f73332d",
+      "4961078d0931334b",
+      "cd8e979333373633",
+      "4c8e163633139333"
+    ]
+  },
+  "attico:55116099": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/72/ee/bb/853500619.jpg|https://images-1.casa.it/70x50/listing/0/72/ee/bb/853500619.jpg|https://images-1.casa.it/70x50/listing/0/83/b4/7c/853500620.jpg",
+    "sha": [
+      "5d574a204da441f9",
+      "60dcffeeb0006e5d",
+      "19865a1523080366"
+    ],
+    "d": [
+      "55cc8c9e87978a8f",
+      "55ccce861e16ae0e",
+      "addede9e8e87879b",
+      "4a8484868e1e1e26",
+      "addede9e8687979b",
+      "4a8484869e1e1626"
+    ]
+  },
+  "attico:55107455": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/6c/ab/4c/863564440.jpg|https://images-1.casa.it/70x50/listing/0/6c/ab/4c/863564440.jpg|https://images-1.casa.it/70x50/listing/0/8f/6c/c3/863564441.jpg",
+    "sha": [
+      "a39317d41acc6d28",
+      "51f2893369e3d31c",
+      "195db8fb9d62a01b"
+    ],
+    "d": [
+      "1a79e1e464471f0c",
+      "a76178d8d91d07cf",
+      "3969f0e06247433d",
+      "6369f0f8b91d3d43",
+      "c54589090d61088e",
+      "5c5d6e6f4f79ef8e"
+    ]
+  },
+  "attico:55090197": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/82/47/6c/866029692.jpg|https://images-1.casa.it/70x50/listing/0/82/47/6c/866029692.jpg|https://images-1.casa.it/70x50/listing/0/fb/8f/27/866029693.jpg",
+    "sha": [
+      "bbd590b323e9b29c",
+      "457acaf39381bea1",
+      "b6c18c5c627a01ae"
+    ],
+    "d": [
+      "37070f373b3f1c2c",
+      "131f0f132303c7cb",
+      "35170f37333f3e24",
+      "53170f13330383db",
+      "c7878fcfdfcfcf87",
+      "1c1e0e0c040c0c1e"
+    ]
+  },
+  "attico:55081641": {
+    "sig": "https://images-1.casa.it/655x483/listing/270/21/fb/c8/851971451.jpg|https://images-1.casa.it/70x50/listing/270/21/fb/c8/851971451.jpg|https://images-1.casa.it/70x50/listing/0/be/e1/0b/851971508.jpg",
+    "sha": [
+      "ff0f32bbb531cf86",
+      "5c1f714495588c69",
+      "e7cc6af80bb32e9e"
+    ],
+    "d": [
+      "31265c080a1a383c",
+      "739bc5efafa7e3c3",
+      "31671e0c0a1b383c",
+      "731987cfaf27e3c3",
+      "3074e67304488ce7",
+      "f3d19831dfedce18"
+    ]
+  },
+  "attico:55035911": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/fd/9f/50/850066902.jpg|https://images-1.casa.it/70x50/listing/0/fd/9f/50/850066902.jpg|https://images-1.casa.it/70x50/listing/0/ed/96/87/850066923.jpg",
+    "sha": [
+      "e2fb637b7a127f3f",
+      "355854ce7e1d9cd1",
+      "b76f09ef3fc05c7a"
+    ],
+    "d": [
+      "86cc4c16960f9f4b",
+      "9ecccd97960f062d",
+      "864c4c16970f8f5f",
+      "9ecdcd97160f0e05",
+      "1810250d0d8b8311",
+      "e7f75b4f4f2e3e77"
+    ]
+  },
+  "attico:55035909": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/85/32/c7/850066856.jpg|https://images-1.casa.it/70x50/listing/0/85/32/c7/850066856.jpg|https://images-1.casa.it/70x50/listing/0/c6/ce/a6/850066858.jpg",
+    "sha": [
+      "e2fb637b7a127f3f",
+      "355854ce7e1d9cd1",
+      "b76f09ef3fc05c7a"
+    ],
+    "d": [
+      "86cc4c16960f9f4b",
+      "9ecccd97960f062d",
+      "864c4c16970f8f5f",
+      "9ecdcd97160f0e05",
+      "1810250d0d8b8311",
+      "e7f75b4f4f2e3e77"
+    ]
+  },
+  "attico:55025346": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/d2/33/38/867221631.jpg|https://images-1.casa.it/70x50/listing/0/d2/33/38/867221631.jpg|https://images-1.casa.it/70x50/listing/0/eb/41/4b/867221623.jpg",
+    "sha": [
+      "d4b1bb4da186c549",
+      "6f556e26a4cdaccf",
+      "4c901de1b42d07ca"
+    ],
+    "d": [
+      "07073627a9b83233",
+      "1f1f931b6ae2b333",
+      "07173727a5387333",
+      "1f17131b5ae33133",
+      "a7c7c7e7ef8f1e1a",
+      "1a1c1c18080e87a7"
+    ]
+  },
+  "attico:55006080": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/25/0c/72/859446538.jpg|https://images-1.casa.it/70x50/listing/0/25/0c/72/859446538.jpg|https://images-1.casa.it/70x50/listing/0/f9/02/3e/848685485.jpg",
+    "sha": [
+      "c83d778cd3ec3eae",
+      "da8f3b046317e990",
+      "4bb64588ea162232"
+    ],
+    "d": [
+      "246873d89aa4c68d",
+      "dbe931e4a6da9c4e",
+      "246973c89ab4a68f",
+      "db6931eca6d29a0e",
+      "19312366b4b4e5de",
+      "67733b99d2d25884"
+    ]
+  },
+  "attico:54971091": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/6c/4a/f3/847320685.jpg|https://images-1.casa.it/70x50/listing/0/6c/4a/f3/847320685.jpg|https://images-1.casa.it/70x50/listing/0/10/6c/4f/847320697.jpg",
+    "sha": [
+      "759ac7d88aef9277",
+      "2cc43ce0c3210920",
+      "f9222fb15c923ab4"
+    ],
+    "d": [
+      "0d4e2e0e0e1d6ce6",
+      "4f8d8b8f8f47c998",
+      "16466f0f0f1e66a6",
+      "979d090f0f87999a",
+      "4f63626161270e3c",
+      "0d39b979791b8fc3"
+    ]
+  },
+  "attico:54964976": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/d6/12/bb/847076838.jpg|https://images-1.casa.it/70x50/listing/0/d6/12/bb/847076838.jpg|https://images-1.casa.it/70x50/listing/0/92/22/32/847076839.jpg",
+    "sha": [
+      "edc01c2ce7c05445",
+      "3a310f2bbcaa17e1",
+      "c67dcb20a6951bdc"
+    ],
+    "d": [
+      "3895c5c5f5f1958c",
+      "e3565c5c507056ce",
+      "389545c5f5f19186",
+      "e3565d5c5070769e",
+      "3895d5f5f5312246",
+      "e35654505073bb9d"
+    ]
+  },
+  "attico:54953606": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/a4/7d/f4/846480686.jpg|https://images-1.casa.it/70x50/listing/0/a4/7d/f4/846480686.jpg|https://images-1.casa.it/70x50/listing/0/c7/55/5c/846480687.jpg",
+    "sha": [
+      "f44ab28f107576de",
+      "2c8ac6e41264396e",
+      "f3041c7e16be230a"
+    ],
+    "d": [
+      "1b078f69694c0f0f",
+      "271f0e6969cd0f0f",
+      "09078f68686c0e0f",
+      "6f1f0ee9e9c98f0f",
+      "0f0e0c3c302c0e0f",
+      "0f8fcfc3f3cb8f0f"
+    ]
+  },
+  "attico:54945896": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/fe/3e/fd/846179927.jpg|https://images-1.casa.it/70x50/listing/0/fe/3e/fd/846179927.jpg|https://images-1.casa.it/70x50/listing/0/fb/f1/08/846179923.jpg",
+    "sha": [
+      "01117ea06f52b02c",
+      "bc460effcb248cee",
+      "59ab0c80a2f1046f"
+    ],
+    "d": [
+      "622a38303432583e",
+      "b9abe3f3d3b3e583",
+      "30383038342c3271",
+      "f3e3f3e3d3cbb371",
+      "6869c8cde9e8e4e6",
+      "e969ec4c68e8d898"
+    ]
+  },
+  "attico:54903389": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/20/96/26/844729768.jpg|https://images-1.casa.it/70x50/listing/0/20/96/26/844729768.jpg|https://images-1.casa.it/70x50/listing/0/8d/ae/75/848624670.jpg",
+    "sha": [
+      "e1d6835e5864dd94",
+      "e429b630a1473a3b",
+      "b78057047a754dc4"
+    ],
+    "d": [
+      "0f2d25050f46a72d",
+      "0f4b5b5f0f9d1a4b",
+      "0d0424050746a72d",
+      "4fdfdb5f1f9d1a4b",
+      "1f9f9292d9b263e1",
+      "0706b6b664b23978"
+    ]
+  },
+  "attico:54790791": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/97/5e/d3/839691943.jpg|https://images-1.casa.it/70x50/listing/0/97/5e/d3/839691943.jpg|https://images-1.casa.it/70x50/listing/0/e2/35/03/839690466.jpg",
+    "sha": [
+      "0d75445f09322930",
+      "5229491d840d10e2",
+      "7c6fd69bf3449b85"
+    ],
+    "d": [
+      "0490a43080d89c10",
+      "dff6daf3fee4c6f7",
+      "4490a4309008dc9a",
+      "ddf6daf3f6efc4a6",
+      "1b9f9f3f6b6868fc",
+      "2706060329e9e9c0"
+    ]
+  },
+  "attico:54788969": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/ce/01/39/839642176.jpg|https://images-1.casa.it/70x50/listing/0/ce/01/39/839642176.jpg|https://images-1.casa.it/70x50/listing/0/1d/27/5b/839642180.jpg",
+    "sha": [
+      "93c4c02a43d42c0e",
+      "47f924c837cd9112",
+      "6f115ac2e4f0143b"
+    ],
+    "d": [
+      "a7ae1416367e4e44",
+      "1a8ad79793818ddd",
+      "27a61617376b4f46",
+      "1b9a971713290d9d",
+      "4c44746567646c5e",
+      "cdddd15919d9c985"
+    ]
+  },
+  "attico:54689424": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/15/b1/35/835332384.jpg|https://images-1.casa.it/70x50/listing/0/15/b1/35/835332384.jpg|https://images-1.casa.it/70x50/listing/0/9c/e9/b6/835332385.jpg",
+    "sha": [
+      "3f63a602845d84fd",
+      "88a2b79f42365ed2",
+      "1ac6b31efc04c91c"
+    ],
+    "d": [
+      "bf3d332b3b1b1f3b",
+      "0243332b23270723",
+      "bf3d3b2b2b391f3b",
+      "0243232b2b630723",
+      "c2c0cce4e0e0e4c6",
+      "bcfcccd8f8f8d89c"
+    ]
+  },
+  "attico:54656168": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/8c/5a/7a/814820107.jpg|https://images-1.casa.it/70x50/listing/0/8c/5a/7a/814820107.jpg|https://images-1.casa.it/70x50/listing/0/00/fa/48/814820163.jpg",
+    "sha": [
+      "b23b8f69e5b6baac",
+      "e07b43b312aca1ea",
+      "08b61beec4f3d12e"
+    ],
+    "d": [
+      "81a8a8d8d9b8e181",
+      "7eeaeae464e2787e",
+      "82a8a5d8d9b8e0c9",
+      "beea5ae464e2f86c",
+      "e2f1b33133739b32",
+      "b8703273333126b3"
+    ]
+  },
+  "attico:54497850": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/41/bc/0c/823342479.jpg|https://images-1.casa.it/70x50/listing/0/41/bc/0c/823342479.jpg|https://images-1.casa.it/70x50/listing/0/ae/1a/ca/823342546.jpg",
+    "sha": [
+      "74bf3f252ffa120f",
+      "d650d86e93ee9171",
+      "2c94b1a62b38fa4b"
+    ],
+    "d": [
+      "000d6c6e01418191",
+      "ff4fc9897f7d7e76",
+      "6c2c2d6d81014141",
+      "c9cb4b497e7f7d7d",
+      "411c0d0d0d786060",
+      "7dc74f4f4fe1f9f9"
+    ]
+  },
+  "attico:54432154": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/e0/70/d6/820739403.jpg|https://images-1.casa.it/70x50/listing/0/e0/70/d6/820739403.jpg|https://images-1.casa.it/70x50/listing/0/b5/cf/68/820739384.jpg",
+    "sha": [
+      "08c0b7479fd86f17",
+      "573b64c0f8c3e589",
+      "6019122cc3a098eb"
+    ],
+    "d": [
+      "2382ccc9c3c38d84",
+      "3bbecc6c3c3c4ede",
+      "3383ceedc3c3cb8c",
+      "333e8c483c3c2cce",
+      "21a183654b9bf3f3",
+      "7b7a3e592d263030"
+    ]
+  },
+  "attico:54427397": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/31/b6/71/820546516.jpg|https://images-1.casa.it/70x50/listing/0/31/b6/71/820546516.jpg|https://images-1.casa.it/70x50/listing/0/58/ce/0f/820546511.jpg",
+    "sha": [
+      "8754086f353bfdef",
+      "f5afa1cc5535e0d7",
+      "7511dd3acb3f4dd4"
+    ],
+    "d": [
+      "e7ef34efef657d3c",
+      "1808d308085941c3",
+      "676776cfcfe7f43c",
+      "1919910c0c18d0c3",
+      "1f3f138f878787c7",
+      "0703370e1e1e1e1c"
+    ]
+  },
+  "attico:54388983": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/1b/b4/2d/833356981.jpg|https://images-1.casa.it/70x50/listing/0/1b/b4/2d/833356981.jpg|https://images-1.casa.it/70x50/listing/0/bc/c9/22/833356961.jpg",
+    "sha": [
+      "6abc577bda7d76ef",
+      "b7f2279910e001b6",
+      "34e15813f7b29209"
+    ],
+    "d": [
+      "201f9f7919191e0f",
+      "fb0706616767870f",
+      "201f9f7819191e0f",
+      "fb0706e16767870f",
+      "1f0f2b3233333f1f",
+      "070f2bb333330307"
+    ]
+  },
+  "attico:54383503": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/b9/27/9c/818795664.jpg|https://images-1.casa.it/655x483/listing/0/b9/4e/e9/818795665.jpg|https://images-1.casa.it/70x50/listing/0/b9/27/9c/818795664.jpg",
+    "sha": [
+      "f050233426ca2316",
+      "a906769b7ac30822",
+      "6bb5f8699bab2c27"
+    ],
+    "d": [
+      "c7e76f6f6b69cdcf",
+      "1c18090929694c0c",
+      "9e8ee6a6b6b68686",
+      "868e989a92929e9e",
+      "c3e665e5ededcc8f",
+      "3c9859584848cc0e"
+    ]
+  },
+  "attico:54332067": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/c3/65/c4/816861374.jpg|https://images-1.casa.it/70x50/listing/0/c3/65/c4/816861374.jpg|https://images-1.casa.it/70x50/listing/0/8d/53/ea/816861373.jpg",
+    "sha": [
+      "88875cc0e8bfa33e",
+      "acc69a54373165c7",
+      "9d0fb845af716577"
+    ],
+    "d": [
+      "c0dcdcdcc4dcc6c6",
+      "fcc4c4c4dcc49c9c",
+      "c1ccdcdccce4e4c6",
+      "7cccc4c4ccd8d89c",
+      "1b0f071a1e070707",
+      "270f1fa7871f1f1f"
+    ]
+  },
+  "attico:54327063": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/a0/33/35/816671212.jpg|https://images-1.casa.it/70x50/listing/0/a0/33/35/816671212.jpg|https://images-1.casa.it/70x50/listing/0/86/18/f9/816671671.jpg",
+    "sha": [
+      "b9030c04a4c38eb0",
+      "2a0e32575f5be25e",
+      "90ae9499c8844979"
+    ],
+    "d": [
+      "0054575757d6962d",
+      "ffd515151594964b",
+      "565757175753d6d6",
+      "9515151715359494",
+      "585a7273f9999880",
+      "e5a5b1316066e6fe"
+    ]
+  },
+  "attico:54307674": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/29/fc/39/831985290.jpg|https://images-1.casa.it/70x50/listing/0/29/fc/39/831985290.jpg|https://images-1.casa.it/70x50/listing/0/59/90/91/831985292.jpg",
+    "sha": [
+      "d886df49bc0e3ab6",
+      "1a140b25ba38a774",
+      "fdbe380c6bef7fa7"
+    ],
+    "d": [
+      "deeefe6676767e7f",
+      "8488809991918101",
+      "dfeefe6772727e7f",
+      "04888019b1b18101",
+      "278736b6b6968787",
+      "1b1e939292961e1e"
+    ]
+  },
+  "attico:53831089": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/71/94/26/793715695.jpg|https://images-1.casa.it/70x50/listing/0/71/94/26/793715695.jpg|https://images-1.casa.it/70x50/listing/0/e0/c9/79/793715706.jpg",
+    "sha": [
+      "2a44e93c655e426b",
+      "cf9e8c779c8826d1",
+      "b47c10ac10a75cfc"
+    ],
+    "d": [
+      "8c0d0e4322098d0f",
+      "ce4f8f3dbb6f4e0f",
+      "8e0d6f4b0b280c0e",
+      "8e4f092d2febcf8f",
+      "071f030d8d060633",
+      "1f073f4f4e9f9f33"
+    ]
+  },
+  "attico:53777338": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/48/fc/5d/791508908.jpg|https://images-1.casa.it/70x50/listing/0/48/fc/5d/791508908.jpg|https://images-1.casa.it/70x50/listing/0/1f/69/91/791508895.jpg",
+    "sha": [
+      "78be90f41daffca0",
+      "bab02718df34e2b0",
+      "bb5347695dfb0046"
+    ],
+    "d": [
+      "0606023606664281",
+      "9f9fbf939f99bd7e",
+      "06060236062662c3",
+      "9f9fbf939f9bb93c",
+      "c25c47070d67c783",
+      "bcc51d1f4f191c3e"
+    ]
+  },
+  "attico:53591568": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/29/85/3c/783738294.jpg|https://images-1.casa.it/70x50/listing/0/29/85/3c/783738294.jpg|https://images-1.casa.it/70x50/listing/0/ce/91/28/783738834.jpg",
+    "sha": [
+      "22502c340ca6d964",
+      "57fb7ed238e227cb",
+      "60501ba93f85a076"
+    ],
+    "d": [
+      "0143414141494140",
+      "7f3d7d7d7d6d7dfd",
+      "0043414141496140",
+      "ff3d7d7d7d6d79fd",
+      "11c1119090309193",
+      "777c77f6f6f37636"
+    ]
+  },
+  "attico:53218004": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/20/db/cd/770037602.jpg|https://images-1.casa.it/70x50/listing/0/20/db/cd/770037602.jpg|https://images-1.casa.it/70x50/listing/0/fa/07/1f/770037624.jpg",
+    "sha": [
+      "b0ae1dce81b6845b",
+      "ba3b08a5c0462fb1",
+      "cac25923bd75503f"
+    ],
+    "d": [
+      "c8e0e4c88c0f1f09",
+      "ecf8d8ecce0f076f",
+      "cce0e2c08c0d0f1f",
+      "ccf8b8fcce4f0f07",
+      "ede0e4eccc8e0f0f",
+      "48f8d8c8cc8e0f0f"
+    ]
+  },
+  "attico:52602557": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/3b/34/ac/737238216.jpg|https://images-1.casa.it/70x50/listing/0/3b/34/ac/737238216.jpg|https://images-1.casa.it/70x50/listing/0/2f/8d/a4/737238225.jpg",
+    "sha": [
+      "c0ffbaf099855419",
+      "9edcbcd772d00bfc",
+      "e7e394f8a7ecf79f"
+    ],
+    "d": [
+      "460a8bc999d9871e",
+      "9daf2e6c66641e87",
+      "8bc9c90c01d9d9d9",
+      "2e6c6ccf7f646464",
+      "cecda58f8e8eaa29",
+      "8c4c5a0e8e8eaa6b"
+    ]
+  },
+  "attico:52439515": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/0f/89/c9/787201736.jpg|https://images-1.casa.it/70x50/listing/0/0f/89/c9/787201736.jpg|https://images-1.casa.it/70x50/listing/0/33/9b/24/787202127.jpg",
+    "sha": [
+      "800cc265436838ca",
+      "e5e5829782317cac"
+    ],
+    "d": [
+      "d3c3838321838b39",
+      "343c3e3e7b3e2e63",
+      "9383030321010b39",
+      "363e3f3f7b7f2f63"
+    ]
+  },
+  "attico:52363757": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/2d/d9/17/742655643.jpg|https://images-1.casa.it/70x50/listing/0/2d/d9/17/742655643.jpg|https://images-1.casa.it/70x50/listing/0/ab/7b/7c/742657904.jpg",
+    "sha": [
+      "b733e8a46c4a7c52",
+      "86577934db89500a",
+      "1f8923f83ae4933c"
+    ],
+    "d": [
+      "879c91e78f978303",
+      "1ec676180e163e3f",
+      "879c90e2af878301",
+      "1ec6f6b80a1e3e7f",
+      "b9796f674d0e0707",
+      "626109194d8f1f1f"
+    ]
+  },
+  "attico:52355849": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/95/b2/b0/747278318.jpg|https://images-1.casa.it/70x50/listing/0/95/b2/b0/747278318.jpg|https://images-1.casa.it/70x50/listing/0/bf/e6/7d/747278317.jpg",
+    "sha": [
+      "31fd9b5d071175bf",
+      "90f74b666574b280",
+      "21bcb04fa81a996f"
+    ],
+    "d": [
+      "9f7f9e9797d1de83",
+      "060186161674843e",
+      "9b7f9f9797919c87",
+      "260106161676c61e",
+      "6c75676535f77777",
+      "c951195953101111"
+    ]
+  },
+  "attico:52338919": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/27/7c/5a/727401294.jpg|https://images-1.casa.it/70x50/listing/0/27/7c/5a/727401294.jpg|https://images-1.casa.it/70x50/listing/0/50/f9/9f/727401169.jpg",
+    "sha": [
+      "75cff698955b0c39",
+      "2b42112bede9ce6a",
+      "0f05d2cbaaca8e55"
+    ],
+    "d": [
+      "6f7a3a929b98be0e",
+      "09a1a3b626e6828f",
+      "7f7b399b9999b896",
+      "012163266666e296",
+      "85b42424b4b4b4b4",
+      "5ed2dbdbd2d2d2d2"
+    ]
+  },
+  "attico:52296051": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/4f/9e/17/857888037.jpg|https://images-1.casa.it/70x50/listing/0/4f/9e/17/857888037.jpg|https://images-1.casa.it/70x50/listing/0/01/59/4c/857888038.jpg",
+    "sha": [
+      "7186ee4c37908a12",
+      "dcb48e9e23ca0359",
+      "0f676f6c1ba5c904"
+    ],
+    "d": [
+      "7e7e3bbb63c74ecf",
+      "81812322391c8d0c",
+      "7e7e7b39e9c74b4d",
+      "81812163681c2d4d",
+      "e0a343465d545d73",
+      "f83a3d9d45d54531"
+    ]
+  },
+  "attico:52121167": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/25/ea/3c/717949427.jpg|https://images-1.casa.it/70x50/listing/0/25/ea/3c/717949427.jpg|https://images-1.casa.it/70x50/listing/0/f0/dc/b2/717949453.jpg",
+    "sha": [
+      "debf9d9ec5946c5f",
+      "5eb835196e06476e",
+      "6e0b9ca327e174a9"
+    ],
+    "d": [
+      "381c591310581f3f",
+      "e3c76537f7e50703",
+      "3c1c591a1a581d3f",
+      "c3c765a7a7e54703",
+      "2367474f6f3733fc",
+      "3b191d0d091333c0"
+    ]
+  },
+  "attico:49258226": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/c8/bc/43/614810643.jpg|https://images-1.casa.it/70x50/listing/0/c8/bc/43/614810643.jpg|https://images-1.casa.it/70x50/listing/0/e1/2f/67/614810542.jpg",
+    "sha": [
+      "0db9878fafc8c840",
+      "4cea3e9283569327",
+      "3e0d8c5dcbed0fc1"
+    ],
+    "d": [
+      "005f4f4d76d21e73",
+      "ff050d4d91b48731",
+      "409f9fdcfb9bbb77",
+      "fd0606c420262211",
+      "3d79febe3f7f7f7f",
+      "4361808203010101"
+    ]
+  },
+  "attico:51326843": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/99/7b/b9/685099568.jpg|https://images-1.casa.it/70x50/listing/0/99/7b/b9/685099568.jpg|https://images-1.casa.it/70x50/listing/0/c6/c4/7d/685099569.jpg",
+    "sha": [
+      "355ecb218e791f7d",
+      "bb9500b3d75b8c72",
+      "6c81ecff77d60893"
+    ],
+    "d": [
+      "09f2d193f0c01c27",
+      "6fb07436f0fcc71b",
+      "99f2f393f2e08827",
+      "66b03036b0f8ee1b",
+      "1870f313f0e00635",
+      "e7f13037f0f89f53"
+    ]
+  },
+  "casadaprivato:394121": {
+    "sig": "https://static.casadaprivato.it/images/properties/largethumbs/394121/723d94a233414a8088ef7c478e8061a3.jpg",
+    "sha": [
+      "90e8fb030de8aec0"
+    ],
+    "d": [
+      "9a92f0b8f0f6f6f6",
+      "a6b6f0e2f0909090"
+    ]
+  },
+  "casadaprivato:111035": {
+    "sig": "https://static.casadaprivato.it/images/properties/largethumbs/111035/401133a220bc4ac59dbb900df7605fa8.jpg",
+    "sha": [
+      "318505686510522e"
+    ],
+    "d": [
+      "d4ccdcdcdcdcd8c8",
+      "d4ccc4c4c4c4e4ec"
+    ]
+  },
+  "casadaprivato:12257": {
+    "sig": "https://static.casadaprivato.it/images/properties/largethumbs/12257/9b77e11ed58f4319b80b14fe83d8c328.jpg",
+    "sha": [
+      "2d04f48b47ffbe72"
+    ],
+    "d": [
+      "f069793364149848",
+      "f0696133d9d7e6ed"
+    ]
+  },
+  "flatsearch:d56d9706-9ea2-4ab9-b9f1-53774b8f2fa1": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/d6/4f/da/867222113.jpg",
+    "sha": [
+      "8d4d398255dc6ef5"
+    ],
+    "d": [
+      "383c3c3d39382caf",
+      "e3c3c34363e3cb0a"
+    ]
+  },
+  "flatsearch:95d556c2-61d8-4be9-b1e8-d9d2f7255337": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/42/26/7a/867279178.jpg",
+    "sha": [
+      "78eda72002e403ec"
+    ],
+    "d": [
+      "6d776367dbd3664e",
+      "491139192434998d"
+    ]
+  },
+  "flatsearch:44b3e1a9-933c-4c06-ab74-dbadbb01f1e0": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/91/94/96/866885049.jpg",
+    "sha": [
+      "2c253959e601c26f"
+    ],
+    "d": [
+      "071b17351d060c0e",
+      "1f271753479fcf8f"
+    ]
+  },
+  "flatsearch:bcd36def-e34e-426d-b17e-c0e132760b2d": {
+    "sig": "https://pwm.im-cdn.it/image/2072399855/xl-c.jpg",
+    "sha": [
+      "381a69746604cb90"
+    ],
+    "d": [
+      "489f324d4d592355",
+      "ed06b34d4d653b55"
+    ]
+  },
+  "flatsearch:b429e5e8-a5d7-47f0-8506-f040275afc5d": {
+    "sig": "https://pwm.im-cdn.it/image/2067840317/xl-c.jpg",
+    "sha": [
+      "a5772fa21727fb15"
+    ],
+    "d": [
+      "931b5b4a92b3a537",
+      "362725adb6325a13"
+    ]
+  },
+  "flatsearch:876c05d4-b2a3-40c4-b3db-7bf3ae3fcc42": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/8b/8bbfb8b4-70a4-4c71-b00b-a89b2816921c?rule=gallery-desktop-3x-auto",
+    "sha": [
+      "f68a330b0e6e3434"
+    ],
+    "d": [
+      "6b4f727254868312",
+      "290db1b1d59e3eb7"
+    ]
+  },
+  "flatsearch:646b2226-12a2-404b-8141-8ef4774b72b6": {
+    "sig": "https://pwm.im-cdn.it/image/2075472221/xl-c.jpg",
+    "sha": [
+      "aa583a28f2858fa7"
+    ],
+    "d": [
+      "4d6971616364733d",
+      "4d69717939d93143"
+    ]
+  },
+  "flatsearch:1902b216-9f50-4ac6-b540-1d2a23f82bef": {
+    "sig": "https://pwm.im-cdn.it/image/2074453903/xl-c.jpg",
+    "sha": [
+      "527c81ad158d39ce"
+    ],
+    "d": [
+      "1bde360edb9b4fc9",
+      "2784938f24260d6c"
+    ]
+  },
+  "flatsearch:9d0551da-c426-4f25-b3ac-fe26e404a329": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/d7/09/9f/865269373.jpg",
+    "sha": [
+      "ccce4e71db98bd19"
+    ],
+    "d": [
+      "a21ce7e7a39c2ecc",
+      "bac718183ac68bcc"
+    ]
+  },
+  "flatsearch:c27267ff-4a0b-4ab0-b060-17f43d3389fc": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/27/51/b2/865269337.jpg",
+    "sha": [
+      "e5ebdb0da979f7c5"
+    ],
+    "d": [
+      "1a1a1a0e860e4e8f",
+      "a7a7a78f9e8f8d0e"
+    ]
+  },
+  "flatsearch:213cb723-e607-4567-8140-051f8b067734": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/76/f9/65/865424657.jpg",
+    "sha": [
+      "134e52b2de0afe96"
+    ],
+    "d": [
+      "9bcfcfcbdfd3f6ce",
+      "260c0c2c0434908c"
+    ]
+  },
+  "flatsearch:01132286-28d8-4b2e-b8c4-fcf8e3e37c90": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/b8/a6/28/865381467.jpg",
+    "sha": [
+      "a8a815d39f129a08"
+    ],
+    "d": [
+      "db7246c6129a0717",
+      "24b19d9cb7a61f17"
+    ]
+  },
+  "flatsearch:48ead525-187c-4a55-8506-5027e70e4a53": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/16/4f/04/865221984.jpg",
+    "sha": [
+      "9085fbb97eb46a06"
+    ],
+    "d": [
+      "8ec686c6f6f6eece",
+      "8e9c9e9c9090888c"
+    ]
+  },
+  "flatsearch:25ef5963-5c60-45cf-8300-42e682e55408": {
+    "sig": "https://pwm.im-cdn.it/image/2072605597/xl-c.jpg",
+    "sha": [
+      "3ed72e103f82fff1"
+    ],
+    "d": [
+      "91135b8b058d4103",
+      "7637252e5f4e7d3f"
+    ]
+  },
+  "flatsearch:843b457b-4212-4954-92cc-f2c646910153": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/bc/70/f4/864988748.jpg",
+    "sha": [
+      "221bfa7222401fda"
+    ],
+    "d": [
+      "f9e98d999d8f2fe4",
+      "60684e66460e0bd8"
+    ]
+  },
+  "flatsearch:81f002f4-0193-4739-95f9-97d0499aad28": {
+    "sig": "https://pwm.im-cdn.it/image/2071580573/xl-c.jpg",
+    "sha": [
+      "8cf2ad33b3e33ec3"
+    ],
+    "d": [
+      "3fbfffbf15262730",
+      "03020002579b1bf3"
+    ]
+  },
+  "flatsearch:25af9035-3e54-4315-9534-74bee89bdec9": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/a5/a58b5a5d-1e42-41a1-a03e-2259c9d99cf4?rule=gallery-desktop-3x-auto",
+    "sha": [
+      "de480ccd9ccc6c62"
+    ],
+    "d": [
+      "92cbc37170902565",
+      "b62c3c71f1f65b59"
+    ]
+  },
+  "flatsearch:e96a25f6-9e09-433a-815e-04019a74201e": {
+    "sig": "https://pwm.im-cdn.it/image/2070873275/xl-c.jpg",
+    "sha": [
+      "9eb9daffd4e62f56"
+    ],
+    "d": [
+      "5d393b3d3d532371",
+      "4563234343353b71"
+    ]
+  },
+  "flatsearch:70560050-d94f-4349-b94d-951b3992b1bf": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/17/94/0d/864463239.jpg",
+    "sha": [
+      "6421567a734e7938"
+    ],
+    "d": [
+      "8cc86839498c8e0f",
+      "ceece9636dce8e0f"
+    ]
+  },
+  "flatsearch:0b7ecbf1-e187-49bc-8540-e5c7b3e11005": {
+    "sig": "https://static.bakeca.it/immagini/715/71523e06e86f9ba3e805dcba5b07a6jc.jpg?context=case_VVF8a4Shfym9Nrz1",
+    "sha": [
+      "d1e9ae82a733fcd8"
+    ],
+    "d": [
+      "8fdf958ea2a0a68c",
+      "0e04568ebafa9ace"
+    ]
+  },
+  "flatsearch:8aeb7344-8cba-4e88-94c5-776d6c123fcb": {
+    "sig": "https://pwm.im-cdn.it/image/2069233309/xl-c.jpg",
+    "sha": [
+      "38da513905685239"
+    ],
+    "d": [
+      "6d39393d353434b4",
+      "4963634353d3d3d2"
+    ]
+  },
+  "flatsearch:6fdfa03f-00ed-41c5-8abe-2a8c18e456bb": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/31/a1/16/864177921.jpg",
+    "sha": [
+      "e84731320a4ce9cc"
+    ],
+    "d": [
+      "8e6c2cec6cce863c",
+      "8ec9cbc8c98c9ec3"
+    ]
+  },
+  "flatsearch:8dc54045-64f0-4338-b18f-f808dd4f90fd": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/fc/fc7370fd-1a88-4245-9c80-c3c198ef38ee?rule=gallery-desktop-3x-auto",
+    "sha": [
+      "d137cde44c3b2888"
+    ],
+    "d": [
+      "a787a7a60e36b624",
+      "1a1e1a9a8f9392db"
+    ]
+  },
+  "flatsearch:c79ce561-56b3-443b-92b3-25dc19a291a4": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/cc/2a/f7/864008928.jpg",
+    "sha": [
+      "13122ae0a4449741"
+    ],
+    "d": [
+      "4c501c585828cccc",
+      "cdf5c7e5e5ebcccc"
+    ]
+  },
+  "flatsearch:0323319f-ff4e-4d6a-927c-46d34efb1f78": {
+    "sig": "https://pwm.im-cdn.it/image/2068262895/xl-c.jpg",
+    "sha": [
+      "d6da5124594f1a42"
+    ],
+    "d": [
+      "27c7616d6e87958f",
+      "1b1c7949891e560e"
+    ]
+  },
+  "flatsearch:36b7fb11-33f4-4b4e-b65a-9834e18448b8": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/b6/29/f4/863550490.jpg",
+    "sha": [
+      "4847fcdb7437813d"
+    ],
+    "d": [
+      "0f1713139c8d8d3c",
+      "0f173737c64e4ec3"
+    ]
+  },
+  "flatsearch:7b86b02e-2b2d-4461-8566-153656b0e63d": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/a5/67/5b/863562472.jpg",
+    "sha": [
+      "99f624efe3d04d8b"
+    ],
+    "d": [
+      "4930701b38587832",
+      "6df3f127e3e5e1b3"
+    ]
+  },
+  "flatsearch:b81d40d5-aaa5-48a5-8e74-e7bfc10829c3": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/71/7f/e4/836553690.jpg",
+    "sha": [
+      "82d65138ea0a7141"
+    ],
+    "d": [
+      "39e1f064644727fd",
+      "6378f0d9d91d1b40"
+    ]
+  },
+  "flatsearch:99a3879f-dcef-41ab-a3a7-2070a1f73874": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/1c/1c3aa055-d054-4126-9677-921db380b9f6?rule=gallery-desktop-3x-auto",
+    "sha": [
+      "3d85489e8cae7cbc"
+    ],
+    "d": [
+      "3430a632917179b9",
+      "d3f39ab376716162"
+    ]
+  },
+  "flatsearch:ee3b72c9-42c9-4ff5-98f1-e8a5fde7a977": {
+    "sig": "https://pwm.im-cdn.it/image/2068141857/xl-c.jpg",
+    "sha": [
+      "2875d52d46f47d11"
+    ],
+    "d": [
+      "8287860383838286",
+      "be1e9e3f3e3ebe9e"
+    ]
+  },
+  "flatsearch:3ba6aa0a-ce14-4f64-a919-3fc47a94909c": {
+    "sig": "https://pwm.im-cdn.it/image/2067438685/xl-c.jpg",
+    "sha": [
+      "6b86ae29e615bca7"
+    ],
+    "d": [
+      "0b1b39131d3c1c9e",
+      "2f27633747c3c786"
+    ]
+  },
+  "flatsearch:3f48e289-9b91-40ea-b9be-4276ac3c421c": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/8c/8c3a8db2-e5a5-40c3-adbc-32cdb4fd3302?rule=gallery-desktop-3x-auto",
+    "sha": [
+      "b9fd1a002ff9276b"
+    ],
+    "d": [
+      "4a0faea3aa0a2646",
+      "ad0f8a3aaaaf9b9d"
+    ]
+  },
+  "flatsearch:5a0708e2-ffa9-45f9-ac60-511497c2bd8a": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/7e/53/fa/862083649.jpg",
+    "sha": [
+      "ac65e14443c9782b"
+    ],
+    "d": [
+      "1f85cd8da9af6727",
+      "075e4c4e6a0a191b"
+    ]
+  },
+  "flatsearch:af12191e-0a41-434d-80c8-0131c2a39944": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/5f/c6/c0/862035551.jpg",
+    "sha": [
+      "478560d128c015b8"
+    ],
+    "d": [
+      "43333b1b0fce8b87",
+      "3d3323270f8c2e1e"
+    ]
+  },
+  "flatsearch:43b6e382-efa2-4720-a53c-11310dac8849": {
+    "sig": "https://pwm.im-cdn.it/image/2065255693/xl-c.jpg",
+    "sha": [
+      "0bc796646e06bd08"
+    ],
+    "d": [
+      "7cb2b2523232686c",
+      "c1b2b2b5b3b3e9c9"
+    ]
+  },
+  "flatsearch:6756ff7e-8497-4baf-a65c-b60f235ebf48": {
+    "sig": "https://pwm.im-cdn.it/image/2065322319/xl-c.jpg",
+    "sha": [
+      "13880ca8447e7d4b"
+    ],
+    "d": [
+      "b0b1b3b3f3dacfcd",
+      "f272323230a40c4c"
+    ]
+  },
+  "flatsearch:eb541912-4ba7-43eb-a2b7-1201e5783116": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/38/384c576a-635e-4fce-80a4-0d8ce74d386e?rule=gallery-desktop-3x-auto",
+    "sha": [
+      "6d7d6cb4af11587d"
+    ],
+    "d": [
+      "703030dec6e6e0c4",
+      "f1f3f3849c98f8dc"
+    ]
+  },
+  "flatsearch:e175a44e-ddd4-4a79-aa80-296f06b2c200": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/2e/2e12bb01-c192-473d-ad32-623db2df1532?rule=gallery-desktop-3x-auto",
+    "sha": [
+      "bf3f957eb278585a"
+    ],
+    "d": [
+      "26baa8e2c3de9e9c",
+      "9ba2eab83c8486c6"
+    ]
+  },
+  "flatsearch:48cffa8f-2e48-4cf1-8c10-713d7cb8b101": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/d1/80/ac/861123385.jpg",
+    "sha": [
+      "d4a08a0a77064f2f"
+    ],
+    "d": [
+      "e3e7f3f3d3882cf5",
+      "3818303034eecb50"
+    ]
+  },
+  "flatsearch:0cc7cbb1-7d19-4f4b-a804-ed01b427ef69": {
+    "sig": "https://images-1.casa.it/1920x1920/listing/0/8d/ec/7e/647754070.jpg",
+    "sha": [
+      "e7f261ae501710b6"
+    ],
+    "d": [
+      "a0ac8ccacbeaa8ae",
+      "facaceac2ca8ea8a"
+    ]
+  },
+  "flatsearch:d787d7b4-10de-4148-aa3f-0dba1bbe19f0": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/6f/f1/4b/860151062.jpg",
+    "sha": [
+      "1e7f797627048068"
+    ],
+    "d": [
+      "6462c9547416320d",
+      "d9b96cd5d197b34f"
+    ]
+  },
+  "flatsearch:ba693fa3-55f3-45d1-985a-5347c2a9bed8": {
+    "sig": "https://pwm.im-cdn.it/image/2061771311/xl-c.jpg",
+    "sha": [
+      "a655b54479588791"
+    ],
+    "d": [
+      "0838b4dce8b0b8f0",
+      "efe3d2c4e8f2e2f0"
+    ]
+  },
+  "flatsearch:f74a5f8e-3427-4280-a242-223cd1c39b23": {
+    "sig": "https://static.bakeca.it/immagini/b28/b281fc5524425921027797fbff27acjf.jpg?context=case_VVF8a4Shfym9Nrz1",
+    "sha": [
+      "21dcb7fa7c05d998"
+    ],
+    "d": [
+      "a7211514101e3821",
+      "1a7b57d7f787e37b"
+    ]
+  },
+  "flatsearch:ea12a24e-8c0e-4faf-913e-f353ae919e34": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/f7/f7ff92ef-c38d-42b6-b250-e01bd8bcdf10?rule=gallery-desktop-3x-auto",
+    "sha": [
+      "91e8589d9dbfda3a"
+    ],
+    "d": [
+      "b8b8d8bcd2b3dcfb",
+      "e2e2e4c2b432c420"
+    ]
+  },
+  "flatsearch:380accca-0308-40e1-ab48-d4dd42c3b788": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/21/97/87/859786701.jpg",
+    "sha": [
+      "569ae468760a71e1"
+    ],
+    "d": [
+      "b3a3232da7af8707",
+      "323a3b4b1a0a1e1f"
+    ]
+  },
+  "flatsearch:5bc09f85-cf76-4f97-97a4-9a6ad95f2d80": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/74/00/14/859753116.jpg",
+    "sha": [
+      "0d3b648360f304aa"
+    ],
+    "d": [
+      "dbc8ecccc4c6c6e6",
+      "24ecc8ccdc9c9c98"
+    ]
+  },
+  "flatsearch:62fd4453-ee54-4377-b2c5-94482e6864ff": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/c2/c2bec371-403f-4533-b281-8b1675fc45d4?rule=gallery-desktop-3x-auto",
+    "sha": [
+      "b111c4e7def82da1"
+    ],
+    "d": [
+      "ca829a9a9a9a8a86",
+      "acbea6a6a6a6ae9e"
+    ]
+  },
+  "flatsearch:9763da41-5d4a-4009-9fe1-5444f9f9f912": {
+    "sig": "https://pwm.im-cdn.it/image/2058040185/xl-c.jpg",
+    "sha": [
+      "8c9910351b7d0ece"
+    ],
+    "d": [
+      "9c1a1616969696f4",
+      "c6a79797969696d0"
+    ]
+  },
+  "flatsearch:efcabbc3-bf04-4209-b74a-62397d79b220": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/0d/da/d5/858551708.jpg",
+    "sha": [
+      "f097b4bb254337d4"
+    ],
+    "d": [
+      "2926c6c649cd0f1e",
+      "6b9b9c9c6d4c0f87"
+    ]
+  },
+  "flatsearch:e4105c27-b23e-413d-8531-1ca2f8e008f2": {
+    "sig": "https://images-1.casa.it/1920x1920/listing/0/79/c4/68/857367440.jpg",
+    "sha": [
+      "a9db577756f578d7"
+    ],
+    "d": [
+      "fc7dbdbdbdfcdcf2",
+      "c041424242c0c4b0"
+    ]
+  },
+  "flatsearch:bd203555-3857-4ee0-a870-71a847709d28": {
+    "sig": "https://pwm.im-cdn.it/image/2055402607/xl-c.jpg",
+    "sha": [
+      "483b72c139e00bc0"
+    ],
+    "d": [
+      "b79f9f8f879f8f8f",
+      "1206060e1e060e0e"
+    ]
+  },
+  "flatsearch:28d3aa88-326b-41e5-888c-4f38294dc1aa": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/1d/4f/cf/857327019.jpg",
+    "sha": [
+      "31e032e3d27d0831"
+    ],
+    "d": [
+      "068450cc8ef6963c",
+      "9fdef5cc8e9096c3"
+    ]
+  },
+  "flatsearch:93dc655c-fffe-403c-9969-92ce9691061e": {
+    "sig": "https://pwm.im-cdn.it/image/2054274073/xl-c.jpg",
+    "sha": [
+      "2139c2cf100cb46c"
+    ],
+    "d": [
+      "c7e7236726462303",
+      "1c183b199b9d3b3f"
+    ]
+  },
+  "flatsearch:c48f8fad-74d6-4d33-8b8a-c601a9a38203": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/f5/29/0c/856860942.jpg",
+    "sha": [
+      "0c3a264784127411"
+    ],
+    "d": [
+      "1333333327a5e5e5",
+      "373333331b5a5858"
+    ]
+  },
+  "flatsearch:357aae83-2787-427a-9433-2a52b97ca007": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/dd/9a/f1/856519332.jpg",
+    "sha": [
+      "bb46cf6d32e9c7c8"
+    ],
+    "d": [
+      "1e11252dc742d969",
+      "87775b4b1cbd6469"
+    ]
+  },
+  "flatsearch:edb23b16-d21a-45ea-8974-033496b63ed1": {
+    "sig": "https://pwm.im-cdn.it/image/2047191743/xl-c.jpg",
+    "sha": [
+      "16c6603d8ac1ce96"
+    ],
+    "d": [
+      "8dd7d43d5e5f1b49",
+      "4e14d4438505276d"
+    ]
+  },
+  "flatsearch:47874ba5-bdc7-4724-961e-79a8a84714d2": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/b2/6d/46/799903802.jpg",
+    "sha": [
+      "48bfed1ee3214adf"
+    ],
+    "d": [
+      "b66494b41430a7a6",
+      "92d9d6d2d7f31a9a"
+    ]
+  },
+  "flatsearch:b999f020-f16c-4017-9736-a4df29676b09": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/b3/8a/49/813945277.jpg",
+    "sha": [
+      "62b5386a91a195f9"
+    ],
+    "d": [
+      "3f9fc94d65271f2f",
+      "03066c4d591b070b"
+    ]
+  },
+  "flatsearch:c9c9ec5a-7a03-4875-ad33-4652bf30c596": {
+    "sig": "https://pwm.im-cdn.it/image/2049159057/xl-c.jpg",
+    "sha": [
+      "9d0ece2ddfda9dcb"
+    ],
+    "d": [
+      "a9898d9531b95b49",
+      "6a6e4e567362256d"
+    ]
+  },
+  "flatsearch:0122f64a-8841-4ff4-84ff-b632895a7b85": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/d8/cc/5f/854219541.jpg",
+    "sha": [
+      "d7974549842b7e99"
+    ],
+    "d": [
+      "60e62662505a9300",
+      "f9989bb9f5a536ff"
+    ]
+  },
+  "flatsearch:4321251b-c0e3-4ab6-8b5b-911ae53accdd": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/57/d4/19/848685459.jpg",
+    "sha": [
+      "f1c60993f1affc76"
+    ],
+    "d": [
+      "246972cb98a1c085",
+      "db69b12ce67afc5e"
+    ]
+  },
+  "flatsearch:f7923aac-13a8-4431-bb4a-e68da40acaa8": {
+    "sig": "https://pwm.im-cdn.it/image/2047393537/xl-c.jpg",
+    "sha": [
+      "d70dc8eb6dea3e2c"
+    ],
+    "d": [
+      "32989999bb393999",
+      "b3e6666622636366"
+    ]
+  },
+  "flatsearch:7fc0e59e-8efd-4141-83ee-3eee4faa5c66": {
+    "sig": "https://pwm.im-cdn.it/image/2046111067/xl-c.jpg",
+    "sha": [
+      "6d920e4ffae3b85f"
+    ],
+    "d": [
+      "d4ccccccccc4c48c",
+      "d4ccccccccdcdcce"
+    ]
+  },
+  "flatsearch:15a1192e-6bd0-4136-b811-ce005a12063d": {
+    "sig": "https://pwm.im-cdn.it/image/2046110847/xl-c.jpg",
+    "sha": [
+      "2390c93611eb6e87"
+    ],
+    "d": [
+      "a4a4a4a284a4a4a4",
+      "dadadabadedadada"
+    ]
+  },
+  "flatsearch:55b09198-0934-47b0-8ac5-b01af6644165": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/c8/bd/35/853500710.jpg",
+    "sha": [
+      "3ba9ed452a75f302"
+    ],
+    "d": [
+      "49791f4e6e733369",
+      "6d61078d89313369"
+    ]
+  },
+  "flatsearch:035e434f-829d-4b40-884e-74b030e55cee": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/21/91/f7/853500617.jpg",
+    "sha": [
+      "872cceb38a2f36ed"
+    ],
+    "d": [
+      "d4d4ccccccc4cc9a",
+      "d4d4ccccccdccca6"
+    ]
+  },
+  "flatsearch:06b43d5a-b1d1-4ab4-a88b-6809fc3912b6": {
+    "sig": "https://pwm.im-cdn.it/image/2045438635/xl-c.jpg",
+    "sha": [
+      "f6d1046928b090a7"
+    ],
+    "d": [
+      "7133b39bbb333332",
+      "71333226223333b3"
+    ]
+  },
+  "flatsearch:d24247b2-e9c4-42e4-b523-13107559acd1": {
+    "sig": "https://pwm.im-cdn.it/image/2044940465/xl-c.jpg",
+    "sha": [
+      "3013db340140343f"
+    ],
+    "d": [
+      "9fffc4c5ed640d0c",
+      "0600dc5c48d94fcf"
+    ]
+  },
+  "flatsearch:3c5d40e2-d1b8-4b32-9436-3a5ca17fb309": {
+    "sig": "https://pwm.im-cdn.it/image/2040716377/xl-c.jpg",
+    "sha": [
+      "a4fd54e87bfc1d4f"
+    ],
+    "d": [
+      "e7727aac8c8d8e9c",
+      "18b1a1cace4e8ec6"
+    ]
+  },
+  "flatsearch:16b09cd0-3605-4642-916a-e37c8d59b5d4": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/57/576ce147-a729-4745-bdee-3cb0ba5591b3?rule=gallery-desktop-3x-auto",
+    "sha": [
+      "abb14043b8663719"
+    ],
+    "d": [
+      "a73627877333d3c9",
+      "1a931b1e3133346c"
+    ]
+  },
+  "flatsearch:1f9d979c-d1d1-4121-ab2a-fb164971223e": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/83/45/37/851967268.jpg",
+    "sha": [
+      "4b0af386237a8885"
+    ],
+    "d": [
+      "01093d2d3316a420",
+      "7f6f434b3397dafb"
+    ]
+  },
+  "flatsearch:9860a143-006c-4b6b-ad9a-16e4cfe0c455": {
+    "sig": "https://images-1.casa.it/1920x1920/listing/0/a1/c9/2c/747278334.jpg",
+    "sha": [
+      "d238874648ff418b"
+    ],
+    "d": [
+      "9fdfe36262227f3f",
+      "060438b9b9bb0103"
+    ]
+  },
+  "flatsearch:7defca8d-fc41-4a5e-9885-81d859a5f4e2": {
+    "sig": "https://pwm.im-cdn.it/image/2037287945/xl-c.jpg",
+    "sha": [
+      "c566fb2f86ff8e6e"
+    ],
+    "d": [
+      "1b3f0f8b8f0b0707",
+      "27030f2e0e2f1f1f"
+    ]
+  },
+  "flatsearch:7089cfce-0421-4957-b709-f4be943335c4": {
+    "sig": "https://pwm.im-cdn.it/image/2037057430/xl-c.jpg",
+    "sha": [
+      "fa67780a587278b6"
+    ],
+    "d": [
+      "24363663667e581e",
+      "db9393399981e587"
+    ]
+  },
+  "flatsearch:09abeb1f-9bc5-43fb-94e9-f96aa1e05da1": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/e1/40/fa/850532129.jpg",
+    "sha": [
+      "302ff9719ef0958d"
+    ],
+    "d": [
+      "597bcf2e9e0f0315",
+      "65210c8b860f3f57"
+    ]
+  },
+  "flatsearch:fc568b7f-be38-4238-a333-c19d10b26e31": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/d0/6d/d2/850078805.jpg",
+    "sha": [
+      "cf626fb74b84da71"
+    ],
+    "d": [
+      "cc8491a9ccecac84",
+      "ccde766accc8cade"
+    ]
+  },
+  "flatsearch:32e2fc71-10f5-415e-97ad-42358751c8c0": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/26/79/e7/849127276.jpg",
+    "sha": [
+      "4a785e1e4775bee3"
+    ],
+    "d": [
+      "4a725a726041e084",
+      "adb1a5b1f97df8de"
+    ]
+  },
+  "flatsearch:78028f79-3010-4aaf-b8db-86320ec2f319": {
+    "sig": "https://pwm.im-cdn.it/image/2031705932/xl-c.jpg",
+    "sha": [
+      "e995fcb7db70d5b6"
+    ],
+    "d": [
+      "2d69d9bb183c3636",
+      "4b696422e7c39393"
+    ]
+  },
+  "flatsearch:a0a3f1f6-436b-4ae4-9092-4b3d2c42a797": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/ee/0f/0d/848917965.jpg",
+    "sha": [
+      "55e89107690e0ada"
+    ],
+    "d": [
+      "4c586465716165c5",
+      "cde5d9597179595c"
+    ]
+  },
+  "flatsearch:2a016f73-054f-43cb-942b-efcdfce36287": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/dd/dd58e991-355e-47ad-9b70-c08235c0137a?rule=gallery-desktop-3x-auto",
+    "sha": [
+      "f0ac78d703de1f48"
+    ],
+    "d": [
+      "cee7ecede6a59fb5",
+      "8c18c848985a0652"
+    ]
+  },
+  "flatsearch:9ddf97f2-97d3-46c5-85de-930de0a5c919": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/a7/f4/c7/587093109.jpg",
+    "sha": [
+      "65120bd002d9fc1c"
+    ],
+    "d": [
+      "26961e0e0e0e1ecb",
+      "9b96878f8f8f872c"
+    ]
+  },
+  "flatsearch:b3e8e333-7339-47b0-bfc3-285eac627247": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/57/5773bba0-7def-4258-a32d-481e4d963e74?rule=gallery-desktop-3x-auto",
+    "sha": [
+      "7a4b9ef86d978afb"
+    ],
+    "d": [
+      "98888888d8d998df",
+      "e6eeeeeee464e604"
+    ]
+  },
+  "flatsearch:d85a85a9-858f-42fb-af56-4b2379010dae": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/6c/4a/f3/847320685.jpg",
+    "sha": [
+      "3d700ad8f31f6633"
+    ],
+    "d": [
+      "16c66f0f1f1ec6a7",
+      "979c090f07879c1a"
+    ]
+  },
+  "flatsearch:c54766c6-fea1-448c-bd9b-71dddf451635": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/ea/ea60de3a-c981-4096-b6f1-cb42c032a3df?rule=gallery-desktop-3x-auto",
+    "sha": [
+      "2d83ee13cf99028c"
+    ],
+    "d": [
+      "52aa685444696806",
+      "b5aae9d5dd69e99f"
+    ]
+  },
+  "flatsearch:498defef-1dff-478f-b208-20f25815a5b0": {
+    "sig": "https://pwm.im-cdn.it/image/2027272150/xl-c.jpg",
+    "sha": [
+      "9749c22c4389542b"
+    ],
+    "d": [
+      "151713a9930d1e1b",
+      "5717376a364f8727"
+    ]
+  },
+  "flatsearch:602bd66e-1b15-4e76-b4a6-4c7370ea51d1": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/d6/12/bb/847076838.jpg",
+    "sha": [
+      "e257fffb9548a28c"
+    ],
+    "d": [
+      "3895c5c575f1958c",
+      "e3565c5c517056ce"
+    ]
+  },
+  "flatsearch:33b5eed1-c61b-4fcb-867f-062b4d983b4e": {
+    "sig": "https://pwm.im-cdn.it/image/2027101292/xl-c.jpg",
+    "sha": [
+      "21bc0fb193cc2f7c"
+    ],
+    "d": [
+      "4d49690f2d4c4c8e",
+      "4d6d690f4bcdcd8e"
+    ]
+  },
+  "flatsearch:a08ab89d-6a47-4f34-a00c-97dbf34193d6": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/6f/6f31e9a9-da85-478f-aed1-5972a2dc3541?rule=gallery-desktop-3x-auto",
+    "sha": [
+      "ebe93d62fcc945f6"
+    ],
+    "d": [
+      "1416166474369481",
+      "d79797d9d193d67e"
+    ]
+  },
+  "flatsearch:d6d832dc-0184-4bb4-98e1-04b3a4404817": {
+    "sig": "https://pwm.im-cdn.it/image/2009375596/xl-c.jpg",
+    "sha": [
+      "446058026c811b9e"
+    ],
+    "d": [
+      "0e40589818489c9c",
+      "8ffde5e6e7edc6c6"
+    ]
+  },
+  "flatsearch:76b84cd3-4044-4fd9-bdc2-1f4a8a61ed13": {
+    "sig": "https://pwm.im-cdn.it/image/2008624368/xl-c.jpg",
+    "sha": [
+      "71fb1139586eecb5"
+    ],
+    "d": [
+      "98a0beb6d2c90776",
+      "e6fa8292b46c1f91"
+    ]
+  },
+  "flatsearch:44db6658-3421-44bd-872b-512eda558b24": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/ce/01/39/839642176.jpg",
+    "sha": [
+      "d9edcf0a3f873987"
+    ],
+    "d": [
+      "070e5437275b4f46",
+      "1f8fd5131b250d9d"
+    ]
+  },
+  "flatsearch:356617a8-9147-49a6-b652-d27abb167b1c": {
+    "sig": "https://pwm.im-cdn.it/image/2008808794/xl-c.jpg",
+    "sha": [
+      "561fcca0621958f0"
+    ],
+    "d": [
+      "86070386ac0e1f9f",
+      "9e1f3f9eca8f0706"
+    ]
+  },
+  "flatsearch:29531e49-ce11-4fbb-a103-2d63000cb8b1": {
+    "sig": "https://pwm.im-cdn.it/image/2007924262/xl-c.jpg",
+    "sha": [
+      "ccd0998c2532e03c"
+    ],
+    "d": [
+      "6f6f0f4bcf878387",
+      "09090f2d0c1e3e1e"
+    ]
+  },
+  "flatsearch:beb41cfd-d5d8-4af9-a385-d8bada4adf1a": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/ae/26/8f/839121709.jpg",
+    "sha": [
+      "232484d725b59af9"
+    ],
+    "d": [
+      "c4d40f3bb98182e0",
+      "dcd40f23627ebef8"
+    ]
+  },
+  "flatsearch:7b4c53db-4b6b-4245-bbfa-09c8533ef631": {
+    "sig": "https://pwm.im-cdn.it/image/2007927352/xl-c.jpg",
+    "sha": [
+      "52f9d1d60c768cb7"
+    ],
+    "d": [
+      "32626262242424a4",
+      "b3b9b9b9dbdbdbda"
+    ]
+  },
+  "flatsearch:8c7f26f0-c171-4c78-93ce-7904e673540a": {
+    "sig": "https://pwm.im-cdn.it/image/1931142354/xl-c.jpg",
+    "sha": [
+      "57d726a054a01564"
+    ],
+    "d": [
+      "e0b3a73d25b3b3b3",
+      "f8321a435b323232"
+    ]
+  },
+  "flatsearch:abadb5b4-c59e-4780-abb7-d0a478c71397": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/83/83463fd7-fc09-4e09-8ffe-9ebd452f31ba?rule=gallery-desktop-3x-auto",
+    "sha": [
+      "fb37835de8023b2b"
+    ],
+    "d": [
+      "27bf8f8f9f9f8bc7",
+      "1b020e0e06062e1c"
+    ]
+  },
+  "flatsearch:631bb583-d704-4576-8b75-672b3f5484ec": {
+    "sig": "https://pwm.im-cdn.it/image/2000320034/xl-c.jpg",
+    "sha": [
+      "5bd565fc461aab0d"
+    ],
+    "d": [
+      "3313c7c7c4c3c363",
+      "33371c1cdc3c3c39"
+    ]
+  },
+  "flatsearch:56176c07-3ee6-4632-b6e7-74f6fb6a2b4f": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/59/a9/47/820725675.jpg",
+    "sha": [
+      "2ed8c1a949d99a00"
+    ],
+    "d": [
+      "463c3fbf1f19998c",
+      "9dc30302076766ce"
+    ]
+  },
+  "flatsearch:6564e8ae-0279-4f20-9ec2-0d7c0b2a5abe": {
+    "sig": "https://images-1.casa.it/1920x1920/listing/0/f3/f8/7a/822357739.jpg",
+    "sha": [
+      "d1bf04853e9ccf14"
+    ],
+    "d": [
+      "07b1e85a7a370d6b",
+      "1f72e8a5a1134f29"
+    ]
+  },
+  "toscano:1254967": {
+    "sig": "https://cdn.toscano.it/imm/rsw400_97edeb08-e7af-4de7-ac4f-df5cbd7bbcb7.webp",
+    "sha": [
+      "3015423affd802f0"
+    ],
+    "d": [
+      "0d2d25050f46e72d",
+      "4f4b5b5f0f9d184b"
+    ]
+  },
+  "mondore:appartamento-vendita-bologna-massarenti-slds145fbr": {
+    "sig": "https://www.mondore.it/wp-content/uploads/photo-2154_SLDS145FBR-15.jpg",
+    "sha": [
+      "73115740b41ca183"
+    ],
+    "d": [
+      "df5fce4e471b1915",
+      "04058c8d1d276757"
+    ]
+  },
+  "millecase:f85306f5-2b52-4f60-b033-02b236cebabe": {
+    "sig": "https://uxpqdfkyzotqnxvquayp.supabase.co/storage/v1/object/public/properties/f85306f5-2b52-4f60-b033-02b236cebabe/806ee1c5-c811-4e84-8a31-afdfbfa4c1e7.jpg",
+    "sha": [
+      "23b34fd0333255c2"
+    ],
+    "d": [
+      "c2bc96929682960e",
+      "bcc296b696be968f"
+    ]
+  },
+  "cavallo:942": {
+    "sig": "https://bologna-city.realestatemanage.net/rem/files/29/img/thumbs/1779537301_gemini_generated_image_3xsugm3xsugm3xsu_640x360.jpg",
+    "sha": [
+      "bd5ee52ecd846045"
+    ],
+    "d": [
+      "4c64a4e48cac3a3e",
+      "cdd9dad8cecaa383"
     ]
   }
 }

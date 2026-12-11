@@ -43,7 +43,7 @@ const { context, page } = await launchPortal(path.join(dir, 'profile'), { headle
 let aggiornati = 0, visti = 0, blocked = null;
 try {
   for (const c of COMUNI) {
-    const baseUrl = `${BASE}/find?geoId=${c.geoId}&operationType=sell&propertyType=apartment&maxPrice=160000&minArea=40`;
+    const baseUrl = `${BASE}/find?geoId=${c.geoId}&operationType=sell&propertyType=apartment&maxPrice=160000&minArea=20`;
     for (let pageNum = 1; pageNum <= MAX_PAGES; pageNum++) {
       const pageUrl = pageNum === 1 ? baseUrl : `${baseUrl}&page=${pageNum}`;
       log(`[refresh] ${c.name} pag ${pageNum}`);

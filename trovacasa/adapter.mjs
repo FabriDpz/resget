@@ -1,8 +1,8 @@
 // Adattatore trovacasa.it — Playwright headed (gruppo Immobiliare.it S.p.A.).
-// Listing: /case-in-vendita/{comune}?PrezzoMax=160000&MqMin=40&page=N (SSR).
+// Listing: /case-in-vendita/{comune}?PrezzoMax=160000&MqMin=20&page=N (SSR).
 //   Filtri SERVER-SIDE verificati browser reale 22/11 leggendo i name= degli
 //   input nel pannello "+ Altre opzioni": PrezzoMax (196 su 3371) e MqMin
-//   (196→118, tutte le card ≥40 m²). "SuperficieMinima"/"superficieMinima" sono
+//   (196→118, tutte le card ≥40 m²; MIC/D18: MqMin ora 20). "SuperficieMinima"/"superficieMinima" sono
 //   IGNORATI. "Locali" è ignorato lato URL → si filtra nel runner. Paginazione ?page=N.
 //   Card root .card.js_card_immobile: prezzo .card__price, titolo .card__title,
 //   feature .card__info ("73 m²", "3 locali"), link /annunci/{slug}-{id}.
@@ -70,7 +70,7 @@ export default {
   name: 'Trovacasa.it',
 
   probeChecks: {
-    listingUrl: 'https://www.trovacasa.it/case-in-vendita/bologna?PrezzoMax=160000&MqMin=40',
+    listingUrl: 'https://www.trovacasa.it/case-in-vendita/bologna?PrezzoMax=160000&MqMin=20',
     cardSelectors: ['.card.js_card_immobile a[href*="/annunci/"]'],
     linkPattern: '\\/annunci\\/[\\w-]+',
     minLinks: 5,
@@ -80,7 +80,7 @@ export default {
     const cards = [];
     const seen = new Set();
     for (const c of COMUNI) {
-      const url = `${BASE}/case-in-vendita/${c.slug}?PrezzoMax=${MAX_PREZZO}&MqMin=40`;
+      const url = `${BASE}/case-in-vendita/${c.slug}?PrezzoMax=${MAX_PREZZO}&MqMin=20`;
       log(`[trovacasa] Area ${c.name}: ${url}`);
       let pageNum = 1;
       const maxPages = 12;

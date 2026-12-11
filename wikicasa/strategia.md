@@ -1,5 +1,11 @@
 # Strategia di scraping — Wikicasa
 
+## Aggiornamento 11/12/2026 — soglia mq per MIC (D18/D27)
+- Reti client-side e `fuoriTargetMq` abbassate da **40 a 20 m²** (minimo MIC):
+  i monolocali 20-39 m² non sono più "fuori target", li giudica il profilo a
+  valle (BIG/SMA 45 m² in `core/filters.mjs`). Il fix fail-closed del 08/12
+  resta valido, con soglia 20. I riferimenti a "<40" sotto sono storici.
+
 ## Filtri nativi — CORREZIONE 2026-11-22 (seconda ricognizione browser reale)
 - ⚠️ **La query `?PrezzoMassimo=160000&SuperficieMinima=40` è IGNORATA dal server**,
   ANCHE quando generata dal form "Filtri" del sito (l'URL è cosmetica: dopo reload

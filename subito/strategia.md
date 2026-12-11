@@ -1,5 +1,11 @@
 # Strategia di scraping — Subito.it
 
+## Aggiornamento 11/12/2026 — soglia mq per MIC (D18/D27)
+- `szs=45` (D17, solo BIG/SMA) → **`szs=20`**: superset dei tre profili, MIC
+  (monolocali) ha minimo 20 m². Anche la rete client-side in collectListings
+  passa da `< 45` a `< 20`. BIG/SMA (45 m²) restano filtrati a valle da
+  `core/filters.mjs`. Gli URL con `szs=40` citati sotto sono storici (probe 21/11).
+
 ## Filtri nativi — 2026-11-21 (ricognizione browser reale, D9)
 - **URL filtrata**: `/annunci-emilia-romagna/vendita/appartamenti/bologna/?pe=160000&szs=40`.
 - **`pe` = prezzo MASSIMO, `ps` = prezzo MINIMO (trappola!), `szs` = mq minimi.**

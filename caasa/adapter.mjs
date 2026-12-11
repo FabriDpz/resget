@@ -8,12 +8,13 @@ import { microzonaDaSlug } from '../core/microzone.mjs';
 
 const BASE = 'https://www.caasa.it';
 // Filtri NATIVI via query (probe 21/11: ?euro-a=prezzo max &mq-da=mq min;
-// h1 conferma "superficie maggiore di 40mq … meno di 160000€").
+// h1 conferma "superficie maggiore di Nmq … meno di 160000€"). mq-da=20 dal
+// D27 (11/12): superset MIC, BIG/SMA 45 m² filtrati a valle.
 // Soglie allineate al filtro BIG di core/filters.mjs (D2: criteri identici su
 // tutti i portali). Dichiarate qui una volta sola: servono anche alla passata
 // per microzona, che deve usare GLI STESSI filtri della query comunale.
 const PREZZO_MAX = 160000;
-const MQ_MIN = 40;
+const MQ_MIN = 20; // MIC: min 20 m² (D18); BIG/SMA filtrati a valle (45)
 const FILTRI = `?euro-a=${PREZZO_MAX}&mq-da=${MQ_MIN}`;
 // ATTENZIONE paginazione: CON i filtri query il vecchio /page-N.html dà 404;
 // il sito pagina con &page=N sulla URL .html (letto dai link reali in pagina).
@@ -52,7 +53,7 @@ export default {
   name: 'Caasa',
 
   probeChecks: {
-    listingUrl: 'https://www.caasa.it/bologna/bologna/appartamento/in-vendita.html?euro-a=160000&mq-da=40',
+    listingUrl: `https://www.caasa.it/bologna/bologna/appartamento/in-vendita.html${FILTRI}`,
     cardSelectors: ['.result-item', '[id^="ID_"]', 'a[href*="ClickTag"]'],
   },
   // La scheda è costruita dal testo della card SENZA aprire una pagina

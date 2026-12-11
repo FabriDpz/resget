@@ -18,7 +18,8 @@ import { telefonoDaJsonLd, telefonoDaHrefTel } from '../core/phone.mjs';
 
 const BASE = 'https://immobiliarekapitalre.it';
 const MAX_PREZZO = 160000;
-const MIN_MQ = 40;
+// MIC: min 20 m² (D18); BIG/SMA filtrati a valle (45)
+const MIN_MQ = 20;
 const WHITELIST = ['San Lazzaro di Savena', 'Pianoro', 'Bologna'];
 const JSF = 'jsf=jet-engine:immobili';
 const QUERIES = [

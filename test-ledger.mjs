@@ -52,6 +52,9 @@ console.log('\n[1] Primo run');
   check('serie con un punto', e.serie['immobiliare:A1'].length === 1);
   check('prezzoCorrente corretto', e.prezzoCorrente === 200000);
   check('nessuno sparito al primo run', d.spariti.length === 0);
+  // Fix 11/12: newEntry non registrava le chiavi in idx → il loop successivo
+  // le pusha di nuovo (ogni chiave ×2). Le chiavi devono essere uniche.
+  check('chiavi senza duplicati interni', e.chiavi.length === new Set(e.chiavi).size);
 }
 
 // --- 2. idempotenza stesso giorno -------------------------------------------

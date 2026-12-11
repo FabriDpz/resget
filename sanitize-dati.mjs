@@ -40,7 +40,8 @@ for (const d of dirs) {
   let camere = 0, aste = 0, esiti = 0, comuni = 0;
 
   for (const a of ads) {
-    const dalTesto = bedroomsFromText(a.descrizione, null);
+    // Il titolo conta: "Bilocale…" è una fonte documentata (10/12).
+    const dalTesto = bedroomsFromText(`${a.titolo || ''} ${a.descrizione || ''}`, null);
     if (dalTesto != null && a.camere !== dalTesto) {
       console.log(`[camere] ${d}/${String(a.id).slice(0, 10)}: ${a.camere ?? '?'} → ${dalTesto}`);
       a.camere = dalTesto;

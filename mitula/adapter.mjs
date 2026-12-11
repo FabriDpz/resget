@@ -5,7 +5,8 @@
 // ⚠️ VERIFICA BROWSER REALE 22/11: la URL SEO "-160000-euro" significa "INTORNO
 // a 160000" (card fino a 179k+). Il filtro VERO è l'endpoint /find generato dal
 // pannello Prezzo: /find?geoId={id}&operationType=sell&propertyType=apartment
-//   &maxPrice=160000&minArea=40 (Bologna 276→171 con minArea; tutti ≤160k, mq≥40).
+//   &maxPrice=160000&minArea=20 (probe 22/11 con minArea=40: Bologna 276→171, tutti ≤160k).
+//   MIC (D18): minArea ora 20; BIG/SMA filtrati a valle (45).
 // geoId (dal form): Bologna=R43172, Pianoro=R43050, San Lazzaro=R43173
 //   (il geoId composito "mitula-IT-poblacion-…#R43173" del form SL funziona ma
 //   la forma semplice R43173 è equivalente). Paginazione ?page=N.
@@ -18,7 +19,7 @@ import { bedroomsFromText } from '../core/schema.mjs';
 
 const BASE = 'https://immobiliare.mitula.it';
 const MAX_PREZZO = 160000;
-const MIN_MQ = 40;
+const MIN_MQ = 20; // MIC: min 20 m² (D18); BIG/SMA filtrati a valle (45)
 const COMUNI = [
   { geoId: 'R43172', name: 'Bologna' },
   { geoId: 'R43050', name: 'Pianoro' },
@@ -93,7 +94,7 @@ export default {
   // Le card mitula non hanno <a href>: il link è nel data-clickdestination
   // (base64) → nessun linkPattern verificabile via DOM, bastano le card.
   probeChecks: {
-    listingUrl: 'https://immobiliare.mitula.it/find?geoId=R43172&operationType=sell&propertyType=apartment&maxPrice=160000&minArea=40',
+    listingUrl: `https://immobiliare.mitula.it/find?geoId=R43172&operationType=sell&propertyType=apartment&maxPrice=160000&minArea=${MIN_MQ}`,
     cardSelectors: ['article.listing-card', 'article[data-listingid]'],
   },
 

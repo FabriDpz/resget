@@ -1,5 +1,12 @@
 # Strategia di scraping — Idealista (ATTIVO)
 
+## Aggiornamento 11/12/2026 — soglia mq per MIC (D18/D27)
+- Token `dimensione_40` → **`dimensione_20`** (minimo MIC 20 m²; BIG/SMA 45 m²
+  filtrati a valle). ⚠️ `dimensione_20` NON è un preset verificato dal dropdown:
+  la semantica `dimensione_N`=min lo prevede, ma al primo run live va confermata
+  l'accettazione (un 404 fa saltare la zona fail-closed, D4 — non è un bypass).
+  I riferimenti a `dimensione_40` sotto sono storici (probe 22/11, live 09/12).
+
 ## Stato
 - **ATTIVO**: slug col TRATTINO provincia-comune (`bologna-bologna`, `bologna-pianoro`,
   `bologna-san-lazzaro-di-savena`). Il vecchio `/vendita-case/bologna/` dà 404

@@ -15,7 +15,7 @@ import { telefonoDaJsonLd, telefonoDaHrefTel } from '../core/phone.mjs';
 
 const BASE = 'https://www.vivacasaimmobiliare.it';
 const MAX_PREZZO = 160000;
-const MIN_MQ = 40;
+const MIN_MQ = 20; // MIC: min 20 m² (D18); BIG/SMA filtrati a valle (45)
 const WHITELIST = ['San Lazzaro di Savena', 'Pianoro'];
 // Bologna va DOPO gli altri e NON deve matchare "provincia di Bologna" negli indirizzi completi.
 const LISTING_URL = `${BASE}/immobili-in-vendita/`;

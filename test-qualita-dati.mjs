@@ -8,7 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { detectAuction, applyProfiles, detectNonResidential, detectEstero, pianoNumero, detectPianoAltoSenzaAscensore, detectSeminterratoDaTesto, detectNoResidenza, detectIpoteticoResidenziale, detectAffitto, detectNudaProprieta, leadAffittoPrivato } from './core/filters.mjs';
-import { comuneContraddetto, zonaEsclusa } from './core/geo.mjs';
+import { comuneContraddetto, zonaEsclusa, localitaFuoriMano } from './core/geo.mjs';
 import { bedroomsFromText, sanitizeZona } from './core/schema.mjs';
 import { computeMedians } from './core/flip.mjs';
 
@@ -170,6 +170,13 @@ check('vista sui colli non esclude', !zonaEsclusa({ descrizione: 'Appartamento i
 check('Pianoro Vecchio resta valido', !zonaEsclusa({ zona: 'Pianoro Vecchio', descrizione: 'Appartamento a Pianoro Vecchio, vicino ai servizi.' }));
 check('Rastignano resta valido', !zonaEsclusa({ zona: 'Rastignano', descrizione: 'A Rastignano in palazzina recente.' }));
 check('Murri urbano resta valido', !zonaEsclusa({ zona: 'MURRI', descrizione: 'Via Murri, appartamento ristrutturato.' }));
+// Livergnano (utente 11/12): zona strutturata, testo libero e coordinate.
+check('zona Livergnano esclusa', Boolean(zonaEsclusa({ zona: 'Livergnano' })));
+check('Livergnano nel testo libero escluso (nome proprio basta)', Boolean(zonaEsclusa({ descrizione: 'Nel suggestivo borgo di Livergnano proponiamo soluzione indipendente.' })));
+check('Castello di Livergnano nel testo escluso', Boolean(zonaEsclusa({ descrizione: 'A Castello di Livergnano, casa con terrazzo.' })));
+check('localitaFuoriMano: coordinate dentro Livergnano', localitaFuoriMano(44.3249394, 11.3313448) === 'Livergnano');
+check('localitaFuoriMano: coordinate Bologna centro non colpite', localitaFuoriMano(44.4949, 11.3426) === '');
+check('localitaFuoriMano: coordinate assenti non colpite', localitaFuoriMano(null, null) === '');
 // 55dcdce1: casetta a Noci, Comune di Granaglione (Appennino), listata "Bologna".
 const granaglione = byId('55dcdce1');
 check('Granaglione contraddice Bologna', comuneContraddetto(granaglione) === 'Granaglione');

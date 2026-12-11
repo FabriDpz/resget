@@ -19,7 +19,8 @@ const ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsI
 const HEADERS = { apikey: ANON_KEY, Authorization: `Bearer ${ANON_KEY}` };
 const COLS = 'id,title,location,price,square_meters,property_type,bedrooms,bathrooms,description,floor,is_visible,status,contract_type,energy_class,condition,rooms,created_at,updated_at';
 const MAX_PREZZO = 160000;
-const MIN_MQ = 40;
+// MIC: min 20 m² (D18); BIG/SMA filtrati a valle (45)
+const MIN_MQ = 20;
 const LOC_FILTER = 'or=(location.ilike.*bologna*,location.ilike.*pianoro*,location.ilike.*lazzaro*)';
 const BASE_FILTER = 'is_visible=eq.true&status=eq.disponibile&contract_type=eq.vendita';
 
@@ -55,7 +56,7 @@ export default {
 
   async collectListings(page, { log, maxAds }) {
     const rows = [];
-    // 1) target pieno: prezzo ≤160k e mq ≥40
+    // 1) target pieno: prezzo ≤160k e mq ≥20
     rows.push(...await restQuery(`properties?select=${COLS}&${BASE_FILTER}&${LOC_FILTER}&price=lte.${MAX_PREZZO}&square_meters=gte.${MIN_MQ}&limit=100`, { log }));
     await sleep(rand(2000, 4000));
     // 2) trattativa riservata (price null): restano "in valutazione" nei filtri

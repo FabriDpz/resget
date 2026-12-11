@@ -124,7 +124,7 @@ export default {
           const p = parseInt(String(r.price).replace(/[^\d]/g, ''), 10) || null;
           if (p !== null && p > MAX_PREZZO) { skipped++; continue; }
           const mqFeat = r.feats.map((f) => f.match(/(\d{1,4})\s*m²/i)).find(Boolean);
-          if (mqFeat && parseInt(mqFeat[1], 10) < 40) { skipped++; continue; }
+          if (mqFeat && parseInt(mqFeat[1], 10) < 20) { skipped++; continue; } // MIC: min 20 m²
           cards.push({ id: r.id, url: `${BASE}/immobili/${r.id}/`, area: c.name, price: r.price, feats: r.feats, title: r.title });
           added++;
           if (cards.length >= maxAds) break;
@@ -182,10 +182,13 @@ export default {
     const condizioni = findFeature(pdp, 'Condizioni immobile');
     const camere = bedroomsFromText(desc) ?? bedroomsFromText(pdp.propertyType?.label);
     const gallery = pdp.media?.gallery || [];
-    const foto = gallery[0]?.mediaid ? `https://images.casa.it${gallery[0].mediaid}` : '';
+    // CDN vivo (verificato 10/12): images.casa.it non risolve più (DNS morto),
+    // images-1.casa.it/<size>/listing/... risponde 200. Senza size il path è
+    // incompleto: 800x600 per la visione AI, 360x275 basta per la card.
+    const foto = gallery[0]?.mediaid ? `https://images-1.casa.it/360x275${gallery[0].mediaid}` : '';
     const planimetrie = gallery
       .filter((g) => /planimetr|floor/i.test(`${g.alt || ''} ${g.type || ''}`))
-      .map((g) => ({ url: g.mediaid ? `https://images.casa.it${g.mediaid}` : '', caption: g.alt || 'Planimetria' }));
+      .map((g) => ({ url: g.mediaid ? `https://images-1.casa.it/800x600${g.mediaid}` : '', caption: g.alt || 'Planimetria' }));
 
     return {
       id: String(pdp.id),

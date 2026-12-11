@@ -10,11 +10,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deduplicate } from './core/dedup.mjs';
-import { sanitizeZona, zonaFromDescrizione } from './core/schema.mjs';
+import { sanitizeZona, zonaFromDescrizione, bedroomsFromText } from './core/schema.mjs';
 import { fillTelefono } from './core/phone.mjs';
 import { analyzeFlip, loadPriceHistory } from './core/flip.mjs';
 import { attachVZone, topVZone } from './core/flip-zone-hook.mjs';
 import { detectNonResidential, applyProfiles, detectAuction, detectAffitto, leadAffittoPrivato } from './core/filters.mjs';
+import { valuta } from './core/valutatore.mjs';
 import { MIN_POI_RANK } from './core/poi-config.mjs';
 // detectAuction: anche il backfill telefono salta le aste (il numero nel testo
 // è spesso del servizio consulenza, non dell'inserzionista — regola 09/12).
@@ -22,13 +23,15 @@ import { correggiPrezzoDaTesto, marcaSottoPrezzo, marcaPrezzoSpesaDaTesto } from
 import { loadPhotoHashCache, savePhotoHashCache, hashesForAd, buildPhotoIndex } from './core/photo-hash.mjs';
 import { analyzeAffittiOpportunities } from './core/affitto.mjs';
 // Fronte Colli (D15): solo costanti di presentazione per la sezione separata.
-import { CLIMA_DELTA_MIN, CLIMA_ANNO_INIZIO, CLIMA_ANNO_FINE, COMUNI_COLLI } from './core/colli-config.mjs';
+import { CLIMA_DELTA_MIN, CLIMA_ANNO_INIZIO, CLIMA_ANNO_FINE, COMUNI_COLLI, QUOTA_MIN, PREZZO_MAX, PREZZO_TARGET } from './core/colli-config.mjs';
 import { applyVisionRegistry } from './core/vision-apply.mjs';
 import { applyDecisionRegistry } from './core/decision.mjs';
+import { verifiedPairsFromRegistry } from './core/dedup-ai.mjs';
 import {
   loadLedger, saveLedger, updateLedger, buildKeyIndex,
   ledgerObservations, adLedgerInfo, entryTimeline,
 } from './core/ledger.mjs';
+import { buildLifullHistoryIndex, recoverHistoricalText } from './core/lifull-history.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -71,6 +74,13 @@ try { visionRegistro = JSON.parse(fs.readFileSync(VISION_REG_FILE, 'utf8')); } c
 const DECISION_REG_FILE = path.join(__dirname, 'decision-registro.json');
 let decisionRegistro = {};
 try { decisionRegistro = JSON.parse(fs.readFileSync(DECISION_REG_FILE, 'utf8')); } catch { /* registro assente */ }
+
+// Registro giudice dedup AI (dedup-ai.mjs, Fase 3 imbuto): coppie "stesso
+// immobile" confermate con noul ≥ 0.8. Fusioni additive nel dedup; i NO e
+// le risposte sotto soglia non hanno effetto (fail-closed, D2).
+const DEDUP_AI_REG_FILE = path.join(__dirname, 'dedup-ai-registro.json');
+let dedupAiRegistro = {};
+try { dedupAiRegistro = JSON.parse(fs.readFileSync(DEDUP_AI_REG_FILE, 'utf8')); } catch { /* registro assente */ }
 
 // Memoria dedicata agli AFFITTI (singleton, niente dedup: il canone non si
 // fonde con una vendita). Alimenta il segnale STALE delle opportunità affitto.
@@ -167,6 +177,10 @@ function latestJson(dir) {
   return files.length ? path.join(out, files[files.length - 1].f) : null;
 }
 
+// Indice storico Lifull per il recupero testo delle card cieche mitula/trovit
+// (gemello informato sparito dal feed: Roveri→CSP, Musiano→locato 2030).
+const lifullHistory = buildLifullHistoryIndex(__dirname, { log: console.log });
+
 const portals = [];
 const allAds = [];
 for (const p of ACTIVE) {
@@ -200,7 +214,23 @@ for (const p of ACTIVE) {
   // cambiano, il sito deve riflettere le regole correnti senza un re-scrape.
   let changed = 0;
   let prezziCorretti = 0;
+  let camereCorrette = 0;
+  let testiRecuperati = 0;
   for (const a of ads) {
+    // Recupero testo storico PRIMA di ogni regola sul testo: la card cieca
+    // mitula/trovit prende il testo dell'inserzionista dal gemello storico
+    // (gate fisico stretto, fonte tracciata in fonteGemelloStorico).
+    if (recoverHistoricalText(a, lifullHistory)) testiRecuperati++;
+    // Camere ricalcolate col parser corrente (10/12: ripresa della stessa
+    // camera contata 2, "bilocale" ignorato). Solo testo dell'inserzionista
+    // + titolo; mai toccare camerePlanimetria (fonte verificata, D2).
+    {
+      const dalTesto = bedroomsFromText(`${a.titolo || ''} ${a.descrizione || ''}`, null);
+      if (dalTesto != null && a.camere !== dalTesto) {
+        a.camere = dalTesto;
+        camereCorrette++;
+      }
+    }
     // Regole sul testo completo PRIMA dei profili: il prezzo dichiarato nel
     // testo vince su un campo API sbagliato (millecase 500 vs "€ 500.000,00").
     if (correggiPrezzoDaTesto(a, { isAffitto: Boolean(detectAffitto(a)) })) prezziCorretti++;
@@ -211,9 +241,20 @@ for (const p of ACTIVE) {
     applyVisionRegistry(a, visionRegistro);
     // Decision-model: solo ranking additivo (ad.decision), mai sugli esiti.
     applyDecisionRegistry(a, decisionRegistro);
-    const next = applyProfiles(a, { maxKm: MAX_KM, minPoi: MIN_POI });
+    // Stesso valutatore del runner (core/valutatore.mjs): la policy è unica,
+    // la build non contiene soglie indipendenti. Stadio 'build': registri
+    // AI/vision già applicati sopra, dati cached completi.
+    const v = valuta(a, { stadio: 'build', maxKm: MAX_KM, minPoi: MIN_POI });
+    delete a.motivazioneFiltro;
+    const next = {
+      convertibile: v.convertibile, centroVicino: v.centroVicino, distanzaKm: v.distanzaKm,
+      esito: v.esiti.BIG.esito, motivazione: v.esiti.BIG.motivazione, reasonCodes: v.esiti.BIG.reasonCodes,
+      esitoSma: v.esiti.SMA.esito, motivazioneSma: v.esiti.SMA.motivazione, reasonCodesSma: v.esiti.SMA.reasonCodes,
+      esitoMic: v.esiti.MIC.esito, motivazioneMic: v.esiti.MIC.motivazione, reasonCodesMic: v.esiti.MIC.reasonCodes,
+    };
     if (next.esito !== a.esito || next.esitoSma !== a.esitoSma) changed++;
     Object.assign(a, next);
+    a.valutazione = { policyVersion: v.policyVersion, stadio: v.stadio, fattiRichiesti: v.fattiRichiesti };
     // Lead privati da affitto (regola utente 23/11): esclusi da BIG/SMA ma
     // contattabili manualmente se il privato fosse interessato a vendere.
     // Il "privato" è caso per caso: registro verifiche manuali > flag adapter.
@@ -221,8 +262,10 @@ for (const p of ACTIVE) {
     if (lead) a.leadAffitto = lead;
     else delete a.leadAffitto;
   }
+  if (testiRecuperati) console.log(`[lifull-history] ${p.id}: ${testiRecuperati} testi recuperati dal gemello storico`);
   if (changed) console.log(`[filtri] ${p.id}: ${changed} esiti aggiornati alle regole correnti`);
   if (prezziCorretti) console.log(`[prezzo-testo] ${p.id}: ${prezziCorretti} prezzi corretti dalla descrizione`);
+  if (camereCorrette) console.log(`[camere-testo] ${p.id}: ${camereCorrette} conteggi camere aggiornati dal testo`);
   // Ricalcola il flip con le zone corrette (le mediane per zona cambiano).
   const storico = loadPriceHistory(path.join(p.dir, 'output', 'prezzi-storico.json'));
   analyzeFlip(ads, { detectNonResidential, storico, osservazioni });
@@ -252,7 +295,9 @@ for (const a of allAds) {
 savePhotoHashCache(__dirname, photoCache);
 const photoIndex = buildPhotoIndex(adsWithHashes);
 console.log(`[foto-dedup] ${adsWithHashes.length} annunci con hash foto (${photoIndex.bySha.size} sha, ${photoIndex.byPrefix.size} bucket dHash)`);
-const clusters = deduplicate(allAds.filter((a) => !detectAffitto(a)), { photoIndex });
+const dedupAiPairs = verifiedPairsFromRegistry(dedupAiRegistro);
+if (dedupAiPairs.length) console.log(`[dedup-ai] ${dedupAiPairs.length} coppie confermate dal giudice AI (noul ≥ 0.8)`);
+const clusters = deduplicate(allAds.filter((a) => !detectAffitto(a)), { photoIndex, verifiedPairs: dedupAiPairs });
 const globalAds = clusters.map((c) => ({
   ...c.winner,
   fonti: c.fonti,
@@ -262,6 +307,26 @@ const globalAds = clusters.map((c) => ({
 for (const a of affittoAds) {
   globalAds.push({ ...a, fonti: [{ portale: a.portale, id: a.id, url: a.url, prezzo: a.prezzo, agenzia: a.agenzia || '', telefono: a.telefono || '' }], duplicati: 0, multiPortale: false });
 }
+// Verifiche origini dal registro persistente (core/origini-cache.json): il
+// runner le scrive su ad.verificaOrigine, ma una run fresca senza carry-over
+// le perde. Il sito deve mostrare il badge ⚠ link morto anche quando il run
+// corrente non ha riverificato (regola 09/12: badge, mai esclusione).
+try {
+  const originiCache = JSON.parse(fs.readFileSync(path.join(__dirname, 'core', 'origini-cache.json'), 'utf8'));
+  let badgeApplicati = 0;
+  for (const a of globalAds) {
+    if (a.verificaOrigine) continue;
+    // Il winner può essere la card cieca di un aggregatore mentre la verifica
+    // (manuale o live) è su un'altra fonte del cluster (Lemonia: verifica sul
+    // caasa, winner mitula). Si cerca su TUTTE le fonti, non solo sul winner.
+    const keys = [`${a.portale}|${a.id}`, ...(a.fonti || []).map((f) => `${f.portale}|${f.id}`)];
+    for (const k of keys) {
+      const v = originiCache[k];
+      if (v && v.esito) { a.verificaOrigine = v; badgeApplicati++; break; }
+    }
+  }
+  if (badgeApplicati) console.log(`[origini] ${badgeApplicati} verifiche origini applicate dalla cache (badge ⚠)`);
+} catch { /* registro assente: nessun badge */ }
 const removed = allAds.length - globalAds.length;
 const multi = globalAds.filter((a) => a.multiPortale).length;
 console.log(`[GLOBAL] ${allAds.length} annunci → ${globalAds.length} unici (${removed} duplicati, ${multi} multi-portale, ${affittoAds.length} affitti fuori dedup)`);
@@ -334,7 +399,33 @@ if (ledger) {
 // ha run, la chiave resta null e il sito mostra solo l'avviso informativo.
 // ---------------------------------------------------------------------------
 function buildColli() {
-  const f = latestJson('colli');
+  let f = latestJson('colli');
+  // Run bloccato (403/anti-bot): il runner scrive annunci-*.json vuoto.
+  // Il sito non deve perdere i dati dell'ultimo run riuscito: si risale
+  // all'ultimo file non vuoto e si segnala il blocco.
+  let blockedNote = null;
+  const outDir = path.join(__dirname, 'colli', 'output');
+  if (f && JSON.parse(fs.readFileSync(f, 'utf8')).length === 0 && fs.existsSync(outDir)) {
+    const summaries = fs.readdirSync(outDir).filter((x) => /^run-summary-.*\.json$/.test(x));
+    const latestSum = summaries.map((x) => ({ x, m: fs.statSync(path.join(outDir, x)).mtimeMs }))
+      .sort((a, b) => b.m - a.m)[0];
+    if (latestSum) {
+      try {
+        const s = JSON.parse(fs.readFileSync(path.join(outDir, latestSum.x), 'utf8'));
+        if (s.blocked) blockedNote = { at: s.startedAt, reason: s.blocked };
+      } catch { /* summary illeggibile: niente nota */ }
+    }
+    const nonVuoti = fs.readdirSync(outDir).filter((x) => /^annunci-.*\.json$/i.test(x))
+      .map((x) => ({ x, m: fs.statSync(path.join(outDir, x)).mtimeMs }))
+      .sort((a, b) => b.m - a.m)
+      .filter(({ x }) => {
+        try { return JSON.parse(fs.readFileSync(path.join(outDir, x), 'utf8')).length > 0; } catch { return false; }
+      });
+    if (nonVuoti.length) {
+      f = path.join(outDir, nonVuoti[0].x);
+      console.warn(`[colli] ultimo run vuoto/bloccato: mantengo i dati di ${nonVuoti[0].x}`);
+    }
+  }
   const clima = (() => {
     try {
       const c = JSON.parse(fs.readFileSync(path.join(__dirname, 'core', 'clima-cache.json'), 'utf8'));
@@ -350,7 +441,7 @@ function buildColli() {
   })();
   if (!f) {
     console.warn('[colli] nessun output: sezione vuota (esegui node colli/scrape.mjs)');
-    return { ads: [], totale: 0, selezionati: 0, quasi: 0, esclusi: 0, source: null, riferimentoClima: clima, comuni: COMUNI_COLLI.length };
+    return { ads: [], totale: 0, selezionati: 0, quasi: 0, esclusi: 0, source: null, riferimentoClima: clima, comuni: COMUNI_COLLI.length, quotaMin: QUOTA_MIN, prezzoMax: PREZZO_MAX, prezzoTarget: PREZZO_TARGET };
   }
   const raw = JSON.parse(fs.readFileSync(f, 'utf8'));
   const ads = raw.map((a) => ({ ...a, portale: a.portale || 'colli' }));
@@ -367,6 +458,10 @@ function buildColli() {
     source: path.basename(f),
     riferimentoClima: clima,
     comuni: COMUNI_COLLI.length,
+    quotaMin: QUOTA_MIN,
+    prezzoMax: PREZZO_MAX,
+    prezzoTarget: PREZZO_TARGET,
+    ultimoBlocco: blockedNote,
   };
 }
 const colli = buildColli();
@@ -428,9 +523,14 @@ const dataJs = `// Generato da build-site.mjs — non modificare a mano.\nwindow
 fs.writeFileSync(path.join(OUT_DIR, 'data.js'), dataJs);
 
 const SRC_DIR = path.join(__dirname, 'site-src');
-for (const f of ['index.html', 'app.js', 'style.css', 'theme.js', 'price-chart.js']) {
+for (const f of ['index.html', 'app.js', 'style.css', 'theme.js', 'font.js', 'price-chart.js']) {
   fs.copyFileSync(path.join(SRC_DIR, f), path.join(OUT_DIR, f));
 }
+// Nucleo scarti manuali: gemello browser di core/scarti.mjs (test-scarti.mjs).
+fs.copyFileSync(path.join(__dirname, 'core', 'scarti-core.js'), path.join(OUT_DIR, 'scarti-core.js'));
+// Motivi di scarto con categorie: gemello browser di core/motivi-scarto.mjs
+// (test-motivi-scarto.mjs). Serve all'editor nel dettaglio e all'export motivi.
+fs.copyFileSync(path.join(__dirname, 'core', 'motivi-scarto-core.js'), path.join(OUT_DIR, 'motivi-scarto-core.js'));
 
 // Cache-busting: il browser tiene in cache data.js/app.js tra una build e
 // l'altra (aperto via file:// o server locale) → "il sito non si aggiorna".
@@ -440,7 +540,7 @@ for (const f of ['index.html', 'app.js', 'style.css', 'theme.js', 'price-chart.j
   const v = Date.now();
   const idxPath = path.join(OUT_DIR, 'index.html');
   let html = fs.readFileSync(idxPath, 'utf8');
-  html = html.replace(/(src|href)="(theme\.js|style\.css|data\.js|price-chart\.js|app\.js)(\?[^"]*)?"/g, `$1="$2?v=${v}"`);
+  html = html.replace(/(src|href)="(theme\.js|font\.js|style\.css|data\.js|price-chart\.js|scarti-core\.js|motivi-scarto-core\.js|app\.js)(\?[^"]*)?"/g, `$1="$2?v=${v}"`);
   fs.writeFileSync(idxPath, html);
 }
 

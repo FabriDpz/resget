@@ -15,7 +15,8 @@ import { telefonoDaJsonLd, telefonoDaHrefTel } from '../core/phone.mjs';
 
 const BASE = 'https://paologiacopini.it';
 const MAX_PREZZO = 160000;
-const MIN_MQ = 40;
+// MIC: min 20 m² (D18); BIG/SMA filtrati a valle (45)
+const MIN_MQ = 20;
 const WHITELIST = ['San Lazzaro di Savena', 'Pianoro', 'Bologna'];
 const LISTING_URL = `${BASE}/p/gli-immobili.html?cf=yes&Motivazione%5B%5D=1&Tipologia%5B%5D=1&Comune=764`;
 

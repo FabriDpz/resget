@@ -40,8 +40,8 @@ dall'utente). Un annuncio viene valutato rispetto a **entrambi** i profili.
 | Locali minimi | 2 (bilocali solo se convertibili, §2bis) | **1 — anche monolocali ≥55 m²** |
 | Tipo proprietà | Piena proprietà (`ownershipTypes[0]=1`) | = BIG |
 | Stato immobile | Buono stato / abitabile oppure da ristrutturare | = BIG |
-| Superficie minima | 45 m² (`superficieMinima=45`) | = BIG |
-| ↳ implementazione | `minSuperficie: 45` su entrambi i profili in `core/filters.mjs` (D17, 10/12: abbassata da 55). Se la superficie **non è dichiarata** l'annuncio non è escluso per la soglia (dato mancante ≠ violazione accertata), ma il monolocale non viene contato come camera. La soglia "il monolocale vale come camera" resta **55 m²** (`MONOLOCALE_MIN_MQ`), separata da `minSuperficie`. Test: `test-superficie.mjs`. | = BIG |
+| Superficie minima | 45 m² per profilo; raccolta `superficieMinima=20` (superset con MIC) | = BIG |
+| ↳ implementazione | `minSuperficie: 45` su BIG/SMA in `core/filters.mjs` (D17, 10/12: abbassata da 55); MIC 20 m² (D18). La query di raccolta usa **`superficieMinima=20`** (11/12, D27: superset dei tre profili — i monolocali 20-44 m² servono a MIC), i 45 m² BIG/SMA si applicano a valle. Se la superficie **non è dichiarata** l'annuncio non è escluso per la soglia (dato mancante ≠ violazione accertata). La promozione "monolocale ≥55 m² vale come camera" è **rimossa** (D18: il monolocale è segmento MIC). Test: `test-superficie.mjs`. | = BIG |
 | Bagni | almeno 1 (`bagni=1`) | = BIG |
 | Aste | escluse (`noAste=1`) | = BIG |
 | Piano | **esclusi seminterrati** (filtro sul campo "Piano" del dettaglio) | = BIG |

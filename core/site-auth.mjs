@@ -36,14 +36,23 @@ export function passwordMatches(given, expected) {
   return Boolean(expected) && timingSafeEqual(given || '', expected);
 }
 
-export async function makeSiteCookie(secret, now = Date.now()) {
+// Secure solo su https, come agentCookie (core/crm.mjs): in produzione il sito è
+// https e il flag c'è; in locale su http (dev server o telefono in LAN) un cookie
+// Secure verrebbe scartato dal browser e il login non attecchirebbe mai.
+const secureFlag = (request) => {
+  try { return new URL(request.url).protocol === 'https:' ? '; Secure' : ''; } catch { return '; Secure'; }
+};
+
+export async function makeSiteCookie(secret, now = Date.now(), request = null) {
   const exp = now + MAX_AGE_S * 1000;
   const sig = toHex(await crypto.subtle.sign('HMAC', await hmacKey(secret), encoder.encode(String(exp))));
-  return `${SITE_COOKIE}=${exp}.${sig}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${MAX_AGE_S}`;
+  const secure = request ? secureFlag(request) : '; Secure';
+  return `${SITE_COOKIE}=${exp}.${sig}; Path=/; HttpOnly${secure}; SameSite=Lax; Max-Age=${MAX_AGE_S}`;
 }
 
-export function clearSiteCookie() {
-  return `${SITE_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`;
+export function clearSiteCookie(request = null) {
+  const secure = request ? secureFlag(request) : '; Secure';
+  return `${SITE_COOKIE}=; Path=/; HttpOnly${secure}; SameSite=Lax; Max-Age=0`;
 }
 
 export function readSiteCookie(request) {

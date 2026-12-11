@@ -44,7 +44,7 @@ export function prezziNelTesto(ad) {
   const out = [];
   for (const m of text.matchAll(PREZZO_RE)) {
     const raw = m[1] || m[2];
-    const before = text.slice(Math.max(0, m.index - 60), m.index);
+    const before = text.slice(Math.max(0, m.index - 110), m.index);
     const after = text.slice(m.index + m[0].length, m.index + m[0].length + 40);
     if (/^\s*(?:al|\/|per)\s*mese|^\s*\/\s*m|^\s*al\s*mese/i.test(after)) continue; // canone/€/mq
     if (/\/\s*m[²2q]/i.test(m[0]) || /^\s*[²2]/.test(after)) continue;
@@ -52,12 +52,23 @@ export function prezziNelTesto(ad) {
     // dopo si ferma alla prima punteggiatura forte.
     const afterCtx = after.split(/[.!?;]/)[0];
     if (/^\s*(?:più\s+)?(?:per|del|della|dell['’])\s/.test(afterCtx) && ACCESSORIO_RE.test(afterCtx)) continue;
+    // "garage ad €10.000" / "box a 20.000€" (10/12, mitula 3940…658): la
+    // legatura di prezzo è subito PRIMA della cifra e l'accessorio subito
+    // prima della legatura. Finestra corta: niente falsi positivi su elenchi.
+    if (/\b(?:box(?:\s+auto)?|autorimessa|garage|posto\s+auto|cantina|soffitta|solaio|posto\s+moto)\s+(?:ad?|per)\s*$/i.test(before)) continue;
     // Accessorio PRIMA del prezzo ("box auto di 13 mq al prezzo di 20.000€"):
     // serve una legatura di prezzo ("al prezzo di", "a", "per") tra accessorio
     // e cifra. "cantina e autorimessa di mq. 16 … richiesta euro 160.000" è
     // l'elenco delle pertinenze dell'unità, non squalifica il prezzo richiesto.
+    // La virgola NON chiude il contesto ("posto auto doppio riservato,
+    // acquistabile separatamente al prezzo di €10.000"): solo . ! ? ;
     const beforeCtx = before.split(/[.!?;]/).pop();
-    if (/\b(?:box(?:\s+auto)?|autorimessa|garage|posto\s+auto|cantina|soffitta|solaio|posto\s+moto)\b[^.!?;]{0,40}?(?:al\s+prezzo\s+di|prezzo|a|per)\s*(?:€|euro)?\s*$/i.test(beforeCtx)) continue;
+    if (/\b(?:box(?:\s+auto)?|autorimessa|garage|posto\s+(?:auto|moto)(?:\s+\w+){0,2}|cantina|soffitta|solaio)\b[^.!?;]{0,80}?(?:al\s+prezzo\s+di|prezzo|a|per)\s*$/i.test(beforeCtx)) continue;
+    // Prezzo A PARTE dell'accessorio (10/12, trovacasa 73827414: card errata
+    // 15.000, testo "garage privato con prezzo a parte di euro 15.000", unità
+    // 160.000): "a parte / separatamente / in più / a richiesta" nella stessa
+    // frase dell'accessorio qualifica la cifra come extra, non come prezzo unità.
+    if (ACCESSORIO_RE.test(beforeCtx) && /\b(?:a\s+parte|separat\w+|in\s+pi[ùu]|a\s+richiesta|opzional\w*|acquist\w+|disponibil\w*)\b/i.test(beforeCtx)) continue;
     // Spesa citata nel testo ("la spesa al 50%… circa 20.000 € a testa"):
     // non è un prezzo di vendita nemmeno se supera i filtri accessori (09/12).
     const frase = fraseDelMatch(text, m.index, m[0].length);
@@ -80,6 +91,15 @@ export function prezziNelTesto(ad) {
 // nel testo non è un prezzo di vendita). Ritorna la correzione o null.
 export function correggiPrezzoDaTesto(ad, { isAffitto = false } = {}) {
   if (isAffitto) return null;
+  // Stato ricalcolato a ogni passaggio: correzioni/flag di run precedenti
+  // (persistiti nei JSON) non devono sopravvivere a regole cambiate (10/12:
+  // 6 annunci erano stati ribassati al prezzo di una pertinenza).
+  if (ad.prezzoDaTesto && ad.prezzoDaTesto.prima != null) {
+    ad.prezzo = ad.prezzoDaTesto.prima;
+    if (ad.superficieMq) ad.prezzoMq = `${Math.round(ad.prezzo / ad.superficieMq)} €/m²`;
+  }
+  delete ad.prezzoDaTesto;
+  delete ad.prezzoDiscordante;
   const candidati = prezziNelTesto(ad);
   if (!candidati.length) return null;
   // Se il prezzo del portale compare nel testo, è confermato: niente correzione.
@@ -99,6 +119,20 @@ export function correggiPrezzoDaTesto(ad, { isAffitto = false } = {}) {
   }
   const diff = Math.abs(best - ad.prezzo);
   if (diff / Math.max(best, ad.prezzo) > 0.15 && diff > 5000) {
+    // Plausibilità (10/12, trovacasa 73827414: card 15k, testo "garage con
+    // prezzo a parte di euro 15.000", unità reale 160k). La regola storica
+    // "il testo vince" nasce per card assurde (API 500 €): vale quando il
+    // testo è PIÙ ALTO della card o la card è implausibile (< 10.000).
+    // Un ribasso forte con card plausibile è quasi sempre un prezzo extra
+    // (accessorio/spesa) sfuggito ai filtri: fail-closed, si tiene la card
+    // e si marca la discordanza per la verifica umana.
+    if (best < ad.prezzo && ad.prezzo >= 10000) {
+      ad.prezzoDiscordante = {
+        card: ad.prezzo, testo: best, evidenza: ev,
+        motivo: 'Il testo cita una cifra molto più bassa del prezzo scheda (possibile prezzo di pertinenza o spesa): tenuto il prezzo scheda, verificare',
+      };
+      return null;
+    }
     const prima = ad.prezzo;
     ad.prezzo = best;
     ad.prezzoDaTesto = { prima, dopo: best, evidenza: ev };

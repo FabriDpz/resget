@@ -1,6 +1,6 @@
 // Adattatore grimaldifranchising.it — Laravel, Playwright headed.
-// Listing: /agenzia/store-bologna-centro/immobili?contratto=vendita&prezzo=0-160000&mq=40-100000
-// (3 risultati col filtro vs base 7; MA verificato live 22/11: tra i 3 c'è un
+// Listing: /agenzia/store-bologna-centro/immobili?contratto=vendita&prezzo=0-160000&mq=20-100000
+// (con mq=40: 3 risultati col filtro vs base 7; MA verificato live 22/11: tra i 3 c'è un
 // annuncio da 297k → i filtri NON sono affidabili). Doppia rete: filtro
 // CLIENT-SIDE prezzo/mq sulla card in raccolta + sul dettaglio.
 // Paginazione &page=N. Dettaglio /vendita/<tipo>/bo/<comune>/<id>, DOM:
@@ -13,9 +13,10 @@ import { mapStato, bedroomsFromText } from '../core/schema.mjs';
 import { telefonoDaJsonLd, telefonoDaHrefTel } from '../core/phone.mjs';
 
 const BASE = 'https://www.grimaldifranchising.it';
-const LISTING = `${BASE}/agenzia/store-bologna-centro/immobili?contratto=vendita&prezzo=0-160000&mq=40-100000`;
+const LISTING = `${BASE}/agenzia/store-bologna-centro/immobili?contratto=vendita&prezzo=0-160000&mq=20-100000`;
 const MAX_PREZZO = 160000;
-const MIN_MQ = 40;
+// MIC: min 20 m² (D18); BIG/SMA filtrati a valle (45)
+const MIN_MQ = 20;
 const LINK_RE = /\/vendita\/[^/]+\/bo\/[^/]+\/\d+$/;
 const WHITELIST = {
   'bologna': 'Bologna',

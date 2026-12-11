@@ -79,7 +79,8 @@ if (hasFlag('--help') || hasFlag('-h')) {
   --retry-failed --redetail --force                 inoltrati agli scraper
   --no-vision          salta la fase vision a fine run
   --vision-provider ollama|--vision-max-minutes N   budget della fase vision
-  --no-decision        salta la fase decision-model a fine run`);
+  --no-decision        salta le fasi decision-model e dedup-AI a fine run
+  --dedup-ai-max N     budget coppie della fase dedup-AI (default 20)`);
   process.exit(0);
 }
 
@@ -207,6 +208,18 @@ async function runDecisionPhase() {
   log(ok ? '✔ Fase decision completata.' : '⚠ Fase decision non riuscita (auth? `bl auth status --config token-plan`). Il resto del radar resta valido.');
 }
 
+// Fase dedup-AI (imbuto, Fase 3): giudice "stesso_immobile" sulle coppie
+// ambigue che le regole non fondono. Budget piccolo (coppie, non annunci),
+// cache per coppia+state-hash. Errori/auth assente = si salta senza fermare
+// il radar; le fusioni confermate si applicano al build successivo.
+async function runDedupAiPhase() {
+  if (hasFlag('--no-decision')) { log('Fase dedup-AI saltata (--no-decision).'); return; }
+  const max = getOpt('--dedup-ai-max', '20');
+  log(`Fase dedup-AI (max ${max} coppie)…`);
+  const ok = await runScript('dedup-ai.mjs', ['--max', max]);
+  log(ok ? '✔ Fase dedup-AI completata.' : '⚠ Fase dedup-AI non riuscita (auth/trasporto?). Il resto del radar resta valido.');
+}
+
 async function main() {
   let targets = ONLY.length ? ONLY : PORTALS;
   targets = targets.filter((p) => !EXCLUDE.includes(p));
@@ -312,6 +325,7 @@ async function main() {
   if (valid) {
     await runVisionPhase();
     await runDecisionPhase();
+    await runDedupAiPhase();
     if (!hasFlag('--no-vision') || !hasFlag('--no-decision')) {
       log('Rigenero il sito con gli esiti vision/decision…');
       await runScript('build-site.mjs');

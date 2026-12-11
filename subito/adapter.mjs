@@ -3,7 +3,7 @@
 //   subject, body, features{/size,/room,/bathrooms,/building_condition,/energy_class,
 //   /price,/floor,/elevator,/heating,/garden,/balcony,/air_conditioning,/furnished},
 //   geo{region,city,town}, advertiser{name,type,company}, urls.default, date.
-// URL ricerca: /annunci-emilia-romagna/vendita/appartamenti/bologna/?pe=160000&szs=40
+// URL ricerca: /annunci-emilia-romagna/vendita/appartamenti/bologna/?pe=160000&szs=20
 //   Filtri NATIVI verificati (probe 21/11): pe=prezzo MAX (ps è il MIN: trappola!),
 //   szs=mq minimi. Paginazione &o=N. 484 risultati vs 1379 senza filtri.
 //   (il vecchio /annunci-bologna/... era 404: il segmento è la REGIONE, non la provincia).
@@ -17,11 +17,12 @@ import { detectAffitto } from '../core/filters.mjs';
 
 const BASE = 'https://www.subito.it';
 // Ricerca provinciale (Emilia-Romagna / provincia di Bologna): include tutti i comuni.
-// szs=45 (non 40): la superficie minima è 45 m² su ENTRAMBI i profili
-// (core/filters.mjs PROFILES, D17). Con szs=40 il 63% degli annunci raccolti
-// (38/60 nel run 08-12) era strutturalmente non selezionabile e consumava
-// maxPages + visite al dettaglio.
-const SEARCH = '/annunci-emilia-romagna/vendita/appartamenti/bologna/?pe=160000&szs=45';
+// szs=20: superset dei tre profili — MIC min 20 m² (D18), BIG/SMA 45 m²
+// filtrati a valle (core/filters.mjs PROFILES). Con szs=45 i monolocali
+// 20-44 m² (segmento MIC) non venivano nemmeno raccolti. Storico: szs=45
+// introdotto in D17 quando esistevano solo BIG/SMA (38/60 annunci del run
+// 08-12 erano sotto soglia); ora quel "rumore" è il target MIC.
+const SEARCH = '/annunci-emilia-romagna/vendita/appartamenti/bologna/?pe=160000&szs=20';
 const COMUNI_OK = new Set(['bologna', 'pianoro', 'san lazzaro di savena']);
 
 function featVal(features, key) {
@@ -58,7 +59,7 @@ export default {
 
   // Dati da __NEXT_DATA__, non dal DOM: l'asserzione chiave è hasNextData.
   probeChecks: {
-    listingUrl: 'https://www.subito.it/annunci-emilia-romagna/vendita/appartamenti/bologna/?pe=160000&szs=45',
+    listingUrl: 'https://www.subito.it/annunci-emilia-romagna/vendita/appartamenti/bologna/?pe=160000&szs=20',
     cardSelectors: ['a[href$=".htm"]'],
     nextData: true,
   },
@@ -128,7 +129,8 @@ export default {
         const affitto = detectAffitto({ titolo, descrizione: desc, prezzo });
         if (affitto && !privato) { seen.add(id); continue; }
         if (!affitto && prezzo !== null && prezzo > 160000) { seen.add(id); continue; }
-        if (size !== null && size < 45) { seen.add(id); continue; }
+        // 20 = minimo MIC (D18); i 20-44 m² passano e li giudica il profilo.
+        if (size !== null && size < 20) { seen.add(id); continue; }
         const comune = it.geo?.town?.value || '';
         const zona = zonaFromDescrizione(desc);
         const date = String(it.date || '').slice(0, 10);

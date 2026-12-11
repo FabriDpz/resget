@@ -1,7 +1,7 @@
 // Adattatore progettocasadialfaeomega.it — Agestaweb ASP, Playwright headed.
 // Listing GET con filtri SERVER (verificati 22/11):
 // /web/immobili.asp?link=1&cod_regione=5&cod_provincia=14&cod_comune=<c>
-//   &language=ita&tipo_contratto=V&cod_categoria=R&prezzo_max=160000&mq_min=40&maxann=30
+//   &language=ita&tipo_contratto=V&cod_categoria=R&prezzo_max=160000&mq_min=20&maxann=30
 // cod_comune: 1247=Bologna, 1239=San Lazzaro di Savena; Pianoro NON trattato
 // dal portale (nel select comuni non esiste) → nessuna query per Pianoro.
 // cod_categoria=R esclude commerciali; maxann=30 sta in 1 pagina (portfolio ~7).
@@ -18,7 +18,8 @@ import { telefonoDaHrefTel } from '../core/phone.mjs';
 
 const BASE = 'https://www.progettocasadialfaeomega.it';
 const MAX_PREZZO = 160000;
-const MIN_MQ = 40;
+// MIC: min 20 m² (D18); BIG/SMA filtrati a valle (45)
+const MIN_MQ = 20;
 const COMUNI = [
   { code: '1247', name: 'Bologna' },
   { code: '1239', name: 'San Lazzaro di Savena' },

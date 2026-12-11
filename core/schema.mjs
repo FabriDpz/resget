@@ -130,6 +130,43 @@ export function mapStato(raw) {
   return String(raw);
 }
 
+// Camere da letto DOCUMENTATE nella descrizione (conteggio delle occorrenze).
+// Fix 10/12 (trovit 1840005789726289873: "Tinello con cucinotto, Camera da letto
+// matrimoniale, Bagno" contato 2 perché "aria condizionata nuova nella camera
+// da letto" in un'altra frase raddoppiava il conteggio):
+//   - un ELENCO di vani ("camera matrimoniale, camera singola, bagno") conta
+//     tutte le occorrenze della frase;
+//   - fuori dagli elenchi, le occorrenze della stessa frase sono quasi sempre
+//     la STESSA camera ripresa ("camera matrimoniale con aria nella camera da
+//     letto"): si conta 1 per frase, non la somma;
+//   - il massimo tra le frasi vince (l'elenco è la fonte più informativa).
+// "camera matrimoniale" (senza "da letto") è una camera a tutti gli effetti.
+const CAMERA_OCCORRENZA_RE = /\bcamera\s+(?:da\s+letto\s+)?(?:singola|doppia|matrimoniale|padronale|ospiti)\b|\bcamera\s+da\s+letto\b/gi;
+// "due camere", "tre camere da letto", "camera doppia e camera singola":
+// numero dichiarato per parola, contabile come le occorrenze.
+const CAMERA_PAROLA_RE = /\b(una|due|tre|quattro|cinque|sei)\s+camere\b(?:\s+da\s+letto)?/gi;
+const NUM_PAROLA = { una: 1, due: 2, tre: 3, quattro: 4, cinque: 5, sei: 6 };
+export function camereDocumentateNelTesto(desc) {
+  const t = String(desc || '');
+  let max = 0;
+  // Frasi: . ! ? ; e newline (la virgola separa i vani nell'elenco: ogni
+  // "camera" dell'elenco è distinta, quindi la frase va tenuta intera).
+  for (const frase of t.split(/[.!?;\n]+/)) {
+    const occ = frase.match(CAMERA_OCCORRENZA_RE) || [];
+    let nParola = 0;
+    for (const m of frase.matchAll(CAMERA_PAROLA_RE)) nParola += NUM_PAROLA[m[1].toLowerCase()] || 0;
+    if (!occ.length && !nParola) continue;
+    // Elenco di vani: "composto da: tinello, camera matrimoniale, bagno" —
+    // ≥2 virgole E almeno un altro vano oltre alle camere.
+    const virgole = (frase.match(/,/g) || []).length;
+    const altriVani = /\b(?:tinello|cucinott[oa]|cucina|soggiorno|salotto|sala|bagno|ingresso|ripostiglio|disimpegno|lavanderia)\b/i.test(frase);
+    const elenco = virgole >= 2 && altriVani;
+    const n = elenco ? occ.length + nParola : Math.max(occ.length ? 1 : 0, nParola);
+    if (n > max) max = n;
+  }
+  return max > 0 ? max : null;
+}
+
 // Deduce il numero di camere da letto dal testo (descrizione/titolo).
 // Fallback conservativo: locali - 1 (1 soggiorno) se non esplicito.
 export function bedroomsFromText(desc, locali) {
@@ -142,8 +179,44 @@ export function bedroomsFromText(desc, locali) {
   // il numero di camere su tutti i portali che non espongono il campo.
   m = t.match(/\b(una|due|tre|quattro|cinque|sei|singola|doppia|matrimoniale)\s+camere?\b/i);
   if (m) return words[m[1].toLowerCase()] || null;
-  const cnt = (t.match(/camera\s+da\s+letto|camera\s+(?:singola|doppia|matrimoniale)/gi) || []).length;
-  if (cnt > 0) return cnt;
+  const cnt = camereDocumentateNelTesto(t);
+  // Tipologia dichiarata: "bilocale" = 1 camera + soggiorno, "trilocale" = 2.
+  const tipo = t.match(/\b(monolocale|bilocale|trilocale|quadrilocale|cinquelocale)\b/i);
+  const daTipo = tipo ? { monolocale: 0, bilocale: 1, trilocale: 2, quadrilocale: 3, cinquelocale: 4 }[tipo[1].toLowerCase()] : null;
+  // Elenco vani e tipologia sono due fonti documentate: se discordano (elenco
+  // gonfiato da riprese della stessa camera, o "bilocale" con vera seconda
+  // camera) non si inventa un vincitore — il chiamante decide (filters: DA
+  // VERIFICARE). Qui, per compatibilità, vince il conteggio dell'elenco.
+  if (cnt != null) return cnt;
+  if (daTipo != null) return daTipo;
   if (locali && locali >= 2) return locali - 1;
   return null;
+}
+
+// Contrasto tra le due fonti documentate nel testo: elenco dei vani vs
+// tipologia dichiarata ("bilocale" con elenco che conta 2 camere). Ritorna
+// { elenco, tipo } solo se ENTRAMBE presenti e discordanti, altrimenti null.
+export function camereTestoDiscordanti(desc) {
+  const t = String(desc || '');
+  const elenco = camereDocumentateNelTesto(t);
+  const tipo = t.match(/\b(monolocale|bilocale|trilocale|quadrilocale|cinquelocale)\b/i);
+  if (elenco == null || !tipo) return null;
+  const daTipo = { monolocale: 0, bilocale: 1, trilocale: 2, quadrilocale: 3, cinquelocale: 4 }[tipo[1].toLowerCase()];
+  return elenco !== daTipo ? { elenco, tipo: daTipo, parola: tipo[1] } : null;
+}
+
+// Open space con camera NON separata (trovit 7490001796551774422, segnalato
+// 11/12: "ampio open space … ingresso su ampia sala con angolo cottura, camera
+// divisa da un mobile arredo" contato 2 camere dal portale). La "camera" è una
+// zona dell'ambiente unico: 0 camere separate reali, segmento MIC non SMA/BIG.
+// Richiede il contesto open space/ambiente unico E la divisione non muraria:
+// una camera separata da un muro in un trilocale vero non matcha.
+export function cameraNonSeparataDaTesto(desc) {
+  const t = String(desc || '');
+  const openSpace = /\bopen\s?space\b|\bopenspace\b|\bambiente\s+unico\b|\bunico\s+ambiente\b/i.test(t);
+  if (!openSpace) return '';
+  const m = t.match(/\bcamera\s+(?:da\s+letto\s+)?(?:divisa|separata|delimitata|ricavata|definita)[^.!?]{0,60}?(?:mobile|arredo|libreria|parete\s+attrezzata|divano|tenda|quinta|cartongesso\s+mobile|movibile)\b/i)
+    || t.match(/\b(?:zona\s+notte|angolo\s+(?:notte|letto))\s+(?:divis[ao]|separat[ao]|delimitat[ao])[^.!?]{0,60}?(?:mobile|arredo|libreria|divano|tenda)\b/i);
+  if (m) return `Open space: camera non separata ("${m[0].trim().slice(0, 100)}") — nessuna camera da letto reale`;
+  return '';
 }

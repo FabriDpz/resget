@@ -36,14 +36,15 @@ caso('nessun "-" iniziale/finale', slugMicrozona('-Rastignano-'), 'rastignano');
 // ── 2. microzone per comune (insensibile a maiuscole/accenti) ──
 console.log('\n=== microzone(comune)');
 const tutte = tutteMicrozone();
-// D16 (area designata a poligono in unione col raggio): Livergnano è dentro il
-// poligono, quindi è interrogabile → 43 microzone, 6 esclusioni (era 42/7).
-caso('totale microzone interrogabili', tutte.length, 43);
+// D16 (area designata a poligono in unione col raggio): il poligono ammette le
+// località fuori raggio. MA Livergnano è esclusa per CONTENUTO dall'utente
+// (11/12: "effettivamente fuori mano", ZONE_ESCLUSE) → 42 microzone, 7 esclusioni.
+caso('totale microzone interrogabili', tutte.length, 42);
 caso('Bologna', microzone('Bologna').length, 29);
 caso('bologna minuscolo', microzone('bologna').length, 29);
 caso('San Lazzaro di Savena', microzone('San Lazzaro di Savena').length, 6);
 caso('san lazzaro di savena (minuscolo)', microzone('san lazzaro di savena').length, 6);
-caso('Pianoro', microzone('Pianoro').length, 8);
+caso('Pianoro', microzone('Pianoro').length, 7);
 caso('comune non ammesso', microzone('Ozzano dell\'Emilia').length, 0);
 caso('comune vuoto', microzone('').length, 0);
 caso('campi esposti', Object.keys(microzone('Pianoro')[0]).sort().join(','), 'comune,fonte,nome,slug');
@@ -52,11 +53,11 @@ caso('fonte sempre FRAZIONI_NOTE', tutte.every((m) => m.fonte === 'FRAZIONI_NOTE
 
 // ── 3. esclusioni: zone escluse dall'utente mai interrogabili ──
 console.log('\n=== MICROZONE_ESCLUSE');
-caso('numero esclusioni', MICROZONE_ESCLUSE.length, 6);
+caso('numero esclusioni', MICROZONE_ESCLUSE.length, 7);
 caso('tutte motivate', MICROZONE_ESCLUSE.every((e) => e.motivo && e.motivo.length > 10), true);
 const escluseNomi = MICROZONE_ESCLUSE.map((e) => e.nome).sort().join('|');
 caso('nomi esclusi', escluseNomi,
-  'Botteghino di Zebio|Colli|Crocione|Gorgognano|Tazzola|Zebio');
+  'Botteghino di Zebio|Colli|Crocione|Gorgognano|Livergnano|Tazzola|Zebio');
 // Nessuna frazione esclusa deve rientrare tra le interrogabili.
 caso('nessuna sovrapposzione valide/escluse',
   tutte.some((m) => MICROZONE_ESCLUSE.some((e) => e.nome === m.nome && e.comune === m.comune)), false);
@@ -109,8 +110,6 @@ const ACCETTATI = [
   ['pianoro-nuovo', 'Pianoro', 'Pianoro Nuovo'],
   ['rastignano', 'Pianoro', 'Rastignano'],
   ['pian-di-macina', 'Pianoro', 'Pian di Macina'],
-  // Livergnano: fuori raggio ma dentro il poligono D16 → ora interrogabile.
-  ['zona-livergnano', 'Pianoro', 'Livergnano'],
 ];
 for (const [slug, comune, nomeAtteso] of ACCETTATI) {
   const mz = microzonaDaSlug(slug, comune);
@@ -141,6 +140,9 @@ const RIFIUTATI = [
   ['zona-colli-murri-barbiano-monte-donato', 'Bologna'],
   ['zona-colli-san-mamolo-saragozza-san-luca', 'Bologna'],
   ['zona-tazzola', 'Pianoro'],
+  // Livergnano: esclusa per contenuto dall'utente (11/12, "fuori mano")
+  ['zona-livergnano', 'Pianoro'],
+  ['livergnano', 'Pianoro'],
   // macro-aree di provincia e comuni limitrofi: link "allarga la ricerca"
   ['bologna-provincia', 'Bologna'],
   ['appennino-bolognese', 'Bologna'],

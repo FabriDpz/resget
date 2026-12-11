@@ -2,10 +2,12 @@
 // Estratti da immobiliare.it/scrape.mjs, identici nella logica.
 // Uso: applyProfiles(ad, opts) con opts {maxKm, minPoi, minBedrooms}.
 
-import { ALLOWED_COMUNI, COMUNI_FUORI, nearestCenter, comuneContraddetto, zonaEsclusa } from './geo.mjs';
+import { ALLOWED_COMUNI, COMUNI_FUORI, nearestCenter, comuneContraddetto, zonaEsclusa, provinciaFuoriDaTesto, localitaFuoriMano } from './geo.mjs';
 import { inAreaDesignata } from './area-designata.mjs';
 import { MIN_POI_RANK } from './poi-config.mjs';
 import { detectQuotaParziale, detectAbitabilitaNegata, comuneFuoriDaTesto } from './text-rules.mjs';
+import { camereTestoDiscordanti, cameraNonSeparataDaTesto } from './schema.mjs';
+import { reasonCodes } from './reason-codes.mjs';
 
 // Uso non residenziale (uffici/studi A10, laboratori C3, magazzini C2…).
 // SOLO frasi che parlano dell'immobile: contatti d'agenzia e vani accessori esclusi.
@@ -14,6 +16,29 @@ export function detectNonResidential(ad) {
     return 'Tipologia non residenziale';
   }
   const titolo = String(ad.titolo || '');
+  // "Vendesi ufficio a Bologna via delle Belle Arti" (caasa 1715501813 →
+  // immobiliare 134624671, accatastato ufficio, segnalato 11/12): il titolo
+  // d'ORIGINE incollato in testa alla descrizione dichiara l'unità, anche se
+  // il titolo sintetico della card dice "Appartamento" e il testo marketing
+  // sotto parla di "bilocale pronto per essere abitato".
+  // Il feed caasa antepone ~200 char di boilerplate della card ("Magazzino in
+  // vendita a Bologna, Irnerio … zona OMI: C3 cantina APPARTAMENTO …"): il
+  // titolo d'origine dell'inserzionista inizia DOPO. Si cerca nelle prime 2
+  // frasi del testo ripulito dal boilerplate, non nei primi 200 char grezzi.
+  const descRaw = String(ad.descrizione || '');
+  const headDesc = descRaw.slice(0, 450);
+  const vendesiUfficio = headDesc.match(/\b(?:vendesi|vendita|vendo|proponiamo\s+in\s+vendita)\s+(?:un\s+|ampio\s+)?(?:ufficio|studio|negozio|locale\s+commerciale|laboratorio|magazzino|capannone|deposito|cantina|solaio|soffitta)\b/i);
+  if (vendesiUfficio) {
+    return `Tipologia non residenziale (dal testo): "${vendesiUfficio[0].trim()}"`;
+  }
+  // "Vendesi in Centro storico a Bologna in via del Borgo San Pietro cantina
+  // di circa 81 metri quadri… anche per uso pied a terre" (caasa 1672270011 →
+  // immobiliare 116069169, accatastato magazzino senza abitabilità, segnalato
+  // 11/12): l'unità venduta è una cantina, il "pied a terre" è un uso ipotetico.
+  const vendesiCantina = descRaw.match(/\bvendesi\b[^.]{0,120}?\b(?:cantina|solaio|soffitta|magazzino|deposito)\s+di\s+(?:circa\s+)?\d+\s*(?:m|metri)/i);
+  if (vendesiCantina) {
+    return `Tipologia non residenziale (dal testo): "${vendesiCantina[0].trim().slice(0, 100)}"`;
+  }
   // Tipologia dichiarata nel titolo del portale: attico lista "Cantina/Solaio
   // in vendita"/"Box/posto auto in vendita" sotto le ricerche residenziali
   // (50246744, 53427852). Un solaio/cantina/box non è un'unità abitativa.
@@ -28,6 +53,28 @@ export function detectNonResidential(ad) {
   const desc = ad.descrizione || '';
   if (/\bvendita\s+(?:di\s+)?attivit[àa]\s+commerciale\b|\battivit[àa]\s+commerciale\s+di\s+\w+,?\s+avviata\b/i.test(desc)) {
     return 'Cessione di attività commerciale, non immobile residenziale';
+  }
+  // Cessione d'attività SENZA la parola "attività" (caasa 1713173934/1709339025/
+  // 1700925834, segnalati 11/12: parrucchiera, laboratorio alimentare e locale
+  // con dehors listati come "Appartamento … trilocale"): la firma è "cedesi
+  // euro X a rogito" + insegna/vetrine/incassi. Il prezzo della card è
+  // l'avviamento, non l'immobile. "Cedesi" da solo non basta (può indicare una
+  // casa venduta arredata): serve un secondo segnale commerciale.
+  const cessione = `${titolo} ${desc}`;
+  // Il feed caasa perde gli accenti ("cessione attivit di tabaccheria"):
+  // le forme senza accento finale sono ammesse esplicitamente.
+  const cedesiRe = /\bcedesi\b|\bcede(?:si)?\s+(?:l['’]\s*)?attivit[àa]?\b|\bcessione\s+(?:di\s+)?attivit[àa]?\b|\bvendesi\s+attivit[àa]?\b/i;
+  const commercialeRe = /\bvetrin[ae]\b|\bparrucchier\w*\b|\bhair\s+(?:spa|salon|stylist)\b|\bincassi\b|\bscontrinat\w*\b|\bposti?\s+(?:di\s+)?lavoro\b|\bcoperti\b|\bdehors\b|\bcanna\s+fumaria\b|\b(?:locale|laboratorio|negozio)\s+(?:commerciale|alimentare|artigianale)\b|\bavviamento\b|\btabaccheri[aa]\b|\bricevitori[aa]\b|\b(?:senza\s+muri|senza\s+mura)\b|\blicenze\s+attive\b/i;
+  if (cedesiRe.test(cessione) && commercialeRe.test(cessione)) {
+    const m = cessione.match(/.{0,60}(?:cedesi|cessione|vendesi\s+attivit|vetrin[ae]|parrucchier\w*|tabaccheri[aa]|incassi|coperti|dehors).{0,60}/i);
+    return `Cessione di attività commerciale: "${(m ? m[0] : '').trim().slice(0, 140)}…"`;
+  }
+  // Vetrine su strada + insegna d'attività = l'unità in vendita È il negozio,
+  // anche senza "cedesi" (un appartamento ha balconi, non vetrine).
+  if (/\b\d+\s+vetrine\b|\bvetrine\s+su\s+(?:strada|via)\b/i.test(cessione)
+    && /\bparrucchier\w*\b|\bnegozio\b|\battivit[àa]\b|\bincassi\b|\bcoperti\b|\bdehors\b|\balimentare\b|\bpasticceria\b|\bproduzione\b/i.test(cessione)) {
+    const m = cessione.match(/.{0,60}vetrin[ae].{0,60}/i);
+    return `Locale commerciale (vetrine + attività): "${(m ? m[0] : '').trim().slice(0, 140)}…"`;
   }
   // "Appartamento ad uso magazzino di 55 mq" (trovit 6300000794910688273):
   // l'unità in vendita È un magazzino, anche se il portale la chiama appartamento.
@@ -71,7 +118,10 @@ export function detectNonResidential(ad) {
     const accessory = /vano|box|garage|cantina|soffitta|posto auto|locale tecnico|quest[’']ultimo/i.test(s);
     // "Sottotetto (Cat. catastale C2)" (idealista 7253338): il sottotetto È
     // l'unità in vendita, non un vano accessorio dell'appartamento.
-    const subject = /l[’']immobile|l[’']unit[àa]|appartamento|sottotetto|attico|accatastat[ao]\s+(?:come\s+)?ufficio/i.test(s);
+    // "bilocale, attualmente accatastato come cantina" (caasa 1715471587,
+    // 65k/50mq Bolognina): l'unità È accatastata come cantina/ufficio/
+    // magazzino, non è un accessorio citato nel testo.
+    const subject = /l[’']immobile|l[’']unit[àa]|appartamento|sottotetto|attico|accatastat[ao]\s+(?:come\s+)?(?:ufficio|cantina|magazzino|deposito|solaio|soffitta|laboratorio|negozio)/i.test(s);
     if (accessory && !subject) continue;
     const m = s.trim().match(/.{0,60}(?:accatast\w*|licenziat\w*|destinazione d'uso|cambio d'uso|uso ufficio|studio professionale|cat(?:egoria)?\.?\s*(?:catastale\s*)?[ABCDE]\s*\/?\s*\d+|ufficio).{0,60}/i);
     return `Uso non residenziale: "${(m ? m[0] : s).trim().slice(0, 140)}…"`;
@@ -186,8 +236,25 @@ export function detectNudaProprieta(ad) {
 // "già libero" non contengono i pattern. Frasi su agenzie/servizi escluse.
 export function detectImmobileLocato(ad) {
   const text = `${ad.titolo || ''} ${ad.descrizione || ''}`;
-  const RE = /\b(?:appartamento|bilocale|trilocale|quadrilocale|immobile|unit[àa]|soluzione|casa)\s+(?:attualmente\s+)?locat[oa]\b|\b(?:attualmente|oggi)\s+(?:è\s+)?(?:locat[oa]|affittat[oa])\b|\bgi[àa]\s+(?:locat[oa]|affittat[oa])\b|\bcontratto\s+(?:di\s+locazione\s+)?in\s+essere\b|\bcon\s+finita\s+locazione\b|\bfinita\s+locazione\s+accettata\b|\blocat[oa]\s+(?:fino|sino)\s+(?:al?\s+)?(?:\d{4}|gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre)\b|\bvendita\s+a\s+reddito\b|\bin\s+vendita\s+a\s+reddito\b|\bimmobile\s+a\s+reddito\b|\bconduttore\s+(?:presente|in\s+essere)\b|\binquilin[oa]\s+(?:presente|in\s+essere|regolarmente)\b/i;
-  for (const raw of text.split(/(?<=[.!?])\s+|\n+|•/)) {
+  // "è locato con canone libero con scadenza a febbraio 2029" (idealista
+  // 37536422, segnalato 11/12): il soggetto è sottinteso ("l'immobile è…"
+  // dentro una frase senza punteggiatura), il pattern col soggetto esplicito
+  // non scattava. "vissuto dai conduttori" è un'altra forma della stessa cosa.
+  const RE = /\b(?:appartamento|bilocale|trilocale|quadrilocale|immobile|unit[àa]|soluzione|casa)\s+(?:attualmente\s+)?locat[oa]\b|\b(?:attualmente|oggi)\s+(?:è\s+)?(?:locat[oa]|affittat[oa])\b|è\s+(?:attualmente\s+)?(?:locat[oa]|affittat[oa])\s+con\b|\bgi[àa]\s+(?:locat[oa]|affittat[oa])\b|\bcontratto\s+(?:di\s+locazione\s+)?(?:gi[àa]\s+)?in\s+essere\b|\bcon\s+finita\s+locazione\b|\bfinita\s+locazione\s+accettata\b|\bsfratto\s+per\s+finita\s+locazione\b|\b(?:bilocale|trilocale|quadrilocale|monolocale|appartamento)\s+a\s+reddito\b|\bgi[àa]\s+affittat[oa]\b|\b(?:monolocale|bilocale|trilocale|appartamento)\s+locat[oa]\b|\blocat[oa]\s+fino\s+al\s+\d{4}\b|\blocat[oa]\s+(?:con\s+canone\s+[^.;]{0,60}?)?(?:fino|sino|con\s+scadenza)\s+(?:a[l]?\s+)?(?:\d{4}|gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre)\b|\bvendita\s+a\s+reddito\b|\bin\s+vendita\s+a\s+reddito\b|\bimmobile\s+a\s+reddito\b|\bconduttore\s+(?:presente|in\s+essere)\b|\binquilin[oa]\s+(?:presente|in\s+essere|regolarmente)\b|\bvissut[oa]\s+dai\s+conduttori\b/i;
+  // Il guard "agenzia" per frase scartava l'INTERO blocco quando la descrizione
+  // è un muro di testo senza punteggiatura che inizia "l'agenzia X propone…"
+  // (idealista 37536422: "Al momento l'immobile è locato… scadenza febbraio
+  // 2029" nello stesso blocco). Si rimuove il preamble d'agenzia e si taglia ai
+  // contatti, poi si valuta il resto per frase.
+  const body = text
+    .replace(/l['’]agenzia\s+(?:immobiliare\s+)?[\w\s.'’&-]{0,60}?(?:propone|presenta|è\s+lieta\s+di\s+proporre|offre)[^.]{0,80}?(?:in\s+vendita|all['’]asta)/gi, ' ')
+    // Preamble con nome d'agenzia SENZA la parola "agenzia" ("l'Area
+    // Immobiliare S.r.l. propone bilocale a reddito con sfratto…", attico
+    // 55057326): la frase d'apertura descrive comunque l'unità in vendita,
+    // il guard-per-frase la scartava perdendo il "a reddito".
+    .replace(/(?:^|[.!?]\s+)[^.!?]{0,80}?\b(?:s\.?\s?r\.?\s?l\.?|s\.?\s?n\.?\s?c\.?|s\.?\s?a\.?\s?s\.?)\s+(?:propone|presenta|offre)\b/gi, ' ')
+    .split(/per\s+(?:ulteriori\s+)?informazioni|maggiori\s+informazioni|per\s+info|contatt(?:ateci|arci|areci)/i)[0];
+  for (const raw of body.split(/(?<=[.!?])\s+|\n+|•/)) {
     if (/agenzia|societ[àa]|franchising|network|ci\s+occupiamo|assistiamo|gestiamo|amministriamo/i.test(raw)) continue;
     const m = raw.match(RE);
     if (m) return `Immobile locato / a reddito: "${m[0].trim().slice(0, 100)}" (disponibilità non garantita per il flip)`;
@@ -321,12 +388,32 @@ export function detectSeminterratoDaTesto(ad) {
 // portali vengono ri-normalizzati qui. Stato vuoto → in valutazione (D2).
 export function detectStatoFlipInutile(ad) {
   const raw = String(ad.stato || '').trim();
-  if (!raw) return '';
-  const s = raw.toLowerCase();
-  if (/demolire|ristrutturare|pessimo|cattivo|da sistemare|renovat|restaur|fixer/.test(s)) return '';
-  if (/^nuovo|in costruzione|\bnew\b|ottimo|ristrutturat[oa]|pari al nuovo|perfetto|excelente|chiavi in mano|recentemente ristruttur|appena ristruttur|completamente ristruttur|totalmente ristruttur|già ristruttur/i.test(s)) {
-    return `Stato "${raw}": nessun margine per ristrutturare (flip)`;
+  if (raw) {
+    const s = raw.toLowerCase();
+    if (/demolire|ristrutturare|pessimo|cattivo|da sistemare|renovat|restaur|fixer/.test(s)) return '';
+    if (/^nuovo|in costruzione|\bnew\b|ottimo|ristrutturat[oa]|pari al nuovo|perfetto|excelente|chiavi in mano|recentemente ristruttur|appena ristruttur|completamente ristruttur|totalmente ristruttur|già ristruttur/i.test(s)) {
+      return `Stato "${raw}": nessun margine per ristrutturare (flip)`;
+    }
   }
+  // Ristrutturazione GIÀ FATTA (o inclusa nel prezzo) dichiarata nel testo,
+  // anche quando il campo stato dice altro ("Buono / Abitabile" su idealista
+  // 36876044 "di recente ristrutturazione"; stato vuoto su trovit 7490
+  // "ristrutturato nel 2008" — segnalati 11/12). Il testo dell'inserzionista
+  // descrive la fisica dell'unità: un ristrutturato recente non offre margine
+  // a prescindere dall'etichetta del portale. "da ristrutturare" e la
+  // ristrutturazione della PALAZZINA non matchano.
+  const t = `${ad.titolo || ''} ${ad.descrizione || ''}`;
+  // "ristrutturato a nuovo" (bachecacase 153994197), "di recente
+  // ristrutturazione" (idealista 36876044).
+  // "oggetto di ristrutturazione completa… verrà consegnato completamente
+  // rinnovato" (caasa 1712613448): lavori in corso/promessi dall'agenzia, il
+  // prezzo include già il nuovo → nessun margine per un flip RENO.
+  // "monolocale ristrutturato e ben organizzato" (caasa 1715909857 →
+  // immobiliare 127227035, segnalato 11/12): aggettivo senza avverbio, vale
+  // come dichiarazione di stato. Il lookbehind esclude "da ristrutturare" e
+  // "parzialmente ristrutturato" (cantina 1672270011: resta il veto catastale).
+  const m = t.match(/\b(?:completamente|totalmente|appena|recentemente|gi[àa])\s+ristrutturat[oa]\b|\bristrutturat[oa]\s+(?:a\s+nuovo|nel\s+(?:corso\s+del\s+)?(?:19|20)\d{2})\b|\b(?:di\s+)?recente\s+ristrutturazione\b|\bristrutturazione\s+(?:completata|ultimata|eseguita)\b|\b(?:attualmente\s+)?oggetto\s+di\s+ristrutturazione\b|\bverr[àa]\s+consegnato\s+(?:completamente\s+)?(?:rinnovat[oa]|ristrutturat[oa]|a\s+nuovo)\b|(?<!\bda\s)(?<!\bparzialmente\s)\bristrutturat[oa]\b/i);
+  if (m) return `Ristrutturazione già eseguita o inclusa nel prezzo (dal testo: "${m[0]}"): nessun margine per ristrutturare (flip)`;
   return '';
 }
 
@@ -395,6 +482,23 @@ export function applyFilters(ad, profile, { maxKm = 3, minPoi = MIN_POI_RANK, ig
   if (provM && provM[1] !== 'BO') reasons.push(`Provincia ${provM[1]} dichiarata nel titolo: fuori area (geocoding omonimo)`);
   const fuori = comuneContraddetto(ad) || comuneFuoriDaTesto(ad, COMUNI_FUORI);
   if (fuori) reasons.push(`Comune reale ${fuori}: la descrizione contraddice "${ad.comune}" (geocoding omonimo)`);
+  // Provincia/regione extra-area dichiarata nel testo ("provincia di Pavia",
+  // "in Lombardia"): cercacasa v000935 "TROVO: IN CENTRO" era fuori provincia
+  // BO ma il comune (Trovo) non era nella lista dei limitrofi (segnalato 11/12).
+  const provFuori = provinciaFuoriDaTesto(ad);
+  if (provFuori) reasons.push(`Fuori provincia BO: "${provFuori}" dichiarato nel testo`);
+  // "TROVO: …" in apertura di titolo O descrizione: il nome del comune precede
+  // i due punti (formato cercacasa/agenzia). caasa 1714186843: il titolo della
+  // card è sintetico ("Appartamento a Savena"), il "TROVO:" sta solo nel testo
+  // incollato. Se è un comune fuori whitelist è fuori area.
+  const capoTesto = `${ad.titolo || ''}\n${ad.descrizione || ''}`.match(/(?:^|\n|\s)([A-Za-zÀ-ù' ]{3,30}):\s+(?:IN\s+CENTRO|Proponiamo|proponiamo|vendesi|VENDESI)/);
+  if (capoTesto) {
+    const nomeComune = capoTesto[1].trim();
+    if (COMUNI_FUORI.some((c) => c.toLowerCase() === nomeComune.toLowerCase())
+      && !new RegExp(`\\b${nomeComune}\\b`, 'i').test(String(ad.comune || ''))) {
+      reasons.push(`Comune reale ${nomeComune}: dichiarato in apertura di annuncio, fuori whitelist`);
+    }
+  }
   // Comune fuori whitelist citato come luogo nel TITOLO ("…A CASTEL BOLOGNESE"):
   // gli aggregatori lo listano sotto il comune cercato (trovit 8410002781950597047).
   const titoloUp = String(ad.titolo || '');
@@ -410,6 +514,11 @@ export function applyFilters(ad, profile, { maxKm = 3, minPoi = MIN_POI_RANK, ig
   if (estero) reasons.push(estero);
   const zonaNo = zonaEsclusa(ad);
   if (zonaNo) reasons.push(`Zona esclusa: ${zonaNo} (bassa piazzabilità per lo split)`);
+  // Località "fuori mano" colpita dalle COORDINATE anche se il nome non
+  // compare nel testo (flatsearch 153a432a: zona "Castello", descrizione
+  // truncata prima di "Livergnano"). Complementare a zonaEsclusa.
+  const fuoriMano = localitaFuoriMano(ad.lat, ad.lon);
+  if (fuoriMano && !zonaNo) reasons.push(`Località esclusa: ${fuoriMano} (fuori mano, coordinate dentro la località)`);
   let centroVicino = '';
   let distanzaKm = null;
   if (ad.lat != null && ad.lon != null) {
@@ -499,9 +608,42 @@ export function applyFilters(ad, profile, { maxKm = 3, minPoi = MIN_POI_RANK, ig
   if (camereDiscordanti) {
     reasons.push(`Camere discordanti: planimetria ${ad.camerePlanimetria} vs portale ${ad.camere} — verificare la fonte`);
   }
+  // Planimetria letta dall'AI (conf ≥ 0.8) che contraddice il portale: stessa
+  // DA VERIFICARE (idealista 37536422: "2 camere" ma in pianta 1 sola camera,
+  // la seconda è un divano letto — segnalato 11/12). Campo separato da
+  // camerePlanimetria: il riempimento dei buchi resta invariato (D2).
+  const planVision = ad.camerePlanimetriaVision;
+  if (!planVerified && planVision != null && ad.camere != null && planVision.camere !== ad.camere) {
+    reasons.push(`Camere discordanti: planimetria (vision conf ${planVision.confidence}) ${planVision.camere} vs portale ${ad.camere} — verificare la fonte`);
+  }
+  // Discordanza interna al testo (10/12, trovit 1840005789726289873: "bilocale"
+  // con elenco vani contato 2 per la ripresa della stessa camera): senza
+  // planimetria che certifica, il segmento resta da verificare.
+  const testoDisc = camereTestoDiscordanti(`${ad.titolo || ''} ${ad.descrizione || ''}`);
+  if (testoDisc && !planVerified) {
+    ad.camereTestoDiscordanti = testoDisc;
+    reasons.push(`Camere discordanti: elenco vani ${testoDisc.elenco} vs "${testoDisc.parola.toLowerCase()}" (${testoDisc.tipo}) — verificare la fonte`);
+  } else {
+    delete ad.camereTestoDiscordanti;
+  }
+  // Open space con "camera" divisa da un mobile/arredo (trovit
+  // 7490001796551774422, segnalato 11/12): il portale conta 2 camere ma la
+  // zona notte non è una stanza separata → 0 camere reali (segmento MIC).
+  // Il testo dell'inserzionista descrive la FISICA dell'unità: smentisce il
+  // conteggio del portale, non una planimetria verificata (che resta sovrana).
+  const cameraNonSeparata = cameraNonSeparataDaTesto(`${ad.titolo || ''} ${ad.descrizione || ''}`);
+  if (cameraNonSeparata && !planVerified) {
+    ad.cameraNonSeparata = cameraNonSeparata;
+    // MIC È il segmento degli ambienti unici: qui l'open space senza camera
+    // separata è un requisito soddisfatto, non un "no" (gli altri criteri
+    // MIC — prezzo, mq — restano i giudici).
+    if (profile.label !== 'MIC') reasons.push(cameraNonSeparata);
+  } else {
+    delete ad.cameraNonSeparata;
+  }
   const documentato = ad.camerePlanimetria ?? ad.camere ?? null;
   const aiCamereUsate = documentato == null && ad.camereAI != null;
-  let bedrooms = documentato ?? ad.camereAI ?? 0;
+  let bedrooms = cameraNonSeparata && !planVerified ? 0 : (documentato ?? ad.camereAI ?? 0);
   if (aiCamereUsate) {
     // Solo AI: conteggio usato ma provvisorio, da confermare sulla fonte.
     ad.segmentoProvvisorio = true;
@@ -565,6 +707,8 @@ export function applyFilters(ad, profile, { maxKm = 3, minPoi = MIN_POI_RANK, ig
   if (bedrooms < profile.minCamere && !bilocaliRule) {
     if (planVerified) {
       reasons.push(`Planimetria: ${bedrooms} camera/e da letto reali (dichiarate ${ad.camere ?? '?'}, min ${profile.minCamere})`);
+    } else if (cameraNonSeparata) {
+      reasons.push(`Camere da letto reali: 0 (dichiarate ${ad.camere ?? '?'}, open space senza camera separata, min ${profile.minCamere})`);
     } else if (aiCamereUsate) {
       reasons.push(`Camere da letto: ${bedrooms} (verificate dall'AI sul testo, < ${profile.minCamere})`);
     } else {
@@ -586,6 +730,9 @@ export function applyFilters(ad, profile, { maxKm = 3, minPoi = MIN_POI_RANK, ig
     distanzaKm,
     esito: reasons.length ? 'Escluso' : 'Selezionato',
     motivazione: reasons.join('; ') || (profile.bilocaliRule ? ad.motivazioneFiltro : '') || 'Tutti i criteri soddisfatti',
+    // ID stabili del catalogo (core/criteri.mjs) per ogni ragione accertata:
+    // la motivazione leggibile resta invariata per i consumatori esistenti.
+    reasonCodes: reasonCodes(reasons.join('; ')),
   };
 }
 
@@ -597,7 +744,12 @@ export function applyProfiles(ad, { maxKm = 3, minPoi = MIN_POI_RANK, minBedroom
   const big = applyFilters(ad, { ...PROFILES.big, minCamere: minBedrooms }, opts);
   const sma = applyFilters(ad, PROFILES.sma, opts);
   const mic = applyFilters(ad, PROFILES.mic, opts);
-  return { ...big, esitoSma: sma.esito, motivazioneSma: sma.motivazione, esitoMic: mic.esito, motivazioneMic: mic.motivazione };
+  return {
+    ...big,
+    esitoSma: sma.esito, motivazioneSma: sma.motivazione,
+    esitoMic: mic.esito, motivazioneMic: mic.motivazione,
+    reasonCodesSma: sma.reasonCodes, reasonCodesMic: mic.reasonCodes,
+  };
 }
 
 // Lead privati da affitto (regola utente 23/11/2026): un annuncio di AFFITTO

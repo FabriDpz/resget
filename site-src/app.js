@@ -24,11 +24,16 @@
   const inTarget = (a) => ALLOWED.includes(String(a.comune || '').trim().toLowerCase());
   // Regola utente 22/11: niente ottimo/ristrutturato/nuovo nelle liste (nessun
   // margine per un flip). Stato vuoto resta visibile: in valutazione (D2).
+  // Allineato a detectStatoFlipInutile (core/filters.mjs): anche il TESTO conta,
+  // non solo il campo stato ("di recente ristrutturazione" con stato "Buono").
   const statoFlipInutile = (a) => {
     const s = String(a.stato || '').trim().toLowerCase();
-    if (!s) return false;
-    if (/demolire|ristrutturare|pessimo|cattivo|da sistemare|renovat|restaur|fixer/.test(s)) return false;
-    return /^nuovo|in costruzione|\bnew\b|ottimo|ristrutturat[oa]|pari al nuovo|perfetto|excelente|chiavi in mano|recentemente ristruttur|appena ristruttur|completamente ristruttur|totalmente ristruttur|già ristruttur/i.test(s);
+    if (s) {
+      if (/demolire|ristrutturare|pessimo|cattivo|da sistemare|renovat|restaur|fixer/.test(s)) return false;
+      if (/^nuovo|in costruzione|\bnew\b|ottimo|ristrutturat[oa]|pari al nuovo|perfetto|excelente|chiavi in mano|recentemente ristruttur|appena ristruttur|completamente ristruttur|totalmente ristruttur|già ristruttur/i.test(s)) return true;
+    }
+    const t = `${a.titolo || ''} ${a.descrizione || ''}`;
+    return /\b(?:completamente|totalmente|appena|recentemente|gi[àa])\s+ristrutturat[oa]\b|\bristrutturat[oa]\s+(?:a\s+nuovo|nel\s+(?:corso\s+del\s+)?(?:19|20)\d{2})\b|\b(?:di\s+)?recente\s+ristrutturazione\b|\bristrutturazione\s+(?:completata|ultimata|eseguita)\b|\b(?:attualmente\s+)?oggetto\s+di\s+ristrutturazione\b|\bverr[àa]\s+consegnato\s+(?:completamente\s+)?(?:rinnovat[oa]|ristrutturat[oa]|a\s+nuovo)\b|(?<!\bda\s)(?<!\bparzialmente\s)\bristrutturat[oa]\b/i.test(t);
   };
   // Affitti (canone, non prezzo di vendita): fuori dalle liste operative,
   // visibili solo nella sezione Lead privati. Stesso segnale del build
@@ -47,11 +52,403 @@
     return;
   }
 
-  const state = { portal: 'global', view: 'dashboard', sortKey: null, sortDir: 1, expanded: null, chatFilter: null, chatRank: null, extra: '' };
+  const state = { portal: 'global', view: 'dashboard', sortKey: null, sortDir: 1, expanded: null, chatFilter: null, chatRank: null, extra: '', mostraScarti: false, selected: new Set() };
+
+  // ------------------------------------------------------------- scarti manuali
+  // Pulsante 🗑 per nascondere annunci già valutati (es. posizione reale fuori
+  // radar nonostante il comune dichiarato). Registro in localStorage: sopravvive
+  // ai rebuild del sito (chiave portale:id + URL, non l'indice di riga).
+  // Logica condivisa con core/scarti.mjs via scarti-core.js (test-scarti.mjs).
+    const SC = window.RADAR_SCARTI;
+  const RM = window.RADAR_MOTIVI;
+  const SCARTI_LS = 'radar-scarti';
+  const MOTIVO_MAX = 2000;
+  // Il motivo lungo resta nel registro e nel title: in tabella si legge il
+  // primo tratto (righe leggibili, nessuna cella alta 2000 caratteri).
+  const MOTIVO_TRONCA = 120;
+  // scarti-core tronca il motivo a 200 caratteri (limite storico condiviso con
+  // l'agente): qui si rilegge il JSON grezzo per recuperare testo lungo e
+  // categorie, mantenendo SC.normalizeScarti come base fail-closed.
+  function leggiScarti() {
+    let raw = null;
+    try { raw = JSON.parse(localStorage.getItem(SCARTI_LS)); } catch { return {}; }
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+    const base = SC.normalizeScarti(raw);
+    for (const k of Object.keys(base)) {
+      const v = raw[k];
+      if (!v || typeof v !== 'object') continue;
+      base[k].motivo = String(v.motivo || '').slice(0, MOTIVO_MAX);
+      base[k].categorie = RM.normalizzaCategorie(v.categorie);
+    }
+    return base;
+  }
+  let scarti = leggiScarti();
+  const saveScarti = () => { try { localStorage.setItem(SCARTI_LS, JSON.stringify(scarti)); } catch { /* quota */ } };
+  const isScartato = (a) => SC.isScartato(a, scarti);
+  // Voce del registro che copre l'annuncio: chiavi portale:id (+ fonti), poi URL.
+  const voceScarto = (a) => {
+    const k = SC.chiaviAd(a).find((x) => scarti[x]);
+    if (k) return { chiave: k, entry: scarti[k] };
+    const u = SC.normUrl(a.url || a.urlOrigine);
+    if (!u) return null;
+    for (const [x, s] of Object.entries(scarti)) if (s.url && SC.normUrl(s.url) === u) return { chiave: x, entry: s };
+    return null;
+  };
+  const entryScarto = (a) => voceScarto(a)?.entry || null;
+  const scartaAd = (a, motivo, categorie) => {
+    for (const k of SC.chiaviAd(a)) {
+      scarti[k] = {
+        motivo: String(motivo || '').slice(0, MOTIVO_MAX),
+        categorie: RM.normalizzaCategorie(categorie),
+        data: new Date().toISOString().slice(0, 10),
+        url: a.url || '',
+        titolo: a.titolo || '',
+      };
+    }
+    saveScarti();
+  };
+  // Aggiorna testo/categorie senza toccare la data dello scarto originale.
+  const aggiornaMotivo = (a, motivo, categorie) => {
+    const v = { motivo: String(motivo || '').slice(0, MOTIVO_MAX), categorie: RM.normalizzaCategorie(categorie) };
+    let n = 0;
+    for (const k of SC.chiaviAd(a)) {
+      if (!scarti[k]) continue;
+      scarti[k] = { ...scarti[k], ...v };
+      n++;
+    }
+    if (!n) {
+      const voce = voceScarto(a);
+      if (voce) { scarti[voce.chiave] = { ...scarti[voce.chiave], ...v }; n++; }
+    }
+    if (n) saveScarti();
+    return n;
+  };
+  const ripristinaAd = (a) => {
+    for (const k of SC.chiaviAd(a)) delete scarti[k];
+    // Anche eventuali entry salvate col solo URL (versioni future/altro device).
+    const u = SC.normUrl(a.url);
+    for (const [k, s] of Object.entries(scarti)) if (u && SC.normUrl(s.url) === u) delete scarti[k];
+    saveScarti();
+  };
+  const scartiCount = () => Object.keys(scarti).length;
+  // Corpus per l'esportazione/affinamento: un annuncio (anche multi-portale) è
+  // una voce sola, risolta dalle chiavi di RADAR_SCARTI.
+  const motiviScartoCorpus = () => {
+    const out = [];
+    const usate = new Set();
+    for (const a of (D.global?.ads || [])) {
+      const voce = voceScarto(a);
+      if (!voce) continue;
+      for (const k of SC.chiaviAd(a)) usate.add(k);
+      usate.add(voce.chiave);
+      out.push({
+        chiave: voce.chiave,
+        portale: a.portale || '',
+        id: String(a.id),
+        titolo: a.titolo || voce.entry.titolo || '',
+        url: a.url || voce.entry.url || '',
+        data: voce.entry.data || '',
+        categorie: RM.normalizzaCategorie(voce.entry.categorie),
+        testo: String(voce.entry.motivo || ''),
+      });
+    }
+    // Scarti rimasti in registro ma non più presenti nei dati (fonte sparita).
+    for (const [k, s] of Object.entries(scarti)) {
+      if (usate.has(k)) continue;
+      const i = k.indexOf(':');
+      out.push({
+        chiave: k,
+        portale: i > 0 ? k.slice(0, i) : '',
+        id: i > 0 ? k.slice(i + 1) : k,
+        titolo: s.titolo || '',
+        url: s.url || '',
+        data: s.data || '',
+        categorie: RM.normalizzaCategorie(s.categorie),
+        testo: String(s.motivo || ''),
+      });
+    }
+    return out;
+  };
+
+  // --------------------------------------------------- toolbar vista Scarti
+  // Export dei motivi (per l'agente che affina il filtro) + riepilogo di quanto
+  // i motivi scritti sono effettivamente affinabili (D29): senza questo, gli
+  // scarti restano memoria personale e non migliorano la selezione.
+  let scartiRiepilogoAperto = false;
+  function exportMotivi() {
+    const payload = {
+      esportatoIl: new Date().toISOString(),
+      versione: 1,
+      origine: 'browser',
+      voci: motiviScartoCorpus(),
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = `radar-motivi-scarto-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(link);
+    link.click();
+    const href = link.href;
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(href), 5000);
+  }
+  function renderScartiToolbar() {
+    let el = $('#scarti-toolbar');
+    if (!isScartiView()) { if (el) el.remove(); return; }
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'scarti-toolbar';
+      el.className = 'scarti-toolbar';
+      $('#count').insertAdjacentElement('afterend', el);
+    }
+    const voci = motiviScartoCorpus();
+    const affinabili = voci.filter((v) => RM.motivoAffinabile({ categorie: v.categorie, testo: v.testo })).length;
+    const righe = RM.classificaAffinamento(voci).filter((r) => r.totale > 0);
+    const tabella = righe.length
+      ? `<table class="tbl-affinamento"><thead><tr><th>Categoria</th><th>Affinabili</th><th>Totale</th><th>Nota</th></tr></thead><tbody>${righe
+          .map((r) => `<tr><td>${esc(r.label)}</td><td class="num">${r.affinabili}</td><td class="num">${r.totale}</td><td>${r.aiuta ? '' : 'solo memoria'}</td></tr>`)
+          .join('')}</tbody></table>`
+      : '<p class="motiv">Nessun motivo con categorie: aggiungine uno dal dettaglio di un annuncio scartato.</p>';
+    el.innerHTML = `<button id="btn-export-motivi" type="button" title="Scarica i motivi di scarto in JSON (testo + categorie) per l'affinamento del filtro">⬇ Esporta motivi (JSON)</button>
+      <span class="motiv">${affinabili}/${voci.length} motivi affinabili (≥${RM.MIN_TESTO_AFFINABILE} caratteri e almeno una categoria utile)</span>
+      <details class="scarti-riepilogo"${scartiRiepilogoAperto ? ' open' : ''}>
+        <summary>Riepilogo affinamento</summary>
+        ${tabella}
+      </details>`;
+    const btn = $('#btn-export-motivi');
+    if (btn) btn.addEventListener('click', exportMotivi);
+    const det = el.querySelector('.scarti-riepilogo');
+    if (det) det.addEventListener('toggle', () => { scartiRiepilogoAperto = det.open; });
+  }
+
+  // -------------------------------------------------- editor motivo di scarto
+  // Una sola UI (textarea + categorie) usata nel dettaglio, nel pannello mappa e
+  // nella modale delle righe di tabella: le regole di affinabilità restano in
+  // RADAR_MOTIVI (core/motivi-scarto-core.js), qui c'è solo la presentazione.
+  function hintCategorie(cats) {
+    const hints = RM.CATEGORIE.filter((c) => cats.includes(c.id)).map((c) => c.hint);
+    return hints.length ? hints.join(' · ') : 'Le categorie tranne «Prezzo non conveniente» rendono il motivo utile al filtro.';
+  }
+  function avvisoMotivo(testo, cats) {
+    const t = String(testo || '').trim();
+    if (RM.motivoAffinabile({ categorie: cats, testo: t })) {
+      return { ok: true, html: '✓ Questo motivo aiuta ad affinare il filtro' };
+    }
+    const perche = [];
+    if (!cats.filter((c) => RM.aiutaFiltro(c)).length) {
+      perche.push(cats.length ? 'la categoria scelta è solo convenienza (prezzo)' : 'serve almeno una categoria utile');
+    }
+    if (t.length < RM.MIN_TESTO_AFFINABILE) perche.push(`testo troppo corto (${t.length}/${RM.MIN_TESTO_AFFINABILE} caratteri)`);
+    return { ok: false, html: `Non affina il filtro: ${esc(perche.join(' · ') || 'motivo incompleto')}. Lo scarto resta valido come memoria.` };
+  }
+  function chipCategorieHtml(cats) {
+    return RM.CATEGORIE.map((c) => {
+      const on = cats.includes(c.id);
+      return `<button type="button" class="chip-cat${on ? ' on' : ''}" data-cat="${esc(c.id)}" aria-pressed="${on}" title="${esc(c.hint)}" aria-label="${esc(c.label)}: ${esc(c.hint)}">${esc(c.label)}</button>`;
+    }).join('');
+  }
+  // entry: voce di registro già risolta (null = annuncio non scartato).
+  function scartoEditorHtml(a, o = {}) {
+    const entry = o.entry !== undefined ? o.entry : entryScarto(a);
+    const testo = o.testo != null ? o.testo : (entry?.motivo || '');
+    const cats = RM.normalizzaCategorie(o.categorie != null ? o.categorie : entry?.categorie);
+    const av = avvisoMotivo(testo, cats);
+    return `<div class="scarto-editor${entry ? ' scartato' : ''}" data-scarto-editor>
+      <div class="scarto-editor-head">
+        <span class="scarto-label">Motivo dello scarto</span>
+        ${entry ? `<span class="scarto-data">🗑 scartato il ${esc(entry.data || '?')}</span>` : ''}
+      </div>
+      <textarea class="scarto-testo" data-motivo maxlength="2000" rows="3" aria-label="Motivo dello scarto"
+        placeholder="Es. in realtà è a Vicenza: il comune dichiarato non è la zona reale">${esc(testo)}</textarea>
+      <div class="chip-row" role="group" aria-label="Categorie del motivo">${chipCategorieHtml(cats)}</div>
+      <p class="chip-cat-hint">${esc(hintCategorie(cats))}</p>
+      <p class="scarto-avviso ${av.ok ? 'ok' : 'warn'}">${av.html}</p>
+      ${o.azioni === false ? '' : `<div class="scarto-azioni">
+        ${entry
+          ? `<button type="button" class="btn-ripristina" data-ripristina="${esc(a.id)}">↩ Ripristina</button><span class="motiv">le modifiche al motivo si salvano da sole</span>`
+          : `<button type="button" class="btn-scarta" data-scarta="${esc(a.id)}">🗑 Scarta annuncio</button><span class="motiv">nasconde l'annuncio da tutte le liste (ripristinabile dalla sezione Scarti)</span>`}
+      </div>`}
+    </div>`;
+  }
+  // Le bozze di un annuncio non ancora scartato vivono solo nel DOM: si salva
+  // soltanto su azione esplicita (Scarta) o autosalvataggio se già scartato.
+  function bindScartoEditor(root, a, o = {}) {
+    const ed = root.querySelector('[data-scarto-editor]');
+    if (!ed) return;
+    const ta = ed.querySelector('[data-motivo]');
+    const chips = [...ed.querySelectorAll('[data-cat]')];
+    if (!ta) return;
+    const avvisoEl = ed.querySelector('.scarto-avviso');
+    const hintEl = ed.querySelector('.chip-cat-hint');
+    const catsSel = () => chips.filter((b) => b.classList.contains('on')).map((b) => b.dataset.cat);
+    const ridisegna = () => {
+      const cats = catsSel();
+      for (const b of chips) {
+        const on = cats.includes(b.dataset.cat);
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-pressed', String(on));
+      }
+      const av = avvisoMotivo(ta.value, cats);
+      if (avvisoEl) { avvisoEl.className = `scarto-avviso ${av.ok ? 'ok' : 'warn'}`; avvisoEl.innerHTML = av.html; }
+      if (hintEl) hintEl.textContent = hintCategorie(cats);
+    };
+    let timer = null;
+    const autosave = () => {
+      if (o.autosave === false || !isScartato(a)) return;
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (!isScartato(a)) return;
+        aggiornaMotivo(a, ta.value, catsSel());
+        ed.classList.add('salvato');
+        setTimeout(() => ed.classList.remove('salvato'), 1200);
+      }, 400);
+    };
+    ta.addEventListener('input', () => { ridisegna(); autosave(); });
+    for (const b of chips) b.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      b.classList.toggle('on');
+      ridisegna();
+      autosave();
+    });
+    ridisegna();
+  }
+  // Valori correnti dell'editor contenuto in root (null se non è un editor).
+  function valoriEditorIn(root) {
+    if (!root) return null;
+    const ta = root.querySelector('[data-motivo]');
+    if (!ta) return null;
+    return {
+      testo: ta.value || '',
+      categorie: [...root.querySelectorAll('[data-cat].on')].map((b) => b.dataset.cat),
+    };
+  }
+  const valoriEditor = (btn) => (btn ? valoriEditorIn(btn.closest('[data-scarto-editor]')) : null);
+
+  // ------------------------------------------------- modale motivo (righe)
+  // Creata via DOM e riusata: stesso markup della modale CRM per non duplicare
+  // stili. Una sola modale aperta alla volta; la Promise si risolve su conferma
+  // con { testo, categorie } oppure null su annulla (Esc, sfondo, ✕).
+  let motivoModalResolve = null;
+  let motivoModalCleanup = null;
+  function assicuraMotivoModal() {
+    let el = $('#motivo-modal');
+    if (el) return el;
+    el = document.createElement('div');
+    el.id = 'motivo-modal';
+    el.className = 'crm-modal hidden';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
+    el.setAttribute('aria-label', 'Motivo dello scarto');
+    el.innerHTML = `<div class="crm-sheet motivo-sheet">
+      <div class="crm-head">
+        <h2>🗑 Scarta annuncio</h2>
+        <button type="button" class="crm-x" data-motivo-annulla aria-label="Chiudi senza scartare">✕</button>
+      </div>
+      <div id="motivo-body" class="crm-body"></div>
+    </div>`;
+    document.body.appendChild(el);
+    return el;
+  }
+  function chiudiMotivoModal(esito) {
+    const el = $('#motivo-modal');
+    if (el) el.classList.add('hidden');
+    if (motivoModalCleanup) { motivoModalCleanup(); motivoModalCleanup = null; }
+    const done = motivoModalResolve;
+    motivoModalResolve = null;
+    if (done) done(esito);
+  }
+  function apriMotivoScarto(a) {
+    const el = assicuraMotivoModal();
+    if (motivoModalResolve) chiudiMotivoModal(null);
+    const body = el.querySelector('#motivo-body');
+    body.innerHTML = `<p class="motiv" style="margin:0 0 10px">${esc(a.titolo || a.id)}${a.prezzo != null ? ` · ${eur(a.prezzo)}` : ''}</p>
+      ${scartoEditorHtml(a, { entry: null, azioni: false })}
+      <div class="crm-actions">
+        <button type="button" class="crm-primary" data-motivo-conferma>🗑 Scarta annuncio</button>
+        <button type="button" class="crm-ghost" data-motivo-annulla>Annulla</button>
+      </div>`;
+    bindScartoEditor(body, a, { autosave: false });
+    el.classList.remove('hidden');
+    body.querySelector('[data-motivo]')?.focus();
+    body.querySelector('[data-motivo-conferma]').addEventListener('click', () => chiudiMotivoModal(valoriEditorIn(body)));
+    body.querySelectorAll('[data-motivo-annulla]').forEach((b) => b.addEventListener('click', () => chiudiMotivoModal(null)));
+    const onKey = (ev) => { if (ev.key === 'Escape') chiudiMotivoModal(null); };
+    const onBackdrop = (ev) => { if (ev.target === el) chiudiMotivoModal(null); };
+    document.addEventListener('keydown', onKey);
+    el.addEventListener('click', onBackdrop);
+    motivoModalCleanup = () => {
+      document.removeEventListener('keydown', onKey);
+      el.removeEventListener('click', onBackdrop);
+    };
+    return new Promise((resolve) => { motivoModalResolve = resolve; });
+  }
+  // Scarto richiesto da un bottone: se è dentro l'editor usa i valori correnti,
+  // altrimenti apre la modale (righe di tabella senza editor aperto).
+  async function scartaDaBottone(btn, a) {
+    const v = valoriEditor(btn);
+    if (v) { scartaAd(a, v.testo, v.categorie); return true; }
+    const res = await apriMotivoScarto(a);
+    if (!res) return false;
+    scartaAd(a, res.testo, res.categorie);
+    return true;
+  }
+
+  // ------------------------------------------------------------- preferiti (★)
+  // Stella piena per marcare gli annunci preferiti: registro in localStorage,
+  // sopravvive ai rebuild del sito. Stesse chiavi degli scarti (portale:id +
+  // fonti + URL normalizzato) via RADAR_SCARTI: un preferito resta tale anche
+  // se lo stesso immobile arriva da un altro portale (deduplicato GLOBAL).
+  const PREF_LS = 'radar-preferiti';
+  let preferiti = {};
+  try { preferiti = SC.normalizeScarti(JSON.parse(localStorage.getItem(PREF_LS))); } catch { /* registro assente/corrotto */ }
+  const savePreferiti = () => { try { localStorage.setItem(PREF_LS, JSON.stringify(preferiti)); } catch { /* quota */ } };
+  const isPreferito = (a) => SC.isScartato(a, preferiti);
+  const togglePreferito = (a) => {
+    const on = !isPreferito(a);
+    if (on) {
+      for (const k of SC.chiaviAd(a)) {
+        preferiti[k] = { motivo: '', data: new Date().toISOString().slice(0, 10), url: a.url || '', titolo: a.titolo || '' };
+      }
+    } else {
+      for (const k of SC.chiaviAd(a)) delete preferiti[k];
+      const u = SC.normUrl(a.url);
+      for (const [k, s] of Object.entries(preferiti)) if (u && SC.normUrl(s.url) === u) delete preferiti[k];
+    }
+    savePreferiti();
+    return on;
+  };
+  const preferitiCount = () => Object.keys(preferiti).length;
+  // Vista Preferiti: registro dedicato, come per gli scarti.
+  const isPreferitiView = () => state.view === 'preferiti';
+
+  // --------------------------------------------- selezione per export selettivo
+  // Checkbox per riga + toolbar in topbar. La selezione è effimera (non in
+  // localStorage): serve solo a scegliere cosa esportare col pulsante CSV.
+  // Chiave = id annuncio, così sopravvive a riordini/filtri/re-render.
+  const selectedIds = () => state.selected;
+  const isSelected = (a) => selectedIds().has(String(a.id));
+  const setSelected = (a, on) => { on ? selectedIds().add(String(a.id)) : selectedIds().delete(String(a.id)); };
+  const clearSelection = () => { selectedIds().clear(); };
+  const selectionCount = () => selectedIds().size;
+  // Righe da esportare: solo le selezionate se c'è una selezione attiva,
+  // altrimenti l'intera vista corrente (comportamento storico).
+  const exportRows = () => {
+    const rows = currentRows();
+    return selectionCount() ? rows.filter(isSelected) : rows;
+  };
 
   const isGlobal = () => state.portal === 'global';
-  const rawAds = () => isGlobal() ? (D.global?.ads || []) : (D.portals.find((p) => p.id === state.portal)?.ads || []);
-  const targetAds = () => rawAds().filter((a) => inTarget(a) && !isAffitto(a));
+  // Vista Scarti: registro dedicato, unico punto in cui gli scartati restano visibili.
+  const isScartiView = () => state.view === 'scarti';
+  const notScartato = (a) => isScartiView() || state.mostraScarti || !isScartato(a);
+  // Conteggi Top V3-ZONE coerenti con gli scarti (i counts nel data.js sono lordi).
+  const vzoneTopCount = () => (D.vzone ? [...D.vzone.top.MIC, ...D.vzone.top.SMA, ...D.vzone.top.BIG].filter(notScartato).length : 0);
+  const rawAds = () => {
+    const ads = isGlobal() ? (D.global?.ads || []) : (D.portals.find((p) => p.id === state.portal)?.ads || []);
+    if (isScartiView()) return (D.global?.ads || []).filter(isScartato);
+    return state.mostraScarti ? ads : ads.filter((a) => !isScartato(a));
+  };
+  const targetAds = () => rawAds().filter((a) => (isScartiView() || inTarget(a)) && !isAffitto(a));
   // Liste operative del flip: oltre al comune, escludono gli stati senza margine.
   const flipAds = () => targetAds().filter((a) => !statoFlipInutile(a));
   // Selezionati della vista corrente: BIG per esito, SMA per esitoSma.
@@ -113,14 +510,102 @@
     }, (a) => (a.fonti?.length || 1), true);
   }
 
+  // ------------------------------------------------------------- celle di servizio
+  // Checkbox di selezione (export) + stella preferiti, in testa a ogni riga.
+  // Sono controlli "locali": gestiti con listener propri e stopPropagation, così
+  // il click non apre il dettaglio e non ri-renderizza l'intera tabella.
+  function svcCells(a) {
+    const sel = isSelected(a);
+    const pref = isPreferito(a);
+    return `<td class="svc"><input type="checkbox" class="row-sel" data-sel="${esc(a.id)}"${sel ? ' checked' : ''} aria-label="Seleziona ${esc(a.id)} per l'export"></td>`
+      + `<td class="svc"><button type="button" class="star${pref ? ' on' : ''}" data-pref="${esc(a.id)}" aria-pressed="${pref}" aria-label="${pref ? 'Togli dai preferiti' : 'Segna come preferito'}" title="${pref ? 'Togli dai preferiti' : 'Segna come preferito'}">${pref ? '★' : '☆'}</button></td>`;
+  }
+  function paintStar(btn, on) {
+    btn.classList.toggle('on', on);
+    btn.setAttribute('aria-pressed', String(on));
+    btn.textContent = on ? '★' : '☆';
+    const t = on ? 'Togli dai preferiti' : 'Segna come preferito';
+    btn.title = t; btn.setAttribute('aria-label', t);
+  }
+  // Toolbar di selezione + stato del checkbox "tutti" + titolo del pulsante CSV.
+  function updateSelUi(rows) {
+    const n = selectionCount();
+    const bar = $('#sel-bar');
+    if (bar) {
+      bar.classList.toggle('hidden', !n);
+      const lbl = $('#sel-count');
+      if (lbl) lbl.textContent = `${n} selezionat${n === 1 ? 'o' : 'i'} per il CSV`;
+    }
+    const btn = $('#btn-csv');
+    if (btn) btn.title = n
+      ? `Esporta in CSV SOLO le ${n} righe selezionate (✕ per azzerare la selezione)`
+      : 'Esporta la vista corrente (righe filtrate e ordinate) in CSV';
+      // Invio in valutazione: parte dalla stessa selezione, a zero è disabilitato.
+      const crb = $('#btn-crm');
+      if (crb) {
+        crb.textContent = `📤 Invia in valutazione (${n})`;
+        crb.disabled = n === 0;
+        crb.title = n
+          ? `Invia al tuo agente i ${n} immobili selezionati e crea il link di valutazione`
+          : 'Seleziona almeno un immobile con la checkbox per inviarlo in valutazione';
+      }
+    const all = $('#sel-all');
+    if (all && rows) {
+      const visSel = rows.filter(isSelected).length;
+      all.checked = rows.length > 0 && visSel === rows.length;
+      all.indeterminate = visSel > 0 && visSel < rows.length;
+    }
+  }
+  // Stella e checkbox dentro i pannelli di dettaglio (riga espansa e vista Mappa).
+  function bindDetailActions(root, a) {
+    if (!root) return;
+    root.querySelectorAll('[data-pref]').forEach((btn) => btn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const on = togglePreferito(a);
+      btn.classList.toggle('on', on);
+      btn.setAttribute('aria-pressed', String(on));
+      btn.textContent = on ? '★ Preferito' : '☆ Segna come preferito';
+      // Allinea anche la stella della riga corrispondente (se presente in tabella).
+      const rowBtn = root === document ? null : document.querySelector(`#tbl tbody tr.row .star[data-pref="${CSS.escape(String(a.id))}"]`);
+      if (rowBtn) paintStar(rowBtn, on);
+      refreshPrefCounts();
+      if (isPreferitiView()) render();
+    }));
+    root.querySelectorAll('[data-sel]').forEach((chk) => {
+      chk.addEventListener('click', (ev) => ev.stopPropagation());
+      chk.addEventListener('change', () => {
+        setSelected(a, chk.checked);
+        const rowChk = document.querySelector(`#tbl tbody tr.row input[data-sel="${CSS.escape(String(a.id))}"]`);
+        if (rowChk) {
+          rowChk.checked = chk.checked;
+          rowChk.closest('tr').classList.toggle('is-selected', chk.checked);
+        }
+        updateSelUi(currentRows());
+      });
+    });
+        bindScartoEditor(root, a);
+  }
+  // Conteggi ★ nella sidebar: ricalcolati senza ri-renderizzare la navigazione.
+  const prefPool = (portalId) => (portalId === 'colli' ? (D.colli?.ads || []) : (D.global?.ads || []));
+  function prefCountFor(portalId) { return prefPool(portalId).filter(isPreferito).length; }
+  function refreshPrefCounts() {
+    document.querySelectorAll('#portal-nav [data-view="preferiti"]').forEach((b) => {
+      const n = prefCountFor(b.dataset.portal);
+      const el = b.querySelector('.n');
+      if (!n) { if (el) el.remove(); return; }
+      if (el) el.textContent = String(n);
+      else b.insertAdjacentHTML('beforeend', `<span class="n">${n}</span>`);
+    });
+  }
+
   // ------------------------------------------------------------- viste
   const VIEWS = {
     dashboard: { title: 'Dashboard' },
-        // Vista Mappa: selezionati BIG/SMA su mappa full screen (stessa regola
-        // della dashboard). rows() serve all'hash routing (open=<id>).
+        // Vista Mappa: selezionati BIG/SMA/MIC su mappa full screen (stessa
+        // regola della dashboard). rows() serve all'hash routing (open=<id>).
         mappa: {
-          title: 'Mappa — selezionati BIG/SMA',
-          rows: () => [...selBigAds(), ...selSmaAds()],
+          title: 'Mappa — selezionati BIG/SMA/MIC',
+          rows: () => [...selBigAds(), ...selSmaAds(), ...selMicAds()],
         },
     big: {
       title: 'BIG — ≤160k, ≥2 camere',
@@ -152,7 +637,7 @@
       title: 'FLIP V3-ZONE — tetti d\'offerta per zona (MIC/SMA/BIG)',
       rows: () => {
         if (isGlobal() && D.vzone) {
-          return [...D.vzone.top.MIC, ...D.vzone.top.SMA, ...D.vzone.top.BIG];
+          return [...D.vzone.top.MIC, ...D.vzone.top.SMA, ...D.vzone.top.BIG].filter(notScartato);
         }
         return targetAds().filter((a) => vz(a)?.stato === 'valutato' && (vz(a).fascia === 'A' || vz(a).fascia === 'B'));
       },
@@ -204,7 +689,7 @@
     vzoneDV: {
       title: 'V3-ZONE DA VERIFICARE — classificati per criterio non pervenuto',
       rows: () => {
-        if (isGlobal() && D.vzone) return D.vzone.daVerificare;
+        if (isGlobal() && D.vzone) return D.vzone.daVerificare.filter(notScartato);
         return targetAds().filter((a) => vz(a)?.stato === 'da_verificare');
       },
       sortKey: 'mancanze', sortDir: 1,
@@ -288,6 +773,52 @@
         col('stale', 'STALE', (a) => a.flip?.stale ? badge(String(a.flip.stale.score), a.flip.stale.fascia) : '—', (a) => a.flip?.stale?.score, true),
       ],
     },
+    scarti: {
+      title: 'Scarti manuali — annunci nascosti (ripristinabili)',
+      rows: () => (D.global?.ads || []).filter(isScartato),
+      sortKey: 'scartoData', sortDir: -1,
+      cols: () => [
+        col('scartoData', 'Scartato il', (a) => {
+          const s = entryScarto(a) || {};
+          return esc(s.data || '');
+        }, (a) => (entryScarto(a) || {}).data || ''),
+        // Badge delle categorie accanto al motivo; il testo resta nel title per
+        // non alzare le righe (la colonna pu? arrivare a 2000 caratteri).
+        col('scartoMotivo', 'Motivo', (a) => {
+          const s = entryScarto(a) || {};
+          const cats = (s.categorie || []).map((id) => `<span class="badge info">${esc(RM.categoriaLabel(id))}</span>`).join(' ');
+          const testo = String(s.motivo || '').trim();
+          const breve = testo.length > MOTIVO_TRONCA ? `${testo.slice(0, MOTIVO_TRONCA)}…` : testo;
+          return `${cats ? `<div class="motivo-cats">${cats}</div>` : ''}${breve ? `<span class="motivo-testo" title="${esc(testo)}">${esc(breve)}</span>` : (cats ? '' : '—')}`;
+        }, (a) => (entryScarto(a) || {}).motivo || ''),
+        ...(isGlobal() ? [fonteCol()] : []),
+        ...baseCols(),
+        col('ripristina', '', (a) => `<button type="button" class="btn-ripristina" data-ripristina="${esc(a.id)}">↩ Ripristina</button>`, () => ''),
+      ],
+    },
+    // Vista Preferiti (★): registro locale degli annunci marcati con la stella.
+    // Come per gli scarti, è l'unico punto in cui la lista è visibile per intero
+    // (le stelle restano comunque cliccabili in ogni vista). Il fronte Colli ha
+    // la sua lista separata (portal 'colli'), coerente con la sezione D15.
+    preferiti: {
+      title: 'Preferiti — annunci con la stella (registro del browser)',
+      rows: () => state.portal === 'colli'
+        ? (D.colli?.ads || []).filter(isPreferito).filter(notScartato)
+        : (D.global?.ads || []).filter(isPreferito).filter(notScartato),
+      sortKey: 'prefData', sortDir: -1,
+      cols: () => state.portal === 'colli'
+        ? colliCols()
+        : [
+            col('prefData', 'Preferito il', (a) => {
+              const s = preferiti[SC.chiaviAd(a).find((k) => preferiti[k])] || {};
+              return esc(s.data || '');
+            }, (a) => (preferiti[SC.chiaviAd(a).find((k) => preferiti[k])] || {}).data || ''),
+            ...(isGlobal() ? [fonteCol()] : []),
+            ...baseCols(),
+          ],
+    },
+    // Vista Valutazioni: elenco dei lotti inviati all'agente (D1, non data.js).
+    valutazioni: { title: 'Valutazioni — esiti dell\'agente', custom: true },
     multi: {
       title: 'Multi-portale — stesso immobile su più siti',
       rows: () => flipAds().filter((a) => a.multiPortale),
@@ -318,7 +849,7 @@
     lead: {
       title: 'LEAD PRIVATI — affitti in scope, contatto manuale',
       rows: () => {
-        if (isGlobal()) return (D.leadAffitti || []).filter(inTarget);
+        if (isGlobal()) return (D.leadAffitti || []).filter(inTarget).filter(notScartato);
         return rawAds().filter((a) => inTarget(a) && a.leadAffitto);
       },
       sortKey: 'canone', sortDir: 1,
@@ -348,7 +879,7 @@
     affitto: {
       title: 'AFFITTI → ACQUISTO — datati o sotto mercato, contatto manuale',
       rows: () => {
-        if (isGlobal()) return (D.opportunitaAffitti || []).filter(inTarget);
+        if (isGlobal()) return (D.opportunitaAffitti || []).filter(inTarget).filter(notScartato);
         return rawAds().filter((a) => inTarget(a) && a.opportunitaAffitto);
       },
       sortKey: 'scoreAff', sortDir: -1,
@@ -385,19 +916,19 @@
     // nessuna interazione con inTarget/BIG/SMA/ledger.
     colliSel: {
       title: 'COLLI — selezionati (tutti i criteri hard)',
-      rows: () => (D.colli?.ads || []).filter((a) => a.esitoColli === 'Selezionato'),
+      rows: () => (D.colli?.ads || []).filter((a) => a.esitoColli === 'Selezionato').filter(notScartato),
       sortKey: 'prezzo', sortDir: 1,
       cols: () => colliCols(),
     },
     colliQuasi: {
       title: 'COLLI — quasi idonei (ordinati per criteri soddisfatti)',
-      rows: () => (D.colli?.ads || []).filter((a) => a.esitoColli === 'Quasi idoneo'),
+      rows: () => (D.colli?.ads || []).filter((a) => a.esitoColli === 'Quasi idoneo').filter(notScartato),
       sortKey: 'quasiRank', sortDir: -1,
       cols: () => colliCols(),
     },
     colliTutti: {
       title: 'COLLI — tutti gli annunci del fronte (selezionati + quasi idonei)',
-      rows: () => (D.colli?.ads || []),
+      rows: () => (D.colli?.ads || []).filter(notScartato),
       sortKey: 'quasiRank', sortDir: -1,
       extra: { label: 'Esito', get: (a) => a.esitoColli, options: ['Selezionato', 'Quasi idoneo'] },
       cols: () => colliCols(),
@@ -419,6 +950,11 @@
         if (!c || c.deltaMax == null) return '<span class="badge info" title="Coordinate assenti o API non raggiungibile: criterio non valutabile">n/d</span>';
         return `<span class="badge ${c.ok ? 'verde' : 'rosso'}" title="${esc(c.motivazione)}">${c.deltaMax > 0 ? '+' : ''}${num(c.deltaMax, 1)} °C</span>`;
       }, (a) => a.clima?.deltaMax, true),
+      col('quota', 'Quota', (a) => {
+        const q = a.quota;
+        if (!q || q.elev == null) return '<span class="badge info" title="Coordinate assenti o API altimetrica non raggiungibile: criterio non valutabile">n/d</span>';
+        return `<span class="badge ${q.ok ? 'verde' : 'rosso'}" title="${esc(q.motivazione)}${q.fonte ? ' · ' + esc(q.fonte) : ''}">${num(q.elev)} m</span>`;
+      }, (a) => a.quota?.elev, true),
       col('quasiRank', 'Criteri', (a) => `${num(a.colli?.criteriSoddisfatti)}/${num(a.colli?.criteriTotali)} <span class="badge info" title="Punteggio bonus soft">★ ${num(a.colli?.score)}</span>`, (a) => a.colli?.quasiRank ?? a.colli?.criteriSoddisfatti, true),
       col('hard', 'Criteri hard', (a) => (a.colli?.criteri || []).filter((c) => c.tipo === 'hard').map(criterioBadge).join(' '), (a) => a.colli?.hardOk, true),
       col('id', 'Annuncio', (a) => `${mortoBadge(a)}<a class="id-link" href="${esc(a.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="${esc(a.id)}">${esc(shortId(a.id))}</a>`, (a) => a.id),
@@ -433,15 +969,44 @@
     ];
   }
   const isColliView = () => String(state.view).startsWith('colli');
-  const VIEW_LABELS = { dashboard: 'Dashboard', mappa: 'Mappa', novita: 'Novità', big: 'BIG', sma: 'SMA', mic: 'MIC', vzone: 'FLIP V3-ZONE', vzoneDV: 'Tutti i DA VERIFICARE', reno: 'FLIP RENO', stale: 'FLIP STALE', lead: 'Lead privati', affitto: 'Affitti → acquisto', tutti: 'Tutti', multi: 'Multi-portale', colliSel: 'Selezionati', colliQuasi: 'Quasi idonei', colliTutti: 'Tutti' };
+  const VIEW_LABELS = { dashboard: 'Dashboard', mappa: 'Mappa', novita: 'Novità', big: 'BIG', sma: 'SMA', mic: 'MIC', vzone: 'FLIP V3-ZONE', vzoneDV: 'Tutti i DA VERIFICARE', reno: 'FLIP RENO', stale: 'FLIP STALE', lead: 'Lead privati', affitto: 'Affitti → acquisto', tutti: 'Tutti', multi: 'Multi-portale', preferiti: 'Preferiti', scarti: 'Scarti manuali', valutazioni: 'Valutazioni', colliSel: 'Selezionati', colliQuasi: 'Quasi idonei', colliTutti: 'Tutti' };
 
   // ------------------------------------------------------------- sidebar
   function navButton(portalId, viewId, label, count) {
     const active = state.portal === portalId && state.view === viewId;
     return `<button class="nav-item${active ? ' active' : ''}" data-portal="${portalId}" data-view="${viewId}">${label}${count != null && count !== '' ? `<span class="n">${count}</span>` : ''}</button>`;
   }
+  // Nodi collassabili della sidebar: TUTTI inizialmente collassati. Lo stato
+  // manuale (aperto E chiuso) è ricordato in localStorage per la vista
+  // corrente e vince sul default: il nodo della vista attiva si mostra aperto
+  // solo finché non lo si chiude a mano. Cambiando vista/portale si riparte
+  // dal default collassato (niente menu che si allunga tra le navigazioni).
+  const NAV_OPEN_LS = 'radar-nav-open';
+  let navOpen = {};
+  try { navOpen = JSON.parse(localStorage.getItem(NAV_OPEN_LS)) || {}; } catch { /* registro assente/corrotto */ }
+  const saveNavOpen = () => { try { localStorage.setItem(NAV_OPEN_LS, JSON.stringify(navOpen)); } catch { /* quota */ } };
+  // La vista a cui si riferiscono le aperture manuali: un reload sulla STESSA
+  // vista le ripristina; una vista diversa riparte dal default collassato.
+  const NAV_VIEW_LS = 'radar-nav-view';
+  let lastNavKey = null;
+  try { lastNavKey = localStorage.getItem(NAV_VIEW_LS); } catch { /* storage negato */ }
+  // Nodo della sidebar: intestazione cliccabile con caret + corpo di voci.
+  function navGroup(key, extraClass, name, badge, bodyHtml, { activeHere = false, metaHtml = '' } = {}) {
+    const open = key in navOpen ? Boolean(navOpen[key]) : activeHere;
+    return `<div class="portal${extraClass ? ' ' + extraClass : ''}${open ? '' : ' collapsed'}" data-group-key="${esc(key)}">`
+      + `<div class="portal-name"><button class="nav-group-toggle" type="button" data-group="${esc(key)}" aria-expanded="${open}"><span class="nav-caret" aria-hidden="true">${open ? '▾' : '▸'}</span><span class="nav-group-label">${name}</span>${badge ? `<span class="soon">${badge}</span>` : ''}</button></div>`
+      + `<div class="portal-body"${open ? '' : ' hidden'}>${metaHtml}${bodyHtml}</div></div>`;
+  }
   function renderNav() {
     const nav = $('#portal-nav');
+    // Cambio vista/portale: le scelte manuali della vista precedente decadono
+    // (il nodo della nuova vista si forza aperto); i re-render della stessa
+    // vista — filtri, ricerca — rispettano invece lo stato manuale corrente.
+    const navKey = `${state.portal}/${state.view}`;
+    if (navKey !== lastNavKey) {
+      navOpen = {}; saveNavOpen(); lastNavKey = navKey;
+      try { localStorage.setItem(NAV_VIEW_LS, navKey); } catch { /* storage negato */ }
+    }
     let html = '';
 
     // Sezione GLOBAL (deduplicata).
@@ -449,28 +1014,34 @@
     const saved = state.portal; state.portal = 'global';
     const gc = { mappa: VIEWS.mappa.rows().length, big: VIEWS.big.rows().length, sma: VIEWS.sma.rows().length, mic: VIEWS.mic.rows().length, vzone: VIEWS.vzone.rows().length, vzoneDV: VIEWS.vzoneDV.rows().length, reno: VIEWS.reno.rows().length, stale: VIEWS.stale.rows().length, lead: VIEWS.lead.rows().length, affitto: VIEWS.affitto.rows().length, tutti: VIEWS.tutti.rows().length, multi: VIEWS.multi.rows().length };
     state.portal = saved;
-    html += '<div class="portal global-portal"><div class="portal-name">🌐 GLOBAL<span class="soon">dedup</span></div>';
     const novitaCount = D.novita ? (D.novita.nuovi + D.novita.ribassati.length) : null;
+    let globalBody = '';
     for (const id of ['dashboard', 'mappa', 'novita', 'big', 'sma', 'mic', 'vzone', 'reno', 'stale', 'lead', 'affitto', 'multi', 'tutti']) {
       const count = id === 'dashboard' ? '' : id === 'novita' ? (novitaCount ?? '') : gc[id];
-      html += navButton('global', id, VIEW_LABELS[id], count);
+      globalBody += navButton('global', id, VIEW_LABELS[id], count);
     }
-    html += '</div>';
+    // Scarti manuali: sempre presente (anche a 0) per ritrovare gli annunci nascosti.
+    globalBody += navButton('global', 'preferiti', '★ ' + VIEW_LABELS.preferiti, prefCountFor('global') || '');
+    globalBody += navButton('global', 'scarti', '🗑 ' + VIEW_LABELS.scarti, scartiCount() || '');
+        // Valutazioni: i lotti inviati all'agente (D1 lato Cloudflare, fuori da data.js).
+        globalBody += navButton('global', 'valutazioni', '📤 ' + VIEW_LABELS.valutazioni, '');
+    const globalActive = state.portal === 'global' && state.view !== 'vzoneDV';
+    html += navGroup('global', 'global-portal', '🌐 GLOBAL', 'dedup', globalBody, { activeHere: globalActive });
 
     // Sezione speciale DA VERIFICARE (10/12): i candidati che matchano i criteri
     // noti ma hanno uno o più dati non pervenuti, navigabili PER CRITERIO.
     // data-extra preseleziona il filtro della vista vzoneDV al click.
     {
-      const dv = D.vzone?.daVerificare || [];
+      const dv = (D.vzone?.daVerificare || []).filter((a) => !isScartato(a));
       const counts = MANCANZE.map((c) => ({ ...c, n: dv.filter((a) => mancanzeDi(a).includes(c.id)).length }))
         .filter((c) => c.n > 0).sort((a, b) => b.n - a.n);
-      html += `<div class="portal dv-portal"><div class="portal-name">🔍 DA VERIFICARE<span class="soon">${dv.length}</span></div>`;
-      html += navButton('global', 'vzoneDV', VIEW_LABELS.vzoneDV, dv.length);
+      let dvBody = navButton('global', 'vzoneDV', VIEW_LABELS.vzoneDV, dv.length);
       for (const c of counts) {
         const active = state.portal === 'global' && state.view === 'vzoneDV' && state.extra === c.label;
-        html += `<button class="nav-item${active ? ' active' : ''}" data-portal="global" data-view="vzoneDV" data-extra="${esc(c.label)}">${esc(c.label)}<span class="n">${c.n}</span></button>`;
+        dvBody += `<button class="nav-item${active ? ' active' : ''}" data-portal="global" data-view="vzoneDV" data-extra="${esc(c.label)}">${esc(c.label)}<span class="n">${c.n}</span></button>`;
       }
-      html += '</div>';
+      const dvActive = state.portal === 'global' && state.view === 'vzoneDV';
+      html += navGroup('dv', 'dv-portal', '🔍 DA VERIFICARE', String(dv.length), dvBody, { activeHere: dvActive });
     }
 
     // Portali attivi.
@@ -479,12 +1050,12 @@
       const sv = state.portal; state.portal = p.id;
       const c = { mappa: VIEWS.mappa.rows().length, big: VIEWS.big.rows().length, sma: VIEWS.sma.rows().length, mic: VIEWS.mic.rows().length, vzone: VIEWS.vzone.rows().length, vzoneDV: VIEWS.vzoneDV.rows().length, reno: VIEWS.reno.rows().length, stale: VIEWS.stale.rows().length, lead: VIEWS.lead.rows().length, affitto: VIEWS.affitto.rows().length, tutti: VIEWS.tutti.rows().length };
       state.portal = sv;
-      html += `<div class="portal"><div class="portal-name">${esc(p.name)}</div>`;
+      let body = '';
       for (const id of ['dashboard', 'mappa', 'novita', 'big', 'sma', 'mic', 'vzone', 'vzoneDV', 'reno', 'stale', ...(c.lead ? ['lead'] : []), ...(c.affitto ? ['affitto'] : []), 'tutti']) {
         const count = id === 'dashboard' ? '' : id === 'novita' ? VIEWS.novita.rows().length : c[id];
-        html += navButton(p.id, id, VIEW_LABELS[id], count);
+        body += navButton(p.id, id, VIEW_LABELS[id], count);
       }
-      html += '</div>';
+      html += navGroup(`p:${p.id}`, '', esc(p.name), '', body, { activeHere: state.portal === p.id });
     }
 
     // FRONTE COLLI (D15): gruppo di navigazione SEPARATO. Usa portal 'colli'
@@ -501,29 +1072,58 @@
       const sottotitolo = D.colli?.totale
         ? `${D.colli.totale} annunci · ${D.colli.comuni || 28} comuni`
         : 'nessun run';
-      html += `<div class="portal colli-portal"><div class="portal-name">⛰️ COLLI BO/MO<span class="soon">${esc(sottotitolo)}</span></div>`;
+      let colliMeta = '';
+      if (D.colli?.ultimoBlocco) {
+        const b = D.colli.ultimoBlocco;
+        const quando = b.at ? new Date(b.at).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+        colliMeta += `<div class="portal-meta" style="color:#b45309" title="${esc(b.reason || '')}">⚠️ Ultima raccolta bloccata (${esc(quando)}): dati dell'ultimo run riuscito</div>`;
+      }
       if (rif) {
-        html += `<div class="portal-meta" title="Criterio hard: a luglio almeno ${num(rif.deltaMin)} °C in meno del quartiere Savena (media delle massime ${esc(rif.anni)}, ERA5-Land sulle coordinate dell'immobile)">🌡 Savena luglio: ${num(rif.mediaMax, 1)} °C → serve ≤ ${num(rif.mediaMax - rif.deltaMin, 1)} °C</div>`;
+        colliMeta += `<div class="portal-meta" title="Criterio hard: a luglio almeno ${num(rif.deltaMin)} °C in meno del quartiere Savena (media delle massime ${esc(rif.anni)}, ERA5-Land sulle coordinate dell'immobile)">🌡 Savena luglio: ${num(rif.mediaMax, 1)} °C → serve ≤ ${num(rif.mediaMax - rif.deltaMin, 1)} °C</div>`;
       }
+      if (D.colli?.quotaMin != null) {
+        colliMeta += `<div class="portal-meta" title="Criterio hard (D24): quota minima s.l.m. sulle coordinate dell'immobile (OpenTopoData srtm30m)">⛰ Quota minima: ≥ ${num(D.colli.quotaMin)} m s.l.m.</div>`;
+      }
+      if (D.colli?.prezzoMax != null) {
+        colliMeta += `<div class="portal-meta" title="Tetto hard del budget (D24: alzato da 30.000 €); target soft invariato">💰 Budget: ≤ ${num(D.colli.prezzoMax)} € (target ${num(D.colli.prezzoTarget)} €)</div>`;
+      }
+      let colliBody = '';
       for (const id of ['colliSel', 'colliQuasi', 'colliTutti']) {
-        html += navButton('colli', id, VIEW_LABELS[id], cc[id]);
+        colliBody += navButton('colli', id, VIEW_LABELS[id], cc[id]);
       }
-      html += navButton('colli', 'info', 'Criteri e metodo', '');
-      html += '</div>';
+      colliBody += navButton('colli', 'preferiti', '★ ' + VIEW_LABELS.preferiti, prefCountFor('colli') || '');
+      colliBody += navButton('colli', 'info', 'Criteri e metodo', '');
+      html += navGroup('colli', 'colli-portal', '⛰️ COLLI BO/MO', esc(sottotitolo), colliBody, { activeHere: state.portal === 'colli', metaHtml: colliMeta });
     }
 
     // Aste & NPL (informativo).
-    html += `<div class="portal"><div class="portal-name">🔨 Aste &amp; NPL</div>${navButton('aste', 'info', 'Informazioni', '')}</div>`;
+    html += navGroup('aste', '', '🔨 Aste &amp; NPL', '', navButton('aste', 'info', 'Informazioni', ''), { activeHere: state.portal === 'aste' });
 
     // Portali differiti (informativo).
-    html += `<div class="portal"><div class="portal-name">⏸ Differiti<span class="soon">${(D.deferred || []).length}</span></div>${navButton('differiti', 'info', 'Elenco e motivazioni', '')}</div>`;
+    html += navGroup('differiti', '', '⏸ Differiti', String((D.deferred || []).length), navButton('differiti', 'info', 'Elenco e motivazioni', ''), { activeHere: state.portal === 'differiti' });
 
     nav.innerHTML = html;
+    // Toggle dei nodi: apre/chiude il gruppo e ricorda lo stato (localStorage).
+    nav.querySelectorAll('.nav-group-toggle').forEach((b) => b.addEventListener('click', () => {
+      const key = b.dataset.group;
+      const portal = b.closest('.portal');
+      const body = portal.querySelector('.portal-body');
+      const open = portal.classList.contains('collapsed');
+      navOpen[key] = open; // scelta manuale: vince sul default (anche il "chiuso")
+      saveNavOpen();
+      portal.classList.toggle('collapsed', !open);
+      if (body) body.hidden = !open;
+      b.setAttribute('aria-expanded', String(open));
+      const caret = b.querySelector('.nav-caret');
+      if (caret) caret.textContent = open ? '▾' : '▸';
+    }));
     nav.querySelectorAll('.nav-item').forEach((b) => b.addEventListener('click', () => {
       state.portal = b.dataset.portal;
       state.view = b.dataset.view;
       state.sortKey = null; state.expanded = null;
       state.chatFilter = null; state.chatRank = null;
+      // La selezione per l'export è legata alla vista: cambio vista = nuova selezione.
+      clearSelection();
       // BIG/SMA/MIC dalla navigazione: mostra subito i Selezionati (i "tutti"
       // restano a un clic dal filtro Esito in alto). Le voci DA VERIFICARE
       // passano il criterio mancante in data-extra.
@@ -571,7 +1171,8 @@
     }
     const key = state.chatRank ? null : (state.sortKey || v.sortKey);
     const dir = state.sortKey ? state.sortDir : (v.sortDir || 1);
-    const cols = v.cols();
+    // Viste senza tabella (mappa): niente colonne, niente ordinamento locale.
+    const cols = v.cols ? v.cols() : [];
     const c = cols.find((x) => x.key === key);
     if (c) {
       rows = [...rows].sort((a, b) => {
@@ -627,6 +1228,7 @@
     // Regole testo completo (08/12): prezzo corretto dalla descrizione e
     // sotto prezzo sospetto da verificare (abitabile vs commerciale).
     if (a.prezzoDaTesto) chips.push(`<span class="badge giallo" title="Il portale dichiarava ${eur(a.prezzoDaTesto.prima)}, la descrizione dice &quot;${esc(a.prezzoDaTesto.evidenza)}&quot;">prezzo dal testo: ${eur(a.prezzoDaTesto.dopo)} ⚠</span>`);
+    if (a.prezzoDiscordante) chips.push(`<span class="badge giallo" title="${esc(a.prezzoDiscordante.motivo)} — evidenza: &quot;${esc(a.prezzoDiscordante.evidenza)}&quot;">prezzo da verificare: scheda ${eur(a.prezzoDiscordante.card)} vs testo ${eur(a.prezzoDiscordante.testo)}</span>`);
     if (a.sottoPrezzoSospetto) chips.push(`<span class="badge giallo" title="${esc(a.sottoPrezzoSospetto.motivo)}">sotto prezzo (${num(a.sottoPrezzoSospetto.euroMq)} €/m²): verificare abitabilità</span>`);
     if (a.abitabilitaRischioAI) chips.push(`<span class="badge ${a.abitabilitaRischioAI.livello === 'alto' ? 'rosso' : 'giallo'}" title="Decision-model (p ${a.abitabilitaRischioAI.probability != null ? a.abitabilitaRischioAI.probability.toFixed(2) : '?'}): rischio che non sia residenziale già abitabile">AI: rischio abitabilità ${esc(a.abitabilitaRischioAI.livello)}</span>`);
 
@@ -737,8 +1339,12 @@
       const climaTxt = cl && cl.deltaMax != null
         ? `Δ luglio vs Savena: <b>${cl.deltaMax > 0 ? '+' : ''}${num(cl.deltaMax, 1)} °C</b> (media massime ${num(cl.mediaMax, 1)} °C, quota ${num(cl.elev)} m) — ${esc(cl.motivazione)}`
         : `Clima non valutabile (${esc(cl?.motivazione || 'coordinate assenti')}).`;
+      const qt = a.quota;
+      const quotaTxt = qt && qt.elev != null
+        ? `Quota s.l.m.: <b>${num(qt.elev)} m</b>${qt.fonte ? ` (${esc(qt.fonte)})` : ''} — ${esc(qt.motivazione)}`
+        : `Quota non valutabile (${esc(qt?.motivazione || 'coordinate assenti')}).`;
       colliHtml = `<h4>⛰️ FRONTE COLLI — ${badge(a.esitoColli.toUpperCase(), clsEs)} ${num(a.colli.criteriSoddisfatti)}/${num(a.colli.criteriTotali)} criteri · ★ ${num(a.colli.score)}</h4>
-      <div class="motiv" style="margin-bottom:8px">${esc(a.motivazioneColli || '')}<br>${climaTxt}</div>
+      <div class="motiv" style="margin-bottom:8px">${esc(a.motivazioneColli || '')}<br>${climaTxt}<br>${quotaTxt}</div>
       <div class="cost-table" style="margin-bottom:8px;max-width:100%">${hard}</div>
       <div class="cost-table" style="margin-bottom:12px;max-width:100%">${soft}</div>`;
     }
@@ -764,10 +1370,27 @@
     if (a.altreCaratteristiche) motiv.push(`Altre caratteristiche: ${esc(a.altreCaratteristiche)}`);
     if (a.dettaglioSuperficie) motiv.push(`Dettaglio superficie: ${esc(a.dettaglioSuperficie)}`);
 
+    // Scarto manuale: nasconde l'annuncio da TUTTE le liste (registro locale,
+        // ripristinabile dalla vista Scarti). L'editor è sempre visibile: il motivo
+        // con categorie è ciò che alimenta l'affinamento del filtro (D29).
+        const scartoHtml = scartoEditorHtml(a);
+
+    // Preferito (★) e selezione per l'export: stessi controlli della riga, così
+    // il dettaglio resta un punto di azione completo (anche nella vista Mappa).
+    const prefOn = isPreferito(a);
+    const selOn = isSelected(a);
+    const prefHtml = `<div class="scarto-box pref-box">
+      <button type="button" class="btn-pref${prefOn ? ' on' : ''}" data-pref="${esc(a.id)}" aria-pressed="${prefOn}">${prefOn ? '★ Preferito' : '☆ Segna come preferito'}</button>
+      <label class="sel-label" title="Seleziona per l'export CSV"><input type="checkbox" data-sel="${esc(a.id)}"${selOn ? ' checked' : ''}> seleziona per l'export</label>
+      <span class="motiv">registro del browser: sopravvive ai rebuild</span>
+    </div>`;
+
     return `<div class="detail"><div class="detail-grid">
       <div class="detail-imgs">${imgsHtml}<div class="motiv">${esc(a.indirizzo || '')} — ${esc(a.comune || '')}<br>${a.agenzia ? 'Agenzia: ' + esc(a.agenzia) : 'Privato'}<br>Pubblicato: ${esc((a.pubblicatoIl || '').slice(0, 10))} · Aggiornato: ${esc((a.aggiornatoIl || '').slice(0, 10))}</div></div>
       <div>
         ${telHtml}
+        ${prefHtml}
+        ${scartoHtml}
         <div class="chips">${chips.join('')}</div>
         ${fontiHtml}
         ${poiHtml}
@@ -850,9 +1473,9 @@
     isFinite(a.lat) && isFinite(a.lon) && Math.abs(a.lat) <= 90 && Math.abs(a.lon) <= 180;
   // Più annunci possono condividere coordinate identiche (arrotondate dal
   // portale): un solo marker per punto, dettaglio del gruppo nella barra destra.
-  function mapGroups(selBig, selSma) {
+  function mapGroups(selBig, selSma, selMic = []) {
     const groups = new Map();
-    for (const [list, cat] of [[selBig, 'BIG'], [selSma, 'SMA']]) {
+    for (const [list, cat] of [[selBig, 'BIG'], [selSma, 'SMA'], [selMic, 'MIC']]) {
       for (const a of list) {
         if (!hasCoord(a)) continue;
         const key = `${a.lat},${a.lon}`;
@@ -872,14 +1495,17 @@
     return groups.find((g) => g.items.some((it) => String(it.a.id) === String(id))) || null;
   }
 
-  // Riquadro di un annuncio del gruppo: id + prezzo + badge BIG/SMA.
+  // Badge di segmento coerente coi pin: BIG verde, SMA blu (info), MIC ambra.
+  const mapCatBadge = (cat) => badge(cat, cat === 'BIG' ? 'verde' : cat === 'SMA' ? 'info' : 'giallo');
+
+  // Riquadro di un annuncio del gruppo: id + prezzo + badge BIG/SMA/MIC.
   function mapTabHtml(it) {
     const a = it.a;
     const sel = String(a.id) === String(state.expanded) ? ' is-sel' : '';
     return `<button type="button" class="map-tab${sel}" data-id="${esc(a.id)}">
       <span class="map-tab-id">${esc(a.id)}</span>
       <span class="map-tab-price">${eur(a.prezzo)}</span>
-      ${badge(it.cat, it.cat === 'BIG' ? 'verde' : 'info')}
+      ${mapCatBadge(it.cat)}
     </button>`;
   }
 
@@ -910,6 +1536,22 @@
     });
     const close = side.querySelector('.map-side-close');
     if (close) close.addEventListener('click', () => clearMapDetail());
+    // Scarto/ripristino anche dal pannello mappa (stessa logica della tabella).
+    side.querySelectorAll('[data-scarta],[data-ripristina]').forEach((btn) => {
+          btn.addEventListener('click', async (ev) => {
+        ev.stopPropagation();
+        if (btn.dataset.scarta != null) {
+                    const fatto = await scartaDaBottone(btn, a);
+                    if (!fatto) return;
+          state.expanded = null;
+        } else {
+          ripristinaAd(a);
+        }
+        render();
+      });
+    });
+    // Stella preferiti e selezione export: stessi controlli del dettaglio tabella.
+    bindDetailActions(side, a);
   }
 
   // Pin HTML al posto dei circleMarker: dentro, ben leggibile, lo score FLIP
@@ -968,7 +1610,7 @@
     if (r) bits.push(`RENO ${badge(r.semaforo.toUpperCase(), r.semaforo)} ROI ${num(r.roi, 1)}%`);
     const s = a.flip?.stale;
     if (s) bits.push(`STALE ${badge(s.fascia, s.fascia)} score ${num(s.score)}`);
-    return `<div class="tip-row"><span class="tip-id">${esc(a.id)}</span> ${badge(it.cat, it.cat === 'BIG' ? 'verde' : 'info')}
+    return `<div class="tip-row"><span class="tip-id">${esc(a.id)}</span> ${mapCatBadge(it.cat)}
       <div class="tip-main">${eur(a.prezzo)}${a.superficieMq != null ? ` · ${num(a.superficieMq)} m²` : ''}${pmq(a) != null ? ` · ${num(pmq(a))} €/m²` : ''}${(a.camere ?? a.camereAI) != null ? ` · ${num(a.camere ?? a.camereAI)} cam` : ''}</div>
       ${r ? `<div class="motiv">margine netto ${eur(r.margineNetto)} · offerta max ${eur(r.maxOffer)}</div>` : ''}
       ${s ? `<div class="motiv">online ${num(s.giorniOnline)} gg · target ${eur(s.prezzoTarget)}</div>` : ''}
@@ -1025,8 +1667,10 @@
         const label = mapPinLabel(g);
         const multi = g.items.length > 1;
         const size = label.length >= 4 ? (multi ? 54 : 48) : (multi ? 46 : 40);
-        // Gruppo misto BIG+SMA: prevale il verde BIG; il tooltip distingue per badge.
-        const cat = g.items.some((it) => it.cat === 'BIG') ? 'big' : 'sma';
+        // Gruppo misto: prevale BIG (verde), poi SMA (blu), poi MIC (ambra);
+        // il tooltip distingue per badge.
+        const cat = g.items.some((it) => it.cat === 'BIG') ? 'big'
+          : g.items.some((it) => it.cat === 'SMA') ? 'sma' : 'mic';
         const icon = L.divIcon({
           className: 'map-pin-wrap',
           html: `<div class="map-pin ${cat}${multi ? ' multi' : ''}" style="width:${size}px;height:${size}px">` +
@@ -1130,13 +1774,14 @@
 
     // Vista Mappa: overlay full screen + barra dettaglio a destra.
   function renderMapView() {
-    const groups = mapGroups(selBigAds(), selSmaAds());
+    const groups = mapGroups(selBigAds(), selSmaAds(), selMicAds());
     mapGroupsCache = groups;
     const nBig = groups.reduce((n, g) => n + g.items.filter((it) => it.cat === 'BIG').length, 0);
     const nSma = groups.reduce((n, g) => n + g.items.filter((it) => it.cat === 'SMA').length, 0);
-    const senzaCoord = (selBigAds().length + selSmaAds().length) - (nBig + nSma);
+    const nMic = groups.reduce((n, g) => n + g.items.filter((it) => it.cat === 'MIC').length, 0);
+    const senzaCoord = (selBigAds().length + selSmaAds().length + selMicAds().length) - (nBig + nSma + nMic);
     const counts = $('#mapview-counts');
-    if (counts) counts.innerHTML = `${nBig} BIG · ${nSma} SMA${senzaCoord > 0 ? `<span class="mapview-note"> · ${senzaCoord} senza coordinate</span>` : ''}`;
+    if (counts) counts.innerHTML = `${nBig} BIG · ${nSma} SMA · ${nMic} MIC${senzaCoord > 0 ? `<span class="mapview-note"> · ${senzaCoord} senza coordinate</span>` : ''}`;
     // Firma dei gruppi: se identica la mappa esistente resta (nessun rimontaggio).
     const sig = groups.map((g) => `${g.lat},${g.lon}:${g.items.map((it) => it.a.id).join('|')}`).join(';');
     const el = $('#mapview-canvas');
@@ -1229,7 +1874,7 @@
     // Un annuncio può avere più mancanze: i conteggi si sovrappongono (somma > totale).
     let mancBlock = '';
     if (isGlobal() && D.vzone) {
-      const dv = D.vzone.daVerificare || [];
+      const dv = (D.vzone.daVerificare || []).filter((a) => !isScartato(a));
       const counts = MANCANZE.map((c) => ({ ...c, n: dv.filter((a) => mancanzeDi(a).includes(c.id)).length }))
         .filter((c) => c.n > 0).sort((a, b) => b.n - a.n);
       const altro = dv.filter((a) => !mancanzeDi(a).length).length;
@@ -1243,7 +1888,7 @@
           ${rows || '<div class="motiv">Nessun dato mancante</div>'}
         </div>
         <div class="card"><h3>Match completi — dove guardare</h3>
-          <div class="mini-row" data-view="vzone"><span class="t">V3-ZONE: valutati con ROI ok / trattativa</span><span class="v">${D.vzone.counts.fasciaA + D.vzone.counts.fasciaB}</span></div>
+          <div class="mini-row" data-view="vzone"><span class="t">V3-ZONE: valutati con ROI ok / trattativa</span><span class="v">${vzoneTopCount()}</span></div>
           <div class="mini-row" data-view="big" data-extra="Selezionato"><span class="t">Selezionati BIG (tutti i criteri ok)</span><span class="v">${selBig.length}</span></div>
           <div class="mini-row" data-view="sma" data-extra="Selezionato"><span class="t">Selezionati SMA</span><span class="v">${selSma.length}</span></div>
           <div class="mini-row" data-view="mic" data-extra="Selezionato"><span class="t">Selezionati MIC</span><span class="v">${selMic.length}</span></div>
@@ -1259,8 +1904,8 @@
         ${kpi(selBig.length, 'Selezionati BIG', 'big')}
         ${kpi(selSma.length, 'Selezionati SMA', 'sma')}
         ${kpi(selMic.length, 'Selezionati MIC', 'mic')}
-        ${isGlobal() && D.vzone ? kpi(D.vzone.counts.fasciaA + D.vzone.counts.fasciaB, 'V3-ZONE Top (ROI ok / trattativa)', 'vzone') : ''}
-        ${isGlobal() && D.vzone ? kpi(D.vzone.counts.daVerificare, 'V3 DA VERIFICARE', 'vzoneDV') : ''}
+        ${isGlobal() && D.vzone ? kpi(vzoneTopCount(), 'V3-ZONE Top (ROI ok / trattativa)', 'vzone') : ''}
+        ${isGlobal() && D.vzone ? kpi((D.vzone.daVerificare || []).filter((a) => !isScartato(a)).length, 'V3 DA VERIFICARE', 'vzoneDV') : ''}
         ${kpi(reno.length, 'Candidati FLIP RENO', 'reno')}
         ${kpi(reno.filter((a) => a.flip.reno.semaforo !== 'rosso').length, 'RENO verdi/gialli', 'reno')}
         ${kpi(stale.filter((a) => a.flip.stale.score >= 60).length, 'STALE negoziabilità alta', 'stale')}
@@ -1321,12 +1966,16 @@
     if (state.portal === 'colli') {
       const c = D.colli || { ads: [], totale: 0, selezionati: 0, quasi: 0, esclusi: 0 };
       const rif = c.riferimentoClima;
+      const quotaMin = c.quotaMin ?? 600;
+      const prezzoMax = c.prezzoMax ?? 40000;
+      const prezzoTarget = c.prezzoTarget ?? 25000;
       const climaRiga = rif
         ? `<div class="mini-row"><span class="t">🌡 Clima (HARD)</span><span class="v" style="font-weight:400;color:var(--muted);max-width:640px;white-space:normal;text-align:right">Riferimento ${esc(rif.nome)}: luglio media massime <b>${num(rif.mediaMax, 1)} °C</b> (${esc(rif.anni)}, ERA5-Land, quota ${num(rif.elev)} m). Un immobile è idoneo solo se a luglio sta ≥ <b>${num(rif.deltaMin)} °C</b> sotto Savena, cioè media massime ≤ <b>${num(rif.mediaMax - rif.deltaMin, 1)} °C</b>, calcolato sulle coordinate dell'immobile. Fail-open: senza coordinate o con API irraggiungibile il criterio è "non valutabile" (mai Selezionato, resta nei Quasi idonei).</span></div>`
         : `<div class="mini-row"><span class="t">🌡 Clima (HARD)</span><span class="v" style="font-weight:400;color:var(--muted);max-width:640px;white-space:normal;text-align:right">Riferimento Savena non ancora calcolato: esegui <code>node core/verify-colli.mjs</code>.</span></div>`;
+      const quotaRiga = `<div class="mini-row"><span class="t">⛰ Quota (HARD)</span><span class="v" style="font-weight:400;color:var(--muted);max-width:640px;white-space:normal;text-align:right">L'immobile deve stare ad almeno <b>${num(quotaMin)} m</b> s.l.m. Quota letta sulle coordinate dell'immobile via API altimetrica pubblica (OpenTopoData <code>srtm30m</code>, fallback <code>open-elevation</code>), cachata in <code>core/quota-cache.json</code> — mai scritta a mano (D2). Criterio AGGIUNTIVO a quello climatico: entrambi devono passare. Fail-open: senza coordinate o con API irraggiungibile il criterio è "non valutabile" (mai Selezionato, resta nei Quasi idonei).</span></div>`;
       const hard = [
         ['Comune nel fronte', `${c.comuni || 28} comuni tra collina bolognese e modenese`],
-        ['Prezzo', `≤ 30.000 € (tetto hard); target 25.000 €`],
+        ['Prezzo', `≤ ${num(prezzoMax)} € (tetto hard); target ${num(prezzoTarget)} €`],
         ['2 camere', 'almeno 2 camere da letto'],
         ['1 bagno', 'almeno 1 bagno'],
         ['Cucina', 'cucina/cucinotto/angolo cottura'],
@@ -1336,13 +1985,14 @@
         ['Stato ≥ discreto', 'no ruderi / da demolire / collabente / inagibile'],
         ['Vendita piena residenziale', 'no affitto, asta, nuda proprietà, locato, quota, trattativa riservata'],
         ['Superficie ≥ 40 mq', 'solo se dichiarata (fail-open se assente)'],
-        ['Clima luglio −5 °C vs Savena', 'vedi riga sopra'],
+        ['Clima luglio −5 °C vs Savena', 'vedi riga sotto'],
+        [`Quota ≥ ${num(quotaMin)} m s.l.m.`, 'vedi riga sotto'],
       ];
       const soft = [
         ['Ferrovia ≤ 10 km', 'stazione più vicina entro 10 km (bonus 30 pt)'],
         ['Trekking / scorci', 'testo cita trekking, sentieri, parco, vista panoramica (bonus 20 pt)'],
         ['Centri vitali', 'rank POI ≥ soglia o centro abitato ≤ 5 km (bonus 20 pt)'],
-        ['Prezzo ≤ 25.000 €', 'sotto il target (bonus 15 pt)'],
+        [`Prezzo ≤ ${num(prezzoTarget)} €`, 'sotto il target (bonus 15 pt)'],
       ];
       const righe = (arr) => arr.map(([k, v]) => `<div class="mini-row"><span class="t">${esc(k)}</span><span class="v" style="font-weight:400;color:var(--muted);max-width:640px;white-space:normal;text-align:right">${esc(v)}</span></div>`).join('');
       sec.innerHTML = `<div class="card" style="max-width:980px">
@@ -1351,9 +2001,10 @@
         <h4>Criteri HARD (tutti per essere "Selezionato")</h4>
         ${righe(hard)}
         ${climaRiga}
+        ${quotaRiga}
         <h4 style="margin-top:14px">Bonus SOFT (punteggio, mai esclusione)</h4>
         ${righe(soft)}
-        <p class="motiv" style="margin-top:12px">Esito "Quasi idoneo": passano tutti gli hard valutabili tranne al più 3 (i non valutabili non contano contro). La sottosezione è ordinata per numero di criteri soddisfatti. A 30k i "Selezionato" possono essere pochi o zero: è atteso.</p>
+        <p class="motiv" style="margin-top:12px">Esito "Quasi idoneo": passano tutti gli hard valutabili tranne al più 3 (i non valutabili non contano contro). La sottosezione è ordinata per numero di criteri soddisfatti. Con il tetto a ${num(prezzoMax)} € e la quota minima ${num(quotaMin)} m i "Selezionato" restano pochi: i due criteri hard climatico e altimetrico selezionano di fatto solo l'Appennino medio-alto.</p>
       </div>`;
     } else if (state.portal === 'aste') {
       // intesasanpaolo escluso: la ricognizione ha accertato che è vendita diretta
@@ -1406,7 +2057,7 @@
 
   // Viste ammesse per il fronte Colli: solo le sue (mai big/sma/lead/mappa),
   // così la sezione resta separata anche via URL condivisibile.
-  const COLLI_VIEWS = new Set(['colliSel', 'colliQuasi', 'colliTutti', 'info']);
+  const COLLI_VIEWS = new Set(['colliSel', 'colliQuasi', 'colliTutti', 'preferiti', 'info']);
   function knownPortal(id) {
     return id === 'global' || id === 'aste' || id === 'differiti' || id === 'colli' || (D.portals || []).some((x) => x.id === id);
   }
@@ -1427,6 +2078,7 @@
     state.view = view;
     state.sortKey = null; state.sortDir = 1;
     state.expanded = null; state.chatFilter = null; state.chatRank = null;
+    clearSelection(); // navigazione via URL: la selezione per l'export riparte vuota
     state.extra = p.get('extra') || '';
     // I select vengono ripopolati da render() (keep=true): il valore nell'URL
     // va impostato DOPO, o fillSelect lo scarterebbe come opzione inesistente.
@@ -1504,6 +2156,13 @@
   function render() {
     renderNav();
     syncHash();
+        // Sempre, anche sulle viste che escono prima: la toolbar non deve
+        // sopravvivere al cambio vista (vive dentro #table-wrap).
+        renderScartiToolbar();
+      // La vista Valutazioni ha un contenitore proprio: va spento per tutte le altre.
+      const crmSec = $('#crm-section');
+      if (crmSec && state.view !== 'valutazioni') crmSec.classList.add('hidden');
+      if (state.view === 'valutazioni') { renderValutazioni(); return; }
     const infoSec = $('#info-section');
     if (state.view === 'info') { renderInfo(); return; }
     if (infoSec) infoSec.classList.add('hidden');
@@ -1553,17 +2212,72 @@
     const sortKey = state.chatRank ? null : (state.sortKey || v.sortKey);
     const sortDir = state.sortKey ? state.sortDir : (v.sortDir || 1);
     const chatNote = state.chatFilter ? ' · 💬 filtro chat attivo (cambia vista per azzerarlo)' : '';
-    $('#count').textContent = `${rows.length} annunci${rows.length !== ads.length ? ` (filtrati da ${ads.length})` : ''}${chatNote} — clic su una riga per il dettaglio, clic sulle intestazioni per ordinare`
+    const scartiNote = !isScartiView() && scartiCount() ? ` · 🗑 ${scartiCount()} scarti manuali nascosti${state.mostraScarti ? ' (visibili: toggle attivo)' : ''}` : '';
+    $('#count').textContent = `${rows.length} annunci${rows.length !== ads.length ? ` (filtrati da ${ads.length})` : ''}${chatNote}${scartiNote} — clic su una riga per il dettaglio, clic sulle intestazioni per ordinare`
       + (state.view === 'lead' ? ' · 💬 Affitti da privato in scope BIG/SMA: verificare CASO PER CASO chi pubblica (badge Privato), poi contattare MANUALMENTE dal portale per chiedere interesse alla vendita. Il canone non è un prezzo di vendita.' : '')
-      + (state.view === 'affitto' ? ' · 🏚 Affitti datati o sotto mercato (privati E agenzie): score da keyword testo, canone vs mediana zona, permanenza/ribassi e foto AI. Contatto MANUALMENTE dal portale per chiedere se il proprietario vende. Il canone non è un prezzo di vendita.' : '');
-    $('#tbl thead').innerHTML = '<tr>' + cols.map((c) =>
+      + (state.view === 'affitto' ? ' · 🏚 Affitti datati o sotto mercato (privati E agenzie): score da keyword testo, canone vs mediana zona, permanenza/ribassi e foto AI. Contatto MANUALMENTE dal portale per chiedere se il proprietario vende. Il canone non è un prezzo di vendita.' : '')
+      + (state.view === 'scarti' ? ' · 🗑 Annunci scartati manualmente: restano qui (registro del browser, sopravvive ai rebuild). ↩ Ripristina li rimette nelle liste.' : '')
+      + (isPreferitiView() ? ' · ★ Annunci marcati come preferiti: registro del browser, sopravvive ai rebuild. Clic sulla stella per toglierli.' : '');
+    // Toggle "mostra scarti": visibile solo se esistono scarti e non nella vista Scarti.
+    const lblS = $('#lbl-scarti');
+    if (lblS) {
+      lblS.classList.toggle('hidden', !scartiCount() || isScartiView());
+      const chk = $('#chk-scarti');
+      if (chk) chk.checked = state.mostraScarti;
+    }
+    // Due colonne di servizio sempre in testa: ☑ selezione per l'export e ★ preferito.
+    // Non sono ordinabili (data-key dedicati, esclusi dal sort) e non entrano nel CSV.
+    $('#tbl thead').innerHTML = '<tr>'
+      + `<th class="svc" data-key="__sel" title="Seleziona/deseleziona tutte le righe visibili"><input type="checkbox" id="sel-all" aria-label="Seleziona tutte le righe visibili"></th>`
+      + `<th class="svc" data-key="__pref" title="Preferiti (★)">★</th>`
+      + cols.map((c) =>
       `<th data-key="${c.key}">${esc(c.label)}${c.key === sortKey ? ` <span class="arrow">${sortDir > 0 ? '▲' : '▼'}</span>` : ''}</th>`).join('') + '</tr>';
     const tb = $('#tbl tbody');
     tb.innerHTML = '';
+    // Azioni scarto/ripristino: event delegation sul tbody (sopravvive ai
+    // re-render). stopPropagation: il click sul bottone non apre/chiude la riga.
+    tb.onclick = async (ev) => {
+      const bs = ev.target.closest('[data-scarta]');
+      const br = ev.target.closest('[data-ripristina]');
+      if (!bs && !br) return;
+      ev.stopPropagation();
+      const id = (bs || br).dataset.scarta || (bs || br).dataset.ripristina;
+      const a = rows.find((x) => String(x.id) === id) || rawAds().find((x) => String(x.id) === id);
+      if (!a) return;
+      if (bs) {
+              const fatto = await scartaDaBottone(bs, a);
+              if (!fatto) return; // modale annullata
+        state.expanded = null;
+      } else {
+        ripristinaAd(a);
+      }
+      render();
+    };
     for (const a of rows) {
       const tr = document.createElement('tr');
-      tr.className = 'row';
-      tr.innerHTML = cols.map((c) => `<td class="${c.numeric ? 'num' : ''}">${c.render(a)}</td>`).join('');
+      const sel = isSelected(a);
+      tr.className = 'row' + (sel ? ' is-selected' : '');
+      tr.innerHTML = svcCells(a) + cols.map((c) => `<td class="${c.numeric ? 'num' : ''}">${c.render(a)}</td>`).join('');
+      // Checkbox e stella hanno listener propri con stopPropagation: il click
+      // non apre/chiude il dettaglio e non ri-renderizza l'intera tabella
+      // (la selezione deve sopravvivere a scroll e posizione corrente).
+      const chk = tr.querySelector('[data-sel]');
+      if (chk) {
+        chk.addEventListener('click', (ev) => ev.stopPropagation());
+        chk.addEventListener('change', () => {
+          setSelected(a, chk.checked);
+          tr.classList.toggle('is-selected', chk.checked);
+          updateSelUi(rows);
+        });
+      }
+      const star = tr.querySelector('[data-pref]');
+      if (star) star.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        paintStar(star, togglePreferito(a));
+        refreshPrefCounts();
+        // Nella vista Preferiti l'annuncio appena smarcato esce dalla lista.
+        if (isPreferitiView()) render();
+      });
       tr.addEventListener('click', () => {
         state.expanded = state.expanded === a.id ? null : a.id;
         render();
@@ -1573,11 +2287,24 @@
         const dtr = document.createElement('tr');
         dtr.className = 'detail';
         dtr.innerHTML = detailHtml(a);
+        bindDetailActions(dtr, a);
         tb.appendChild(dtr);
       }
     }
+    // Selezione di massa: tutte le righe VISIBILI (filtri e ricerca inclusi).
+    const selAll = $('#sel-all');
+    if (selAll) {
+      selAll.addEventListener('click', (ev) => ev.stopPropagation());
+      selAll.addEventListener('change', () => {
+        for (const a of rows) setSelected(a, selAll.checked);
+        render();
+      });
+    }
+    updateSelUi(rows);
+    refreshPrefCounts();
     $('#tbl thead').querySelectorAll('th').forEach((th) => th.addEventListener('click', () => {
       const k = th.dataset.key;
+      if (k === '__sel' || k === '__pref') return; // colonne di servizio: non ordinabili
       if (state.sortKey === k || (!state.sortKey && k === v.sortKey)) {
         state.sortDir = (state.sortKey ? state.sortDir : (v.sortDir || 1)) * -1;
       } else {
@@ -1588,30 +2315,347 @@
     }));
   }
 
+  // ------------------------------------------------------------- CRM valutazioni
+  // Invio degli immobili selezionati al proprio agente, con link monouso di 24
+  // ore, e consultazione degli esiti. Tutto passa da /api/crm/* (protetto dal
+  // gate password esistente); la pagina dell'agente vive fuori dal gate e vede
+  // solo il proprio lotto. Il giudizio dell'agente è della richiesta: non
+  // tocca preferiti né scarti personali (registri localStorage separati).
+  const CRM = { detail: null, busy: false };
+  const CRM_LS = 'radar-crm-drafts';
+
+  const crmFetch = (path, opts = {}) => fetch(`/api/crm${path}`, {
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) },
+    ...opts,
+  }).then(async (r) => {
+    let body = null;
+    try { body = await r.json(); } catch { body = null; }
+    return { status: r.status, ok: r.ok, body };
+  });
+
+  const crmDate = (ms) => (ms ? new Date(Number(ms)).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
+
+  // Stato leggibile della richiesta: stesse priorità del server (conclusa →
+  // revocata → scaduta → in corso → in attesa).
+  function crmState(r) {
+    if (r.closedAt) return { id: 'conclusa', label: 'Conclusa', cls: 'verde' };
+    if (r.revokedAt) return { id: 'revocata', label: 'Revocata', cls: 'rosso' };
+    if (Number(r.expiresAt) <= Date.now()) return { id: 'scaduta', label: 'Scaduta', cls: 'giallo' };
+    if (r.redeemedAt) return { id: 'in corso', label: 'In corso', cls: 'info' };
+    return { id: 'in attesa', label: 'In attesa', cls: '' };
+  }
+
+  // Immobili selezionati nella forma attesa da /api/crm/requests. Le fonti
+  // arrivano da a.fonti (stessa forma del dedup), con fallback sul singolo ad.
+  function crmItemsFromSelection() {
+    const rows = currentRows().filter(isSelected);
+    const pool = rawAds();
+    return rows.map((sel) => {
+      const a = pool.find((x) => String(x.id) === String(sel.id)) || sel;
+      const fonti = Array.isArray(a.fonti) && a.fonti.length
+        ? a.fonti.map((f) => ({ portale: f.portale, url: f.url, prezzo: f.prezzo, agenzia: f.agenzia }))
+        : [{ portale: a.portale, url: a.urlOrigine || a.url, prezzo: a.prezzo, agenzia: a.agenzia }];
+      return {
+        adId: String(a.id),
+        portal: a.portale,
+        title: a.titolo || String(a.id),
+        zone: subzona(a.zona) || a.zona || '',
+        price: a.prezzo ?? null,
+        sqm: a.superficieMq ?? null,
+        rooms: a.camere ?? a.camereAI ?? null,
+        url: a.urlOrigine || a.url || '',
+        sources: fonti,
+      };
+    });
+  }
+
+  // ------------------------------------------------------------ modale invio
+  function crmModalOpen() {
+    const el = $('#crm-modal');
+    if (el) el.classList.remove('hidden');
+  }
+  function crmModalClose() {
+    const el = $('#crm-modal');
+    if (el) el.classList.add('hidden');
+    CRM.items = null;
+  }
+
+  function openCrmModal() {
+    CRM.items = crmItemsFromSelection();
+    if (!CRM.items.length) return;
+    CRM.draft = `Valutazione immobili ${new Date().toLocaleDateString('it-IT')}`;
+    crmRenderModal();
+    crmModalOpen();
+  }
+
+  function crmRenderModal() {
+    const body = $('#crm-body');
+    if (!body) return;
+    const n = CRM.items.length;
+    body.innerHTML = `
+      <p class="motiv" style="margin:0 0 12px">L'elenco è congelato adesso: aggiornamenti del radar non cambieranno ciò che l'agente vede.
+      Puoi togliere una riga prima di creare il link.</p>
+      <label class="crm-label" for="crm-title">Titolo della richiesta</label>
+      <input id="crm-title" type="text" maxlength="200" value="${esc(CRM.draft || '')}" placeholder="Es. Valutazione trilocali Bologna">
+      <label class="crm-label" for="crm-recipient">Nome dell'agente (facoltativo)</label>
+      <input id="crm-recipient" type="text" maxlength="120" placeholder="Es. Marco">
+      <div class="crm-list">${CRM.items.map((it, i) => `
+        <div class="crm-row" data-i="${i}">
+          <div class="crm-row-main">
+            <div class="crm-row-t">${esc(it.title)}</div>
+            <div class="crm-row-m">${esc(it.zone || '')}${it.price ? ` · ${eur(it.price)}` : ''}${it.sqm ? ` · ${num(it.sqm)} m²` : ''}${it.rooms != null ? ` · ${num(it.rooms)} cam.` : ''}</div>
+          </div>
+          <button type="button" class="crm-del" data-del="${i}" aria-label="Togli ${esc(it.title)}">✕</button>
+        </div>`).join('')}</div>
+      <button type="button" class="crm-primary" id="crm-create"${n ? '' : ' disabled'}>Crea link (${n})</button>
+      <p class="motiv" id="crm-err" style="min-height:18px;margin:8px 0 0"></p>`;
+    body.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', () => {
+      CRM.items.splice(Number(b.dataset.del), 1);
+      CRM.draft = $('#crm-title')?.value || CRM.draft;
+      crmRenderModal();
+    }));
+    const create = $('#crm-create');
+    if (create) create.addEventListener('click', crmCreate);
+  }
+
+  async function crmCreate() {
+    const btn = $('#crm-create');
+    if (!btn || CRM.busy) return;
+    // Idempotenza lato server: lo stesso clientRequestId non crea due richieste,
+    // quindi un secondo tocco (o un doppio tap) non duplica nulla.
+    CRM.busy = true;
+    btn.disabled = true;
+    btn.textContent = 'Creazione…';
+    if (!CRM.clientRequestId) CRM.clientRequestId = `crm-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    const errEl = $('#crm-err');
+    if (errEl) errEl.textContent = '';
+    const res = await crmFetch('/requests', {
+      method: 'POST',
+      body: JSON.stringify({
+        title: $('#crm-title')?.value || '',
+        recipient: $('#crm-recipient')?.value || '',
+        items: CRM.items,
+        clientRequestId: CRM.clientRequestId,
+      }),
+    });
+    CRM.busy = false;
+    if (!res.ok || !res.body?.ok) {
+      if (errEl) errEl.textContent = res.body?.error || `Creazione non riuscita (HTTP ${res.status}).`;
+      btn.disabled = false;
+      btn.textContent = `Crea link (${CRM.items.length})`;
+      return;
+    }
+    CRM.clientRequestId = null;
+    crmRenderResult(res.body);
+  }
+
+  function crmRenderResult(out) {
+    const body = $('#crm-body');
+    if (!body) return;
+    if (!out.url) {
+          // Il token in chiaro non è più recuperabile: o è già stato consegnato e
+          // non consumato (basta riusare quel link), o serve un nuovo invito.
+          body.innerHTML = out.invitePending
+            ? `<p class="crm-ok">Richiesta già creata.</p>
+               <p class="motiv">Il link di 24 ore è quello consegnato poco fa: non è ancora stato usato, quindi resta valido. Se l'hai perso, generane uno nuovo.</p>
+               <button type="button" class="crm-ghost" id="crm-reissue">Genera nuovo link (24 ore)</button>
+               <p class="motiv" id="crm-err" style="min-height:18px"></p>`
+            : `<p class="motiv">La richiesta esiste ma il suo invito è già stato usato o è scaduto. Serve un nuovo link di 24 ore.</p>
+               <button type="button" class="crm-primary" id="crm-reissue">Genera nuovo link (24 ore)</button>
+               <p class="motiv" id="crm-err" style="min-height:18px"></p>`;
+      $('#crm-reissue')?.addEventListener('click', () => crmAdminAction('reissue', out.id));
+      return;
+    }
+    body.innerHTML = `
+      <p class="crm-ok">Invito creato: ${out.count === 1 ? '1 immobile' : `${out.count} immobili`} · scade il ${esc(crmDate(out.expiresAt))}</p>
+      <label class="crm-label" for="crm-msg">Messaggio da inviare</label>
+      <textarea id="crm-msg" class="crm-msg" readonly rows="7">${esc(out.message || out.url)}</textarea>
+      <div class="crm-actions">
+        <a class="crm-primary" id="crm-wa" href="https://wa.me/?text=${encodeURIComponent(out.message || out.url)}" target="_blank" rel="noopener">Condividi su WhatsApp</a>
+        <button type="button" class="crm-ghost" id="crm-copy">Copia messaggio</button>
+      </div>
+      <p class="motiv" id="crm-copy-ok" style="min-height:18px"></p>
+      <p class="motiv">Il link è personale e si attiva una sola volta. Le valutazioni compaiono in <b>Valutazioni</b>.</p>`;
+    $('#crm-wa')?.addEventListener('click', () => { /* apertura in nuova scheda: nessuna azione extra */ });
+    $('#crm-copy')?.addEventListener('click', async () => {
+      const txt = out.message || out.url;
+      try {
+        await navigator.clipboard.writeText(txt);
+        $('#crm-copy-ok').textContent = 'Messaggio copiato.';
+      } catch {
+        const ta = $('#crm-msg');
+        ta.removeAttribute('readonly'); ta.select();
+        document.execCommand('copy');
+        ta.setAttribute('readonly', 'readonly');
+        $('#crm-copy-ok').textContent = 'Messaggio copiato.';
+      }
+    });
+  }
+
+  // Azioni amministrative (revoca, riemissione) dalla modale o dal dettaglio.
+  async function crmAdminAction(kind, id) {
+    const res = await crmFetch(`/requests/${encodeURIComponent(id)}/${kind}`, { method: 'POST', body: '{}' });
+    if (!res.ok) {
+      const errEl = $('#crm-err') || document.querySelector('#crm-detail [data-detail-err]');
+      if (errEl) errEl.textContent = res.body?.error || `Operazione non riuscita (HTTP ${res.status}).`;
+      return;
+    }
+    if (kind === 'reissue') { crmRenderResult(res.body); return; }
+    crmModalClose();
+    if (state.view === 'valutazioni') renderValutazioni();
+  }
+
+  // ------------------------------------------------------- vista Valutazioni
+  let crmList = null;
+
+  function renderValutazioni() {
+    $('#dashboard').classList.add('hidden');
+    $('#table-wrap').classList.add('hidden');
+    document.querySelector('.controls').classList.add('hidden');
+    document.body.classList.remove('map-mode');
+    destroySelMap();
+    const mv = $('#mapview'); if (mv) mv.classList.add('hidden');
+    const infoSec = $('#info-section'); if (infoSec) infoSec.classList.add('hidden');
+    $('#view-title').textContent = 'GLOBAL · ' + VIEW_LABELS.valutazioni;
+    let sec = $('#crm-section');
+    if (!sec) {
+      sec = document.createElement('section');
+      sec.id = 'crm-section';
+      document.querySelector('.main').appendChild(sec);
+    }
+    sec.classList.remove('hidden');
+    sec.innerHTML = '<div class="card"><h3>Valutazioni</h3><p class="motiv">Caricamento…</p></div>';
+    loadCrmList(sec);
+  }
+
+  async function loadCrmList(sec) {
+    const res = await crmFetch('/requests');
+    if (!res.ok) {
+      sec.innerHTML = `<div class="card"><h3>Valutazioni</h3>
+        <p class="motiv">${esc(res.body?.error || `Errore HTTP ${res.status}.`)}</p>
+        <button type="button" class="crm-ghost" id="crm-refresh">Aggiorna</button></div>`;
+      $('#crm-refresh')?.addEventListener('click', () => loadCrmList(sec));
+      return;
+    }
+    crmList = res.body?.requests || [];
+    sec.innerHTML = `
+      <div class="card">
+        <div class="crm-head-inline">
+          <h3 style="margin:0">Valutazioni inviate</h3>
+          <button type="button" class="crm-ghost" id="crm-refresh">↻ Aggiorna</button>
+        </div>
+        <p class="motiv">Le risposte parziali sono visibili subito, anche prima della conclusione e dopo la scadenza.</p>
+        ${crmList.length ? `<div class="crm-req-list">${crmList.map((r) => {
+          const st = crmState(r);
+          const done = r.itemCount - (r.total?.mancanti || 0);
+          return `<div class="crm-req" data-req="${esc(r.id)}">
+            <div class="crm-req-main">
+              <div class="crm-row-t">${esc(r.title || 'Richiesta senza titolo')}</div>
+              <div class="crm-row-m">${r.recipient ? ` per ${esc(r.recipient)} ·` : ''} ${esc(crmDate(r.createdAt))} · scade ${esc(crmDate(r.expiresAt))}</div>
+            </div>
+            <div class="crm-req-side">
+              <span class="badge ${esc(st.cls)}">${esc(st.label)}</span>
+              <span class="crm-progress">${done}/${r.itemCount}</span>
+            </div>
+          </div>`;
+        }).join('')}</div>` : '<p class="motiv">Nessuna valutazione inviata: seleziona gli immobili in una vista e usa «Invia in valutazione».</p>'}
+        <div id="crm-detail"></div>
+      </div>`;
+    $('#crm-refresh')?.addEventListener('click', () => { $('#crm-detail').innerHTML = ''; loadCrmList(sec); });
+    sec.querySelectorAll('[data-req]').forEach((el) => el.addEventListener('click', () => openCrmDetail(el.dataset.req)));
+  }
+
+  async function openCrmDetail(id) {
+    const box = $('#crm-detail');
+    if (!box) return;
+    box.innerHTML = '<p class="motiv" style="margin-top:14px">Caricamento…</p>';
+    const res = await crmFetch(`/requests/${encodeURIComponent(id)}`);
+    if (!res.ok) {
+      box.innerHTML = `<p class="motiv" style="margin-top:14px">${esc(res.body?.error || `Errore HTTP ${res.status}.`)}</p>`;
+      return;
+    }
+    const d = res.body;
+    const req = d.request;
+    const st = crmState({ closedAt: req.closed_at, revokedAt: req.revoked_at, expiresAt: req.expires_at, redeemedAt: d.redeemedAt });
+    const by = (e) => d.items.filter((i) => i.esito === e);
+    const manc = d.items.filter((i) => !i.esito);
+    const riga = (it, tag) => `<div class="crm-item">
+          <div class="crm-item-main">
+            <div class="crm-row-t"><a class="id-link" href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.title)}</a></div>
+            <div class="crm-row-m">${esc(it.zone || '')}${it.price ? ` · ${eur(it.price)}` : ''}${it.sqm ? ` · ${num(it.sqm)} m²` : ''}${it.rooms != null ? ` · ${num(it.rooms)} cam.` : ''}</div>
+            ${it.note ? `<div class="crm-note">📝 ${esc(it.note)}</div>` : ''}
+      </div>
+          <div class="crm-item-side">${tag}</div>
+    </div>`;
+    box.innerHTML = `<div class="crm-detail-inner">
+      <div class="crm-head-inline" style="margin-top:16px">
+        <h3 style="margin:0">${esc(req.title || 'Richiesta')}</h3>
+        <span class="badge ${esc(st.cls)}">${esc(st.label)}</span>
+      </div>
+      <p class="motiv">${req.recipient ? `Destinatario: <b>${esc(req.recipient)}</b> · ` : ''}Creata il ${esc(crmDate(req.created_at))} · scade ${esc(crmDate(req.expires_at))}${d.redeemedAt ? ` · attivata il ${esc(crmDate(d.redeemedAt))}` : ' · non ancora attivata'}</p>
+      <div class="kpis" style="margin:12px 0">
+        ${kpi(d.tally.accetta, 'Accettati')}
+        ${kpi(d.tally.scarta, 'Scartati')}
+        ${kpi(d.tally.mancanti, 'Da valutare')}
+        ${kpi(d.tally.conNota, 'Con nota')}
+      </div>
+      ${by('accetta').length ? `<h4>Accettati</h4>${by('accetta').map((it) => riga(it, '<span class="crm-tag accetta">Accetta</span>')).join('')}` : ''}
+            ${by('scarta').length ? `<h4>Scartati</h4>${by('scarta').map((it) => riga(it, '<span class="crm-tag scarta">Scarta</span>')).join('')}` : ''}
+            ${manc.length ? `<h4>Da valutare</h4>${manc.map((it) => riga(it, '<span class="crm-tag manca">—</span>')).join('')}` : ''}
+      <div class="crm-actions" style="margin-top:14px">
+        <button type="button" class="crm-ghost" id="crm-d-reissue">Genera nuovo link (24 ore)</button>
+        <button type="button" class="crm-ghost" id="crm-d-revoke">Revoca accesso</button>
+      </div>
+      <p class="motiv" data-detail-err style="min-height:18px"></p>
+    </div>`;
+    $('#crm-d-reissue')?.addEventListener('click', () => crmAdminAction('reissue', id));
+    $('#crm-d-revoke')?.addEventListener('click', () => {
+      if (!window.confirm("Revocare l'accesso dell'agente? Le risposte già salvate restano.")) return;
+      crmAdminAction('revoke', id);
+    });
+  }
+
+  // Aggancio UI: pulsante, chiusura modale, Escape.
+  const btnCrm = $('#btn-crm');
+  if (btnCrm) btnCrm.addEventListener('click', openCrmModal);
+  const crmCloseBtn = $('#crm-close');
+  if (crmCloseBtn) crmCloseBtn.addEventListener('click', crmModalClose);
+  const crmModalEl = $('#crm-modal');
+  if (crmModalEl) crmModalEl.addEventListener('click', (ev) => { if (ev.target === crmModalEl) crmModalClose(); });
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') crmModalClose(); });
+
   // ------------------------------------------------------------- export CSV
+  // Se ci sono righe selezionate (checkbox) il CSV contiene SOLO quelle;
+  // altrimenti l'intera vista corrente filtrata (comportamento storico).
   function exportCsv() {
     const v = VIEWS[state.view];
     if (!v || !v.rows || !v.cols) return;
-    const rows = currentRows();
+    const rows = exportRows();
     const cols = v.cols();
     const cell = (x) => {
       const s = String(x ?? '');
       return /[";\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
     };
     const lines = [
-      [...cols.map((c) => c.label), 'Portale', 'Link annuncio'].map(cell).join(';'),
-      ...rows.map((a) => [...cols.map((c) => c.sortVal(a)), portalName(a.portale), a.url].map(cell).join(';')),
+      [...cols.map((c) => c.label), 'Preferito', 'Portale', 'Link annuncio'].map(cell).join(';'),
+      ...rows.map((a) => [...cols.map((c) => c.sortVal(a)), isPreferito(a) ? 'S' : '', portalName(a.portale), a.url].map(cell).join(';')),
     ];
     const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
-    link.download = `radar-${state.portal}-${state.view}-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.download = `radar-${state.portal}-${state.view}${selectionCount() ? '-selezione' : ''}-${new Date().toISOString().slice(0, 10)}.csv`;
     document.body.appendChild(link);
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(link.href), 5000);
   }
   $('#btn-csv').addEventListener('click', exportCsv);
+  // Toolbar selezione: ✕ azzera e ri-renderizza (checkbox e righe si riallineano).
+  const btnSelClear = $('#btn-sel-clear');
+  if (btnSelClear) btnSelClear.addEventListener('click', () => { clearSelection(); render(); });
+  const chkScarti = $('#chk-scarti');
+  if (chkScarti) chkScarti.addEventListener('change', () => { state.mostraScarti = chkScarti.checked; render(); });
 
   // Vista Mappa: ritorno alla dashboard (la mappa viene distrutta da render()).
   const mapBack = $('#mapview-back');
@@ -1628,6 +2672,14 @@
       .map((t) => `<option value="${t.id}">${t.icon} ${t.label}</option>`).join('');
     temaSel.value = window.RADAR_THEMES.current();
     temaSel.addEventListener('change', () => window.RADAR_THEMES.apply(temaSel.value));
+  }
+
+  // Dimensione del testo (font.js): stessa meccanica del tema, scala in --fs.
+  const fontSel = $('#f-font');
+  if (window.RADAR_FONT && fontSel) {
+    fontSel.innerHTML = window.RADAR_FONT.options();
+    fontSel.value = String(window.RADAR_FONT.current());
+    fontSel.addEventListener('change', () => window.RADAR_FONT.apply(fontSel.value));
   }
 
   $('#q').addEventListener('input', () => render());

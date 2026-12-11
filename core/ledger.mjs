@@ -232,6 +232,10 @@ export function updateLedger(ledger, clusters, { now = new Date(), guard = true 
         diff.ripubblicati.push(id);
       } else {
         ({ id } = newEntry(ledger, keys, today));
+        // Registra subito le chiavi della nuova voce nell'indice: senza, il
+        // loop "if (!idx.has(k)) entry.chiavi.push(k)" più sotto le pusha di
+        // nuovo (ogni chiave ×2, 1064 voci con duplicate interne — fix 11/12).
+        for (const k of keys) idx.set(k, id);
         diff.nuovi.push(id);
       }
     }

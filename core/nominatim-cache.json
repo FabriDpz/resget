@@ -11085,5 +11085,2354 @@
       }
     ],
     "fetchedAt": "2026-12-10T08:34:41.200Z"
+  },
+  "via del sostegno, 34, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77619104,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 1704127447,
+        "lat": "44.5279455",
+        "lon": "11.3370790",
+        "category": "place",
+        "type": "house",
+        "place_rank": 30,
+        "importance": 0.00007805828946359988,
+        "addresstype": "place",
+        "name": "",
+        "display_name": "34, Via del Sostegno, Sostegno, Caserme Rosse, Quartiere Navile, Bologna, Emilia-Romagna, 40131, Italia",
+        "boundingbox": [
+          "44.5278955",
+          "44.5279955",
+          "11.3370290",
+          "11.3371290"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-10T19:31:34.736Z"
+  },
+  "via dei giardini, monzuno, italia": {
+    "rows": [],
+    "fetchedAt": "2026-12-10T19:40:05.638Z"
+  },
+  "centro, monzuno, italia": {
+    "rows": [
+      {
+        "place_id": 78078972,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 9682656717,
+        "lat": "44.2696958",
+        "lon": "11.2706980",
+        "category": "tourism",
+        "type": "camp_site",
+        "place_rank": 30,
+        "importance": 0.00005750438696874979,
+        "addresstype": "tourism",
+        "name": "Centro sportivo L.Bacci di Monzuno",
+        "display_name": "Centro sportivo L.Bacci di Monzuno, Via Provinciale, Trasasso, Monzuno, Unione dell'Appennino Bolognese, Bologna, Emilia-Romagna, 40036, Italia",
+        "boundingbox": [
+          "44.2696458",
+          "44.2697458",
+          "11.2706480",
+          "11.2707480"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-10T19:40:06.943Z"
+  },
+  "via cà de fabbri, valsamoggia, italia": {
+    "rows": [
+      {
+        "place_id": 78043837,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 258015732,
+        "lat": "44.3412258",
+        "lon": "11.0760475",
+        "category": "highway",
+        "type": "unclassified",
+        "place_rank": 26,
+        "importance": 0.053389020370794196,
+        "addresstype": "unclassified",
+        "name": "Via Cà De Fabbri",
+        "display_name": "Via Cà De Fabbri, Savigno, Cà Bortolani, Valsamoggia, Unione dei comuni Valli del Reno, Lavino e Samoggia, Bologna, Emilia-Romagna, 40053, Italia",
+        "boundingbox": [
+          "44.3408633",
+          "44.3416538",
+          "11.0755788",
+          "11.0765677"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-10T19:40:09.520Z"
+  },
+  "bortolani, valsamoggia, italia": {
+    "rows": [
+      {
+        "place_id": 78537763,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 2634456552,
+        "lat": "44.3426470",
+        "lon": "11.0778767",
+        "category": "place",
+        "type": "village",
+        "place_rank": 19,
+        "importance": 0.14672235370412753,
+        "addresstype": "village",
+        "name": "Cà Bortolani",
+        "display_name": "Cà Bortolani, Valsamoggia, Unione dei comuni Valli del Reno, Lavino e Samoggia, Bologna, Emilia-Romagna, 40053, Italia",
+        "boundingbox": [
+          "44.3226470",
+          "44.3626470",
+          "11.0578767",
+          "11.0978767"
+        ]
+      },
+      {
+        "place_id": 77795694,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 4769542016,
+        "lat": "44.3444461",
+        "lon": "11.0840470",
+        "category": "place",
+        "type": "locality",
+        "place_rank": 25,
+        "importance": 0.06672235370412756,
+        "addresstype": "locality",
+        "name": "Case Bortolani di sotto",
+        "display_name": "Case Bortolani di sotto, Savigno, Cà Bortolani, Valsamoggia, Unione dei comuni Valli del Reno, Lavino e Samoggia, Bologna, Emilia-Romagna, 40053, Italia",
+        "boundingbox": [
+          "44.3344461",
+          "44.3544461",
+          "11.0740470",
+          "11.0940470"
+        ]
+      },
+      {
+        "place_id": 78371259,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 169506003,
+        "lat": "44.3393528",
+        "lon": "11.0741153",
+        "category": "highway",
+        "type": "secondary",
+        "place_rank": 26,
+        "importance": 0.05339119325551229,
+        "addresstype": "secondary",
+        "name": "Via Bortolani",
+        "display_name": "Via Bortolani, Savigno, Cà Bortolani, Valsamoggia, Unione dei comuni Valli del Reno, Lavino e Samoggia, Bologna, Emilia-Romagna, 40053, Italia",
+        "boundingbox": [
+          "44.3371407",
+          "44.3425011",
+          "11.0697779",
+          "11.0775375"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-10T19:40:10.810Z"
+  },
+  "via mezzofanti, 37, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 78311346,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 1704567047,
+        "lat": "44.4840631",
+        "lon": "11.3632595",
+        "category": "place",
+        "type": "house",
+        "place_rank": 30,
+        "importance": 0.00007805828946359988,
+        "addresstype": "place",
+        "name": "",
+        "display_name": "37, Via Giuseppe Mezzofanti, Sterlino, Murri, Santo Stefano, Bologna, Emilia-Romagna, 40137, Italia",
+        "boundingbox": [
+          "44.4840131",
+          "44.4841131",
+          "11.3632095",
+          "11.3633095"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-10T19:47:34.698Z"
+  },
+  "via eleonora duse 6, bologna (bo), bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77541661,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 1704189549,
+        "lat": "44.5008883",
+        "lon": "11.3692693",
+        "category": "place",
+        "type": "house",
+        "place_rank": 30,
+        "importance": 0.00007805828946359988,
+        "addresstype": "place",
+        "name": "",
+        "display_name": "6, Via Eleonora Duse, San Donato, San Donato-San Vitale, Bologna, Emilia-Romagna, 40127, Italia",
+        "boundingbox": [
+          "44.5008383",
+          "44.5009383",
+          "11.3692193",
+          "11.3693193"
+        ]
+      },
+      {
+        "place_id": 78062132,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 4782353731,
+        "lat": "44.4840564",
+        "lon": "11.2424727",
+        "category": "place",
+        "type": "house",
+        "place_rank": 30,
+        "importance": 0.00005792706187528828,
+        "addresstype": "place",
+        "name": "",
+        "display_name": "6, Via Eleonora Duse, Gesso, Zola Predosa, Unione dei comuni Valli del Reno, Lavino e Samoggia, Bologna, Emilia-Romagna, 40033, Italia",
+        "boundingbox": [
+          "44.4840064",
+          "44.4841064",
+          "11.2424227",
+          "11.2425227"
+        ]
+      },
+      {
+        "place_id": 77628457,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 4782561781,
+        "lat": "44.6518261",
+        "lon": "11.6505627",
+        "category": "place",
+        "type": "house",
+        "place_rank": 30,
+        "importance": 0.00005593118181120039,
+        "addresstype": "place",
+        "name": "",
+        "display_name": "6, Via Eleonora Duse, Ghiaroni, Alberino, Molinella, Bologna, Emilia-Romagna, 40062, Italia",
+        "boundingbox": [
+          "44.6517761",
+          "44.6518761",
+          "11.6505127",
+          "11.6506127"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-10T19:48:36.655Z"
+  },
+  "via reggio emilia 8, bologna (bo), bologna, italia": {
+    "rows": [
+      {
+        "place_id": 78142457,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 1704385224,
+        "lat": "44.4763974",
+        "lon": "11.3913809",
+        "category": "place",
+        "type": "house",
+        "place_rank": 30,
+        "importance": 0.00007805828946359988,
+        "addresstype": "place",
+        "name": "",
+        "display_name": "8, Via Reggio Emilia, Villaggio Due Madonne, Due Madonne, Savena, Bologna, Emilia-Romagna, 40139, Italia",
+        "boundingbox": [
+          "44.4763474",
+          "44.4764474",
+          "11.3913309",
+          "11.3914309"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-10T19:48:38.208Z"
+  },
+  "via altaseta, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77932489,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 23276548,
+        "lat": "44.4897739",
+        "lon": "11.3368839",
+        "category": "highway",
+        "type": "living_street",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "living_street",
+        "name": "Via Altaseta",
+        "display_name": "Via Altaseta, Malpighi, Porto-Saragozza, Bologna, Emilia-Romagna, 40123, Italia",
+        "boundingbox": [
+          "44.4892518",
+          "44.4903189",
+          "11.3366844",
+          "11.3370055"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-10T20:06:48.773Z"
+  },
+  "via sant isaia, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77833175,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 33757835,
+        "lat": "44.4942065",
+        "lon": "11.3309344",
+        "category": "highway",
+        "type": "tertiary",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "tertiary",
+        "name": "Via Sant'Isaia",
+        "display_name": "Via Sant'Isaia, Malpighi, Porto-Saragozza, Bologna, Emilia-Romagna, 40122, Italia",
+        "boundingbox": [
+          "44.4938157",
+          "44.4946156",
+          "11.3288819",
+          "11.3329912"
+        ]
+      },
+      {
+        "place_id": 77901114,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 82549438,
+        "lat": "44.4934197",
+        "lon": "11.3350344",
+        "category": "highway",
+        "type": "tertiary",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "tertiary",
+        "name": "Via Sant'Isaia",
+        "display_name": "Via Sant'Isaia, Malpighi, Porto-Saragozza, Bologna, Emilia-Romagna, 40123, Italia",
+        "boundingbox": [
+          "44.4931986",
+          "44.4935796",
+          "11.3342091",
+          "11.3358428"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-10T20:06:50.524Z"
+  },
+  "via delle tovaglie, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77423925,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 23271781,
+        "lat": "44.4886145",
+        "lon": "11.3419654",
+        "category": "highway",
+        "type": "living_street",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "living_street",
+        "name": "Via delle Tovaglie",
+        "display_name": "Via delle Tovaglie, Quadrilatero, Galvani, Santo Stefano, Bologna, Emilia-Romagna, 40124, Italia",
+        "boundingbox": [
+          "44.4884726",
+          "44.4887442",
+          "11.3408900",
+          "11.3430381"
+        ]
+      },
+      {
+        "place_id": 77743283,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 1221422471,
+        "lat": "44.4888100",
+        "lon": "11.3406008",
+        "category": "highway",
+        "type": "residential",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "residential",
+        "name": "Via delle Tovaglie",
+        "display_name": "Via delle Tovaglie, Quadrilatero, Galvani, Santo Stefano, Bologna, Emilia-Romagna, 40123, Italia",
+        "boundingbox": [
+          "44.4887442",
+          "44.4888883",
+          "11.3403149",
+          "11.3408900"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-10T20:06:54.123Z"
+  },
+  "viale pietro pietramellara, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77137878,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 151824736,
+        "lat": "44.5054617",
+        "lon": "11.3391693",
+        "category": "highway",
+        "type": "primary",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "primary",
+        "name": "Viale Pietro Pietramellara",
+        "display_name": "Viale Pietro Pietramellara, Manifattura delle Arti, Marconi, Porto-Saragozza, Bologna, Emilia-Romagna, 40122, Italia",
+        "boundingbox": [
+          "44.5050577",
+          "44.5056533",
+          "11.3383694",
+          "11.3400271"
+        ]
+      },
+      {
+        "place_id": 77420585,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 23220063,
+        "lat": "44.5053607",
+        "lon": "11.3419967",
+        "category": "highway",
+        "type": "primary",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "primary",
+        "name": "Viale Pietro Pietramellara",
+        "display_name": "Viale Pietro Pietramellara, Manifattura delle Arti, Marconi, Porto-Saragozza, Bologna, Emilia-Romagna, 40121, Italia",
+        "boundingbox": [
+          "44.5052938",
+          "44.5054273",
+          "11.3414363",
+          "11.3425694"
+        ]
+      },
+      {
+        "place_id": 77491125,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 149899476,
+        "lat": "44.5052215",
+        "lon": "11.3430374",
+        "category": "highway",
+        "type": "primary",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "primary",
+        "name": "Viale Pietro Pietramellara",
+        "display_name": "Viale Pietro Pietramellara, Marconi, Porto-Saragozza, Bologna, Emilia-Romagna, 40121, Italia",
+        "boundingbox": [
+          "44.5051986",
+          "44.5052437",
+          "11.3428957",
+          "11.3431789"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-10T20:06:59.662Z"
+  },
+  "piazza aldrovandi, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77791441,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 1364330278,
+        "lat": "44.4932892",
+        "lon": "11.3517350",
+        "category": "place",
+        "type": "square",
+        "place_rank": 25,
+        "importance": 0.0667447249561303,
+        "addresstype": "square",
+        "name": "Piazza Aldrovandi",
+        "display_name": "Piazza Aldrovandi, Ghetto ebraico, Galvani, Santo Stefano, Bologna, Emilia-Romagna, Italia",
+        "boundingbox": [
+          "44.4922030",
+          "44.4942203",
+          "11.3514755",
+          "11.3520926"
+        ]
+      },
+      {
+        "place_id": 78449097,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 23271629,
+        "lat": "44.4935806",
+        "lon": "11.3516980",
+        "category": "highway",
+        "type": "residential",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "residential",
+        "name": "Piazza Aldrovandi",
+        "display_name": "Piazza Aldrovandi, Ghetto ebraico, Galvani, Santo Stefano, Bologna, Emilia-Romagna, 40125, Italia",
+        "boundingbox": [
+          "44.4930089",
+          "44.4942008",
+          "11.3516254",
+          "11.3518160"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-10T20:07:00.895Z"
+  },
+  "via santo stefano, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77978701,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 1192436093,
+        "lat": "44.4922436",
+        "lon": "11.3480706",
+        "category": "highway",
+        "type": "pedestrian",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "pedestrian",
+        "name": "Via Santo Stefano",
+        "display_name": "Via Santo Stefano, Quadrilatero, Galvani, Santo Stefano, Bologna, Emilia-Romagna, 40100, Italia",
+        "boundingbox": [
+          "44.4916708",
+          "44.4928005",
+          "11.3475554",
+          "11.3485682"
+        ]
+      },
+      {
+        "place_id": 427943054,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 1557662837,
+        "lat": "44.4895372",
+        "lon": "11.3507665",
+        "category": "highway",
+        "type": "tertiary",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "tertiary",
+        "name": "Via Santo Stefano",
+        "display_name": "Via Santo Stefano, Quadrilatero, Galvani, Santo Stefano, Bologna, Emilia-Romagna, 40125, Italia",
+        "boundingbox": [
+          "44.4890935",
+          "44.4899419",
+          "11.3503137",
+          "11.3511811"
+        ]
+      },
+      {
+        "place_id": 77870965,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 23189473,
+        "lat": "44.4934090",
+        "lon": "11.3469318",
+        "category": "highway",
+        "type": "residential",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "residential",
+        "name": "Via Santo Stefano",
+        "display_name": "Via Santo Stefano, Quadrilatero, Galvani, Santo Stefano, Bologna, Emilia-Romagna, 40100, Italia",
+        "boundingbox": [
+          "44.4931792",
+          "44.4936392",
+          "11.3466893",
+          "11.3471747"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-10T20:07:02.866Z"
+  },
+  "via milazzo, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77469300,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 34547212,
+        "lat": "44.5030491",
+        "lon": "11.3431816",
+        "category": "highway",
+        "type": "residential",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "residential",
+        "name": "Via Milazzo",
+        "display_name": "Via Milazzo, Pioggia, Marconi, Porto-Saragozza, Bologna, Emilia-Romagna, 40121, Italia",
+        "boundingbox": [
+          "44.5028912",
+          "44.5032070",
+          "11.3422009",
+          "11.3441624"
+        ]
+      },
+      {
+        "place_id": 77813982,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 23189355,
+        "lat": "44.5036119",
+        "lon": "11.3396336",
+        "category": "highway",
+        "type": "residential",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "residential",
+        "name": "Via Milazzo",
+        "display_name": "Via Milazzo, Manifattura delle Arti, Marconi, Porto-Saragozza, Bologna, Emilia-Romagna, 40122, Italia",
+        "boundingbox": [
+          "44.5034706",
+          "44.5037532",
+          "11.3387247",
+          "11.3405425"
+        ]
+      },
+      {
+        "place_id": 77924427,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 34547651,
+        "lat": "44.5039710",
+        "lon": "11.3373191",
+        "category": "highway",
+        "type": "residential",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "residential",
+        "name": "Via Milazzo",
+        "display_name": "Via Milazzo, Manifattura delle Arti, Marconi, Porto-Saragozza, Bologna, Emilia-Romagna, 40121, Italia",
+        "boundingbox": [
+          "44.5038394",
+          "44.5040950",
+          "11.3364685",
+          "11.3381688"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-10T20:07:05.375Z"
+  },
+  "via guglielmo marconi, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77011821,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 43469287,
+        "lat": "44.4999291",
+        "lon": "11.3389918",
+        "category": "highway",
+        "type": "tertiary",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "tertiary",
+        "name": "Via Guglielmo Marconi",
+        "display_name": "Via Guglielmo Marconi, Pioggia, Marconi, Porto-Saragozza, Bologna, Emilia-Romagna, 40122, Italia",
+        "boundingbox": [
+          "44.4993072",
+          "44.5006109",
+          "11.3386198",
+          "11.3392451"
+        ]
+      },
+      {
+        "place_id": 81430037,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 150018086,
+        "lat": "44.5017312",
+        "lon": "11.3398640",
+        "category": "highway",
+        "type": "tertiary",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "tertiary",
+        "name": "Via Guglielmo Marconi",
+        "display_name": "Via Guglielmo Marconi, Pioggia, Marconi, Porto-Saragozza, Bologna, Emilia-Romagna, 40121, Italia",
+        "boundingbox": [
+          "44.5014984",
+          "44.5018955",
+          "11.3396433",
+          "11.3401465"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-10T20:07:07.184Z"
+  },
+  "galleria ii agosto 1980, bologna, italia": {
+    "rows": [],
+    "fetchedAt": "2026-12-10T20:07:20.207Z"
+  },
+  "piazza 40 coperti nel, bologna, italia": {
+    "rows": [],
+    "fetchedAt": "2026-12-10T20:07:22.034Z"
+  },
+  "via saragozza, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77833950,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 42096916,
+        "lat": "44.4902846",
+        "lon": "11.3291891",
+        "category": "highway",
+        "type": "residential",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "residential",
+        "name": "Via Saragozza",
+        "display_name": "Via Saragozza, Malpighi, Porto-Saragozza, Bologna, Emilia-Romagna, 40123, Italia",
+        "boundingbox": [
+          "44.4901315",
+          "44.4904392",
+          "11.3288035",
+          "11.3295753"
+        ]
+      },
+      {
+        "place_id": 77775510,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 696335396,
+        "lat": "44.4903538",
+        "lon": "11.3376620",
+        "category": "highway",
+        "type": "tertiary",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "tertiary",
+        "name": "Via Saragozza",
+        "display_name": "Via Saragozza, Malpighi, Porto-Saragozza, Bologna, Emilia-Romagna, 40123, Italia",
+        "boundingbox": [
+          "44.4903380",
+          "44.4903918",
+          "11.3374844",
+          "11.3378362"
+        ]
+      },
+      {
+        "place_id": 78003997,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 824611553,
+        "lat": "44.4900549",
+        "lon": "11.3118529",
+        "category": "highway",
+        "type": "primary",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "primary",
+        "name": "Via Saragozza",
+        "display_name": "Via Saragozza, Meloncello, Saragozza, Porto-Saragozza, Bologna, Emilia-Romagna, 40135, Italia",
+        "boundingbox": [
+          "44.4900422",
+          "44.4900733",
+          "11.3116010",
+          "11.3121051"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-10T20:07:25.029Z"
+  },
+  "via indipendenza adiacenze 2, bologna, italia": {
+    "rows": [],
+    "fetchedAt": "2026-12-10T20:07:26.874Z"
+  },
+  "via castiglione, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77608245,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 95408276,
+        "lat": "44.4898661",
+        "lon": "11.3468387",
+        "category": "highway",
+        "type": "residential",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "residential",
+        "name": "Via Castiglione",
+        "display_name": "Via Castiglione, Quadrilatero, Galvani, Santo Stefano, Bologna, Emilia-Romagna, 40124, Italia",
+        "boundingbox": [
+          "44.4884544",
+          "44.4914668",
+          "11.3464661",
+          "11.3477050"
+        ]
+      },
+      {
+        "place_id": 77672812,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 148845127,
+        "lat": "44.4925248",
+        "lon": "11.3463363",
+        "category": "highway",
+        "type": "tertiary",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "tertiary",
+        "name": "Via Castiglione",
+        "display_name": "Via Castiglione, Quadrilatero, Galvani, Santo Stefano, Bologna, Emilia-Romagna, 40124, Italia",
+        "boundingbox": [
+          "44.4914668",
+          "44.4935973",
+          "11.3463297",
+          "11.3464661"
+        ]
+      },
+      {
+        "place_id": 78094306,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 959992431,
+        "lat": "44.4874658",
+        "lon": "11.3481016",
+        "category": "highway",
+        "type": "residential",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "residential",
+        "name": "Via Castiglione",
+        "display_name": "Via Castiglione, Galvani, Santo Stefano, Bologna, Emilia-Romagna, 40124, Italia",
+        "boundingbox": [
+          "44.4870458",
+          "44.4878725",
+          "11.3479605",
+          "11.3481964"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-10T20:07:32.795Z"
+  },
+  "via dell'industria, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77602041,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 23392148,
+        "lat": "44.5046652",
+        "lon": "11.3931323",
+        "category": "highway",
+        "type": "primary",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "primary",
+        "name": "Via dell'Industria",
+        "display_name": "Via dell'Industria, Pilastro, San Donato-San Vitale, San Sisto, Bologna, Emilia-Romagna, 40138, Italia",
+        "boundingbox": [
+          "44.5042767",
+          "44.5049687",
+          "11.3893164",
+          "11.3969569"
+        ]
+      },
+      {
+        "place_id": 77881991,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 450836932,
+        "lat": "44.5070767",
+        "lon": "11.4178712",
+        "category": "highway",
+        "type": "primary",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "primary",
+        "name": "Via dell'Industria",
+        "display_name": "Via dell'Industria, Róveri, San Donato-San Vitale, Quarto Superiore, Bologna, Emilia-Romagna, 40055, Italia",
+        "boundingbox": [
+          "44.5067281",
+          "44.5072345",
+          "11.4141831",
+          "11.4216719"
+        ]
+      },
+      {
+        "place_id": 77163410,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 1113267930,
+        "lat": "44.5056962",
+        "lon": "11.4073121",
+        "category": "highway",
+        "type": "primary",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "primary",
+        "name": "Via dell'Industria",
+        "display_name": "Via dell'Industria, Róveri, San Donato-San Vitale, San Sisto, Bologna, Emilia-Romagna, 40138, Italia",
+        "boundingbox": [
+          "44.5055016",
+          "44.5059491",
+          "11.4060780",
+          "11.4085351"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-10T20:07:39.903Z"
+  },
+  "via giuseppe mazzini, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 78062878,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 1116253887,
+        "lat": "44.4864830",
+        "lon": "11.3667455",
+        "category": "highway",
+        "type": "primary",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "primary",
+        "name": "Via Giuseppe Mazzini",
+        "display_name": "Via Giuseppe Mazzini, Otto Colonne, Murri, Santo Stefano, Bologna, Emilia-Romagna, 40137, Italia",
+        "boundingbox": [
+          "44.4863221",
+          "44.4866535",
+          "11.3663270",
+          "11.3671680"
+        ]
+      },
+      {
+        "place_id": 78247848,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 253811695,
+        "lat": "44.4842244",
+        "lon": "11.3727773",
+        "category": "highway",
+        "type": "primary",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "primary",
+        "name": "Via Giuseppe Mazzini",
+        "display_name": "Via Giuseppe Mazzini, Cirenaica, Santo Stefano, Bologna, Emilia-Romagna, 40137, Italia",
+        "boundingbox": [
+          "44.4841089",
+          "44.4843401",
+          "11.3724807",
+          "11.3730739"
+        ]
+      },
+      {
+        "place_id": 77686777,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 1116253888,
+        "lat": "44.4860853",
+        "lon": "11.3678178",
+        "category": "highway",
+        "type": "primary",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "primary",
+        "name": "Via Giuseppe Mazzini",
+        "display_name": "Via Giuseppe Mazzini, Cirenaica, San Donato-San Vitale, Bologna, Emilia-Romagna, 40137, Italia",
+        "boundingbox": [
+          "44.4859917",
+          "44.4861789",
+          "11.3675661",
+          "11.3680695"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-10T20:07:42.453Z"
+  },
+  "via aristotile fioravanti, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77297487,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 24839360,
+        "lat": "44.5152099",
+        "lon": "11.3422737",
+        "category": "highway",
+        "type": "tertiary",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "tertiary",
+        "name": "Via Aristotile Fioravanti",
+        "display_name": "Via Aristotile Fioravanti, Ca' de' Fiori, Arcoveggio, Quartiere Navile, Dozza, Bologna, Emilia-Romagna, 40129, Italia",
+        "boundingbox": [
+          "44.5136532",
+          "44.5167749",
+          "11.3420038",
+          "11.3423441"
+        ]
+      },
+      {
+        "place_id": 77518212,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 447268540,
+        "lat": "44.5122467",
+        "lon": "11.3413428",
+        "category": "highway",
+        "type": "secondary",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "secondary",
+        "name": "Via Aristotile Fioravanti",
+        "display_name": "Via Aristotile Fioravanti, Ca' de' Fiori, Arcoveggio, Quartiere Navile, Dozza, Bologna, Emilia-Romagna, 40129, Italia",
+        "boundingbox": [
+          "44.5117792",
+          "44.5127176",
+          "11.3412234",
+          "11.3414147"
+        ]
+      },
+      {
+        "place_id": 77189984,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 132262790,
+        "lat": "44.5082426",
+        "lon": "11.3403662",
+        "category": "highway",
+        "type": "tertiary",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "tertiary",
+        "name": "Via Aristotile Fioravanti",
+        "display_name": "Via Aristotile Fioravanti, Bolognina, Quartiere Navile, Bologna, Emilia-Romagna, 40129, Italia",
+        "boundingbox": [
+          "44.5078131",
+          "44.5086751",
+          "11.3402531",
+          "11.3404206"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-10T20:07:44.872Z"
+  },
+  "via vittorio veneto proponiamo, bologna, italia": {
+    "rows": [],
+    "fetchedAt": "2026-12-10T20:09:10.826Z"
+  },
+  "via dell'industria. proponiamo in, bologna, italia": {
+    "rows": [],
+    "fetchedAt": "2026-12-10T20:09:14.784Z"
+  },
+  "via martelli un trilocale, bologna, italia": {
+    "rows": [],
+    "fetchedAt": "2026-12-10T20:09:17.705Z"
+  },
+  "via altaseta. in ottima, bologna, italia": {
+    "rows": [],
+    "fetchedAt": "2026-12-10T20:09:22.828Z"
+  },
+  "via napoli. l'immobile, bologna, italia": {
+    "rows": [],
+    "fetchedAt": "2026-12-10T20:09:36.844Z"
+  },
+  "via john cage. signorile, bologna, italia": {
+    "rows": [],
+    "fetchedAt": "2026-12-10T20:09:47.192Z"
+  },
+  "via ferrarese ad.ze via, bologna, italia": {
+    "rows": [],
+    "fetchedAt": "2026-12-10T20:09:49.884Z"
+  },
+  "via di corticella n., bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77244371,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 28511775,
+        "lat": "44.5243093",
+        "lon": "11.3492267",
+        "category": "highway",
+        "type": "secondary",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "secondary",
+        "name": "Via di Corticella",
+        "display_name": "Via di Corticella, Due Pozzi, Caserme Rosse, Quartiere Navile, Dozza, Bologna, Emilia-Romagna, 40128, Italia",
+        "boundingbox": [
+          "44.5235602",
+          "44.5250763",
+          "11.3488459",
+          "11.3495611"
+        ]
+      },
+      {
+        "place_id": 77104688,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 1426405024,
+        "lat": "44.5354897",
+        "lon": "11.3549593",
+        "category": "highway",
+        "type": "tertiary",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "tertiary",
+        "name": "Via di Corticella",
+        "display_name": "Via di Corticella, Casa Buia, Croce Coperta, Quartiere Navile, Dozza, Bologna, Emilia-Romagna, 40128, Italia",
+        "boundingbox": [
+          "44.5347844",
+          "44.5361419",
+          "11.3546082",
+          "11.3554058"
+        ]
+      },
+      {
+        "place_id": 417564511,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 1429259340,
+        "lat": "44.5227569",
+        "lon": "11.3483055",
+        "category": "highway",
+        "type": "secondary",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "secondary",
+        "name": "Via di Corticella",
+        "display_name": "Via di Corticella, Due Pozzi, Caserme Rosse, Quartiere Navile, Dozza, Bologna, Emilia-Romagna, 40129, Italia",
+        "boundingbox": [
+          "44.5226780",
+          "44.5228358",
+          "11.3482627",
+          "11.3483483"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-10T20:10:23.656Z"
+  },
+  "via del traghetto ampio open space ristrutturat, bologna, italia": {
+    "rows": [],
+    "fetchedAt": "2026-12-10T20:12:29.551Z"
+  },
+  "via del traghetto ampio open, bologna, italia": {
+    "rows": [],
+    "fetchedAt": "2026-12-10T20:12:30.947Z"
+  },
+  "via san savino 16, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77268892,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 1704113205,
+        "lat": "44.5483387",
+        "lon": "11.3531595",
+        "category": "place",
+        "type": "house",
+        "place_rank": 30,
+        "importance": 0.00007805828946359988,
+        "addresstype": "place",
+        "name": "",
+        "display_name": "16, Via San Savino, Villaggio Rurale, Corticella, Quartiere Navile, Dozza, Bologna, Emilia-Romagna, 40128, Italia",
+        "boundingbox": [
+          "44.5482887",
+          "44.5483887",
+          "11.3531095",
+          "11.3532095"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-10T20:12:33.482Z"
+  },
+  "via della gabella, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77294025,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 222803725,
+        "lat": "44.5434430",
+        "lon": "11.3532688",
+        "category": "highway",
+        "type": "residential",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "residential",
+        "name": "Via della Gabella",
+        "display_name": "Via della Gabella, Casa Buia, Corticella, Quartiere Navile, Dozza, Bologna, Emilia-Romagna, 40128, Italia",
+        "boundingbox": [
+          "44.5431592",
+          "44.5437015",
+          "11.3528672",
+          "11.3536495"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-10T20:12:41.555Z"
+  },
+  "piazza dell'unità zona servitissima, bologna, italia": {
+    "rows": [],
+    "fetchedAt": "2026-12-10T20:12:49.539Z"
+  },
+  "via della bevera, bologna, italia": {
+    "rows": [],
+    "fetchedAt": "2026-12-10T20:13:13.114Z"
+  },
+  "via di corticella. l, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77922984,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 31619992,
+        "lat": "44.5198914",
+        "lon": "11.3481755",
+        "category": "highway",
+        "type": "secondary",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "secondary",
+        "name": "Via di Corticella",
+        "display_name": "Via di Corticella, Due Pozzi, Caserme Rosse, Quartiere Navile, Dozza, Bologna, Emilia-Romagna, 40129, Italia",
+        "boundingbox": [
+          "44.5172478",
+          "44.5225531",
+          "11.3477224",
+          "11.3482301"
+        ]
+      },
+      {
+        "place_id": 382687605,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 26486228,
+        "lat": "44.5287771",
+        "lon": "11.3513196",
+        "category": "highway",
+        "type": "primary",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "primary",
+        "name": "Via di Corticella",
+        "display_name": "Via di Corticella, Croce Coperta, Quartiere Navile, Dozza, Bologna, Emilia-Romagna, 40128, Italia",
+        "boundingbox": [
+          "44.5285087",
+          "44.5290767",
+          "11.3511745",
+          "11.3513928"
+        ]
+      },
+      {
+        "place_id": 382687604,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 26486220,
+        "lat": "44.5276066",
+        "lon": "11.3506274",
+        "category": "highway",
+        "type": "primary",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "primary",
+        "name": "Via di Corticella",
+        "display_name": "Via di Corticella, Caserme Rosse, Quartiere Navile, Dozza, Bologna, Emilia-Romagna, 40128, Italia",
+        "boundingbox": [
+          "44.5273592",
+          "44.5278574",
+          "11.3506274",
+          "11.3507831"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-10T20:13:19.010Z"
+  },
+  "via emilia ponente n, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77521037,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 4777115038,
+        "lat": "44.5042229",
+        "lon": "11.3121711",
+        "category": "place",
+        "type": "house",
+        "place_rank": 30,
+        "importance": 0.00007805828946359988,
+        "addresstype": "place",
+        "name": "",
+        "display_name": "24n, Via Emilia Ponente, Saffi, Porto-Saragozza, Bologna, Emilia-Romagna, 40133, Italia",
+        "boundingbox": [
+          "44.5041729",
+          "44.5042729",
+          "11.3121211",
+          "11.3122211"
+        ]
+      },
+      {
+        "place_id": 419459806,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 1315944435,
+        "lat": "44.5048130",
+        "lon": "11.3113845",
+        "category": "highway",
+        "type": "tertiary",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "tertiary",
+        "name": "Via Emilia Ponente",
+        "display_name": "Via Emilia Ponente, Saffi, Porto-Saragozza, Bologna, Emilia-Romagna, 40133, Italia",
+        "boundingbox": [
+          "44.5041022",
+          "44.5055185",
+          "11.3093430",
+          "11.3134245"
+        ]
+      },
+      {
+        "place_id": 77730853,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 810020516,
+        "lat": "44.5135564",
+        "lon": "11.2854445",
+        "category": "highway",
+        "type": "living_street",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "living_street",
+        "name": "Via Emilia Ponente",
+        "display_name": "Via Emilia Ponente, La Scala, Borgo Panigale-Reno, Casteldebole, Bologna, Emilia-Romagna, 40132, Italia",
+        "boundingbox": [
+          "44.5129883",
+          "44.5141207",
+          "11.2844783",
+          "11.2864085"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-11T05:49:42.291Z"
+  },
+  "via de nicola, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77579242,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 451641107,
+        "lat": "44.5044767",
+        "lon": "11.2778745",
+        "category": "highway",
+        "type": "residential",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "residential",
+        "name": "Via Enrico De Nicola",
+        "display_name": "Via Enrico De Nicola, La Scala, Borgo Panigale-Reno, Casteldebole, Bologna, Emilia-Romagna, 40132, Italia",
+        "boundingbox": [
+          "44.5032680",
+          "44.5056865",
+          "11.2771601",
+          "11.2785867"
+        ]
+      },
+      {
+        "place_id": 78051575,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 531189891,
+        "lat": "44.3834494",
+        "lon": "11.7222021",
+        "category": "highway",
+        "type": "unclassified",
+        "place_rank": 26,
+        "importance": 0.053399088273441635,
+        "addresstype": "unclassified",
+        "name": "Via Enrico De Nicola",
+        "display_name": "Via Enrico De Nicola, Casetto delle Pulci, Zona Industriale, Chiusura, Imola, Nuovo Circondario Imolese, Bologna, Emilia-Romagna, 40026, Italia",
+        "boundingbox": [
+          "44.3828243",
+          "44.3840719",
+          "11.7208829",
+          "11.7235200"
+        ]
+      },
+      {
+        "place_id": 77615866,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 318931913,
+        "lat": "44.5786795",
+        "lon": "11.3624154",
+        "category": "highway",
+        "type": "residential",
+        "place_rank": 26,
+        "importance": 0.05339108491645682,
+        "addresstype": "residential",
+        "name": "Via Enrico De Nicola",
+        "display_name": "Via Enrico De Nicola, Castel Maggiore, Unione Reno Galliera, Bologna, Emilia-Romagna, 40013, Italia",
+        "boundingbox": [
+          "44.5786723",
+          "44.5787163",
+          "11.3622767",
+          "11.3625491"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-11T05:49:48.656Z"
+  },
+  "via bocca di lupo, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77747663,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 23276536,
+        "lat": "44.4896353",
+        "lon": "11.3380427",
+        "category": "highway",
+        "type": "residential",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "residential",
+        "name": "Via Bocca di Lupo",
+        "display_name": "Via Bocca di Lupo, Malpighi, Porto-Saragozza, Bologna, Emilia-Romagna, 40123, Italia",
+        "boundingbox": [
+          "44.4890291",
+          "44.4902417",
+          "11.3379183",
+          "11.3381661"
+        ]
+      },
+      {
+        "place_id": 77830190,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 34838588,
+        "lat": "44.4492391",
+        "lon": "11.6626382",
+        "category": "highway",
+        "type": "track",
+        "place_rank": 26,
+        "importance": 0.05339084534981304,
+        "addresstype": "track",
+        "name": "Via Bocca di Lupo",
+        "display_name": "Via Bocca di Lupo, Via Larga, Castel Guelfo di Bologna, Nuovo Circondario Imolese, Bologna, Emilia-Romagna, 40032, Italia",
+        "boundingbox": [
+          "44.4447031",
+          "44.4521670",
+          "11.6561540",
+          "11.6646016"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-11T05:58:01.653Z"
+  },
+  "via cesare correnti, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77397639,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 41259334,
+        "lat": "44.5166049",
+        "lon": "11.2802414",
+        "category": "highway",
+        "type": "residential",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "residential",
+        "name": "Via Cesare Correnti",
+        "display_name": "Via Cesare Correnti, Borgo Panigale, Borgo Panigale-Reno, Casteldebole, Bologna, Emilia-Romagna, 40132, Italia",
+        "boundingbox": [
+          "44.5158753",
+          "44.5173152",
+          "11.2797483",
+          "11.2807545"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-11T06:04:30.694Z"
+  },
+  "via oberdan sorge un, bologna, italia": {
+    "rows": [],
+    "fetchedAt": "2026-12-11T06:04:47.916Z"
+  },
+  "ben collegata al centro, bologna, italia": {
+    "rows": [],
+    "fetchedAt": "2026-12-11T06:04:58.324Z"
+  },
+  "principale, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77539022,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 266052974,
+        "lat": "44.7467446",
+        "lon": "11.2551925",
+        "category": "waterway",
+        "type": "drain",
+        "place_rank": 22,
+        "importance": 0.10672538567177842,
+        "addresstype": "drain",
+        "name": "Canale Principale dell'Attenuatore alla Strada della Giovannina",
+        "display_name": "Canale Principale dell'Attenuatore alla Strada della Giovannina, Villa Giovannina, San Giovanni in Persiceto, Unione Terre d'Acqua, Bologna, Emilia-Romagna, 40017, Italia",
+        "boundingbox": [
+          "44.7419347",
+          "44.7482578",
+          "11.2428903",
+          "11.2682687"
+        ]
+      },
+      {
+        "place_id": 77586722,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 266052968,
+        "lat": "44.7464648",
+        "lon": "11.2427501",
+        "category": "waterway",
+        "type": "drain",
+        "place_rank": 22,
+        "importance": 0.10672538567177842,
+        "addresstype": "drain",
+        "name": "Canale Principale dell'Attenuatore alla Strada della Giovannina",
+        "display_name": "Canale Principale dell'Attenuatore alla Strada della Giovannina, Crevalcore, Unione Terre d'Acqua, Bologna, Emilia-Romagna, 40014, Italia",
+        "boundingbox": [
+          "44.7464441",
+          "44.7464855",
+          "11.2426098",
+          "11.2428903"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-11T06:05:22.499Z"
+  },
+  "viale roma, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77968190,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 23737410,
+        "lat": "44.4711167",
+        "lon": "11.3893825",
+        "category": "highway",
+        "type": "primary",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "primary",
+        "name": "Viale Roma",
+        "display_name": "Viale Roma, Cavedone, Savena, Bologna, Emilia-Romagna, 40139, Italia",
+        "boundingbox": [
+          "44.4703666",
+          "44.4718784",
+          "11.3874118",
+          "11.3913576"
+        ]
+      },
+      {
+        "place_id": 77924348,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 72308758,
+        "lat": "44.4713908",
+        "lon": "11.3897696",
+        "category": "highway",
+        "type": "living_street",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "living_street",
+        "name": "Viale Roma",
+        "display_name": "Viale Roma, Cavedone, Savena, Bologna, Emilia-Romagna, 40139, Italia",
+        "boundingbox": [
+          "44.4711905",
+          "44.4716161",
+          "11.3894505",
+          "11.3897814"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-11T06:05:25.211Z"
+  },
+  "via bocca di lupo, bologna (bo), bologna, italia": {
+    "rows": [
+      {
+        "place_id": 78123901,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 23276536,
+        "lat": "44.4896353",
+        "lon": "11.3380427",
+        "category": "highway",
+        "type": "residential",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "residential",
+        "name": "Via Bocca di Lupo",
+        "display_name": "Via Bocca di Lupo, Malpighi, Porto-Saragozza, Bologna, Emilia-Romagna, 40123, Italia",
+        "boundingbox": [
+          "44.4890291",
+          "44.4902417",
+          "11.3379183",
+          "11.3381661"
+        ]
+      },
+      {
+        "place_id": 77869887,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 34838588,
+        "lat": "44.4492391",
+        "lon": "11.6626382",
+        "category": "highway",
+        "type": "track",
+        "place_rank": 26,
+        "importance": 0.05339084534981304,
+        "addresstype": "track",
+        "name": "Via Bocca di Lupo",
+        "display_name": "Via Bocca di Lupo, Via Larga, Castel Guelfo di Bologna, Nuovo Circondario Imolese, Bologna, Emilia-Romagna, 40032, Italia",
+        "boundingbox": [
+          "44.4447031",
+          "44.4521670",
+          "11.6561540",
+          "11.6646016"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-11T06:19:08.858Z"
+  },
+  "via marco emilio lepido 222, bologna (bo), bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77345718,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 1704807509,
+        "lat": "44.5322557",
+        "lon": "11.2319919",
+        "category": "place",
+        "type": "house",
+        "place_rank": 30,
+        "importance": 0.00007805828946359988,
+        "addresstype": "place",
+        "name": "",
+        "display_name": "222, Via Marco Emilio Lepido, Lavino di Mezzo, Borgo Panigale-Reno, Bologna, Emilia-Romagna, 40132, Italia",
+        "boundingbox": [
+          "44.5322057",
+          "44.5323057",
+          "11.2319419",
+          "11.2320419"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-11T06:19:13.764Z"
+  },
+  "via marco emilio lepido 285, bologna (bo), bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77299536,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 1704816552,
+        "lat": "44.5327254",
+        "lon": "11.2323090",
+        "category": "place",
+        "type": "house",
+        "place_rank": 30,
+        "importance": 0.00007805828946359988,
+        "addresstype": "place",
+        "name": "",
+        "display_name": "285, Via Marco Emilio Lepido, Lavino di Mezzo, Borgo Panigale-Reno, Bologna, Emilia-Romagna, 40132, Italia",
+        "boundingbox": [
+          "44.5326754",
+          "44.5327754",
+          "11.2322590",
+          "11.2323590"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-11T06:19:22.286Z"
+  },
+  "strada maggiore, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77971028,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 1052862919,
+        "lat": "44.4905043",
+        "lon": "11.3554584",
+        "category": "boundary",
+        "type": "protected_area",
+        "place_rank": 25,
+        "importance": 0.0667447249561303,
+        "addresstype": "protected_area",
+        "name": "Portici trionfali di Strada Maggiore",
+        "display_name": "Portici trionfali di Strada Maggiore, Santo Stefano, Bologna, Emilia-Romagna, Italia",
+        "boundingbox": [
+          "44.4865589",
+          "44.4944495",
+          "11.3465084",
+          "11.3652816"
+        ]
+      },
+      {
+        "place_id": 77609145,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 260898977,
+        "lat": "44.4911821",
+        "lon": "11.3543080",
+        "category": "highway",
+        "type": "tertiary",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "tertiary",
+        "name": "Strada Maggiore",
+        "display_name": "Strada Maggiore, Ghetto ebraico, Galvani, Santo Stefano, Bologna, Emilia-Romagna, 40125, Italia",
+        "boundingbox": [
+          "44.4901586",
+          "44.4922384",
+          "11.3516392",
+          "11.3569897"
+        ]
+      },
+      {
+        "place_id": 78010971,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 1424190006,
+        "lat": "44.4929809",
+        "lon": "11.3496423",
+        "category": "highway",
+        "type": "tertiary",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "tertiary",
+        "name": "Strada Maggiore",
+        "display_name": "Strada Maggiore, Ghetto ebraico, Galvani, Santo Stefano, Bologna, Emilia-Romagna, 40100, Italia",
+        "boundingbox": [
+          "44.4924769",
+          "44.4934848",
+          "11.3483069",
+          "11.3509776"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-11T06:21:21.227Z"
+  },
+  "via san vitale, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77872843,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 298745601,
+        "lat": "44.4940446",
+        "lon": "11.3549021",
+        "category": "highway",
+        "type": "tertiary",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "tertiary",
+        "name": "Via San Vitale",
+        "display_name": "Via San Vitale, Ghetto ebraico, Galvani, Santo Stefano, Bologna, Emilia-Romagna, 40125, Italia",
+        "boundingbox": [
+          "44.4940164",
+          "44.4941034",
+          "11.3532364",
+          "11.3565678"
+        ]
+      },
+      {
+        "place_id": 77870769,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 238688596,
+        "lat": "44.4944905",
+        "lon": "11.3481331",
+        "category": "highway",
+        "type": "tertiary",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "tertiary",
+        "name": "Via San Vitale",
+        "display_name": "Via San Vitale, Ghetto ebraico, Irnerio, Santo Stefano, Bologna, Emilia-Romagna, 40100, Italia",
+        "boundingbox": [
+          "44.4944438",
+          "44.4944912",
+          "11.3470474",
+          "11.3492182"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-11T06:21:23.027Z"
+  },
+  "aeroporto, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77077143,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 1368001075,
+        "lat": "44.5292243",
+        "lon": "11.2948543",
+        "category": "highway",
+        "type": "platform",
+        "place_rank": 30,
+        "importance": 0.3298727163953751,
+        "addresstype": "highway",
+        "name": "Aeroporto",
+        "display_name": "Aeroporto, Rotonda Ernesto Stagni, La Birra, Borgo Panigale-Reno, Bologna, Emilia-Romagna, 40132, Italia",
+        "boundingbox": [
+          "44.5291850",
+          "44.5292635",
+          "11.2947497",
+          "11.2949588"
+        ]
+      },
+      {
+        "place_id": 77482950,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "relation",
+        "osm_id": 11212141,
+        "lat": "44.5344305",
+        "lon": "11.2884470",
+        "category": "aeroway",
+        "type": "aerodrome",
+        "place_rank": 30,
+        "importance": 0.501262529959316,
+        "addresstype": "aeroway",
+        "name": "Aeroporto di Bologna \"Guglielmo Marconi\"",
+        "display_name": "Aeroporto di Bologna \"Guglielmo Marconi\", Strada perimetrale LIPE, Borgo Panigale-Reno, Bargellino, Bologna, Unione Terre d'Acqua, Bologna, Emilia-Romagna, 40012, Italia",
+        "boundingbox": [
+          "44.5259039",
+          "44.5430756",
+          "11.2694447",
+          "11.3064432"
+        ]
+      },
+      {
+        "place_id": 77038747,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 3464978315,
+        "lat": "44.5292499",
+        "lon": "11.2926680",
+        "category": "highway",
+        "type": "bus_stop",
+        "place_rank": 30,
+        "importance": 0.00007805828946359988,
+        "addresstype": "highway",
+        "name": "Aeroporto",
+        "display_name": "Aeroporto, Via del Triumvirato, La Birra, Borgo Panigale-Reno, Bologna, Emilia-Romagna, 40132, Italia",
+        "boundingbox": [
+          "44.5291999",
+          "44.5292999",
+          "11.2926180",
+          "11.2927180"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-11T06:21:24.531Z"
+  },
+  "via vittorio veneto, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77616312,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 23289817,
+        "lat": "44.4995758",
+        "lon": "11.3205618",
+        "category": "highway",
+        "type": "tertiary",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "tertiary",
+        "name": "Via Vittorio Veneto",
+        "display_name": "Via Vittorio Veneto, Saffi, Porto-Saragozza, Bologna, Emilia-Romagna, 40134, Italia",
+        "boundingbox": [
+          "44.4979950",
+          "44.5011568",
+          "11.3194960",
+          "11.3216273"
+        ]
+      },
+      {
+        "place_id": 77588131,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 156831046,
+        "lat": "44.4970860",
+        "lon": "11.4246575",
+        "category": "highway",
+        "type": "residential",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "residential",
+        "name": "Via Vittorio Veneto",
+        "display_name": "Via Vittorio Veneto, Villanova di Castenaso, Castenaso, Bologna, Emilia-Romagna, 40055, Italia",
+        "boundingbox": [
+          "44.4967688",
+          "44.4974031",
+          "11.4244569",
+          "11.4248580"
+        ]
+      },
+      {
+        "place_id": 77637816,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 669189143,
+        "lat": "44.3416377",
+        "lon": "11.2070358",
+        "category": "highway",
+        "type": "residential",
+        "place_rank": 26,
+        "importance": 0.053391622034027586,
+        "addresstype": "residential",
+        "name": "Via Vittorio Veneto",
+        "display_name": "Via Vittorio Veneto, Canovella, Pànico, Marzabotto, Unione dell'Appennino Bolognese, Bologna, Emilia-Romagna, 40043, Italia",
+        "boundingbox": [
+          "44.3413514",
+          "44.3419239",
+          "11.2070213",
+          "11.2070479"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-11T06:21:30.878Z"
+  },
+  "via nazario sauro, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77909912,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 33832067,
+        "lat": "44.4973688",
+        "lon": "11.3394632",
+        "category": "highway",
+        "type": "residential",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "residential",
+        "name": "Via Nazario Sauro",
+        "display_name": "Via Nazario Sauro, Pioggia, Marconi, Porto-Saragozza, Bologna, Emilia-Romagna, 40121, Italia",
+        "boundingbox": [
+          "44.4958227",
+          "44.4989038",
+          "11.3391183",
+          "11.3398434"
+        ]
+      },
+      {
+        "place_id": 77421842,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 23276047,
+        "lat": "44.4956496",
+        "lon": "11.3390592",
+        "category": "highway",
+        "type": "residential",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "residential",
+        "name": "Via Nazario Sauro",
+        "display_name": "Via Nazario Sauro, Pioggia, Malpighi, Porto-Saragozza, Bologna, Emilia-Romagna, 40123, Italia",
+        "boundingbox": [
+          "44.4954763",
+          "44.4958227",
+          "11.3390005",
+          "11.3391183"
+        ]
+      },
+      {
+        "place_id": 77561710,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 142276108,
+        "lat": "44.6164350",
+        "lon": "11.6766142",
+        "category": "highway",
+        "type": "residential",
+        "place_rank": 26,
+        "importance": 0.05339152590218964,
+        "addresstype": "residential",
+        "name": "Via Nazario Sauro",
+        "display_name": "Via Nazario Sauro, Molinella, Bologna, Emilia-Romagna, 40062, Italia",
+        "boundingbox": [
+          "44.6147062",
+          "44.6181629",
+          "11.6763202",
+          "11.6769401"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-11T06:21:33.436Z"
+  },
+  "via dell'indipendenza, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77845913,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 453604585,
+        "lat": "44.4976865",
+        "lon": "11.3433891",
+        "category": "highway",
+        "type": "pedestrian",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "pedestrian",
+        "name": "Via dell'Indipendenza",
+        "display_name": "Via dell'Indipendenza, Quadrilatero, Irnerio, Porto-Saragozza, Bologna, Emilia-Romagna, 40121, Italia",
+        "boundingbox": [
+          "44.4963232",
+          "44.4990486",
+          "11.3429933",
+          "11.3437888"
+        ]
+      },
+      {
+        "place_id": 77435533,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 32497485,
+        "lat": "44.5022900",
+        "lon": "11.3447675",
+        "category": "highway",
+        "type": "tertiary",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "tertiary",
+        "name": "Via dell'Indipendenza",
+        "display_name": "Via dell'Indipendenza, Irnerio, Santo Stefano, Bologna, Emilia-Romagna, 40121, Italia",
+        "boundingbox": [
+          "44.5012109",
+          "44.5033670",
+          "11.3444653",
+          "11.3450783"
+        ]
+      },
+      {
+        "place_id": 77333542,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 32942493,
+        "lat": "44.5002014",
+        "lon": "11.3441833",
+        "category": "highway",
+        "type": "residential",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "residential",
+        "name": "Via dell'Indipendenza",
+        "display_name": "Via dell'Indipendenza, Ghetto ebraico, Irnerio, Santo Stefano, Bologna, Emilia-Romagna, 40121, Italia",
+        "boundingbox": [
+          "44.4991934",
+          "44.5012109",
+          "11.3438957",
+          "11.3444653"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-11T06:21:34.704Z"
+  },
+  "via santa, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 78257628,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 945850917,
+        "lat": "44.4923887",
+        "lon": "11.3488186",
+        "category": "highway",
+        "type": "pedestrian",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "pedestrian",
+        "name": "Via Santa",
+        "display_name": "Via Santa, Quadrilatero, Galvani, Santo Stefano, Bologna, Emilia-Romagna, 40100, Italia",
+        "boundingbox": [
+          "44.4923052",
+          "44.4923888",
+          "11.3485848",
+          "11.3490597"
+        ]
+      },
+      {
+        "place_id": 77728942,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 25731660,
+        "lat": "44.4920395",
+        "lon": "11.3497742",
+        "category": "highway",
+        "type": "service",
+        "place_rank": 27,
+        "importance": 0.04007805828946363,
+        "addresstype": "road",
+        "name": "Via Santa",
+        "display_name": "Via Santa, Quadrilatero, Galvani, Santo Stefano, Bologna, Emilia-Romagna, 40125, Italia",
+        "boundingbox": [
+          "44.4917280",
+          "44.4923347",
+          "11.3490597",
+          "11.3504794"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-11T06:21:36.215Z"
+  },
+  "via san petronio vecchio, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 78237529,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 23271847,
+        "lat": "44.4897764",
+        "lon": "11.3528172",
+        "category": "highway",
+        "type": "residential",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "residential",
+        "name": "Via San Petronio Vecchio",
+        "display_name": "Via San Petronio Vecchio, Quadrilatero, Galvani, Santo Stefano, Bologna, Emilia-Romagna, 40125, Italia",
+        "boundingbox": [
+          "44.4888772",
+          "44.4906442",
+          "11.3508723",
+          "11.3547493"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-11T06:21:37.982Z"
+  },
+  "via lodovico varthema 44, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 78247531,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 1704575584,
+        "lat": "44.4760093",
+        "lon": "11.3649490",
+        "category": "place",
+        "type": "house",
+        "place_rank": 30,
+        "importance": 0.00007805828946359988,
+        "addresstype": "place",
+        "name": "",
+        "display_name": "44, Via Lodovico Varthema, Ragno, Chiesanuova, Santo Stefano, Monte Donato, Bologna, Emilia-Romagna, 40137, Italia",
+        "boundingbox": [
+          "44.4759593",
+          "44.4760593",
+          "11.3648990",
+          "11.3649990"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-11T06:21:39.746Z"
+  },
+  "via pietralata vendesi appartamento, bologna, italia": {
+    "rows": [],
+    "fetchedAt": "2026-12-11T06:28:28.267Z"
+  },
+  "via piratino, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77217894,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 98495665,
+        "lat": "44.5176244",
+        "lon": "11.4241954",
+        "category": "highway",
+        "type": "residential",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "residential",
+        "name": "Via Piratino",
+        "display_name": "Via Piratino, San Donato-San Vitale, Quarto Superiore, Bologna, Emilia-Romagna, 40055, Italia",
+        "boundingbox": [
+          "44.5162322",
+          "44.5189829",
+          "11.4239550",
+          "11.4247368"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-11T06:28:30.672Z"
+  },
+  "via luigi balugani, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77935333,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 171596858,
+        "lat": "44.4967263",
+        "lon": "11.3649244",
+        "category": "highway",
+        "type": "residential",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "residential",
+        "name": "Via Luigi Balugani",
+        "display_name": "Via Luigi Balugani, Cirenaica, San Donato-San Vitale, Bologna, Emilia-Romagna, 14007, Italia",
+        "boundingbox": [
+          "44.4961314",
+          "44.4973215",
+          "11.3648352",
+          "11.3650162"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-11T06:28:35.768Z"
+  },
+  "via lionello spada, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77584579,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 23578548,
+        "lat": "44.5150828",
+        "lon": "11.3449505",
+        "category": "highway",
+        "type": "residential",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "residential",
+        "name": "Via Lionello Spada",
+        "display_name": "Via Lionello Spada, Ca' de' Fiori, Arcoveggio, Quartiere Navile, Dozza, Bologna, Emilia-Romagna, 40129, Italia",
+        "boundingbox": [
+          "44.5149706",
+          "44.5151989",
+          "11.3422720",
+          "11.3476291"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-11T06:28:48.697Z"
+  },
+  "galvani, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77608749,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 2406128335,
+        "lat": "44.4902777",
+        "lon": "11.3497656",
+        "category": "place",
+        "type": "suburb",
+        "place_rank": 19,
+        "importance": 0.14674472495613028,
+        "addresstype": "suburb",
+        "name": "Galvani",
+        "display_name": "Galvani, Santo Stefano, Bologna, Emilia-Romagna, 40125, Italia",
+        "boundingbox": [
+          "44.4702777",
+          "44.5102777",
+          "11.3297656",
+          "11.3697656"
+        ]
+      },
+      {
+        "place_id": 77991516,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 3463577332,
+        "lat": "44.3575510",
+        "lon": "11.7182460",
+        "category": "highway",
+        "type": "bus_stop",
+        "place_rank": 30,
+        "importance": 0.00006575494010829355,
+        "addresstype": "highway",
+        "name": "Galvani",
+        "display_name": "Galvani, Viale Luigi Galvani, Centro, Imola, Nuovo Circondario Imolese, Bologna, Emilia-Romagna, 40026, Italia",
+        "boundingbox": [
+          "44.3575010",
+          "44.3576010",
+          "11.7181960",
+          "11.7182960"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-11T06:29:01.144Z"
+  },
+  "via bocca di lupo malpighi, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77747663,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 23276536,
+        "lat": "44.4896353",
+        "lon": "11.3380427",
+        "category": "highway",
+        "type": "residential",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "residential",
+        "name": "Via Bocca di Lupo",
+        "display_name": "Via Bocca di Lupo, Malpighi, Porto-Saragozza, Bologna, Emilia-Romagna, 40123, Italia",
+        "boundingbox": [
+          "44.4890291",
+          "44.4902417",
+          "11.3379183",
+          "11.3381661"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-11T06:59:25.716Z"
+  },
+  "via san petronio vecchio santo stefano, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77596604,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 23271847,
+        "lat": "44.4897764",
+        "lon": "11.3528172",
+        "category": "highway",
+        "type": "residential",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "residential",
+        "name": "Via San Petronio Vecchio",
+        "display_name": "Via San Petronio Vecchio, Quadrilatero, Galvani, Santo Stefano, Bologna, Emilia-Romagna, 40125, Italia",
+        "boundingbox": [
+          "44.4888772",
+          "44.4906442",
+          "11.3508723",
+          "11.3547493"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-11T06:59:26.995Z"
   }
 }

@@ -11,23 +11,26 @@
 //   }
 //
 // HARD (tutti obbligatori per 'Selezionato'):
-//   comune ammesso, prezzo ≤ 30.000, ≥ 2 camere, ≥ 1 bagno, cucina,
+//   comune ammesso, prezzo ≤ 40.000, ≥ 2 camere, ≥ 1 bagno, cucina,
 //   ingresso indipendente, orto/terreno, spazio per camper ≥ 6,7 m,
 //   stato almeno "discreto" (no ruderi/da demolire), non affitto/asta/nuda
 //   proprietà/locato, non trattativa riservata, superficie ≥ 40 mq se nota,
 //   clima: a luglio ≥ 5 °C in meno del quartiere Savena (valutato da
 //   core/clima-colli.mjs sulle coordinate dell'immobile e timbrato in
 //   ad.clima prima della profilatura; non valutabile → fail-open, mai
-//   'Selezionato').
+//   'Selezionato'), quota ≥ 600 m s.l.m. (D24; valutato da
+//   core/quota-colli.mjs via OpenTopoData srtm30m e timbrato in ad.quota
+//   prima della profilatura; non valutabile → fail-open, mai 'Selezionato').
 // SOFT (punteggio, mai esclusione): ferrovia ≤ 10 km, trekking/scorci nel
 //   testo, centri vitali (rank POI), prezzo sotto il target 25k.
 //
 // "Quasi idoneo": almeno 5 degli hard soddisfatti — alimenta la sottosezione
-// del sito ordinata per numero di criteri (l'utente sa che a 30k i
+// del sito ordinata per numero di criteri (l'utente sa che a 40k i
 // "Selezionato" saranno pochissimi o zero).
 
 import {
   PREZZO_MAX, PREZZO_TARGET, MQ_MIN, MIN_POI_COLLI, BONUS, CLIMA_DELTA_MIN,
+  QUOTA_MIN,
   comuneColli, nearestCenterColli, nearestStazioneColli,
   RE_CAMPER, RE_CAMPER_METRI, RE_INGRESSO_INDIPENDENTE, RE_ORTO, RE_CUCINA,
   STATI_ESCLUSI_COLLI,
@@ -158,7 +161,8 @@ export function applyColli(ad, opts = {}) {
   add('Vendita piena residenziale', 'hard', blocco === null, blocco || '');
 
   // --- Hard: mq minimi (se dichiarati; fail-open se assenti) ---
-  const mq = Number(ad.superficieMq);
+  // Number(null) = 0: un campo ASSENTE non è "0 mq" (violazione inventata).
+  const mq = ad.superficieMq == null || ad.superficieMq === '' ? NaN : Number(ad.superficieMq);
   const mqOk = !Number.isFinite(mq) || mq >= MQ_MIN;
   add(`Superficie ≥ ${MQ_MIN} mq (se nota)`, 'hard', mqOk, Number.isFinite(mq) ? `${mq} mq` : 'mq non dichiarati');
 
@@ -179,6 +183,24 @@ export function applyColli(ad, opts = {}) {
       : (clima ? clima.motivazione : 'criterio non calcolato (serve il geocoding)'),
   });
   if (climaOk !== true) out.manca.push(`clima luglio (-${CLIMA_DELTA_MIN} °C vs Savena)`);
+
+  // --- Hard: quota ≥ 600 m s.l.m. (D24) ---
+  // Valutato da core/quota-colli.mjs (OpenTopoData srtm30m, fallback
+  // open-elevation) sulle coordinate dell'immobile e timbrato in ad.quota
+  // PRIMA della profilatura. Stesso contratto fail-open del clima:
+  // ok === null → non valutabile, non esclude ma impedisce 'Selezionato'.
+  const quota = ad.quota || null;
+  const quotaOk = quota ? quota.ok : null;
+  out.hard.push({
+    label: `Quota ≥ ${QUOTA_MIN} m s.l.m.`,
+    tipo: 'hard',
+    ok: quotaOk === true,
+    na: quotaOk === null || quotaOk === undefined,
+    evidenza: quotaOk === true || quotaOk === false
+      ? quota.motivazione
+      : (quota ? quota.motivazione : 'criterio non calcolato (serve il geocoding)'),
+  });
+  if (quotaOk !== true) out.manca.push(`quota ≥ ${QUOTA_MIN} m`);
 
   const hardTot = out.hard.length;
   const hardOk = out.hard.filter((c) => c.ok).length;

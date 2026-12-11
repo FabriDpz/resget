@@ -132,7 +132,7 @@ export const MICROZONE_ESCLUSE = Object.freeze(ESCLUSE.map((e) => Object.freeze(
 // Parole che rendono la zona non interrogabile (stesse aree di ZONE_ESCLUSE):
 // collinare bolognese e valle dello Zena. Derivate da zonaRe di core/geo.mjs,
 // non un duplicato della regola (qui serve la lista di token sullo slug).
-const TOKEN_VIETATI = Object.freeze(['colli', 'barbiano', 'paderno', 'gaibola', 'zena', 'tazzola', 'crocione', 'gorgognano', 'rastignolo']);
+const TOKEN_VIETATI = Object.freeze(['colli', 'barbiano', 'paderno', 'gaibola', 'zena', 'tazzola', 'crocione', 'gorgognano', 'rastignolo', 'livergnano']);
 
 // Slug di zone NON comunali: macro-aree di provincia e comuni limitrofi. Sono
 // link di navigazione "allarga la ricerca" e porterebbero annunci fuori

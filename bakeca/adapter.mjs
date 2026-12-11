@@ -1,5 +1,8 @@
 // Adattatore bakeca.it — Playwright. Sottodominio città bologna.bakeca.it.
-// Listing: /annunci/vendita-case/mqcaseinvendita/40-0/prezzoimmobile/0-160000/
+// Listing: /annunci/vendita-case/mqcaseinvendita/20-0/prezzoimmobile/0-160000/
+//   (20 = minimo MIC, D18; BIG/SMA 45 m² filtrati a valle)
+//   ⚠ D27: il token 20-0 non è verificato live (semantica min-max sì, valore no):
+//   un 404/risultati inattesi si trattano fail-closed (D4), poi probe browser reale.
 //   Filtri NATIVI via slug {campo}/{min}-{max}/ (probe 21/11): il server IGNORA
 //   qualsiasi query string. Paginazione /page/N/ in coda agli slug. 141 vs 519 annunci.
 // Dettaglio: JSON-LD Product + DOM "Dettagli" (Prezzo, Inserzionista, Tipo,
@@ -10,7 +13,7 @@ import { mapStato, bedroomsFromText } from '../core/schema.mjs';
 
 const SUB = 'https://bologna.bakeca.it';
 // Bologna + hinterland: il sottodominio bologna copre l'area; filtriamo per comune nel dettaglio.
-const LIST_URL = `${SUB}/annunci/vendita-case/mqcaseinvendita/40-0/prezzoimmobile/0-160000/`;
+const LIST_URL = `${SUB}/annunci/vendita-case/mqcaseinvendita/20-0/prezzoimmobile/0-160000/`;
 
 function parseNum(s) { const n = parseInt(String(s).replace(/[^\d]/g, ''), 10); return Number.isFinite(n) ? n : null; }
 function decodeEntities(s) {
@@ -37,7 +40,7 @@ export default {
   name: 'Bakeca',
 
   probeChecks: {
-    listingUrl: 'https://bologna.bakeca.it/annunci/vendita-case/mqcaseinvendita/40-0/prezzoimmobile/0-160000/',
+    listingUrl: 'https://bologna.bakeca.it/annunci/vendita-case/mqcaseinvendita/20-0/prezzoimmobile/0-160000/',
     cardSelectors: ['a[href*="/dettaglio/vendita-case/"]'],
     linkPattern: '\\/dettaglio\\/vendita-case\\/.+[a-z0-9]{6,}$',
     minLinks: 5,

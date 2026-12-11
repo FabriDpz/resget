@@ -13,9 +13,12 @@ const NEEDS_CONVERT = new Set(['image/avif', 'image/heic', 'image/heif', 'image/
 const UNUSABLE = new Set(['image/svg+xml', 'image/x-icon', 'image/vnd.microsoft.icon']);
 
 // URL che non sono MAI foto dell'immobile: avatar agenzia (idealista
-// profilephotos, stesso file su 108 annunci) e foto offuscate di annunci
-// correlati (/blur/). Vale anche per i file già in archivio dai run passati.
-export const UNUSABLE_URL = /logo|icon|placeholder|default-no-margin|profilephotos|\/blur\//i;
+// profilephotos, stesso file su 108 annunci), loghi e placeholder. Vale anche
+// per i file già in archivio dai run passati.
+// NB: /blur/ NON è qui: è il percorso CDN idealista (WEB_DETAIL-XL-L) usato
+// anche per le PLANIMETRIE vere (859752991.jpg di idealista 37536422, 56 KB).
+// Scartarlo bloccava il task camere sulle planimetrie idealista (fix 11/12).
+export const UNUSABLE_URL = /logo|icon|placeholder|default-no-margin|profilephotos/i;
 
 // Foto trovit dei CORRELATI: la pagina detail mostra "Annunci simili" e un
 // selettore img generico ne raccoglieva le foto → sha condivisi → megacluster

@@ -4,12 +4,12 @@
 // parsing già verificate nel progetto (flatsearch: JSON-LD @graph +
 // .meta-card__*; wikicasa: JSON-LD RealEstateListing/mainEntity; subito:
 // #__NEXT_DATA__) puntandole sui 28 comuni collinari e sul budget del fronte
-// (target 25.000 €, tetto 30.000 €).
+// (target 25.000 €, tetto 40.000 € — D24).
 //
 // SEPARAZIONE (vincolo esplicito dell'utente, 09/12):
 //   - vive nella sua cartella e scrive solo in colli/output/;
 //   - dichiara `profile: 'colli'`, che è l'UNICO segnale con cui core/runner.mjs
-//     passa al ramo Colli (enrichColliAds → applyClimaAds → applyColli);
+//     passa al ramo Colli (enrichColliAds → applyClimaAds/applyQuotaAds → applyColli);
 //   - NON è registrato in run-all.mjs: il radar storico si lancia con
 //     `npm run radar`, questo fronte con `npm run radar:colli`;
 //   - nessun import dagli adapter storici (zero rischi di side-effect);
@@ -42,7 +42,7 @@ export const FONTI = {
   flatsearch: true,
   // NON VERIFICATA per il fronte: il path SEO /vendita-case/<comune>/
   // prezzo-fino-a-160000/ è verificato su Bologna, ma per 28 comuni servirebbe
-  // un prezzo-fino-a-30000 (forma mai osservata) e la provincia di Modena.
+  // un prezzo-fino-a-40000 (forma mai osservata) e la provincia di Modena.
   // Il parser di DETTAGLIO è pronto (province-agnostic) e si attiva qui.
   wikicasa: false,
   // NON VERIFICATA per il fronte: il listing di subito è LIST-ONLY da
@@ -89,7 +89,7 @@ const NON_RESIDENZIALI = /\b(terreno|terreni|lotto\s+edificab|capannone|magazzin
 
 // Prezzo implausibile per una VENDITA anche sul fronte: sotto i 1.000 € è un
 // affitto mis-label o un dato errato. Il floor storico del radar (15.000 €)
-// qui NON esiste: la fascia 1.000-30.000 € è esattamente il target dell'utente.
+// qui NON esiste: la fascia 1.000-40.000 € è esattamente il target dell'utente.
 const PREZZO_MIN_PLAUSIBILE = 1000;
 
 function parseNum(s) {
@@ -357,7 +357,7 @@ function findListingNode(ld) {
 }
 
 async function collectWikicasa(page, { log, cards, seen, budget }) {
-  // Attivabile solo dopo la verifica della forma URL (prezzo-fino-a-30000 e
+  // Attivabile solo dopo la verifica della forma URL (prezzo-fino-a-40000 e
   // provincia di Modena): vedi colli/strategia.md. Nessun tentativo cieco.
   log('[colli/wikicasa] listing differito (URL non verificata per il fronte): nessuna raccolta');
   return cards;
@@ -449,7 +449,7 @@ async function detailSubito(page, card, { log }) {
 // Scarto sul dettaglio (dati authoritative) — mai `fuoriTargetMq`
 // ===========================================================================
 // Nota separazione: il runner scarta post-dettaglio gli annunci con
-// `fuoriTargetMq` (rete storica del radar per mq < 40). Questo adapter NON lo
+// `fuoriTargetMq` (rete del radar per mq < 20, minimo MIC D27). Questo adapter NON lo
 // imposta mai: i mq mancanti restano "in valutazione" (fail-open D2) e il
 // criterio hard "superficie ≥ 40 mq (se nota)" vive in applyColli.
 function scartoTestuale({ titolo, descrizione, prezzo, mq }) {

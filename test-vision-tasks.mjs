@@ -155,15 +155,33 @@ check('da foto conf alta → solo camereVision, MAI camerePlanimetria', () => {
   assert.equal(ad.camerePlanimetria, null);
   assert.equal(ad.camereVision.camere, 3);
 });
-check('camere già presenti → non toccate', () => {
+check('camere già presenti → non toccate, discordanza in camerePlanimetriaVision', () => {
   const ad = { ...baseAd(), camere: 1 };
   applyVisionRegistry(ad, reg(ad, { camere: ent({ camere: 3, fonte: 'planimetria', confidence: 0.9, evidenza: 'tre camere' }) }));
   assert.equal(ad.camere, 1);
   assert.equal(ad.camerePlanimetria, null);
   assert.equal(ad.camereVision.camere, 3); // evidenza additiva comunque registrata
+  // 11/12 (idealista 37536422): planimetria conf ≥0.8 che contraddice il
+  // portale → campo dedicato per la DA VERIFICARE in applyFilters.
+  assert.deepEqual(
+    { camere: ad.camerePlanimetriaVision.camere, conf: ad.camerePlanimetriaVision.confidence },
+    { camere: 3, conf: 0.9 },
+  );
   const ad2 = { ...baseAd(), camereAI: 2 };
   applyVisionRegistry(ad2, reg(ad2, { camere: ent({ camere: 3, fonte: 'planimetria', confidence: 0.9, evidenza: 'x' }) }));
   assert.equal(ad2.camerePlanimetria, null);
+  assert.equal(ad2.camerePlanimetriaVision, undefined); // camere portale assente: niente discordanza
+});
+check('planimetria concorde col portale → nessuna camerePlanimetriaVision', () => {
+  const ad = { ...baseAd(), camere: 2 };
+  applyVisionRegistry(ad, reg(ad, { camere: ent({ camere: 2, fonte: 'planimetria', confidence: 0.9, evidenza: 'due camere' }) }));
+  assert.equal(ad.camerePlanimetriaVision, undefined);
+  assert.equal(ad.camere, 2);
+});
+check('discordanza da sole foto → MAI camerePlanimetriaVision', () => {
+  const ad = { ...baseAd(), camere: 2 };
+  applyVisionRegistry(ad, reg(ad, { camere: ent({ camere: 1, fonte: 'foto', confidence: 0.9, evidenza: 'una camera visibile' }) }));
+  assert.equal(ad.camerePlanimetriaVision, undefined);
 });
 
 console.log('— (e) dotazioni —');

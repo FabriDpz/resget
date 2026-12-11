@@ -5,7 +5,7 @@
 import assert from 'node:assert';
 import {
   SITE_COOKIE, passwordMatches, makeSiteCookie, readSiteCookie,
-  hasValidSiteCookie, loginPageHtml,
+    hasValidSiteCookie, loginPageHtml, clearSiteCookie,
 } from './core/site-auth.mjs';
 import { onRequest as gate } from './functions/_middleware.js';
 
@@ -42,6 +42,19 @@ await ok('cookie firmato valido; manomissione/scadenza/secret diversi → no', a
   assert.equal(await hasValidSiteCookie(req('/'), SECRET), false);
   assert.equal(await hasValidSiteCookie(req('/', { headers: { Cookie: `${SITE_COOKIE}=spazzatura` } }), SECRET), false);
 });
+
+  // Il telefono di prova raggiunge il dev server via IP in http: un cookie Secure
+  // verrebbe scartato e il login non attecchirebbe. In produzione (https) resta.
+  await ok('cookie: Secure solo su https, assente su http locale', async () => {
+    const https = new Request('https://radar.example/');
+    const http = new Request('http://192.168.1.79:8789/');
+    assert.match(await makeSiteCookie(SECRET, Date.now(), https), /; Secure/);
+    assert.doesNotMatch(await makeSiteCookie(SECRET, Date.now(), http), /Secure/);
+    assert.match(clearSiteCookie(https), /; Secure/);
+    assert.doesNotMatch(clearSiteCookie(http), /Secure/);
+    // Senza request il default resta prudente (Secure): compatibilità con i test.
+    assert.match(await makeSiteCookie(SECRET), /; Secure/);
+  });
 
 await ok('GET / senza cookie → 401 pagina login HTML, non l\'asset', async () => {
   const resp = await gate(ctx(req('/')));

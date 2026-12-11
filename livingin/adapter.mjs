@@ -1,11 +1,11 @@
 // Adattatore living-in.it — WordPress ct-listings, Playwright headed.
-// Listing: /?search-listings=true&ct_city={bologna|pianoro}&ct_price_to=160000&ct_sqft_from=40
+// Listing: /?search-listings=true&ct_city={bologna|pianoro}&ct_price_to=160000&ct_sqft_from=20
 // ⚠️ VERIFICATO LIVE 22/11: i filtri NON funzionano come dichiarato nel brief:
 // l'unico risultato "Pianoro ≤160k ≥40m²" è un CAPANNONE IN AFFITTO a €1.000
 // (10442). Il JSON-LD è malformato (JSON.parse fallisce) → niente Product.
 // Strategia: aggiungere ct_keyword=vendita se supportato NON verificato →
 // si tiene la URL del brief ma si filtra CLIENT-SIDE: contratto (scarto
-// AFFITTO), tipologia non residenziale (capannoni), prezzo≤160k, mq≥40.
+// AFFITTO), tipologia non residenziale (capannoni), prezzo≤160k, mq≥20.
 // ct_sqft è in m²; San Lazzaro NON esiste tra le città → non interrogarlo.
 // Dettaglio /listings/<id>/ parsing DOM: "Pianoro, BO €1.000 2 250 m2",
 // "Classe Energetica G", "Condizioni:", "Piano:", "Riscaldamento autonomo".
@@ -16,7 +16,8 @@ import { telefonoDaJsonLd, telefonoDaHrefTel } from '../core/phone.mjs';
 
 const BASE = 'https://living-in.it';
 const MAX_PREZZO = 160000;
-const MIN_MQ = 40;
+// MIC: min 20 m² (D18); BIG/SMA filtrati a valle (45)
+const MIN_MQ = 20;
 const LINK_RE = /\/listings\/\d+/;
 const COMUNI = [
   { slug: 'bologna', name: 'Bologna' },
@@ -48,7 +49,7 @@ export default {
   name: 'Living In',
 
   probeChecks: {
-    listingUrl: `${BASE}/?search-listings=true&ct_city=pianoro&ct_price_to=160000&ct_sqft_from=40`,
+    listingUrl: `${BASE}/?search-listings=true&ct_city=pianoro&ct_price_to=160000&ct_sqft_from=20`,
     cardSelectors: ['a[href*="/listings/"]'],
     linkPattern: '\\/listings\\/\\d+',
     minLinks: 1,

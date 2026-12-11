@@ -1,6 +1,6 @@
 // Adattatore abitarebologna.it (PHP custom) — Playwright headed.
 // Listing verificata dal parent:
-//   /immobili.php?op=vendita&tip=Residenziale&loc=Bologna&mq=40|999999999999999&prezzo1=0|160000&start=0
+//   /immobili.php?op=vendita&tip=Residenziale&loc=Bologna&mq=20|999999999999999&prezzo1=0|160000&start=0
 // ⚠️ CRITICO: le chiavi `mq` e `prezzo1` vanno SEMPRE incluse (pipe %7C, valori
 //   arbitrari accettati), altrimenti risposta rotta da 538 byte.
 //   loc=San+Lazzaro+di+Savena → 0 oggi ma interrogata comunque; Pianoro NON nel select → skip.
@@ -14,9 +14,10 @@ import { telefonoDaJsonLd, telefonoDaHrefTel } from '../core/phone.mjs';
 
 const BASE = 'https://www.abitarebologna.it';
 const MAX_PREZZO = 160000;
-const MIN_MQ = 40;
+// MIC: min 20 m² (D18); BIG/SMA filtrati a valle (45)
+const MIN_MQ = 20;
 const WHITELIST = ['San Lazzaro di Savena', 'Pianoro', 'Bologna'];
-const MQ_KEY = 'mq=40%7C999999999999999';
+const MQ_KEY = `mq=${MIN_MQ}%7C999999999999999`;
 function listingUrl(loc, maxPrezzo) {
   return `${BASE}/immobili.php?op=vendita&tip=Residenziale&loc=${loc}&${MQ_KEY}&prezzo1=0%7C${maxPrezzo}&start=0`;
 }

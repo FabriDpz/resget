@@ -20,7 +20,11 @@ const isHttp = (u) => typeof u === 'string' && /^(https?:\/\/|file:\/\/)/i.test(
 // Loghi/icone (idealista: logo-default-no-margin.svg catturato dai selettori
 // img generici): nessun modello vision li accetta → HTTP 400. Filtro anche
 // nel fallback sugli URL dell'annuncio, non solo nell'archivio media.
-const isUnusable = (u) => /\.(svg|ico)(?:[?#]|$)/i.test(String(u)) || /logo|icon|placeholder|default-no-margin|profilephotos|\/blur\//i.test(String(u));
+// /blur/ è il CDN idealista (WEB_DETAIL-XL-L): le planimetrie passano di lì e
+// sono immagini vere (859752991.jpg, 56 KB). Il filtro scartava la planimetria
+// di idealista 37536422 → camere mai rieseguite (fix 11/12). I loghi restano
+// esclusi dagli altri token (svg, logo, default-no-margin, profilephotos).
+const isUnusable = (u) => /\.(svg|ico)(?:[?#]|$)/i.test(String(u)) || /logo|icon|placeholder|default-no-margin|profilephotos/i.test(String(u));
 const PLAN_RE = /planimetr|floor\s*plan|\bpianta\b/i;
 
 function mediaLista(ad, media) {

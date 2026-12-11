@@ -18,3 +18,13 @@ compatibility_date = "2026-11-01"
 AI_PROVIDER = "token-plan"
 AI_MODEL = "qwen3.8-flash"
 CHAT_MAX_CALLS_PER_HOUR = "60"
+
+# CRM di valutazione annunci (D1). Una "request" = un invio a un agente, con
+# gli immobili congelati al momento dell'invio; inviti monouso e sessioni
+# agente vivono nelle stesse tabelle (hash, mai token in chiaro).
+# Creazione del database (una volta):  wrangler d1 create radar-crm
+# Migrazione locale:  npm run crm:migrate:local    Remota: npm run crm:migrate
+[[d1_databases]]
+binding = "CRM_DB"
+database_name = "radar-crm"
+database_id = "66eb08be-0472-4d48-8944-7bfb32cd88d1"

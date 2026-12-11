@@ -13,18 +13,22 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launchPortal, humanPause, sleep, rand, log, BlockedError, dismissCookies, setPace } from './human.mjs';
 import { applyProfiles } from './filters.mjs';
+import { valuta } from './valutatore.mjs';
+import { MIN_POI_RANK } from './poi-config.mjs';
 import { applyColli } from './colli-filters.mjs';
 import { enrichColliAds } from './enrich-colli.mjs';
 import { applyClimaAds } from './clima-colli.mjs';
+import { applyQuotaAds } from './quota-colli.mjs';
 import { MIN_POI_COLLI } from './colli-config.mjs';
 import { detectNonResidential, detectAffitto, detectAuction } from './filters.mjs';
 import { correggiPrezzoDaTesto, marcaSottoPrezzo, marcaPrezzoSpesaDaTesto } from './text-rules.mjs';
 import { analyzeFlip, loadPriceHistory, updatePriceHistory } from './flip.mjs';
 import { attachVZone } from './flip-zone-hook.mjs';
-import { normalizeAd } from './schema.mjs';
+import { normalizeAd, bedroomsFromText } from './schema.mjs';
 import { fillDates } from './dates.mjs';
 import { fillTelefono, pagePhoneData, canReadPageContacts } from './phone.mjs';
 import { enrichAds } from './enrich.mjs';
+import { splitPerEnrich } from './selezione.mjs';
 import { verifyOrigins, DIRECT_LINK_AGGREGATORS } from './verify-source.mjs';
 import { recordBlock, recordSuccess, inCooldown } from './health.mjs';
 import { UNUSABLE_URL, trovitOwnPhotos } from './media-normalize.mjs';
@@ -101,7 +105,10 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
   const REDETAIL = hasFlag('--redetail');
   const FORCE = hasFlag('--force');
   const maxKm = parseFloat(getOpt('--max-km', '3'));
-  const minPoi = parseFloat(getOpt('--min-poi', '35'));
+  // Default dalla costante autorevole (D17: MIN_POI_RANK=25). Il vecchio '35'
+  // hardcoded divergeva da build-site: stesso annuncio, esiti diversi nei JSON
+  // del portale e nel sito finché la build non ricalcolava.
+  const minPoi = parseFloat(getOpt('--min-poi', String(MIN_POI_RANK)));
   const NO_GEOCODE = hasFlag('--no-geocode');
   const NO_POI = hasFlag('--no-poi');
   const REFRESH_POI = hasFlag('--refresh-poi');
@@ -112,8 +119,30 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
   // Il radar Bologna/Pianoro/San Lazzaro non è toccato (profile assente).
   const COLLI = adapter.profile === 'colli';
   const profileAd = (ad) => {
+    // Camere col parser corrente su titolo+descrizione (10/12): gli adapter
+    // che usano solo la descrizione perdevano la tipologia ("Bilocale…").
+    // camerePlanimetria (fonte verificata) non si tocca mai.
+    if (!COLLI) {
+      const dalTesto = bedroomsFromText(`${ad.titolo || ''} ${ad.descrizione || ''}`, null);
+      if (dalTesto != null && ad.camere !== dalTesto) ad.camere = dalTesto;
+    }
     if (COLLI) Object.assign(ad, applyColli(ad, { minPoi: MIN_POI_COLLI }));
-    else Object.assign(ad, applyProfiles(ad, { maxKm, minPoi }));
+    else {
+      // Un solo valutatore (core/valutatore.mjs → applyFilters): gli esiti
+      // storici restano gli stessi campi, in più reasonCodes per profilo e
+      // fattiRichiesti per stadio. La build usa la stessa funzione sui dati
+      // cached: raccolta e rebuild condividono la policy, niente soglie locali.
+      const stadio = ad.poi ? 'enrich' : 'dettaglio';
+      const v = valuta(ad, { stadio, maxKm, minPoi });
+      delete ad.motivazioneFiltro; // campo transitorio di applyFilters (parity con applyProfiles)
+      Object.assign(ad, {
+        convertibile: v.convertibile, centroVicino: v.centroVicino, distanzaKm: v.distanzaKm,
+        esito: v.esiti.BIG.esito, motivazione: v.esiti.BIG.motivazione, reasonCodes: v.esiti.BIG.reasonCodes,
+        esitoSma: v.esiti.SMA.esito, motivazioneSma: v.esiti.SMA.motivazione, reasonCodesSma: v.esiti.SMA.reasonCodes,
+        esitoMic: v.esiti.MIC.esito, motivazioneMic: v.esiti.MIC.motivazione, reasonCodesMic: v.esiti.MIC.reasonCodes,
+      });
+      ad.valutazione = { policyVersion: v.policyVersion, stadio: v.stadio, fattiRichiesti: v.fattiRichiesti };
+    }
   };
 
   fs.mkdirSync(OUTPUT_DIR, { recursive: true });
@@ -140,11 +169,14 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
       marcaSottoPrezzo(ad, { isAffitto });
       profileAd(ad);
     }
-    runFlip(prev);
+    // updateHistory=false: un replay della STESSA policy non è un nuovo fatto
+    // di mercato. Lo storico prezzi registra solo cambiamenti reali osservati
+    // in raccolta; rieseguire il replay non deve duplicare né riscrivere voci.
+    runFlip(prev, { updateHistory: false });
     fs.writeFileSync(RESUME_FILE, JSON.stringify(prev, null, 2));
     const sel = prev.filter((a) => a.esito === 'Selezionato').length;
     const selSma = prev.filter((a) => a.esito !== 'Selezionato' && a.esitoSma === 'Selezionato').length;
-    log(`[${adapter.id}] Filtri riapplicati: ${prev.length} annunci (${sel} BIG, ${selSma} SMA).`);
+    log(`[${adapter.id}] Filtri riapplicati: ${prev.length} annunci (${sel} BIG, ${selSma} SMA). Storico prezzi non toccato (replay).`);
     return;
   }
 
@@ -164,6 +196,9 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
       try { await context.close(); } catch { /* già chiuso */ }
     }
     for (const ad of prev) profileAd(ad);
+    // La verifica origini può backfillare il testo dell'inserzionista (fatto
+    // nuovo): lo storico prezzi si aggiorna solo se il prezzo è cambiato
+    // (updatePriceHistory è già idempotente per giorno).
     runFlip(prev);
     fs.writeFileSync(RESUME_FILE, JSON.stringify(prev, null, 2));
     log(`[${adapter.id}] Verifica origini completata su ${path.basename(RESUME_FILE)}.`);
@@ -199,6 +234,8 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
   // E1: errore NON BlockedError in raccolta → run abortito ma dati salvati.
   // Il campo `error` finisce nel summary del finally (i campi esistenti restano).
   let collectError = null;
+  // Contatore selezione progressiva: enrich (geocode/POI) saltati per uscita certa.
+  let enrichSaltati = 0;
   const startedAt = Date.now();
   const ads = [];
   if (RESUME_FILE) {
@@ -437,11 +474,12 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
     const scrapeOne = async (card) => {
       const partial = await adapter.scrapeDetail(page, card, { log, dismissCookies });
       // Rete post-dettaglio: l'adapter può marcare un annuncio fuori target con
-      // dati authoritative (es. wikicasa: card senza mq → floorSize 15-27 m²).
+      // dati authoritative (es. wikicasa: card senza mq → floorSize 15-19 m²).
+      // Soglia 20 m² = minimo MIC (D18); BIG/SMA (45 m²) filtrati a valle.
       // Scarto qui = scarti-*.json, non coda falliti (riaprire ridà lo stesso dato).
       if (partial && partial.fuoriTargetMq) {
-        scarti.push({ id: card.id, url: card.url || null, motivo: `superficie ${partial.superficieMq} m² < 40 (verificata sul dettaglio)`, scartatoAt: new Date().toISOString() });
-        log(`  Scartato: superficie ${partial.superficieMq} m² < 40 (dato del dettaglio).`);
+        scarti.push({ id: card.id, url: card.url || null, motivo: `superficie ${partial.superficieMq} m² < 20 (verificata sul dettaglio)`, scartatoAt: new Date().toISOString() });
+        log(`  Scartato: superficie ${partial.superficieMq} m² < 20 (dato del dettaglio).`);
         return;
       }
       if (partial) {
@@ -515,19 +553,38 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
           // Dopo il geocode/POI ricalcola i bonus soft (ferrovia/centri vitali).
           for (const ad of ads) profileAd(ad);
         } else {
-          await enrichAds(ads, { log, poiCache: NO_POI ? null : POI_CACHE, refreshPoi: REFRESH_POI, skipGeocode: NO_GEOCODE });
+          // Selezione progressiva (§5.5): gli annunci con uscita CERTA da ogni
+          // ramo vendita (e nessun ramo lead affitto possibile) non pagano
+          // geocode Nominatim/POI. Restano nel JSON col loro esito (GLOBAL e
+          // tracciabilità invariati); il contatore finisce nel summary.
+          const { daArricchire, saltati } = splitPerEnrich(ads);
+          if (saltati.length) {
+            enrichSaltati += saltati.length;
+            log(`[selezione] ${saltati.length} annunci con esclusione certa: geocode/POI saltati (nessun ramo possibile)`);
+          }
+          await enrichAds(daArricchire, { log, poiCache: NO_POI ? null : POI_CACHE, refreshPoi: REFRESH_POI, skipGeocode: NO_GEOCODE });
+          // Il geocode può aver aggiunto comuneRisolto/coordinate: gli annunci
+          // arricchiti si RI-valutano con gli stessi fatti nuovi (la valutazione
+          // precedente era pre-enrich). save() finale riprofila comunque tutto.
+          for (const ad of daArricchire) profileAd(ad);
         }
       } catch (e) { log(`Arricchimento parziale: ${e.message}`); }
     }
-    // Fronte colli: criterio climatico hard (luglio ≥ 5 °C sotto il quartiere
-    // Savena, ERA5-Land sulle coordinate dell'immobile). Timbra ad.clima, poi
-    // la profilatura lo legge in modo sincrono. Fail-open: senza coordinate o
-    // senza API il criterio resta "non valutabile" e non esclude nulla.
+    // Fronte colli: criteri climatico (luglio ≥ 5 °C sotto il quartiere Savena,
+    // ERA5-Land) e altimetrico (quota ≥ 600 m, D24 — OpenTopoData srtm30m),
+    // entrambi sulle coordinate dell'immobile. Timbrano ad.clima e ad.quota,
+    // poi la profilatura li legge in modo sincrono. Fail-open: senza
+    // coordinate o senza API i criteri restano "non valutabili" e non
+    // escludono nulla.
     if (COLLI) {
       try {
         await applyClimaAds(ads, { log });
         for (const ad of ads) profileAd(ad);
       } catch (e) { log(`[clima] valutazione parziale: ${e.message}`); }
+      try {
+        await applyQuotaAds(ads, { log });
+        for (const ad of ads) profileAd(ad);
+      } catch (e) { log(`[quota] valutazione parziale: ${e.message}`); }
     }
     save();
     // Aggregatori con idsOrigine: verifica che gli annunci selezionati esistano
@@ -584,6 +641,7 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
         scartati: scarti.length,
         blocked,
         retryFailed: RETRY_FAILED,
+        enrichSaltati,
         json: path.basename(jsonPath),
         ...(collectError ? { error: collectError } : {}),
       };

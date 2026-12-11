@@ -66,6 +66,7 @@ resget/
 ├── ai-affitto-vision.mjs     Analisi foto degli affitti (Ollama vision) → affitti-vision.json
 ├── vision-run.mjs            Fase GPU dopo il radar: foto+PDF di tutti gli annunci → vision-registro.json
 ├── decision-pilot.mjs        Fase decision-model (strutturale): ranking additivo di tutti gli annunci
+├── dedup-ai.mjs              Fase 3 imbuto: giudice AI "stesso_immobile" sulle coppie ambigue → dedup-ai-registro.json
 ├── media/                    Archivio locale foto/PDF per annuncio (escluso da Git), con manifest e pulizia
 ├── geocode-deep.mjs          Recupero delle coordinate sui dati già raccolti
 ├── sanitize-dati.mjs         Correzione dei dati e riapplicazione delle regole
@@ -112,9 +113,11 @@ La struttura `<portale>/` è un modello comune, non uniforme: alcune fonti diffe
 | [flip-zone-config.mjs](core/flip-zone-config.mjs) | Modello V3-Zone (D18): 48 zone del JSON 2026-12 (5 collinari inattive), parametri economici, mapping zona portale → id zona, confini noti (Rastignano PI/BO). |
 | [flip-zone.mjs](core/flip-zone.mjs) | V3-Zone puro: segmentazione camere MIC/SMA/BIG, tetti completi/parziali sui mq reali, comparabili omogenei, ROI ante imposte, stress, DA VERIFICARE, Top 5 per segmento. |
 | [flip-zone-hook.mjs](core/flip-zone-hook.mjs) | `attachVZone`: aggancia `ad.flip.vzone` dopo `analyzeFlip` (runner e build-site), riusando i "no" duri di RENO. |
-| [dedup.mjs](core/dedup.mjs) | Raggruppa gli annunci dello stesso immobile usando origini e somiglianze; sceglie la fonte preferita conservando i collegamenti alle altre. |
+| [dedup.mjs](core/dedup.mjs) | Raggruppa gli annunci dello stesso immobile usando origini e somiglianze; sceglie la fonte preferita conservando i collegamenti alle altre. Oltre a foto/testo copiato applica R1 (indirizzo+civico), R2 (copia di testo su coordinate) e R3 (assorbimento delle card "cieche" degli aggregatori, D25). Accetta `verifiedPairs` dal giudice AI (solo fusioni confermate). |
+| [dedup-ai.mjs](core/dedup-ai.mjs) | Selezione delle coppie ambigue (base fisica, nessun veto, prova di legame positiva) e giudice `noul` "stesso_immobile" via decision-model con fallback chat. Fusione solo con probabilità ≥0.8 (D5). |
 | [ledger.mjs](core/ledger.mjs) | Mantiene identità dei gruppi tra esecuzioni, prime e ultime osservazioni, prezzi, ribassi, sparizioni, riapparizioni e ripubblicazioni. |
 | [verify-source.mjs](core/verify-source.mjs) | Verifica sui portali originari gli annunci provenienti da aggregatori e registra l'esito. |
+| [scarti.mjs](core/scarti.mjs) | Scarti manuali (D20): chiavi `portale:id` + URL normalizzato, match multi-fonte, `normalizeScarti` fail-closed. Registro nel `localStorage` del browser, fuori dal dataset. Gemello UMD [scarti-core.js](core/scarti-core.js) per il sito (copiato dal build); parità verificata da `test-scarti.mjs`. |
 | [human.mjs](core/human.mjs) | Gestisce browser Playwright, profili persistenti, pause, cookie, navigazione e rilevamento dei blocchi. |
 | [health.mjs](core/health.mjs) | Registra blocchi e successi; applica un cooldown fisso di 24 ore ai portali bloccati. |
 | [auth-registry.mjs](core/auth-registry.mjs) | Descrive i portali e i flussi di autenticazione utilizzati da `login-all.mjs`. |
@@ -125,10 +128,11 @@ La struttura `<portale>/` è un modello comune, non uniforme: alcune fonti diffe
 | [probe-verify.mjs](core/probe-verify.mjs) | Verifica le asserzioni `probeChecks` degli adattatori, da archivio oppure dal vivo. |
 | [ai.mjs](core/ai.mjs) | Esegue richieste AI con prompt mirati, risposte JSON, cache, soglie di confidenza e limite di chiamate. |
 | [ai-config.mjs](core/ai-config.mjs) | Risolve provider, modello e configurazione per Token Plan, DeepSeek oppure Ollama. |
-| [colli-config.mjs](core/colli-config.mjs) | Fronte Colli (D15): 28 comuni BO/MO, soglie prezzo/mq, regex dei criteri testuali, stazioni e bonus soft, parametri del criterio climatico. Fonte di verità unica del fronte; non tocca `geo.mjs`. |
-| [colli-filters.mjs](core/colli-filters.mjs) | `applyColli`: 12 criteri hard + 4 soft, esiti Selezionato/Quasi idoneo/Escluso; indipendente da `filters.mjs`. |
+| [colli-config.mjs](core/colli-config.mjs) | Fronte Colli (D15): 28 comuni BO/MO, soglie prezzo/mq/quota, regex dei criteri testuali, stazioni e bonus soft, parametri dei criteri climatico e altimetrico. Fonte di verità unica del fronte; non tocca `geo.mjs`. |
+| [colli-filters.mjs](core/colli-filters.mjs) | `applyColli`: 13 criteri hard + 4 soft, esiti Selezionato/Quasi idoneo/Escluso; indipendente da `filters.mjs`. |
 | [enrich-colli.mjs](core/enrich-colli.mjs) | Geocoding Nominatim con fallback capoluogo e rank POI su bbox collinare; cache POI dedicata `core/poi-cache-colli.json`. |
 | [clima-colli.mjs](core/clima-colli.mjs) | Criterio climatico hard: media massime di luglio (Open-Meteo ERA5-Land 2020-2024, celle 0,01°) sulle coordinate dell'immobile vs riferimento Savena; cache `core/clima-cache.json`, fail-open. |
+| [quota-colli.mjs](core/quota-colli.mjs) | Criterio altimetrico hard (D24): quota ≥600 m s.l.m. sulle coordinate dell'immobile via OpenTopoData `srtm30m` (batch, fallback `open-elevation`); cache `core/quota-cache.json`, fail-open. |
 | [verify-colli.mjs](core/verify-colli.mjs) | Verifica via Nominatim (1 req/s) di capoluoghi, stazioni ferroviarie e del riferimento climatico `rif:savena`; popola `core/colli-cache.json`. |
 
 ## Portali e adattatori
@@ -145,7 +149,7 @@ Il runner elenca **34 portali predefiniti**; il build configura **35 fonti**, in
 | Agenzie locali e affiliate | `gabetti/`, `toscano/`, `professionecasa/`, `grimaldi/`, `livingin/`, `mondore/`, `immobiliaresanlazzaro/`, `grandicase/`, `vivacasa/`, `reportimmobiliare/`, `ars/`, `kapitalre/`, `limmobiliare/`, `giacopini/`, `abitarebologna/`, `millecase/`, `cavallo/`, `alfaeomega/` | Diciotto integrazioni per i siti proprietari delle agenzie, con filtri e selettori specifici documentati nelle rispettive `strategia.md`. |
 | Attivazione esplicita | `casait/` | Adattatore presente e fonte inclusa nel build; escluso dalla raccolta predefinita per blocchi persistenti documentati. Selezionabile con `--only casait`. |
 | Fonti differite | `casaclick/`, `facebook/`, `nextdoor/`, `dovalue/`, `intesasanpaolo/`, `prelios/`, `agenziademanio/`, `invimit/` | Mostrate dal build come fonti informative con una motivazione: alias, contenuto non pertinente, assenza di residenziale utile o modello di vendita differente. La presenza della cartella non implica raccolta attiva. |
-| Fronte speciale (D15) | `colli/` | Adapter sintetico multi-fonte per la ricerca separata colli/appennino BO+MO ≤30k (flatsearch attiva su 16 comuni BO; wikicasa/subito differite, parser pronti). `profile:'colli'` commuta il runner sul ramo Colli (enrich/clima/applyColli); escluso da `run-all.mjs`, si lancia con `npm run radar:colli`; nel sito occupa la chiave separata `payload.colli` (fuori da dedup/ledger/BIG-SMA). |
+| Fronte speciale (D15) | `colli/` | Adapter sintetico multi-fonte per la ricerca separata colli/appennino BO+MO ≤40k e ≥600 m (D24) con criterio climatico hard (flatsearch attiva su 16 comuni BO; wikicasa/subito differite, parser pronti). `profile:'colli'` commuta il runner sul ramo Colli (enrich/clima/quota/applyColli); escluso da `run-all.mjs`, si lancia con `npm run radar:colli`; nel sito occupa la chiave separata `payload.colli` (fuori da dedup/ledger/BIG-SMA). |
 
 Il contratto tipico di un adattatore comprende `id`, `name`, `collectListings(page, opts)` e `scrapeDetail(page, card, opts)`. Può aggiungere `pace` e `probeChecks`. Un esempio compatto del collegamento al runner è [wikicasa/scrape.mjs](wikicasa/scrape.mjs); i dettagli della fonte sono in [wikicasa/adapter.mjs](wikicasa/adapter.mjs).
 
@@ -154,7 +158,7 @@ Il contratto tipico di un adattatore comprende `id`, `name`, `collectListings(pa
 | Percorso | Contenuto e utilizzo |
 | --- | --- |
 | [site-src/index.html](site-src/index.html) | Struttura della dashboard globale. |
-| [site-src/app.js](site-src/app.js) | Legge `window.RADAR_DATA`: navigazione GLOBAL/per-portale, dashboard, viste BIG/SMA, RENO/STALE, novità, lead privati, dettagli ed esportazione CSV. |
+| [site-src/app.js](site-src/app.js) | Legge `window.RADAR_DATA`: navigazione GLOBAL/per-portale, dashboard, viste BIG/SMA, RENO/STALE, novità, lead privati, dettagli ed esportazione CSV. Da D26 anche selezione riga-per-riga per l'export selettivo (effimera) e preferiti a stella (registro `radar-preferiti`, vista ★ Preferiti). |
 | [site-src/style.css](site-src/style.css) | Aspetto e adattamento dell'interfaccia alle diverse dimensioni dello schermo. |
 | `site/data.js` | Dati incorporati dal build; permette di aprire la dashboard da file locale. |
 | `<portale>/output/annunci-*.json` | Fotografie dei dati raccolti: il build legge il file più recente per nome. |
@@ -162,6 +166,7 @@ Il contratto tipico di un adattatore comprende `id`, `name`, `collectListings(pa
 | `<portale>/output/falliti-*.json`, `run-summary-*.json` | Coda dei dettagli falliti e riepilogo dell'esecuzione. |
 | `ledger.json` | Memoria globale persistente dei gruppi deduplicati. Il build la aggiorna, salvo uso di `--no-ledger`. |
 | `ai-residui.json`, `lead-verifiche.json` | Campi interpretati e verifiche del venditore, letti durante il build. |
+| `dedup-ai-registro.json` | Giudizi AI "stesso_immobile" sulle coppie ambigue (anche i NO e i sotto-soglia); il build fonde solo le coppie confermate con p ≥0.8. |
 | `affitti-vision.json`, `ledger-affitti.json` | Esiti foto degli affitti (vision) e memoria temporale dedicata agli affitti, letti/aggiornati dal build per la sezione "Affitti → acquisto". |
 | `vision-registro.json` | Esiti della vision estesa (rendering, stato, camere, dotazioni, qualità, brochure PDF) per tutti gli annunci; il build li applica fail-closed prima dei profili. |
 | `decision-registro.json` | Esiti del pilot decision-model (score/noul/choice con probabilità); il build aggiunge `ad.decision` come ranking additivo, mai un veto. |
@@ -193,6 +198,7 @@ Le esclusioni comprendono, tra le altre, trattativa riservata, aste, affitti nel
 | [core/vision-apply.mjs](core/vision-apply.mjs) | Applica il registro vision ai campi annuncio fail-closed: mai sovrascrive il portale, discrepanze tracciate, soglie di confidenza per campo (0.7–0.8). |
 | [decision-pilot.mjs](decision-pilot.mjs) | Fase decision-model STRUTTURALE (`npm run decision`, in coda a `run-all.mjs` con `--no-decision` per saltarla): tutti gli annunci con prezzo, priorità affitti → RENO → BIG/SMA, 3 domande tipizzate via `bl decision` sull'endpoint Token Plan (`decision-model` INCLUSO nel piano). Cache per state-hash: rianalizza solo gli annunci nuovi o con dati cambiati. `--dry-run`, `--max-ads`, `--max-minutes`, `--force`. |
 | [core/decision.mjs](core/decision.mjs) | State compatto dell'annuncio (no URL/contatti, canoni marcati), `decisionStateKey` (hash per cache strutturale), chiamata bl, normalizzazione risposte con probabilità, bonus additivo fail-closed (soglia 0.6, mai penalità). |
+| [dedup-ai.mjs](dedup-ai.mjs) | Fase 3 dell'imbuto (`npm run dedup:ai`, in coda a `run-all.mjs`, `--no-decision` per saltarla, `--dedup-ai-max` per il budget): chiede al decision-model se le coppie ambigue NON fuse dalle regole sono lo stesso immobile (`noul`, fusione solo con p ≥0.8). Registro `dedup-ai-registro.json` con cache per coppia+state-hash (anche i NO); il build applica le fusioni come `verifiedPairs`. `--dry-run`, `--max`, `--force`, `--pair p:id,p:id`. |
 | [geocode-deep.mjs](geocode-deep.mjs) | Recupera coordinate mancanti sui dati esistenti usando i livelli di geocoding condivisi. |
 | [sanitize-dati.mjs](sanitize-dati.mjs) | Corregge campi verificabili dai testi e riapplica le regole ai JSON già raccolti; offre `--dry-run`. |
 
@@ -219,7 +225,7 @@ Da eseguire nella radice del repository:
 
 ## Verifiche esistenti e percorsi di modifica
 
-Le verifiche sono script Node separati: `test-qualita-dati.mjs` per filtri e qualità, `test-superficie.mjs` per le superfici, `test-dedup-origine.mjs` per deduplica e fonti, `test-ledger.mjs` per la memoria, `test-health.mjs` per cooldown, `test-browser-probe.mjs` per le ricognizioni e `test-ai.mjs` per le funzioni AI offline. `validate-site.mjs` richiede invece il sito già generato. Non è definito uno script npm `test`.
+Le verifiche sono script Node separati: `test-qualita-dati.mjs` per filtri e qualità, `test-superficie.mjs` per le superfici, `test-dedup-origine.mjs` per deduplica e fonti, `test-dedup-ai.mjs` per il giudice AI delle coppie ambigue, `test-ledger.mjs` per la memoria, `test-health.mjs` per cooldown, `test-browser-probe.mjs` per le ricognizioni, `test-ai.mjs` per le funzioni AI offline e `test-scarti.mjs` per gli scarti manuali (parità ESM/UMD). `validate-site.mjs` richiede invece il sito già generato; `test-sito-selezione.mjs` (D26) guida il sito buildato con Playwright headless per verificare selezione export e preferiti a stella. Non è definito uno script npm `test`.
 
 | Modifica desiderata | Da dove iniziare |
 | --- | --- |
@@ -227,7 +233,7 @@ Le verifiche sono script Node separati: `test-qualita-dati.mjs` per filtri e qua
 | Cambiare costi e soglie delle analisi | `core/flip-config.mjs` e `core/flip.mjs`. |
 | Correggere l'estrazione di una fonte | `<portale>/adapter.mjs`, le sue `probeChecks` e `<portale>/strategia.md`. |
 | Aggiungere un portale | Contratto dell'adattatore e registri in `run-all.mjs`, `build-site.mjs`, `core/dedup.mjs`; registro autenticazione se necessario. |
-| Modificare il fronte Colli (D15) | `core/colli-config.mjs` (comuni/soglie/clima), `core/colli-filters.mjs` (criteri), `colli/adapter.mjs` (fonti: flag `FONTI`); il sito legge `payload.colli` generato da `buildColli()` in `build-site.mjs` e reso da `site-src/app.js`. Nessun registro storico da toccare. |
+| Modificare il fronte Colli (D15) | `core/colli-config.mjs` (comuni/soglie/clima/quota), `core/colli-filters.mjs` (criteri), `core/clima-colli.mjs` + `core/quota-colli.mjs` (dati hard), `colli/adapter.mjs` (fonti: flag `FONTI`); il sito legge `payload.colli` generato da `buildColli()` in `build-site.mjs` e reso da `site-src/app.js`. Nessun registro storico da toccare. |
 | Correggere raggruppamenti o continuità storica | `core/dedup.mjs` e `core/ledger.mjs`. |
 | Modificare viste, colonne o CSV | `site-src/app.js`, con struttura e stile negli altri file di `site-src/`. |
 | Cambiare modello o interpretazione AI | `core/ai-config.mjs`, `core/ai.mjs` e lo script AI relativo al compito. |

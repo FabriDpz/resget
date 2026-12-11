@@ -1,10 +1,11 @@
 // Adattatore mondore.it — Houzez, Playwright headed.
 // Listing SOLO su pagina risultati: /risultati-ricerca-immobili/?status=vendita
-//   &location[]=…&type[]=…&max-price=160000&min-area=30.
+//   &location[]=…&type[]=…&max-price=160000&min-area=10.
 // ⚠️ VERIFICATO LIVE 22/11: min-area=40 INSIEME a max-price → SEMPRE 0 (min-area
 //   è a preset: 40 non è un valore accettato in combinazione; 30 e 10 funzionano).
 //   max-price=160000 da solo OK (BO 1), min-area=40 da solo OK (BO 44).
-//   → min-area=30 server-side + filtro CLIENT-SIDE mq≥40 sul dettaglio.
+//   → min-area=10 server-side (preset; 30 taglierebbe i MIC 20-29 m², D27)
+//     + filtro CLIENT-SIDE mq≥20 sul dettaglio.
 // type[] obbligatorio per escludere cantine/attività; array ripetuto con
 // villa/attico/monolocale/mansarda/casa-indipendente accettato (verificato BO 1).
 // Paginazione /risultati-ricerca-immobili/page/N/?<stessi param>.
@@ -12,8 +13,9 @@
 // DOM VERIFICATO 22/11: prezzo li.item-price "145.000,00€" (decimali ,00);
 // "Scheda immobile": "Appartamento Tipologia Immobile", "1 Camera da letto",
 // "1 Bagno", "33 mq"; sezione Indirizzo: Via/Comune/Provincia/CAP/Zona.
-// NB: min-area è in piedi quadri?? NO — 33 mq passava min-area=30: il filtro
-// client-side ≥40 sul dettaglio è quindi indispensabile (monolocale 33 scartato).
+// NB: min-area è in mq — 33 mq passava min-area=30: il filtro client-side ≥20
+// sul dettaglio è comunque la rete authoritative (con soglia 40 il monolocale
+// 33 era scartato; ora è segmento MIC).
 
 import { sleep, rand, humanPause, checkBlocked, gotoResilient } from '../core/human.mjs';
 import { mapStato, bedroomsFromText } from '../core/schema.mjs';
@@ -22,7 +24,8 @@ import { telefonoDaHrefTel } from '../core/phone.mjs';
 const BASE = 'https://mondore.it';
 const RESULTS = `${BASE}/risultati-ricerca-immobili/`;
 const MAX_PREZZO = 160000;
-const MIN_MQ = 40;
+// MIC: min 20 m² (D18); BIG/SMA filtrati a valle (45)
+const MIN_MQ = 20;
 const LINK_RE = /\/immobile\/[^/]+\/?$/;
 const TYPES = ['appartamento', 'villa', 'attico', 'monolocale', 'mansarda', 'casa-indipendente'];
 const COMUNI = [
@@ -38,8 +41,9 @@ function queryParams(comuneSlug) {
   p.append('location[]', comuneSlug);
   for (const t of TYPES) p.append('type[]', t);
   p.set('max-price', String(MAX_PREZZO));
-  // min-area=40 + max-price → 0 (bug preset verificato): 30 + rete client-side ≥40.
-  p.set('min-area', '30');
+  // min-area=40 + max-price → 0 (bug preset verificato): preset 10 + rete
+  // client-side ≥20 (MIC). Con 30 i monolocali 20-29 m² non arrivavano mai.
+  p.set('min-area', '10');
   return p.toString();
 }
 function parsePrice(txt) {
@@ -160,7 +164,7 @@ export default {
     const desc = data.descrizione || '';
     const prezzo = parsePrice(data.prezzoTxt) ?? parsePrice(body);
     const mq = firstInt(f['mq']) ?? firstInt((body.match(/(\d{2,5})\s*(?:m²|m2|mq)\b/i) || [])[1]);
-    // mq≥40 OBBLIGATORIO client-side (server min-area=30 per bug preset).
+    // mq≥20 OBBLIGATORIO client-side (server min-area=30 per bug preset).
     if ((prezzo != null && prezzo > MAX_PREZZO) || (mq != null && mq < MIN_MQ)) {
       log(`[mondore] fuori target (${prezzo ?? '?'} €, ${mq ?? '?'} m²): scarto ${card.id}`);
       return null;

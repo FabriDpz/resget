@@ -5,11 +5,11 @@
 // ma la home linka "Annunci per città" verso i percorsi reali, tutti pubblici.
 // robots.txt = "Allow: /" (vietati solo /api/ e /admin/). Nessun WAF osservato.
 //
-// Listing: /properties/sale/province-bologna/municipality-<slug>?price_max=160000&surface_min=40&page=N
+// Listing: /properties/sale/province-bologna/municipality-<slug>?price_max=160000&surface_min=20&page=N
 //   GOTCHA slug: gli spazi sono %20, NON trattini ("casalecchio%20di%20reno");
 //   "casalecchio-di-reno" → 404. Slug ricavati dalla pagina provincia (probe/recon-filtri.json).
 //   GOTCHA filtri: price_max E surface_min sono onorati (surface_min verificato
-//   22/11: Bologna 243→90 con surface_min=50). priceTo/max_price/prezzoMax/priceRange
+//   22/11: Bologna 243→90 con surface_min=50; MIC/D18: surface_min ora 20). priceTo/max_price/prezzoMax/priceRange
 //   vengono ignorati SILENZIOSAMENTE (il totale resta invariato) → non fidarsi dei nomi intuitivi.
 //   20 card/pagina; contatore "Risultati 1-20 di 4199".
 //   Resa ≤160k sui 6 comuni target: 344 annunci (Bologna 273) — il più ricco del progetto.
@@ -35,8 +35,8 @@
 //   - affitti mis-label come VENDITA a € 1.200 → sanity prezzo < 15000 ⇒ null (fail-closed)
 //   - lo stesso immobile ha UUID DIVERSI (via della Barca 47 compare 2 volte) → il dedup
 //     interno si basa su indirizzo+prezzo+mq, non sull'id
-//   - il mix ≤160k è dominato da monolocali 30-45 m²: pre-filtro sui m² della card
-//     (la card li espone) per non aprire centinaia di dettagli già esclusi dal §2.
+//   - il mix ≤160k è dominato da monolocali piccoli: pre-filtro sui m² della card
+//     (la card li espone) a 20 m² = minimo MIC (D27); BIG/SMA 45 m² a valle.
 //
 // Anti-bot: fail-closed (policy §8), nessun CAPTCHA incontrato.
 
@@ -118,7 +118,7 @@ export default {
   name: 'Flatsearch.it',
 
   probeChecks: {
-    listingUrl: 'https://www.flatsearch.it/properties/sale/province-bologna/municipality-bologna?price_max=160000&surface_min=40&ordering=-updated_at',
+    listingUrl: 'https://www.flatsearch.it/properties/sale/province-bologna/municipality-bologna?price_max=160000&surface_min=20&ordering=-updated_at',
     cardSelectors: ['a[href*="/property/"]'],
     linkPattern: '\\/property\\/[0-9a-f-]{36}',
     minLinks: 5,
@@ -133,7 +133,7 @@ export default {
       const maxPages = 20;
       let declaredTotal = null;
       while (pageNum <= maxPages && cards.length < maxAds) {
-        const url = `${BASE}/properties/sale/${PROVINCIA}/municipality-${c.slug}?price_max=${MAX_PREZZO}&surface_min=40&ordering=-updated_at${pageNum > 1 ? `&page=${pageNum}` : ''}`;
+        const url = `${BASE}/properties/sale/${PROVINCIA}/municipality-${c.slug}?price_max=${MAX_PREZZO}&surface_min=20&ordering=-updated_at${pageNum > 1 ? `&page=${pageNum}` : ''}`;
         const resp = await gotoResilient(page, url, { log, baseWait: 25000 });
         await dismissCookies(page);
         await humanPause(2000, 3400);
@@ -182,11 +182,12 @@ export default {
           if (why === 'seminterrato') { skipSemi++; continue; }
           if (why) { skipExcl++; continue; }
           if (NON_RESIDENZIALI.test(r.title)) { skipType++; continue; }
-          // Pre-filtro §2: superficie minima 45 m² per entrambi i profili (D17).
-          // La card espone i m², quindi si evita di aprire il dettaglio di annunci
-          // che applyFilters scarterebbe comunque (la maggioranza su questo portale).
+          // Pre-filtro di raccolta: superficie minima 20 m² = minimo MIC (D27,
+          // 11/12; era 45 con i soli BIG/SMA). La card espone i m², quindi si
+          // evita di aprire il dettaglio di annunci sotto ogni profilo; i 45 m²
+          // di BIG/SMA restano filtrati a valle (core/filters.mjs).
           const mqCard = parseNum((r.txt.match(/([\d.,]+)\s*m²/) || [])[1]);
-          if (mqCard !== null && mqCard < 45) { skipMq++; continue; }
+          if (mqCard !== null && mqCard < 20) { skipMq++; continue; }
           cards.push({
             id: r.id,
             url: `${BASE}/property/${r.id}`,
@@ -198,7 +199,7 @@ export default {
           added++;
           if (cards.length >= maxAds) break;
         }
-        log(`[flatsearch] ${c.name} pag ${pageNum}: +${added} (tot ${cards.length}/${declaredTotal ?? '?'}, ${skipPrice} prezzo, ${skipMq} <45m², ${skipExcl} esclusi, ${skipSemi} semint., ${skipType} non res.)`);
+        log(`[flatsearch] ${c.name} pag ${pageNum}: +${added} (tot ${cards.length}/${declaredTotal ?? '?'}, ${skipPrice} prezzo, ${skipMq} <20m², ${skipExcl} esclusi, ${skipSemi} semint., ${skipType} non res.)`);
         if (rows.out.length === 0 || rows.empty) break;
         // ci si ferma quando il contatore dichiara di aver visto tutto
         if (declaredTotal !== null && pageNum * 20 >= declaredTotal) break;

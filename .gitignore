@@ -50,9 +50,10 @@ core/frazione-cache.json
 core/area-cache.json
 ai-cache.json
 
-# Cache del fronte Colli (D10) — coordinate verificate, clima, POI collinari
+# Cache del fronte Colli (D10) — coordinate verificate, clima, quota, POI collinari
 core/colli-cache.json
 core/clima-cache.json
+core/quota-cache.json
 core/poi-cache-colli.json
 
 # Registri generati dagli script AI (dati dei lead)

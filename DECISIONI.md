@@ -1,5 +1,96 @@
 # DECISIONI AUTOMATICHE — Radar multi-portale
 
+## Indice operativo delle regole vigenti (2026-12-11)
+
+Lettura: questa tabella è l'indice NORMATIVO corrente; il corpo del documento
+resta la cronologia completa (decisioni, prove, resoconti di run, proposte
+scartate). I valori numerici NON sono ricopiati qui: la fonte autorevole è il
+modulo indicato (o il catalogo macchina-verificabile `core/criteri.mjs`,
+controllato da `test-catalogo.mjs`). Una voce datata senza ID prevale su una
+decisione numerata solo per la clausola che modifica esplicitamente. Il
+valutatore unico è `core/valutatore.mjs` (`valuta()`, delega ad
+`applyFilters`/`applyProfiles` in `core/filters.mjs`): raccolta
+(`core/runner.mjs`), replay (`--reapply-filters`) e build (`build-site.mjs`)
+usano la stessa funzione; `POLICY_VERSION` in `core/criteri.mjs` distingue un
+cambio di policy da un nuovo annuncio.
+
+### Criteri immobiliari comuni e per profilo
+
+| Regola | Ambito | Stato | Fonte autorevole | Test |
+|---|---|---|---|---|
+| D2 criteri comuni (whitelist comuni, ≤3 km, residenziale, no aste/nuda proprietà/seminterrati, fail-open sui dati mancanti) | tutti i profili | vigente, integrata da D16/D17/D18/D27 | `core/filters.mjs` `applyFilters`; `core/geo.mjs` | `test-qualita-dati.mjs` |
+| D2 eccezione prezzo: trattativa riservata/prezzo assente MAI (utente 22/11) | tutti | vigente | `detectTrattativaRiservata` | `test-text-rules.mjs` |
+| D2 eccezione stato: ottimo/ristrutturato/nuovo MAI (utente 22/11) | tutti | vigente | `detectStatoFlipInutile` | `test-qualita-dati.mjs` |
+| D2 scheda vuota <25 char non valutabile (22/11) | tutti | vigente; errore di rete ≠ scheda vuota (coda falliti) | `applyFilters` | `test-qualita-dati.mjs` |
+| D16 area designata a poligono in UNIONE col raggio (oltre 3 km **e** fuori poligono → escluso) | tutti | vigente, integra il solo raggio di D2 | `core/area-designata.mjs`, `core/geo.mjs` | `test-area-designata.mjs`, `test-microzone.mjs` |
+| D17 soglie BIG/SMA (superficie 45, SMA 150k, POI 25; BIG 160k e ≥2 camere confermati) | BIG/SMA | vigente; supera 55 m²/130k/POI 35 di D2 | `PROFILES` in `core/filters.mjs`; `MIN_POI_RANK` in `core/poi-config.mjs` | `test-superficie.mjs` |
+| D18 profilo MIC (0 camere, 130k, 20 m²) + priorità BIG>SMA>MIC | MIC | vigente; **rimuove** la promozione monolocale≥55→camera di D17 (`MONOLOCALE_MIN_MQ` eliminata) | `PROFILES.mic`, `applyProfiles` | `test-superficie.mjs`, `test-catalogo.mjs` |
+| Precedenza camere: planimetria verificata > dato portale > AI (provvisoria); discordanti → DA VERIFICARE; mancante ≠ zero | tutti | vigente (D2/D18/D19/D22) | `applyFilters`; `core/schema.mjs` | `test-qualita-dati.mjs`, `test-text-rules.mjs` |
+| D22 conteggio camere max-per-frase + elenco vani vs tipologia | tutti | vigente | `camereDocumentateNelTesto`, `camereTestoDiscordanti` | `test-text-rules.mjs` |
+| D19 vision: conf ≥0.8 → `camerePlanimetria`; sotto → solo `camereVision` (provvisorio); da sole foto mai definitivo | tutti | vigente | `vision-apply.mjs`, registro `vision-registro.json` | `test-vision-tasks.mjs` |
+| D21 prezzo dal testo: vince verso l'ALTO o card <10k; ribasso forte con card plausibile → scheda tenuta + `prezzoDiscordante`; accessori/spese esclusi; rollback correzioni storiche | tutti | vigente, **supera** la clausola "il testo vince" del 2026-12-08 (sera,5) | `core/text-rules.mjs` `correggiPrezzoDaTesto`, `prezziNelTesto` | `test-text-rules.mjs` (fixture Ducati 160k/garage 15k) |
+| Bilocale convertibile: prova testuale/AI conta per BIG; V3-Zone segmenta su camere ESISTENTI (esito distinto, deliberato) | BIG / flip | vigente (D2 bilocaliRule, D18) | `applyFilters` (convRe); `segmentaAd` in `core/flip-zone.mjs` | `test-catalogo.mjs` |
+| 3 camere: BIG idoneo, SMA/MIC esclusi; V3-Zone >2 camere = fuori segmento (taglio economico ≠ idoneità) | per profilo / flip | vigente, due call site DISTINTI documentati | `applyFilters`; `segmentaAd` | `test-catalogo.mjs`, `test-flip-zone.mjs` |
+| Regole sul testo 2026-12-08 (sera,5): quota parziale, comune fuori da testo/alias, abitabilità negata (silenzio ≠ negata), C/2-C/3 non residenziali, seminterrato soggetto-prima (09/12), locato ≠ affitto (09/12) | tutti | vigenti, integrano D2 | `core/text-rules.mjs`, `core/filters.mjs`, `core/geo.mjs` | `test-text-rules.mjs`, `test-flip-pool.mjs` |
+| Lead privati da affitto (utente 23/11): idoneità fisica BIG/SMA con tetto ∞, contatto manuale | ramo lead | vigente | `leadAffittoPrivato` | `test-qualita-dati.mjs` |
+| Affitti → acquisto (utente 08/12): privati E agenzie, nessun vincolo BIG/SMA, ledger separato | ramo affitti | vigente | `core/affitto.mjs`, `core/affitto-config.mjs` | `test-affitto.mjs`, `test-ledger.mjs` |
+
+### Raccolta e policy operativa
+
+| Regola | Ambito | Stato | Fonte autorevole | Test |
+|---|---|---|---|---|
+| D4 volumi/pause/STOP fail-closed; deroga esplicita `--max-ads` ≤600 (09/12) | tutti i portali | vigente | `TETTO_D4`/`MAX_ADS_DEROGA` in `core/runner.mjs`; `core/human.mjs` | `test-collect-crash.mjs` |
+| D27 soglia di raccolta 20 m² (minimo MIC) su tutti i portali standard | raccolta | vigente, **supera** i 40 del 21/11 e i 45 di D17; Colli resta 40 (D15/D24); token idealista/attico/bakeca da verificare live (PENDENTE) | costanti/URL per adapter; `fuoriTargetMq` in `core/runner.mjs` | `test-d27.mjs` |
+| D14 aggregatori sempre in run + lock per-portale (exit 4 ≠ blocco exit 3); latestJson per mtime | runner | vigente | `core/run-lock.mjs`, `run-all.mjs` | `test-run-lock.mjs` |
+| Cooldown 24h fisso su BlockedError (19/11, scelta utente: mai crescente); `--force` solo dopo verifica manuale | runner | vigente | `core/health.mjs`, registro `core/portal-health.json` | `test-health.mjs` |
+| Selezione progressiva: uscita certa da ogni ramo vendita → geocode/POI saltati (contatore `enrichSaltati` nel summary); gli annunci restano nel JSON | runner | vigente (refactoring 11/12, §5.5 del prompt) | `core/selezione.mjs` `splitPerEnrich` | `test-selezione.mjs` |
+| D9 browser reale per ricognizione/probe, Playwright unico motore di produzione | processo | vigente | `core/browser-probe.mjs`, `probe-archive/` | `test-browser-probe.mjs` |
+| Replay: `--reapply-filters` non tocca lo storico prezzi (nessun falso evento); `--redetail` preserva i campi calcolati | runner | vigente (refactoring 11/12; catena notturna 09/12) | `core/runner.mjs` (REAPPLY/REDETAIL) | `test-replay.mjs` |
+
+### Identità, memoria, economia, viste
+
+| Regola | Ambito | Stato | Fonte autorevole | Test |
+|---|---|---|---|---|
+| D5 dedup (prezzo/mq/indirizzo, foto sha/dHash, testo copiato, copia+STALE) + estensioni D25 R1/R2/R3 | GLOBAL | vigente; R3 è pre-merge ASIMMETRICO (nessun ponte transitivo tra informati) | `core/dedup.mjs`, `core/photo-hash.mjs` | `test-dedup-origine.mjs`, `test-dedup-ponte.mjs` |
+| Dedup AI (10/12): solo UNIRE, prova positiva + verdetto true + p ≥0.8 | GLOBAL | vigente | `core/dedup-ai.mjs`, registro `dedup-ai-registro.json` | `test-dedup-ai.mjs` |
+| Ledger temporale (19/11): chiave cluster, ribasso solo sulla STESSA fonte, guard anti-crollo, idempotente per giorno | memoria | vigente | `core/ledger.mjs`, `ledger.json` | `test-ledger.mjs` |
+| D7 aste/NPL: sezione separata, fuori da BIG/SMA/dedup/mediane/ledger standard | aste | vigente | `detectAuction`; `build-site.mjs` | `test-qualita-dati.mjs` |
+| D6 mediane GLOBAL sui deduplicati; pool RENO con "no" duri condivisi coi profili (ogni nuova esclusione in ENTRAMBI) | flip | vigente (regola permanente, sezione "Qualità dati") | `core/flip.mjs` `analyzeFlip`/`analyzeReno` | `test-flip-pool.mjs` |
+| D18 V3-Zone AFFIANCA RENO; cap_feed = finestre di scansione, NON tetti dei profili; ≥3 comparabili omogenei sostituiscono la base; superficieMq per exit E lavori (assunzione dichiarata) | flip | vigente | `core/flip-zone.mjs`, `core/flip-zone-config.mjs` | `test-flip-zone.mjs` |
+| D15/D24 Colli: 40 m², ≤40k (target 25k), quota ≥600 m E clima luglio ≥5 °C sotto Savena; ignoti → mai Selezionato, mai esclusione | colli | vigente; separato dal radar storico, NON in run-all | `core/colli-config.mjs`, `core/colli-filters.mjs`, `core/quota-colli.mjs` | `test-colli-filters.mjs` |
+| D23 run Colli bloccato e vuoto → ultimo run utile con data e avviso | colli/build | vigente | `buildColli` in `build-site.mjs` | verifica manuale documentata in D23 |
+| D20 scarti manuali / D26 preferiti: localStorage per chiavi `portale:id`+fonti+URL, sopravvivono al rebuild e al cambio fonte vincente; selezione CSV effimera | sito | vigenti | `core/scarti.mjs` + gemello UMD `core/scarti-core.js` (parità obbligatoria) | `test-scarti.mjs`, `test-sito-selezione.mjs` |
+| D29 motivi di scarto con categoria + testo libero (sito e agente); affina il filtro solo il motivo con ≥12 caratteri E almeno una categoria utile; la convenienza (prezzo) resta memoria | sito+agente | vigente, affianca D20 | `core/motivi-scarto.mjs` + gemello UMD `core/motivi-scarto-core.js`, `core/motivi-report.mjs`, `scripts/motivi-scarto.mjs`, `answers.note_tags` | `test-motivi-scarto.mjs`, `test-motivi-report.mjs` |
+| Link origine inattivo (utente 09/12): 'morto' NON esclude, badge ⚠ + telefono; backfill testo dall'origine | aggregatori | vigente | `core/verify-source.mjs`, `core/origini-cache.json` | `test-mitula-fonte.mjs` |
+| Contatto telefonico sempre evidente (utente 09/12): mai inventato, precedenza adapter>JSON-LD>tel:>testo | tutti | vigente | `core/phone.mjs` | `test-qualita-dati.mjs` |
+| D10 chat: LLM interprete, codice esecutore, stessi predicati della vista; D11 date best-effort, firstSeen distinto | sito | vigenti | `core/chat-actions.mjs`, `core/dates.mjs` | `test-chat-core.mjs`, `test-dates.mjs` |
+| D12 radar solo locale + Pages; **D13 supera la clausola "sito pubblico" di D12**: gate password sull'INTERO sito | deploy | vigente | `core/site-auth.mjs`, `functions/_middleware.js` | `test-site-auth.mjs` |
+| AI budget/cache: vision cloud qwen4-max default (utente 08/12 "il più accurato"); decision-model SOLO ranking additivo, mai veto; cache per state-hash/URL+task+modello | AI | vigenti (voci 08/12 sera 2-4, catena notturna 09/12) | `core/ai.mjs`, `core/decision.mjs`, registri vision/decision | `test-ai.mjs`, `test-ai-vision.mjs`, `test-decision.mjs` |
+
+### Clausole superate (la cronologia resta nel corpo)
+
+| Clausola superata | Fonte originaria | Superata da | Punto esatto |
+|---|---|---|---|
+| Superset server-side ≥45 m² (e ≥40 di raccolta) | D2 / campagna 21/11 / D17 | **D27** (11/12) | solo la soglia di RACCOLTA delle ricerche standard che alimentano MIC; i 45 m² di profilo BIG/SMA restano |
+| SMA ≤130k, minSuperficie 55, POI ≥35 | D2 (testo originario) | **D17** (10/12) | solo i tre valori; BIG 160k e ≥2 camere confermati |
+| Promozione "monolocale ≥55 m² vale come camera" (`MONOLOCALE_MIN_MQ`, `monolocaleIsCamera`) | D17 | **D18** (10/12) | un open space resta MIC a qualunque metratura; SMA richiede 1 camera separata documentata. Residuo locale in immobiliare.it rimosso dal refactoring 11/12 |
+| "Il prezzo dichiarato nel testo vince sul campo API" (generico) | 2026-12-08 (sera,5) | **D21** (10/12) | il testo vince solo verso l'alto o su card implausibile; ribasso forte con card plausibile → scheda + `prezzoDiscordante` |
+| Sito PUBBLICO su Pages | D12 (25/11 pomeriggio) | **D13** (25/11 sera) | gate password sull'INTERO sito, non solo chat |
+| Default `--min-poi '35'` hardcoded nel runner | pre-D17 | refactoring 11/12 | allineato a `MIN_POI_RANK` (25): raccolta e build non divergono più |
+| catRe che eccepiava C/2-C/11 come residenziali | pre-08/12 | 2026-12-08 (sera,5) | C/2 magazzino e C/3 laboratorio SONO non residenziali |
+| Regex `semi[-\s]?interrato` (non matchava "seminterrato") | pre-08/12 | 2026-12-08 (sera,5) + 09/12 soggetto-prima | `sem(?:i[-\s]?)?interrat[oa]` + "seminterrato in vendita" |
+| Proposta "gemelli con zona diversa" (merge per adiacenza) | 09/12 (notte, 2) | **scartata esplicitamente** | resta nel corpo come proposta non adottata: nessun merge su zone adiacenti |
+
+### Decisioni aperte (proposte non approvate)
+
+- Verifica LIVE dei token D27 idealista `dimensione_20`, attico `dimensione-20`,
+  bakeca `20-0` (semantica verificata, valore no): al primo run un 404/risultati
+  inattesi si trattano fail-closed (D4), poi eventuale probe browser reale (D9).
+- "frazionabile" isolato nella convRe dei bilocali: la regex storica lo ammette
+  come prova di convertibilità; il comportamento osservato è preservato
+  (test-catalogo). Un eventuale irrigidimento (prova letterale di seconda
+  camera) è una proposta di policy: richiede decisione esplicita del PO.
+
 ## D1 — Architettura: monorepo con core condiviso
 
 - Root `C:\AI\radar-new` con `core/` (filtri, flip, POI, geocoding, dedup, helper browser) e una cartella per portale.
@@ -10,11 +101,11 @@
 
 ## D2 — Criteri identici su tutti i portali
 
-- BIG ≤160k, ≥2 camere reali; SMA ≤150k, 1 camera reale; superficie minima 45 m²; priorità BIG; whitelist comuni; ≤3km dai centri abitati (o dentro l'area designata a poligono, D16); POI rank ≥25; solo residenziale; no aste nella ricerca standard; no nuda proprietà; no seminterrati. (Soglie aggiornate da D17, 10/12: prima SMA ≤130k, 55 m², POI ≥35.)
+- BIG ≤160k, ≥2 camere reali; SMA ≤150k, 1 camera reale; superficie minima 45 m²; priorità BIG; whitelist comuni; ≤3km dai centri abitati (o dentro l'area designata a poligono, D16); POI rank ≥25; solo residenziale; no aste nella ricerca standard; no nuda proprietà; no seminterrati. (Soglie aggiornate da D17, 10/12: prima SMA ≤130k, 55 m², POI ≥35.) Dal 10/12 (D18) esiste anche MIC: 0 camere separate, ≤130k, ≥20 m², priorità BIG > SMA > MIC; la promozione "monolocale ≥55 vale come camera" è rimossa. Indice normativo corrente in testa al documento; catalogo macchina-verificabile in `core/criteri.mjs`.
 - Dove il portale non espone un dato (es. planimetria, date, coordinate), l'annuncio resta **in valutazione**: il filtro corrispondente non inventa dati, viene marcato "non verificabile" e l'esito è deciso dai dati disponibili (fail-open sui dati mancanti, mai fail-closed silenzioso). Le camere non verificate su planimetria sono "dichiarate".
 - **ECCEZIONE prezzo (regola utente 22/11/2026): trattative riservate MAI accettate** (di solito nascondono budget fuori scala). Prezzo assente, "trattativa riservata", "prezzo su richiesta/in agenzia" → escluso BIG e SMA con motivazione esplicita (`detectTrattativaRiservata` in core/filters.mjs). Il prezzo è il criterio cardine: qui fail-closed, non "in valutazione".
 - **Stato senza margine flip (regola utente 22/11/2026): ottimo/ristrutturato/nuovo MAI nei target.** Un immobile già a posto non offre margine di rivalutazione → escluso BIG e SMA (`detectStatoFlipInutile` in core/filters.mjs) e **nascosto dalle liste del sito** (BIG/SMA/Tutti/Multi/Novità/RENO/STALE in site/app.js). Restano visibili: da ristrutturare, buono/abitabile, da demolire (escluso a parte), stato vuoto = in valutazione (D2).
-- Le ricerche server-side usano il superset (≤160k, ≥45m² se supportato, ≥1 locale) e i profili si applicano lato script, come su immobiliare.it.
+- Le ricerche server-side usano il superset (≤160k, **≥20 m²** se supportato — D27, 11/12: il vecchio ≥45/≥40 escludeva alla fonte il segmento MIC —, ≥1 locale) e i profili si applicano lato script, come su immobiliare.it. Il minimo di PROFILO (45 BIG/SMA, 20 MIC), la soglia di RACCOLTA (20 standard, 40 Colli) e il parametro che ciascun portale accetta sono tre grandezze distinte: vedi `test-d27.mjs` e le `strategia.md` per i token nativi.
 - **Geocoding profondo (22/11/2026)**: gli annunci "Coordinate non disponibili" si recuperano a 3 livelli (`geocodeAds` in core/enrich.mjs, rilanciabile offline con `node geocode-deep.mjs`): ① tabella frazioni/quartieri **verificata via Nominatim** (`node core/verify-frazioni.mjs` → core/frazione-cache.json; solo place tipizzati suburb/village/hamlet…, comune nel display_name, ≤12 km dai centri; MAI coordinate scritte a mano); ② Nominatim su indirizzo strutturato, indirizzo estratto dal titolo/descrizione (`indirizzoDaTitolo`); ③ zona come place (~±1 km, dichiarato in `geocodeFonte`). Il filtro ≤3 km resta il giudice. Run 22/11: 272/353 recuperati (trovit 174/180), 12 BIG + 3 SMA emersi; i residui sono località di ALTRI comuni (Suviana, Tivoli, Bisano…) listate sotto "Bologna" dall'aggregatore → esclusione corretta.
 - **Scheda vuota non valutabile (22/11/2026)**: descrizione assente o <25 caratteri (trovit "RIF") → escluso BIG e SMA, fail-closed come il prezzo. Emersi e corretti anche: seminterrato COME unità in vendita ("vendita ampio seminterrato"), cessione attività commerciale ("Forno in vendita – attività avviata"), comune fuori whitelist nel titolo ("A CASTEL BOLOGNESE").
 
@@ -32,7 +123,7 @@ Esiti reali dei probe in `probe-archive/probe-report.json` e nelle `strategia.md
 | Aste/NPL/enti                | prelios, dovalue, agenziademanio, invimit              | fuori dai criteri standard (noAste): sezione dedicata "ASTE & NPL", non entrano in BIG/SMA/RENO/STALE standard                                                                                                 |
 | Patrimonio bancario dismesso | proprieta.intesasanpaolo                               | **NON aste giudiziarie** (vendita diretta, "manifestazione di interesse"): entrerebbe nei criteri standard, ma a Bologna il patrimonio è **solo non residenziale** → DEFERRED con adapter pronto |
 | Rent-to-buy                  | caasa                                                  | verifica: se non ha listing di vendita, sezione informativa                                                                                                                                                    |
-| Fronte speciale (D15)        | colli (adapter sintetico multi-fonte)              | ricerca separata colli/appennino BO+MO ≤30k con criterio climatico hard; NON in run-all (`npm run radar:colli`); flatsearch attiva, wikicasa/subito differite (403 al probe HTTP 09/12) |
+| Fronte speciale (D15)        | colli (adapter sintetico multi-fonte)              | ricerca separata colli/appennino BO+MO ≤40k (D24) con criteri climatico e altimetrico hard; NON in run-all (`npm run radar:colli`); flatsearch attiva, wikicasa/subito differite (403 al probe HTTP 09/12) |
 
 *(la tabella viene aggiornata con gli esiti reali dei probe)*
 
@@ -49,10 +140,16 @@ Esiti reali dei probe in `probe-archive/probe-report.json` e nelle `strategia.md
 - Chiave primaria: stesso immobile = (comune, prezzo ±1%, superficie ±2m²) oppure (indirizzo normalizzato uguale + prezzo ±2%).
 - **Foto = prova definitiva (08/12/2026)**: sha1 dei byte uguale o dHash 8×8 con Hamming ≤6 (anche hash specchiato: i portali ribaltano le foto) → stesso immobile, a prescindere da mq/indirizzo ritoccati (caso reale 75↔82 mq stesso appartamento). Richiede stesso comune. Blocco aggiuntivo per hash foto (`photoIndex`), cache `photo-hash.json`. Hash calcolati dalle foto scaricate in media/.
 - **Testo copiato (08/12/2026)**: shingles 3-char della descrizione con overlap ≥0.85 + prezzo identico → match anche senza foto e senza comune strutturato.
+- **Copia sostanziale + prezzo STALE (10/12/2026)**: gli aggregatori non propagano i ribassi (caso reale: subito 661078728 ribassato 140k→130k, la copia bilocale.it/caasa restava a 140k e i bucket prezzo ±2k non la confrontavano mai). Regola: contenimento ≥0.75 su ≥200 shingles + Jaccard ≥0.45 (≥0.50 se il testo corto supera 350 shingles: due testi lunghi DIVERSI della stessa zona arrivano a 0.48) + mq ±3 + coordinate <500 m + prezzo ±15%, con veto su zona/piano/civico in conflitto (il civico si legge anche dal testo, "n. 20"). Confronto geografico MIRATO sulle sole coppie entro 500 m fuori dai bucket prezzo: niente bucket geo allargati (creavano ponti falsi, megacluster da 43 verificato e scartato in calibrazione).
+- **R1 indirizzo+civico (10/12/2026)**: stesso indirizzo normalizzato con civico dichiarato da entrambi + mq ±3 + prezzo ±15% + coordinate ≤150 m, senza conflitto di piano → match anche se la descrizione è stata riscritta (D25).
+- **R2 copia di testo su coordinate (10/12/2026)**: Jaccard ≥0.55 su ≥150 shingles + coordinate ≤200 m + mq ±3 + prezzo ±15% → match anche con indirizzi scritti in modo diverso (D25).
+- **R3 assorbimento card "cieche" (10/12/2026)**: pre-merge 1:N fuori da `similarity()` — ogni card cieca di aggregatore (boilerplate <220 char, senza indirizzo/mediaHashes/agenzia vera né origini) con stesso prezzo esatto + mq ±2 + nessun veto fisico viene assorbita da UN SOLO annuncio informato (il più ricco). Percorso A: zone dichiarate da entrambi → compatibilità di zona. Percorso B: l'informato non pubblica la zona (trovacasa/subito) → coordinate ≤300 m, con veto se il punto dell'INFORMATO è un centroide di zona (stesso punto esatto su ≥3 annunci: mitula/caasa geocodificano il quartiere, la cieca può starci sopra per natura). Le cieche con `origini` o con verdetto AI restano al clustering (D25).
+- **Fase 3 imbuto AI — giudice "stesso_immobile" (10/12/2026, `dedup-ai.mjs` + `core/dedup-ai.mjs`)**: le coppie che le regole non osano fondere (stessa zona, mq ±3, prezzo ±15%, coordinate <800 m, NESSUN veto fisico) e con una prova di legame positiva (Jaccard ≥0.35, titolo significativo o via citata nel testo dell'altro; mai card-boilerplate) vanno al decision-model con domanda `noul`. Fusione SOLO con true e probabilità ≥0.8 (più severo del ranking 0.6: una fusione sbagliata nasconde un annuncio); i NO e le risposte sotto soglia sono registrate e non hanno effetto. L'AI può solo UNIRE, mai separare. Cache per coppia+state-hash (`dedup-ai-registro.json`), budget 20 coppie/run in run-all (`--dedup-ai-max`, saltata con `--no-decision`); fallback su chat aiJson se bl non è disponibile (il decision-model-preview scade il 14/12). Primo run live 10/12: 12 coppie, 2 fusioni vere (stesso Rif. d'agenzia), 10 "diversi" corretti.
 - Conferme che alzano il punteggio: stessa agenzia, titolo/descrizione simili (token overlap), camere/locali uguali, stessa foto (URL hash dove disponibile).
 - Soglia: match automatico se punteggio ≥ 0.75 (da calibrare); sotto soglia restano distinti.
 - Vincitore del cluster: fonte primaria > aggregatore; a parità, portale con più dati (planimetria, coordinate, date). Ordine preferenza: immobiliare > idealista > casa.it > wikicasa > subito > agenzie > aggregatori > P2P minori.
 - Il cluster conserva TUTTI i link (campo `fonti[]`): nessun annuncio viene perso, in GLOBAL si mostra una riga per immobile.
+- **Estensioni D25 (10-11/12/2026)**: R1 indirizzo+civico, R2 copia-testo su coordinate, R3 assorbimento asimmetrico delle card cieche (pre-merge 1:N, nessun ponte transitivo tra informati — `test-dedup-ponte.mjs`). Dettagli e veti nella sezione D25.
 - Gli annunci ASTE/NPL non entrano nel dedup standard (modello di vendita diverso).
 
 ## D6 — GLOBAL: statistiche flip
@@ -129,13 +226,13 @@ Architettura:
 Decisione utente (sera): senza password giusta **non si vede nulla**, non solo la chat. Riusa il secret **CHAT_PASSWORD** già configurato (nessun secret nuovo; il nome resta per compatibilità).
 
 Architettura:
-- **core/site-auth.mjs**: pagina login HTML (form POST `/__login`), cookie `radar_site` = `scadenza.firmaHMAC-SHA256(scadenza)` firmato con CHAT_PASSWORD (WebCrypto, gira nel Worker), HttpOnly+Secure+SameSite=Lax, **30 giorni**. Confronti a tempo costante su password e firma.
+- **core/site-auth.mjs**: pagina login HTML (form POST `/__login`), cookie `radar_site` = `scadenza.firmaHMAC-SHA256(scadenza)` firmato con CHAT_PASSWORD (WebCrypto, gira nel Worker), HttpOnly+SameSite=Lax, **30 giorni**, `Secure` **solo quando la richiesta è https** (11/12: su `http://` locale il browser scartava il cookie e il login non attecchiva mai — stesso pattern già usato per il cookie agente `radar_agent`; senza `request` il default resta prudente `Secure`). Confronti a tempo costante su password e firma.
 - **functions/_middleware.js (radice)**: gate su ogni richiesta. Cookie valido → next(); POST /__login con password giusta → 303 + Set-Cookie; `/api/*` non autenticato → 401 JSON; tutto il resto → 401 pagina login. Fail-closed (D2): secret mancante = 503, sito chiuso. X-Chat-Auth ancora accettato sulle sole API (client legacy).
 - **functions/api/_middleware.js**: difesa in profondità, stesso contratto (cookie o header).
 - **scripts/build-cf.mjs**: `_routes.json` ora **custom con include ["/*"]** (non più generato da wrangler, che coprirebbe solo /api/*): ogni richiesta, asset inclusi, passa dal Worker; gli asset arrivano via next() → env.ASSETS dopo il gate.
 - **TRAPPOLA Pages scoperta sul campo**: il gate DEVE stare in `_middleware.js` radice, NON in `functions/index.js`: i moduli index matchano solo il path esatto `/`, i middleware matchano ogni path (`/data.js`, `/app.js`, …). Con index.js gli asset con estensione passavano dritti (200) — bucando il gate. Niente `_routes.json` exclude.
 - **Client (site-src/app.js)**: prompt password rimosso; al 401 messaggio "ricarica la pagina" (il gate serve la pagina di login al reload). Chat e sito condividono lo stesso accesso.
-- Test: **test-site-auth.mjs** (10 unit, WebCrypto/Request globali di Node) + smoke end-to-end su `wrangler pages dev` (9: /, /data.js, /api/* bloccati senza cookie; login errata resta fuori; login giusta apre tutto; cookie manomesso → login).
+- Test: **test-site-auth.mjs** (12 unit, WebCrypto/Request globali di Node, inclusa la regola `Secure` solo su https) + smoke end-to-end su `wrangler pages dev` (9: /, /data.js, /api/* bloccati senza cookie; login errata resta fuori; login giusta apre tutto; cookie manomesso → login).
 - **Temi grafici** (utente 25/11 sera): 5 palette dal chiaro allo scuro — **chiaro ☀️ / nebbia 🌤️ / seppia 📜 / ardesia 🌆 / notte 🌙** (default notte = storico). Selettore in topbar (`#f-tema`); `site-src/theme.js` applica `data-theme` su `<html>` prima del CSS (niente flash), scelta in localStorage `radar-theme`. Tutti i colori del CSS passano da variabili (sidebar/badge/chat inclusi). La **pagina di login** (core/site-auth.mjs) ha le stesse 5 palette inline + selettore: legge/scrive lo stesso localStorage (stessa origine), quindi la scelta vale ovunque.
 - **Routing per vista** (utente 25/11 sera): ogni vista ha un URL salvabile come preferito — **hash routing** `#/<portale>/<vista>?params` (niente regole server: funziona su Pages dietro il gate, in locale e via file://). Params: `q` (ricerca), `zona`, `stato`, `extra` (esito/semaforo/fascia), `sort=colonna:dir`, `open=<id>` (dettaglio aperto), `cf=<JSON filtro chat>`, `cr=<ids classifica chat>`. Cambio vista → pushState (back/forward tra viste); filtri/ordinamenti → replaceState con debounce 250ms sulla digitazione (history pulita). Hash sconosciuto → dashboard. Implementato in site-src/app.js (stateToHash/applyHash/syncHash/onHashNav); i select dell'URL si applicano dopo il ripopolamento di render(). Verificato nel browser: reload ripristina filtri+ordine+dettaglio, deep-link portale/vista/aste, filtro e classifica chat via URL, KPI dashboard, drawer mobile.
 
@@ -1343,6 +1440,10 @@ Casi reali segnalati (23:43) e fix strutturali:
   (mai su affitti; canoni "al mese" e €/mq esclusi; prezzo assente recuperato).
   Applicato in build-site E runner (save/reapply): nessun re-scrape necessario.
   Chip UI "prezzo dal testo ⚠" con evidenza.
+  **[SUPERATA IN PARTE da D21, 10/12]**: la clausola generica "il testo vince"
+  vale solo verso l'ALTO o su card implausibile (<10k); un ribasso forte con
+  card plausibile tiene la scheda e marca `prezzoDiscordante`. Procedura
+  vigente nella sezione D21.
 - **trovit 6790002796206492034** (quota 1/6 con diritto di abitazione vitalizio):
   `detectQuotaParziale` (quote N/M, % della proprietà, usufrutto/abitazione
   vitalizio) → escluso BIG/SMA. Il decision-model l'aveva già smascherato (basso
@@ -1981,6 +2082,9 @@ con sé la regola "il monolocale vale come camera". Sono due concetti diversi: l
 superficie minima commerciabile, la seconda è la soglia oltre cui un vano unico è vivibile
 come camera. Introdotta la costante esplicita `export const MONOLOCALE_MIN_MQ = 55` in
 `core/filters.mjs`; la regola monolocale ora la usa, disaccoppiata da `minSuperficie`.
+**[SUPERATA da D18, 10/12]**: la promozione monolocale→camera è RIMOSSA a qualunque
+metratura; `MONOLOCALE_MIN_MQ` eliminata. Un open space resta MIC; SMA richiede una
+camera separata documentata.
 
 **Effetto sui 407 unici del run 09/12** (stesso dataset, `build-site.mjs` rieseguito):
 
@@ -2013,6 +2117,11 @@ filtro client-side 45), `flatsearch/adapter.mjs` (pre-filtro card 55→45). Tutt
 adapter usano già `MIN_MQ=40` (superset, coerente con 45). Test aggiornati:
 `test-superficie.mjs` (casi 45/50 + SMA 150k), `test-qualita-dati.mjs` (fixture 29655698:
 145k ora è **Selezionato SMA** — effetto corretto, non regressione).
+**[SUPERATA IN PARTE da D27, 11/12]**: le soglie di RACCOLTA qui documentate (45/40)
+sono scese a 20 su tutti i portali standard; i 45 m² di PROFILO BIG/SMA restano.
+Il refactoring dell'11/12 ha inoltre rimosso i filtri LOCALI duplicati di
+immobiliare.it/scrape.mjs (PROFILES senza minSuperficie, monolocaleIsCamera=true
+residuo pre-D18): ora delega al valutatore comune `core/filters.mjs`.
 
 **Test**: 26/26 suite verdi; `npm run build` OK (1071 lordi → 407 unici → **49 selezionati**
 di cui 17 BIG + 32 SMA).
@@ -2068,3 +2177,593 @@ di zone/tagli/costi/ROI (`Radar_Flip_Zone_2026-12.json`, 48 zone) secondo il pro
 centesimo: exit 169.100, tetti 68.141,74/92.586,19); `test-superficie.mjs` e
 `test-qualita-dati.mjs` aggiornati alle nuove regole camere (fixture 29655698 con
 planimetria 1 vs portale 2 ora DA VERIFICARE: effetto corretto della regola discordanza).
+
+
+## D19 ? Vision camere sui DA VERIFICARE + fix CDN casa.it (10/12/2026)
+
+- **Contesto**: l'utente ha mostrato che la planimetria di immobiliare 134672793
+  (scheda Caasa nel radar,DV "Camere da documentare") documenta chiaramente 1 camera.
+  Verifica live: task vision `camere` su quella planimetria ? camere=1, fonte=planimetria,
+  conf 0.95 (qwen4-max). La pipeline esisteva gi? (vision-run.mjs + vision-apply.mjs):
+  il collo di bottiglia ? la DISPONIBILIT? delle planimetrie, non il modello.
+- **Numeri reali**: 98 DV-camere ? 38 Caasa + 44 Mitula/Trovacasa/Trovit (aggregatori,
+  schede senza media: si sbloccano solo ri-raccogliendo i portali nativi), 6 casa.it
+  con planimetria, 10 con sole foto o nulla.
+- **Decisioni utente (10/12)**: ? vision subito sui 6 casa.it con planimetria;
+  ? aggregatori: nessuna azione extra, attendere la ri-raccolta dei portali nativi;
+  ? conteggio da sole foto resta PROVVISORIO (foto parziale non certifica il totale).
+- **Fix adapter casait**: `images.casa.it` non risolve pi? (DNS morto, curl 000);
+  il CDN vivo ? `images-1.casa.it/<size>/listing/...` (verificato nel browser reale
+  sulla scheda + curl 200). Adapter ora emette 800x600 per le planimetrie (visione AI)
+  e 360x275 per la foto card. Gli URL vecchi negli output storici restano morti:
+  il run vision mirato li ha riscritti in memoria prima di ensureMedia.
+- **Esito run mirato (6 chiamate qwen4-max)**: 2 camere definitive
+  (54964976 camere=0 conf 0.85; 54971091 camere=0 conf 0.9 ? camerePlanimetria,
+  MIC non pi? provvisorio, restano DV solo per zona ambigua); 3 esiti validi ma
+  conf 0.6-0.75 < 0.8 ? solo camereVision (segmento ancora provvisorio, fail-closed);
+  1 sotto soglia 0.55 ? non applicato. DV-camere: 98 ? 96.
+- **File**: `casait/adapter.mjs` (CDN), registro `vision-registro.json` (+6 entry).
+  Nessuna modifica al motore: soglie e priorit? invariate (D2).
+
+
+## D20 — Scarti manuali dal sito (10/12/2026)
+
+- **Contesto**: l'utente ha trovato nel radar un annuncio Trovit che dichiara
+  Bologna (Navile, 39.750 €) ma è realmente a Vicenza
+  (`case.trovit.it/detail/trovit-IT-8350002796292847678`). Serve un modo manuale
+  per nascondere questi falsi positivi senza toccare i dati raccolti.
+- **Scelta**: registro scarti nel `localStorage` del browser (chiave
+  `radar-scarti`), NON nel dataset: sopravvive ai rebuild di `data.js`, non
+  altera gli output dei portali né il ledger, ed è per-dispositivo. Chiavi
+  `portale:id` di TUTTE le fonti dell'annuncio deduplicato + URL normalizzato
+  (senza query/hash) come rete di sicurezza se l'id cambia tra run.
+- **UI**: pulsante «🗑 Scarta annuncio» nel dettaglio (tabella e pannello mappa)
+  con motivo facoltativo; sezione sidebar GLOBAL «🗑 Scarti manuali» (sempre
+  visibile, con conteggio) dove gli scartati restano consultabili e ripristinabili
+  («↩ Ripristina»); toggle «mostra scarti» nei controlli per vederli inline.
+  Gli scarti spariscono da TUTTE le liste, dai conteggi sidebar, dai KPI e dal
+  pannello DA VERIFICARE (i counts del data.js restano lordi: la UI ricalcola).
+- **Codice**: nucleo puro `core/scarti.mjs` (ESM) + gemello UMD
+  `core/scarti-core.js` (browser, copiato dal build in `site/`): ogni modifica
+  alle regole va replicata in entrambi, `test-scarti.mjs` verifica la parità
+  (16 test). `normalizeScarti` è fail-closed: registro corrotto → nessuno scarto.
+- **Verifica browser (10/12)**: scartato l'annuncio di Vicenza con motivo →
+  sparisce da Tutti (306→305) e DV (257→256), vista Scarti con ripristino OK,
+  toggle OK, persistenza al reload OK. Lo scarto è stato lasciato ATTIVO nel
+  browser dell'utente (è il caso che ha motivato la feature).
+
+
+## D21 — Prezzo: mai ribassare la scheda su una cifra-accessorio del testo (10/12/2026)
+
+- **Contesto**: trovacasa bo-tc-7055-73827414 (via Cavalieri Ducati, monolocale
+  44 m²) compariva a 15.000 € invece di 160.000 €. La card del run 18:17 era
+  errata (15.000) e `correggiPrezzoDaTesto` aveva "confermato" l'errore estraendo
+  dal testo "garage privato con prezzo a parte di euro 15.000". Scan completo:
+  6 correzioni al ribasso >50% nel dataset, TUTTE prezzi di pertinenze
+  (garage/posto auto "a parte", "acquistabile separatamente", "quotato a parte").
+- **Fix regole (core/text-rules.mjs)**:
+  1. `prezziNelTesto`: scartate le cifre legate a un accessorio con "a parte /
+     separatamente / in più / acquistabile / disponibile" nella stessa frase;
+     legatura corta "garage ad €10.000"; finestra before 60→110 char e la
+     virgola non chiude più il contesto ("posto auto doppio riservato,
+     acquistabile separatamente al prezzo di €10.000").
+  2. `correggiPrezzoDaTesto`: il testo vince verso l'ALTO (card assurde tipo
+     API 500 €) o se la card è implausibile (<10.000). Un ribasso forte con
+     card plausibile è fail-closed: prezzo scheda tenuto + flag
+     `prezzoDiscordante` (badge giallo nel sito) per verifica umana.
+  3. Stato ricalcolato a ogni passaggio: una correzione persistita nei JSON
+     da un run vecchio viene annullata (rollback a `prezzoDaTesto.prima`)
+     se le regole correnti non la confermano.
+- **Bonifica dati**: rimossi i punti-prezzo fake (il prezzo pertinenza) dagli
+  storici `prezzi-storico.json` (trovacasa 4, mitula 2, idealista 2) e dalle
+  serie del `ledger.json` (21 punti su 3 entry, criteri: spike <50% del
+  precedente E del successivo, o coda <30-50% del prezzo reale corrente).
+  I "ribassi del 90%" e i punteggi STALE gonfiati spariscono.
+- **Esito**: Ducati 160.000 € (3.636 €/m²), nessun prezzoDiscordante residuo,
+  nessuna correzione al ribasso residua. SMA selezionati 29→28, MIC 10→9
+  (i due falsi economici corretti escono dalle liste). Test: 68 text-rules
+  (+8 nuovi), 146 qualita-dati, 29 flip-zone verdi.
+- **Mappa MIC**: la vista Mappa mostrava solo BIG/SMA. Ora include i
+  selezionati MIC (pin ambra #d97706, legenda e conteggi "N BIG · N SMA ·
+  N MIC", badge MIC nei tooltip/tab). Verificato: 18 BIG · 28 SMA · 9 MIC.
+
+## D22 ? Conteggio camere dal testo: max-per-frase + elenco vani (10/12/2026)
+
+- **Caso**: trovit-IT-1840005789726289873 (scheda globale subito:661078728,
+  bilocale 45 m? 130.000 ? San Ruffillo) classificato BIG con 2 camere. La
+  descrizione elenca UNA camera ("Tinello con cucinotto, Camera da letto
+  matrimoniale, Bagno finestrato") ma la ripresa in altra frase ("aria
+  condizionata nuova nella camera da letto") raddoppiava il conteggio delle
+  occorrenze regex.
+- **Regola nuova (core/schema.mjs)**:
+  1. `camereDocumentateNelTesto`: conteggio PER FRASE, non globale. In un
+     elenco di vani (?2 virgole + altro vano: tinello/cucina/soggiorno/bagno?)
+     ogni occorrenza ? una camera distinta e si sommano; fuori dagli elenchi
+     le occorrenze della stessa frase sono la stessa camera ripresa ? 1 per
+     frase. Vince il massimo tra le frasi (l'elenco ? la fonte pi? informativa).
+     "camera matrimoniale" senza "da letto" conta; anche i numeri in parola
+     ("due camere e doppi servizi") contano come occorrenze.
+  2. `bedroomsFromText`: priorit? numero esplicito ? numero in parola ?
+     conteggio documentato ? tipologia dichiarata (monolocale 0, bilocale 1,
+     trilocale 2, quadrilocale 3) ? locali?1. Prima la tipologia veniva dopo
+     un conteggio gonfiato dalle riprese.
+  3. `camereTestoDiscordanti`: se elenco vani e tipologia dichiarata sono
+     entrambi presenti e discordanti, nessun vincitore inventato ?
+     `applyFilters` marca `camereTestoDiscordanti` ed esclude con motivo
+     "Camere discordanti: elenco vani N vs "tipologia" ? verificare la
+     fonte" (finisce in DA VERIFICARE / camere da documentare). La
+     planimetria verificata (D2/D19) resta la fonte prioritaria e sana.
+- **Ricalcolo ovunque**: build-site (dati cached, log `[camere-testo]`),
+  runner.profileAd (nuovi run), sanitize-dati usano titolo+descrizione col
+  parser corrente. Mai toccare `camerePlanimetria`.
+- **Esito**: il caso San Ruffillo ? camere 1, BIG Escluso ("Bilocale non
+  convertibile in trilocale"), SMA Selezionato. Sul dataset ~200 conteggi
+  ricalcolati (46 ribassi da riprese della stessa camera, 4 rialzi da elenchi
+  "due camere" prima ignorati); 15 schede globali con discordanza
+  elenco/tipologia ? DA VERIFICARE. Selezionati: 17 BIG ? 33 SMA ? 9 MIC.
+  Test: 78 text-rules (+10 nuovi), 146 qualita-dati, 29 flip-zone,
+  54 vision-tasks, 16 scarti ? tutti verdi.
+
+## D23 ? Run Colli bloccato: il sito conserva l'ultimo run riuscito (10/12/2026)
+
+- **Caso**: `node colli/scrape.mjs --headless` (16:10) ? HTTP 403 persistente
+  di flatsearch (4 tentativi con backoff 25/50/75/100s) ? STOP fail-closed
+  (exit 3, policy D4, nessun aggiramento). Il runner scrive comunque
+  `annunci-2026-12-10-15-10.json` VUOTO e `run-summary` con `blocked`.
+  Cooldown 24h registrato in `core/portal-health.json` (colli ? fino
+  11/12 15:14 UTC).
+- **Fix build (build-site.mjs, buildColli)**: se l'ultimo `annunci-*.json`
+  ? vuoto, si risale all'ultimo file NON vuoto e si pubblica quello, con
+  `colli.ultimoBlocco = { at, reason }` dal run-summary. Il sito non perde
+  pi? i dati dell'ultimo run riuscito per un run bloccato.
+- **Sito (app.js)**: nel gruppo ?? COLLI BO/MO compare l'avviso ambra
+  "?? Ultima raccolta bloccata (data): dati dell'ultimo run riuscito".
+- **Esito**: sezione Colli invariata (3 annunci, 2 Quasi idonei: cascina
+  Sasso Marconi 30k, terratetto Monterenzio 25k; 0 Selezionati ? il clima
+  ?5 ?C sotto Savena richiede quota ?700 m+, vedi strategia.md).
+  Retry dopo il cooldown: `npm run radar:colli`.
+
+
+## D24 — Fronte Colli: budget 40.000 € e quota minima 600 m hard (10/12/2026)
+
+- **Richiesta utente (10/12/2026)**: "per la ricerca colli aumento il budget a
+  40K ma altezza minima 600m". Due chiarimenti via domanda esplicita:
+  ① il budget è un TETTO HARD a 40.000 € con target soft invariato a
+  25.000 € (il bonus "prezzo sotto il target" continua a premiare ≤25k);
+  ② la quota ≥600 m è un criterio hard AGGIUNTIVO a quello climatico
+  (luglio ≥5 °C sotto Savena), non sostitutivo: entrambi obbligatori per
+  "Selezionato" → gli hard passano da 12 a 13.
+- **Perché tenere entrambi**: il criterio climatico misura il comfort estivo
+  reale (media massime luglio 2020-2024, ERA5-Land) e di fatto richiede già
+  ~700 m; la quota 600 m è una condizione geografica esplicita e verificabile
+  punto per punto. Un immobile a 620 m in versante caldo può passare la quota
+  e fallire il clima: i due filtri non sono ridondanti.
+- **Fonte altimetrica (mai dati scritti a mano, D2)**: confronto del 10/12 su
+  8 punti noti del fronte (Savena 84 m, Monzuno ~790 m, Rioveggio ~635 m,
+  Zocca ~780 m):
+  - Open-Meteo `api/data/elevation` → SCARTATA: 401 "Invalid API key" (anche
+    su customer-api), non più keyless;
+  - ERA5-Land `archive-api` campo `elevation` → SCARTATA: è la quota della
+    cella di griglia ~0,1° (≈11 km), errori fino a ~250 m su soglia di 600 m;
+  - **OpenTopoData `srtm30m` → SCELTA (primaria)**: keyless, batch ≤100 punti
+    per GET (`locations=lat,lon|…`), valori puntuali (Monzuno 788 m),
+    rate limit pubblico ~1 req/s;
+  - `api.open-elevation.com` → fallback (stessa forma batch, float, Monzuno
+    795 m);
+  - Open-Meteo `forecast` campo `elevation` → non usata (griglia ~1 km, meno
+    precisa di srtm30m).
+  Cross-check `aster30m` sugli stessi punti: scarti ≤11 m → soglia 600 m
+  robusta rispetto al DEM.
+- **Implementazione**:
+  - `core/colli-config.mjs`: `PREZZO_MAX` 30.000 → 40.000; nuove costanti
+    `QUOTA_MIN = 600`, `QUOTA_CACHE_FILE` (`core/quota-cache.json`,
+    gitignored), `QUOTA_CELLA = 0.001` (~100 m, chiave di cache);
+  - NUOVO `core/quota-colli.mjs`: ricalca il contratto di `clima-colli.mjs`
+    (cache persistente, 3 tentativi con backoff 8s su 429/5xx,
+    `AbortSignal.timeout(60000)`, ritmo ≤1 req/s tra batch,
+    `applyQuotaAds(ads,{log})` che timbra `ad.quota = { ok, elev, fonte,
+    motivazione, calcolatoIl }`). La risposta API è ordinata come i punti
+    inviati → la chiave di cache si ricava dalla posizione, non dalle
+    coordinate di risposta (arrotondate dal dataset);
+  - `core/colli-filters.mjs`: 13° hard "Quota ≥ 600 m s.l.m." con la STESSA
+    semantica fail-open del clima (`ok: quotaOk === true`, `na` se null/
+    undefined, `out.manca` se non true): quota non valutabile → mai
+    "Selezionato", mai esclusione;
+  - `core/runner.mjs` (ramo COLLI): `applyQuotaAds` dopo `applyClimaAds`,
+    ciascuna seguita da ri-profilatura (applyColli è sincrona); try/catch
+    separati così un guasto altimetrico non perde il clima e viceversa;
+  - `colli/adapter.mjs`: nessun cambio logico — `price_max`, filtro card e
+    `scartoTestuale` leggono `PREZZO_MAX`, quindi le URL flatsearch passano da
+    sole a `price_max=40000` (stessa forma di query verificata il 09/12);
+    aggiornati i commenti che citavano 30.000 €;
+  - sito: `build-site.mjs` pubblica `payload.colli.{quotaMin,prezzoMax,
+    prezzoTarget}`; `site-src/app.js` aggiunge la colonna "Quota" (badge verde/
+    rosso/`n/d`), la riga quota nel dettaglio annuncio, la riga hard nella
+    pagina "Criteri e metodo" e le meta nella sidebar;
+  - test: `test-colli-filters.mjs` (puro, nessuna rete) copre esito
+    Selezionato/Quasi/Escluso con quota sopra/sotto/`na` e il tetto 40k.
+- **Conseguenze attese**: con 40k si riapre il bacino appenninico alto
+  (Castiglione dei Pepoli, Camugnano, Lizzano, lato MO quando gli slug
+  flatsearch di `province-modena` saranno verificati); la quota 600 m esclude
+  esplicitamente la bassa/media collina (gli annunci del run 09/12 stavano a
+  267-397 m). I "Selezionato" restano attesi pochi: doppio hard climatico +
+  altimetrico.
+- **Invariati**: separazione dal radar storico (D15), policy D4 (fail-closed,
+  headed obbligatorio, ≤150 card / ≤2 pagine per comune), D2 (fail-open
+  dichiarato), run solo via `npm run radar:colli`.
+
+
+## D25 — Dedup sui selezionati: R1 indirizzo, R2 copia-testo, R3 card cieche (10-11/12/2026)
+
+- **Contesto (richiesta utente 10/12)**: "applica la deduplicazione almeno sui
+  selezionati" → poi "ne vedo ancora di doppi". Sui 57 selezionati GLOBAL
+  (BIG/SMA/MIC) restavano doppioni visibili che il dedup euristico (prezzo ±1% +
+  mq ±2 + foto + testo copiato) non univa: coppie con descrizione riscritta,
+  indirizzi scritti in modo diverso, o card "cieche" di aggregatori
+  (mitula/trovit/caasa) che ripubblicano lo stesso immobile senza indirizzo né
+  media.
+- **R1 — indirizzo+civico (`similarity()`)**: stesso indirizzo normalizzato con
+  civico dichiarato da ENTRAMBI + mq ±3 + prezzo ±15% + coordinate ≤150 m e
+  nessun conflitto di piano → score 1. Copre le riscritture della descrizione.
+- **R2 — copia di testo su coordinate**: Jaccard ≥0.55 su ≥150 shingles +
+  coordinate ≤200 m + mq ±3 + prezzo ±15% → score 1. Copre gli indirizzi
+  divergenti (stessa via, civico scritto altrove) quando il testo è quasi uguale.
+  La soglia ≥150 shingles evita che le card-boilerplate corte fondano tutto.
+- **R3 — assorbimento card cieche (pre-merge 1:N in `deduplicate()`, NON in
+  `similarity()`)**: la regola è ASIMMETRICA (l'indirizzo serve solo dal lato
+  informato); un `return 1` in `similarity()` unirebbe per transitività
+  dell'union-find anche i DIVERSI gemelli informati della stessa cieca,
+  scavalcando il veto `addrConflict` → megacluster. Come pre-merge, ogni cieca
+  viene assorbita da UN SOLO informato (il più ricco): nessun ponte tra informati.
+  - Cieca = `!hasEvidence()`: descrizione <220 char E senza indirizzo E senza
+    mediaHashes E senza agenzia vera (i nomi-portale "IMMOBILIARE.IT" non
+    contano) E senza `descrizioneDaOrigine`.
+  - Veto comune diverso, prezzo non identico al centesimo, mq >±2, conflitto di
+    piano/civico/indirizzo/camere/locali.
+  - Percorso A: zone dichiarate da entrambi (≥4 char) → `zoneCompat` (mai
+    adiacenza). Percorso B: l'informato NON pubblica la zona (trovacasa/subito)
+    → coordinate ≤300 m, con veto se il punto dell'informato è un CENTROIDE di
+    zona (stesso `lat,lon` a 5 decimali su ≥3 annunci). Il punto della cieca può
+    essere un centroide: gli aggregatori geocodificano il quartiere, è la norma.
+  - Guard: cieche con `originKeys` o già giudicate dall'AI (`verifiedPairs`)
+    restano al clustering — lì `sameOriginId`/`sameLifullId` le legano
+    all'annuncio GIUSTO.
+- **Merge**: vince SEMPRE il lato informato; della cieca si conservano telefono,
+  `idsOrigine` e una voce in `assorbiti` (poi fusa in `fonti[]` e contata in
+  `duplicati`). Copia difensiva: il JSON in ingresso non viene mutato.
+- **Risultato** (build 10-11/12): unici 405 → **361**, duplicati 510 → **554**,
+  selezionati 57 → **44** (BIG 15, SMA 24, MIC 6). Doppioni VERI tra i
+  selezionati: **0** (erano 2 prima di R3-B). Residui con lato boilerplate: 7,
+  tutti giustificati (nessun candidato stesso prezzo/mq, distanza >300 m, o
+  `origini` dichiarate → lasciate al clustering esatto).
+- **Test**: `test-dedup-origine.mjs` 53 OK / 0 FAIL (11 casi R3 + 4 R3-B),
+  `test-dedup-ai.mjs` 10, `test-text-rules.mjs` 78/78. Suite verde.
+- **Invariati**: il cluster conserva TUTTI i link in `fonti[]` (nessun annuncio
+  perso, una riga per immobile); l'AI può solo unire; aste/NPL e affitti fuori
+  dal dedup; COLLI separato (D15).
+
+## D26 — Selezione per l'export e preferiti a stella sul sito (10/12/2026)
+
+- **Contesto (richiesta utente 10/12)**: "per ogni elemento nel site permettere
+  di selezionare gli elementi da esportare / per ogni elemento poter flaggare
+  con stella piena come elementi preferiti".
+- **Selezione per l'export (effimera)**: checkbox in testa a ogni riga
+  (colonne di servizio `__sel`/`__pref` iniettate in `render()`, NON in
+  `VIEWS.cols()`: non entrano nel CSV, non sono ordinabili e non vanno
+  replicate in ogni vista). La selezione vive in `state.selected` (Set di id) e
+  si azzera a cambio vista e a navigazione via hash: è uno strumento di
+  sessione per decidere cosa esportare, non un dato. Toolbar `#sel-bar` con
+  conteggio e ✕ di azzeramento; `#sel-all` seleziona solo le righe VISIBILI
+  (filtri e ricerca inclusi) con stato indeterminato; `#btn-csv` cambia tooltip
+  quando c'è una selezione attiva.
+- **Export**: selezione non vuota → il CSV contiene SOLO le righe selezionate
+  (intersecate con `currentRows()`, quindi rispettano filtri e ordinamento);
+  selezione vuota → comportamento storico (intera vista filtrata e ordinata).
+  Nome file con suffisso `-selezione`. Nuova colonna `Preferito` (S/vuoto)
+  prima di `Portale`, anche nell'export completo.
+- **Preferiti (★)**: registro persistente in `localStorage['radar-preferiti']`
+  con la STESSA struttura e chiavi degli scarti (`portale:id` + fonti + URL
+  normalizzato): riusa `window.RADAR_SCARTI` (`chiaviAd`, `isScartato`,
+  `normalizeScarti`) così un preferito resta tale anche se l'immobile arriva
+  deduplicato da più portali, e non servono test nuovi sul nucleo (parità
+  ESM/UMD già coperta da `test-scarti.mjs`). Stella piena = preferito, vuota =
+  non preferito; controlli su riga, dettaglio espanso e pannello Mappa
+  (`bindDetailActions`). Vista dedicata "★ Preferiti" per GLOBAL e Colli
+  (`COLLI_VIEWS`, hash condivisibile `#/<portale>/preferiti`) con colonna
+  "Preferito il" e badge di conteggio nella nav; smarcando la stella dentro la
+  vista la riga esce dalla lista.
+- **Perché effimera la selezione e persistenti i preferiti**: la selezione
+  dipende dal contesto dell'export (sessione di lavoro); il preferito è un
+  giudizio che sopravvive ai rebuild, come lo scarto (D20) ma di segno opposto.
+- **Bug emerso in verifica e corretto**: `currentRows()` chiamava `v.cols()`
+  incondizionato; la vista `mappa` non ha `cols` (niente tabella) →
+  `v.cols is not a function` al click sulla checkbox del pannello mappa. Ora
+  `v.cols ? v.cols() : []` (senza colonne non c'è ordinamento da applicare).
+- **Verifica**: Playwright headless sul sito buildato, 36 asserzioni verdi
+  (checkbox/stella non aprono il dettaglio; selezione sopravvive a riordino e
+  filtri; `#sel-all` sulle sole righe visibili; CSV selettivo con colonna
+  `Preferito`; persistenza dopo reload; vista ★ Preferiti e hash Colli;
+  pannello mappa; nessun errore JS). `node validate-site.mjs` OK e
+  `test-scarti.mjs` 16/16. Resa visiva controllata su temi notte/chiaro e
+  viewport mobile (390px): colonne di servizio da 30px, toolbar a capo.
+- **Invariati**: scarti e loro test (D20); struttura del CSV senza selezione
+  (solo la colonna `Preferito` in più); `core/scarti.mjs` e `core/scarti-core.js`
+  non toccati.
+
+## D27 — Soglia di raccolta mq: 40 → 20 m² su tutti i portali (11/12/2026)
+
+**Richiesta utente**: "gestendo anche i MIC (monolocali) ora toglierei il fuori
+target se < 40 mq. Applica".
+
+- **Decisione**: il pre-filtro di raccolta "fuori target mq < 40" (nato quando
+  esistevano solo BIG/SMA) scartava i monolocali 20-39 m² che ora sono il
+  target MIC (D18: minSuperficie 20). Soglia di raccolta abbassata a **20 m²**
+  ovunque; **non rimossa del tutto**: <20 m² resta fuori dai tre profili
+  (minimo MIC) e il fail-closed sul dato authoritative si conserva. I 45 m²
+  di BIG/SMA restano invariati e filtrati a valle (`core/filters.mjs`, D2).
+- **Adapter con `MIN_MQ`/`MQ_MIN` 40 → 20** (costante + URL server-side dove
+  interpolata): alfaeomega, cavallo, abitarebologna, ars, giacopini, gabetti,
+  grimaldi, grandicase, millecase, livingin, kapitalre, mondore,
+  reportimmobiliare, limmobiliare, professionecasa, immobiliaresanlazzaro,
+  tempocasa, toscano, vivacasa, mitula, trovit, caasa.
+- **Valori hardcoded 40 → 20**: tecnocasa (`min_surface`), trovacasa
+  (`MqMin`), flatsearch (`surface_min`), casait e casadaprivato (reti
+  client-side), bakeca
+  (slug `mqcaseinvendita/20-0`), attico (`dimensione-20-...`), wikicasa (rete
+  client-side card + `fuoriTargetMq` sul dettaglio), idealista
+  (`dimensione_20`).
+- **subito**: `szs=45` → `szs=20` (URL + probeChecks) e rete client-side
+  `< 45` → `< 20`. Il szs=45 di D17 escludeva alla fonte l'intero segmento MIC.
+- **mondore**: `min-area` è a preset (40+max-price → 0, bug verificato 22/11):
+  il server passa da 30 a **10** (preset verificato), altrimenti i MIC 20-29 m²
+  non arriverebbero mai alla rete client-side ≥20.
+- **immobiliare.it**: `superficieMinima=45` → `20` (superset BIG/SMA/MIC).
+- **core/runner.mjs**: messaggio scarto `fuoriTargetMq` aggiornato a "< 20".
+- **NON toccato**: fronte Colli (`MQ_MIN=40` in `core/colli-config.mjs` e
+  criterio hard in `applyColli`): dominio separato (D15/D24), MIC non si
+  applica ai colli.
+- **⚠️ Da verificare al primo run live** (token/valori non preset):
+  idealista `dimensione_20`, attico `dimensione-20`, bakeca `20-0`.
+  Semantica verificata (min parametrico), valore no: un 404/risultati
+  inattesi si trattano fail-closed (D4), poi eventuale probe browser reale.
+- **Effetto atteso**: più annunci raccolti per run (i 20-44 m² prima scartati
+  alla fonte); i tetti prezzo e i criteri per profilo invariati, quindi
+  l'aumento di selezionati riguarda solo MIC. Budget D4 invariato
+  (≤200 annunci/portale/run, ≤40 pagine).
+- `strategia.md` aggiornate con nota D27: subito, wikicasa, idealista, attico,
+  bakeca; requisiti immobiliare.it (riga superficie minima).
+
+### 2026-12-11 — Refactoring "catalogo unico + valutatore condiviso" (incrementi A-E, nessuna nuova policy)
+
+Rifattorizzazione richiesta dal PO (prompt `Prompt_Qwen4_Max_Radar`): un solo
+punto decisionale, valutazione progressiva, indice operativo. **Nessun cambio
+di esito deliberato**: D27 resta la baseline di regressione.
+
+- **A — baseline congelata**: 10 suite verdi + build offline replicabile
+  (`build-site.mjs --out <tmp> --no-ledger`: 959 lordi → 379 unici, BIG 10 /
+  SMA 18 / MIC 3, V3-Zone 15 valutati / 173 da verificare). Residui D27 corretti
+  dove mancavano (remax `min-area 45→20` + minSuperficie 45, flatsearch
+  superficieMinima 45→20, caasa superficieMinima 45→20, mitula refresh-links
+  minSuperficie 45→20). Default `--min-poi` del runner 35→25 (`MIN_POI_RANK`),
+  come build: raccolta e build non divergono più.
+- **B — catalogo e reason codes**: `core/criteri.mjs` (~40 criteri: id, ambito,
+  decisione, parametro, funzione, stadio, politica assente, test) +
+  `core/reason-codes.mjs` (mappa le motivazioni testuali storiche in ID
+  stabili, 0 non mappate sul dataset reale). `applyFilters`/`applyProfiles`
+  espongono `reasonCodes`/`reasonCodesSma`/`reasonCodesMic` SENZA cambiare le
+  stringhe `motivazione*` (formati consumatori preservati).
+  `core/valutatore.mjs` `valuta()`: funzione pura, 4 stadi
+  (card/dettaglio/enrich/build), esiti per profilo + `fattiRichiesti` per
+  stadio + `esclusioniCerteCard`. `test-catalogo.mjs`: 221 OK (esistenza
+  parametri/funzioni/test, parità col valutatore, confini 19/20/39/44/45 e
+  tetti 160/150/130, 3 camere, bilocale convertibile, zero vs assente).
+- **C — selezione progressiva**: `core/selezione.mjs` `uscitaCertaVendita`
+  (ogni profilo deve avere ≥1 ragione PROVATA; 'coordinate non disponibili' e
+  'camere non documentate' non sono certezze; affitti mai certi) +
+  `splitPerEnrich`: gli esclusi certi saltano geocode/POI (contatore
+  `enrichSaltati` nel summary), restano nel JSON e sono ri-profilati
+  post-enrich. `test-selezione.mjs`: 13 OK con stub che CONTANO le chiamate
+  (zero per escluso certo, chiamata necessaria per candidato possibile).
+  `immobiliare.it/scrape.mjs`: rimossi ~150 righe di filtri legacy duplicati
+  (PROFILES pre-D18 con monolocaleIsCamera=true, MIC a gate locali===1):
+  ora delega a `coreApplyProfiles` preservando le opzioni CLI; `--help`
+  aggiunto (prima un flag sconosciuto avviava un run LIVE).
+- **D — un solo valutatore**: runner `profileAd` e build-site delegano a
+  `valuta()` (stadio enrich/dettaglio in raccolta, build nel sito) con campi
+  storici invariati + `reasonCodes` + `ad.valutazione{policyVersion,stadio,
+  fattiRichiesti}`. REAPPLY non tocca più lo storico prezzi (un replay non è
+  un fatto di mercato: nessun falso evento ribasso). `test-replay.mjs`: 33 OK
+  su 618 annunci reali/8 portali (doppio replay identico, replay del replay
+  invariato, raccolta↔build concordanti, legacy senza campi nuovi → stessi
+  esiti + campi nuovi). `test-dedup-ponte.mjs`: 10 OK anti-ponte R3.
+  Fix bug reale: `core/colli-filters.mjs` `Number(null)=0` faceva fallire il
+  criterio mq "se nota" → guardia null/'' (mq assente = fail-open, D24).
+- **E — confronto finale**: rebuild post nella stessa baseline offline +
+  confronto ISOLATO (stesso dataset, stesso working tree: `valuta()` wrapper
+  vs `applyProfiles` diretta su tutti i 959 annunci/36 portali): **0 differenze
+  per immobile** — il refactoring preserva gli esiti. Il diff full-tree
+  pre→post mostra invece variazioni NON attribuibili al refactoring: una
+  sessione concorrente stava modificando `core/dedup.mjs` (bucket prefisso
+  Lifull, veto tipologia da titolo), `core/lifull-history.mjs` (gate
+  contaminazione mq-nel-testo) e `core/vision-apply.mjs` (discordanza
+  planimetria vs portale, idealista 37536422) nelle stesse ore. Casi osservati
+  e regola responsabile: mitula-IT-7260000775566719599 MIC Selezionato→Escluso
+  (nuda proprietà D2, testo corretto recuperato dal gemello trovit 10/12 al
+  posto del testo contaminato Fossato); caasa-1713060871 assorbito nel cluster
+  mitula-IT-3330000789208292932 (dedup prefisso Lifull + pickWinner informato:
+  il gemello documenta 1 camera, BIG decade). I fix D27/POI del refactoring
+  toccano la RACCOLTA futura, non il replay del pool già raccolto.
+- **Decisioni**: indice operativo normativo in testa al documento; clausole
+  superate annotate IN LOCO con rimando alla fonte (D2 superset, D17
+  monolocale, 08/12 "vince il testo"). Cronologia, casi reali e proposte
+  scartate intatti. Proposta NON applicata: irrigidimento della prova
+  'frazionabile' isolato nella convRe (comportamento storico preservato e
+  coperto da test; richiede decisione esplicita del PO).
+- **Pendenti live** (nessuna prova nuova): token D27 idealista/attico/bakeca
+  da verificare al primo run (fail-closed D4 se inattesi).
+
+## D28 ? Processo di ammissibilit? a test multipli + fix falsi positivi BIG/SMA/MIC (11/12/2026)
+
+Il PO ha segnalato tre batch di falsi positivi (BIG: negozi/parrucchiera, fuori
+provincia, ristrutturati, camere mal contate; SMA: ufficio accatastato,
+ristrutturati, a reddito, Livergnano; MIC: tabaccheria, magazzino senza
+abitabilit?, Castel San Pietro, locato fino al 2030, ristrutturati, annuncio
+morto). Ogni annuncio passa ora una pipeline di test di ammissibilit?
+(`applyFilters` ? `applyProfiles` ? `valuta()`), con motivazione e reason code
+per ogni esclusione.
+
+**Fix sulle regole di testo (`core/filters.mjs`):**
+- `detectNonResidential`: cessione attivit?/vetrine/negozio/tabaccheria/
+  ricevitoria/senza muri/licenze attive. Il feed caasa perde gli accenti
+  ("cessione attivit"): pattern con [?a]? opzionale; headDesc estesa a 450
+  caratteri per il boilerplate caasa (~200 char di intestazione).
+- `detectImmobileLocato`: +sfratto/a reddito/gi? affittato/locato fino al
+  ANNO/preamble "X S.r.l. propone". BUG corretto: `\b?` non matcha mai in JS
+  senza flag u (? non ? word-char) ? rimosso il \b davanti alle vocali accentate.
+- `detectStatoFlipInutile`: valuta il testo ANCHE quando lo stato ? popolato;
+  +ristrutturato a nuovo/di recente ristrutturazione/oggetto di ristrutturazione/
+  verr? consegnato rinnovato; "ristrutturato" nudo con lookbehind
+  (?<!\bda\s)(?<!\bparzialmente\s) per non colpire "da ristrutturare".
+- `cameraNonSeparataDaTesto`: openspace/open space ? 0 camere (il divano letto
+  non ? una camera: idealista 37536422 dichiara 2 camere ma la planimetria ne
+  mostra 1 ? DA VERIFICARE, poi escluso perch? locato).
+- `provinciaFuoriDaTesto` + capoTesto "TROVO:" (cercacasa fuori provincia BO).
+- `vendesiCantina` su descRaw (cantina Irnerio 81 m? accatastata C/2).
+
+**Geografia (`core/geo.mjs`, `core/microzone.mjs`):**
+- ZONE_ESCLUSE +Livergnano; LOCALITA_FUORI_MANO (coordinate 44.3249394,
+  11.3313448, raggio 1.2 km) wired in applyFilters; livergnano nella lista
+  nomi-che-bastano di zonaEsclusa (testo libero "borgo di Livergnano") e nei
+  TOKEN_VIETATI delle microzone (D16: non pi? interrogabile).
+- `comuneDaFrazione`: la frazione nota di un altro comune target corregge il
+  comune sbagliato dell'aggregatore (mitula "Livergnano" dichiara Bologna ma
+  ? Pianoro; Castel San Pietro Terme fuori zone).
+
+**Vision planimetrie (`core/media-normalize.mjs`, `core/vision-tasks.mjs`):**
+- /blur/ ? il CDN idealista delle planimetrie VERE (WEB_DETAIL-XL-L): rimosso
+  da UNUSABLE_URL/isUnusable. Il task camere su idealista 37536422 ora gira
+  (cache hit, 0 chiamate nuove): camere=1 fonte planimetria conf 0.95 ?
+  "Camere discordanti: planimetria 1 vs portale 2".
+
+**Recupero testo storico Lifull (`core/lifull-history.mjs`, NUOVO):**
+- Le card cieche mitula/trovit (solo boilerplate) recuperano il testo dai
+  gemelli Lifull (prefisso 12 cifre) nei run storici. Gate STRETTO prezzo ?5%
+  mq ?2 (l'id trovit pu? essere RIASSEGNATO: Roveri 08/12 ? "Mameli" 139k) +
+  guard mqNelTesto anti-contaminazione (run 08/12 23:24: trovit "50 m?" portava
+  testo Fossato "15 m?" di altro annuncio). 138 recuperi (85 mitula + 53 trovit).
+- Wired in build-site PRIMA dei profili: Roveri/CSP ora Escluso (comune reale
+  Castel San Pietro Terme dal testo recuperato), Musiano Escluso (MONOLOCALE
+  LOCATO dal gemello 22/11).
+
+**Dedup (`core/dedup.mjs`):**
+- sameLifullId: +prefisso 12 cifre gated (prezzo ?20%, mq ?4), verificato su
+  386 coppie storiche (0 incompatibilit?).
+- VETO tipologia-titolo: "Bilocale" vs "Monolocale" dichiarati dai portali =
+  unit? diverse (Via del Milliario 158k/40mq/1cam Tempocasa ? Via Emilia
+  Ponente 155k/40mq/0cam Elena Delsignore: il testo condivideva lessico da
+  agenzia, containment 0.79/jaccard 0.51, e la "copia sostanziale" li fondeva).
+  Il veto vale solo con tipologia esplicita su ENTRAMBI i titoli; i titoli-
+  incipit "Descrizione ?" degli aggregatori non contano (Via Ercole Nani:
+  idealista "Bilocale" ma testo "Monolocale soppalcato" = stesso annuncio).
+
+**Ledger (`core/ledger.mjs`):**
+- BUG chiavi ?2: newEntry non registrava le chiavi in idx ? il loop successivo
+  le pusha di nuovo. Fix: idx.set subito dopo newEntry.
+- Megacluster L000001 (2541 chiavi/1235 fonti, corruzione storica bug foto
+  avatar) sciolto in singleton per fonte serie; rebuild ? 467 fusi naturali.
+  1064 entries con chiavi duplicate ripulite. Ledger finale: 1851 voci, max 31
+  chiavi, mediana 2. Backup in ledger.json.bak-l1.
+
+**Origini-cache (`core/origini-cache.json`, build-site):**
+- Badge ? link morto applicato dalla cache persistente anche senza carry-over,
+  su TUTTE le fonti del cluster (Lemonia: verifica sul caasa, winner mitula).
+  Registrata verifica manuale utente per caasa-1716071793 (Lemonia, morto).
+  Regola 09/12 invariata: link morto = badge, MAI esclusione.
+
+**Esiti finali (sito rigenerato):** GLOBAL 378 unici, BIG 9, SMA 18, MIC 2.
+- idealista 37059289 (132k) RISPETTA la fascia SMA ?150k ? Selezionato SMA.
+- idealista 34829903 resta MIC per regola 10/12 (monolocale senza camera
+  separata, "ben diviso zona giorno/notte" senza camera murata). Il PO pu?
+  chiedere override SMA.
+- Lemonia MIC Selezionato CON badge ? (link morto, regola 09/12).
+- Tutti gli altri casi segnalati: Esclusi con motivazione corretta.
+
+**Test:** test-text-rules 107, test-qualita-dati 152, test-dedup-origine (+13
+check Lifull/recupero/tipologia), test-microzone (42 microzone, Pianoro 7,
+esclusioni 7), test-ledger 80, test-vision-tasks 56, test-sito-selezione 36.
+Suite verde.
+
+**Fix aggiuntivo (11/12, post-D28):** "bilocale attualmente accatastato come
+cantina" (caasa 1715471587, 65k/50mq Bolognina) passava SMA perch? il pattern
+`subject` di detectNonResidential riconosceva solo "accatastato come ufficio".
+Esteso a cantina/magazzino/deposito/solaio/soffitta/laboratorio/negozio: l'unit?
+accatastata come accessorio NON ? residenziale. SMA 18?17. Test +2 (109).
+---
+
+## D29 — Motivi di scarto con categoria: dal "perché" al filtro (14/12/2026)
+
+**Richiesta utente.** «Quando scarto un annuncio devo avere modo di spiegare il
+motivo in una textarea», e a fine giro usare «tutti i commenti sugli scartati
+per affinare il filtro». Chiarimenti dati: la textarea serve su **entrambi** i
+flussi (scarto del proprietario dal sito e scarto dell'agente in `/valutazione`),
+deve essere **sempre visibile** accanto ad Accetta/Scarta, con **categorie
+preimpostate + testo libero**; la raccolta va esposta sia come **pulsante di
+export** nel sito sia come **comando** da riga di comando.
+
+**Regola normativa.** Un motivo partecipa all'affinamento del filtro solo se ha
+**almeno 12 caratteri** di testo (`MIN_TESTO_AFFINABILE`) **e almeno una
+categoria che aiuta**. Restano fuori, senza perdere il dato:
+
+- gli scarti **senza motivo** — l'annuncio resta nascosto: è memoria, non
+  apprendimento;
+- gli scarti **solo sulla convenienza** (`prezzo`, `aiuta: false`) — il prezzo
+  dipende dal singolo annuncio, non da una regola da correggere;
+- i motivi **sotto la soglia** di testo — «ok», «no», «-» non sono regole.
+
+Le classi sono **mutuamente esclusive** e ordinate per primo anello mancante:
+`senza-motivo` > `testo-corto` > `senza-categoria` > `solo-convenienza` >
+`affinabile`. Senza questa precedenza un motivo senza testo risultava anche
+«solo convenienza» e i conteggi del report si sovrapponevano.
+
+**Categorie** (id stabile, mai rinominare; `aiuta: false` solo per `prezzo`):
+`zona`, `indirizzo`, `stato`, `piano`, `tipo`, `vincoli`, `dati`, `duplicato`,
+`contatto`, `prezzo`, `altro`.
+
+**Dove vive la regola.** `core/motivi-scarto.mjs` (ESM) e il gemello UMD
+`core/motivi-scarto-core.js` (`window.RADAR_MOTIVI`), con parità obbligatoria
+verificata da `test-motivi-scarto.mjs` — stessa disciplina di D20 per gli
+scarti. Il report vive in `core/motivi-report.mjs` (puro) ed è eseguito da
+`scripts/motivi-scarto.mjs` (`npm run motivi`).
+
+**Due fonti, un report.** Il registro del browser (`radar-scarti`, esportato in
+JSON dalla vista Scarti) e le note dell'agente (`answers.note` +
+`answers.note_tags` su D1). L'union deduplica per `(origine, chiave)`: lo stesso
+annuncio giudicato dal proprietario e dall'agente resta **due giudizi
+distinti**, mentre un export riscaricato non gonfia i numeri.
+
+**Migrazione.** `migrations/0002_crm_note_tags.sql` aggiunge
+`answers.note_tags TEXT NOT NULL DEFAULT '[]'` (array JSON di id categoria).
+SQLite non ha `ADD COLUMN IF NOT EXISTS`: si applica una volta sola, con
+`npm run crm:migrate:tags` (remoto) o `wrangler d1 execute … --local` (locale).
+La colonna arriva con `SELECT *`: nessuna query per item è stata aggiunta e
+`tally` non cambia.
+
+**Cosa NON cambia.** Il registro `radar-scarti` resta la memoria dell'annuncio
+(chiavi `portale:id` + fonti + URL, D20): un annuncio scartato senza motivo
+continua a essere nascosto. Nessuna nuova route pubblica: la pagina agente
+riceve l'array delle categorie **serializzato dal server**, perché il middleware
+esenta solo `/v/<token>`, `/valutazione` e `/agent-api/*`.
+
+**Collaudo (11/12/2026).** Il giro completo si fa **in produzione**
+(`https://radar-flip.pages.dev`): notebook = admin, smartphone = agente, stesso
+link https. Questo richiede `npm run crm:migrate:tags` (0002 sul D1 remoto) e
+`npm run deploy -- --branch main` prima del test. Preflight automatico eseguito
+sul campo (22 asserzioni verdi): gate 401, login admin, creazione richiesta,
+link https `/v/<token>`, intro 200 senza password, riscatto monouso, 2 items
+nello stato agente, agente respinto sulle API admin, risposta con nota+categorie,
+chiusura, dettaglio admin con esiti e tag. La pagina intro mostra ora anche il
+**titolo della richiesta** (prima leggeva solo `item_count`): `functions/v/[token].js`
+seleziona `item_count, title` e `introPage` accetta `title`.
+La prova in LAN resta possibile (`npm run cf:dev:lan`) ma non è più il percorso
+di collaudo: su `http://` il cookie admin esiste solo grazie al fix `Secure`
+condizionale descritto in D13.

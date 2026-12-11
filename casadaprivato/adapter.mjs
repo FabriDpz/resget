@@ -127,9 +127,10 @@ export default {
           }
           const p = parseNum(r.price);
           if (p !== null && p > MAX_PREZZO) { skippedPrice++; continue; }
-          // rete mq dalle feats card ("90 mq"): evita dettagli già esclusi dal §2
+          // rete mq dalle feats card ("90 mq"): 20 = minimo MIC (D18/D27);
+          // BIG/SMA (45 m²) filtrati a valle, i 20-39 m² ora sono target MIC.
           const mqM = r.txt.match(/(\d{1,4})\s*mq\b/i);
-          if (mqM && parseInt(mqM[1], 10) < 40) { skippedPrice++; continue; }
+          if (mqM && parseInt(mqM[1], 10) < 20) { skippedPrice++; continue; }
           cards.push({ id: r.id, url: r.url, area: c.name, price: r.price, title: r.title, txt: r.txt });
           added++;
           if (cards.length >= maxAds) break;

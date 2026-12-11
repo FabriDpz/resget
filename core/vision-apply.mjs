@@ -96,6 +96,17 @@ export function applyVisionRegistry(ad, registry, { minConfidence = 0.7 } = {}) 
         ad.camerePlanimetria = esito.camere;
         ad.notaPlanimetria = `Vision AI (${esito.fonte}, conf ${cc}): ${evidenzaDi(entry.camere)}`;
       }
+      // DISCORDANZA planimetria vs portale (idealista 37536422, segnalato
+      // 11/12: portale "2 camere", la planimetria ne documenta 1 — la seconda
+      // è un divano letto in zona giorno, conf 0.95 già in cache dall'08/12).
+      // Il dato del portale NON si sovrascrive (D2); la discordanza tra due
+      // fonti documentate è un "no" finché la fonte non è chiarita: campo
+      // dedicato letto da applyFilters (DA VERIFICARE), camerePlanimetria
+      // resta riservato al riempimento dei buchi.
+      if (ad.camere != null && ad.camerePlanimetria == null
+        && cc >= 0.8 && esito.fonte === 'planimetria' && esito.camere !== ad.camere) {
+        ad.camerePlanimetriaVision = { camere: esito.camere, confidence: cc, evidenza: evidenzaDi(entry.camere) };
+      }
       applicati.push('camere');
     }
   }

@@ -1,8 +1,8 @@
 // Adattatore tecnocasa.it — Playwright (stessa piattaforma/DB di tecnorete.it).
-// Listing: /annunci/immobili/emilia-romagna/bologna/{comune}.html?max_price=160000&min_surface=40
+// Listing: /annunci/immobili/emilia-romagna/bologna/{comune}.html?max_price=160000&min_surface=20
 //   Filtri NATIVI via query (probe 21/11 su ENTRAMBI i domini: pannelli Prezzo
 //   "Prezzo max" e Superficie "Mq da" + Enter generano questi parametri; chips
-//   "Fino a 160.000 €"/"Da 40 mq" confermati). Paginazione /pag-N.html + query.
+//   "Fino a 160.000 €"/"Da 40 mq" confermati; MIC/D18: min_surface ora 20). Paginazione /pag-N.html + query.
 //   ⚠️ TRAPPOLA ANTI-FALLBACK (verifica 22/11): quando i risultati filtrati sono
 //   ZERO il server restituisce la lista COMPLETA non filtrata (San Lazzaro:
 //   31 annunci fino a 860k!). Guardia: se le card superano prezzo/mq oltre una
@@ -16,6 +16,7 @@ import { mapStato } from '../core/schema.mjs';
 import { telefoniNelTesto } from '../core/phone.mjs';
 
 const BASE_DEFAULT = 'https://www.tecnocasa.it';
+const MIN_MQ = 20; // MIC: min 20 m² (D18); BIG/SMA filtrati a valle (45)
 const COMUNI = [
   { slug: 'bologna', name: 'Bologna' },
   { slug: 'pianoro', name: 'Pianoro' },
@@ -44,7 +45,7 @@ export function makeAdapter({ id = 'tecnocasa', name = 'Tecnocasa', base = BASE_
   name,
 
   probeChecks: {
-    listingUrl: `${BASE}/annunci/immobili/emilia-romagna/bologna/bologna.html?max_price=160000&min_surface=40`,
+    listingUrl: `${BASE}/annunci/immobili/emilia-romagna/bologna/bologna.html?max_price=160000&min_surface=${MIN_MQ}`,
     cardSelectors: ['a[href*="/vendita/"]'],
     linkPattern: '\\/vendita\\/[^/]+\\/[^/]+\\/[^/]+\\/\\d+\\.html$',
     minLinks: 3,
@@ -54,7 +55,7 @@ export function makeAdapter({ id = 'tecnocasa', name = 'Tecnocasa', base = BASE_
     const cards = [];
     const seen = new Set();
     for (const c of COMUNI) {
-      const url = `${BASE}/annunci/immobili/emilia-romagna/bologna/${c.slug}.html?max_price=160000&min_surface=40`;
+      const url = `${BASE}/annunci/immobili/emilia-romagna/bologna/${c.slug}.html?max_price=160000&min_surface=${MIN_MQ}`;
       log(`[${id}] Area ${c.name}: ${url}`);
       let pageNum = 1;
       const maxPages = 12;
@@ -103,7 +104,7 @@ export function makeAdapter({ id = 'tecnocasa', name = 'Tecnocasa', base = BASE_
           if (!id || seen.has(id)) continue;
           seen.add(id);
           if (r.price !== null && r.price > 160000) { skipped++; continue; }
-          if (r.mq !== null && r.mq < 40) { skipped++; continue; }
+          if (r.mq !== null && r.mq < MIN_MQ) { skipped++; continue; }
           cards.push({ id, url: r.url, area: c.name });
           added++;
         }

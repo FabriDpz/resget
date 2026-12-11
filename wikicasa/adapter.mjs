@@ -126,11 +126,12 @@ export default {
           const id = r.url.match(/\/annuncio\/(\d+)/)?.[1];
           if (!id || seen.has(id)) continue;   // dedup: stesso Set per comune e zona
           seen.add(id);
-          // rete client-side: prezzo corrente > budget o mq < 40 → scarta PRIMA del dettaglio
+          // rete client-side: prezzo corrente > budget o mq < 20 → scarta PRIMA del dettaglio
+          // (20 = minimo MIC, D18; BIG/SMA 45 m² filtrati a valle)
           if (r.price !== null && r.price > 160000) { skipped++; continue; }
-          if (r.mq !== null && r.mq < 40) { skipped++; continue; }
+          if (r.mq !== null && r.mq < 20) { skipped++; continue; }
           // mq ASSENTE nella card: non scartare alla cieca (D2 fail-open), ma
-          // il dettaglio verificherà floorSize e il runner scarterà se <40.
+          // il dettaglio verificherà floorSize e il runner scarterà se <20.
           cards.push({ id, url: r.url, area, microzona: micro });
           added++;
         }
@@ -256,9 +257,10 @@ export default {
       locali: me.numberOfRooms ?? null,
       camere: me.numberOfBedrooms ?? null,
       bagni: me.numberOfBathroomsTotal ?? (bagniM ? parseInt(bagniM[1], 10) : null),
-      // <40 reale: flag per lo scarto nel runner (post-dettaglio). null resta
-      // "in valutazione" (D2 fail-open sui dati mancanti).
-      fuoriTargetMq: me.floorSize?.value != null && Number(me.floorSize.value) < 40,
+      // <20 reale (minimo MIC, D18): flag per lo scarto nel runner
+      // (post-dettaglio). null resta "in valutazione" (D2 fail-open sui dati
+      // mancanti). I 20-44 m² passano: li giudica il profilo a valle.
+      fuoriTargetMq: me.floorSize?.value != null && Number(me.floorSize.value) < 20,
       superficieMq: me.floorSize?.value ?? null,
       piano: pianoM ? pianoM[1] : '',
       stato: mapStato(statoFromText(desc)),

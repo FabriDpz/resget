@@ -20,12 +20,15 @@ const COMUNI = [
 // Filtro prezzo via URL "con-prezzo_160000" (impostando "Max 160.000" nel filtro
 // UI: l'URL risultante è /vendita-case/{slug}/con-prezzo_160000/, NON
 // "con-prezzo-massimo_" che dà 404). 142 annunci ≤160k a Bologna (22/11).
-// Filtro superficie: token SEO "dimensione_40" = MINIMO mq (verificato browser
+// Filtro superficie: token SEO "dimensione_N" = MINIMO mq (verificato browser
 // reale 22/11 dai link preset del dropdown Dimensione: dimensione_N=min,
 // dimensione-max_N=max; 142→81 con dimensione_40). "dimensione-da_40" dà 404.
+// dimensione_20: minimo MIC (D18); BIG/SMA 45 m² filtrati a valle. Token non
+// preset: se il portale lo rifiuta (404) la zona è saltata fail-closed (D4),
+// da verificare al primo run live.
 // Filtro anche client-side su .item-price come rete di sicurezza.
 const MAX_PREZZO = 160000;
-const FILTRI_PATH = `con-prezzo_${MAX_PREZZO},dimensione_40`;
+const FILTRI_PATH = `con-prezzo_${MAX_PREZZO},dimensione_20`;
 
 function parsePrice(txt) {
   const m = String(txt || '').replace(/\./g, '').match(/(\d{3,})/);
@@ -51,7 +54,7 @@ export default {
   name: 'Idealista',
 
   probeChecks: {
-    listingUrl: 'https://www.idealista.it/vendita-case/bologna-bologna/con-prezzo_160000,dimensione_40/',
+    listingUrl: 'https://www.idealista.it/vendita-case/bologna-bologna/con-prezzo_160000,dimensione_20/',
     cardSelectors: ['article.item[data-element-id] a.item-link'],
     linkPattern: '\\/immobile\\/\\d+',
     minLinks: 3,
@@ -63,7 +66,8 @@ export default {
     // Zone (microzone) scoperte nelle pagine comunali: i link di zona di
     // idealista sono già nella pagina FILTRATA e portano gli stessi token
     // (verificato live 09/12: /vendita-case/bologna/{zona}/con-prezzo_160000,
-    // dimensione_40/). La scoperta quindi NON costa richieste HTTP extra.
+    // dimensione_40/; oggi dimensione_20, minimo MIC D18). La scoperta quindi
+    // NON costa richieste HTTP extra.
     const zonePerComune = new Map();   // c.slug -> [{ zona, microzona }]
     // Budget della passata microzone: ≤12 pagine in tutto (1 per zona, 2 solo se
     // la prima è piena) per restare dentro le ≤40 pagine/portale/run (D4).

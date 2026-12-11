@@ -6,6 +6,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, must-revalidate">
 <title>Radar Immobiliare — Multi-portale</title>
 <script src="theme.js"></script>
+<script src="font.js"></script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -31,10 +32,17 @@
         <select id="f-stato"><option value="">Tutti gli stati</option></select>
         <select id="f-extra" class="hidden"></select>
         <button id="btn-csv" type="button" title="Esporta la vista corrente (righe filtrate e ordinate) in CSV">⬇ CSV</button>
+        <button id="btn-crm" type="button" disabled title="Invia gli immobili selezionati al tuo agente per una valutazione">📤 Invia in valutazione (0)</button>
+        <div id="sel-bar" class="sel-bar hidden" title="Righe selezionate con la checkbox: il CSV esporta solo queste">
+          <span id="sel-count">0 selez.</span>
+          <button id="btn-sel-clear" type="button" title="Azzera la selezione">✕</button>
+        </div>
+        <label id="lbl-scarti" class="toggle-scarti hidden" title="Mostra temporaneamente anche gli annunci scartati (restano esclusi dai conteggi operative)"><input type="checkbox" id="chk-scarti"> mostra scarti</label>
       </div>
       <div class="topbar-right">
         <button id="btn-chat" type="button" title="Assistente: cerca e confronta annunci in linguaggio naturale" aria-expanded="false">💬</button>
         <select id="f-tema" title="Tema grafico (dal chiaro allo scuro)" aria-label="Tema grafico"></select>
+        <select id="f-font" title="Dimensione del testo (utile su smartphone)" aria-label="Dimensione del testo"></select>
       </div>
     </header>
     <section id="dashboard" class="hidden"></section>
@@ -52,6 +60,7 @@
         <div class="mapview-legend">
           <span><i class="dot dot-big"></i>BIG</span>
           <span><i class="dot dot-sma"></i>SMA</span>
+          <span><i class="dot dot-mic"></i>MIC</span>
           <span><i class="dot dot-reno"></i>ROI% FLIP RENO</span>
           <span class="mapview-hint">Clic = dettaglio · Ctrl+rotella = zoom</span>
         </div>
@@ -75,8 +84,19 @@
   </aside>
   <div id="chat-backdrop" class="chat-backdrop"></div>
 </div>
+  <div id="crm-modal" class="crm-modal hidden" role="dialog" aria-modal="true" aria-labelledby="crm-modal-title">
+    <div class="crm-sheet">
+      <div class="crm-head">
+        <h2 id="crm-modal-title">Invia in valutazione</h2>
+        <button id="crm-close" type="button" class="crm-x" aria-label="Chiudi">✕</button>
+      </div>
+      <div id="crm-body" class="crm-body"></div>
+    </div>
+  </div>
 <script src="data.js"></script>
 <script src="price-chart.js"></script>
+<script src="scarti-core.js"></script>
+<script src="motivi-scarto-core.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

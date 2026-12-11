@@ -5,11 +5,11 @@
 // (160000 non è un preset). Prezzo: SOLO client-side.
 // ✅ min-area È un campo testo libero applicato server-side (verificato 08/12:
 // SL 33 → 26 con min-area=90; min-area=500 → 1 immobile, coerente). Adottato
-// min-area=40 su tutte le query: scarta i sub-40mq server-side (su SL oggi
+// min-area=20 su tutte le query (MIC, D18): scarta i sub-20mq server-side (su SL oggi
 // identico perché tutte le card sono ≥68mq, ma protegge Bologna/Pianoro).
 // Strategia: una query per comune SENZA prezzo:
-//   /ricerca-immobili/?status=vendita&location={comune}&min-area=40
-// + filtro CLIENT-SIDE prezzo≤160k e mq≥40 SUL DETTAGLIO (scarto loggato,
+//   /ricerca-immobili/?status=vendita&location={comune}&min-area=20
+// + filtro CLIENT-SIDE prezzo≤160k e mq≥20 SUL DETTAGLIO (scarto loggato,
 // return null, come tempocasa). Paginazione RealHomes /page/N/ sui risultati.
 // Dettaglio /immobile/<slug>/ DOM VERIFICATO 22/11: prezzo "€390,000"
 // (migliaia con VIRGOLA — le option dei preset usano lo stesso formato:
@@ -25,7 +25,7 @@ import { telefonoDaJsonLd, telefonoDaHrefTel } from '../core/phone.mjs';
 const BASE = 'https://www.immobiliaresanlazzaro.it';
 const RESULTS = `${BASE}/ricerca-immobili/`;
 const MAX_PREZZO = 160000;
-const MIN_MQ = 40;
+const MIN_MQ = 20; // MIC: min 20 m² (D18); BIG/SMA filtrati a valle (45)
 const LINK_RE = /\/immobile\/[^/]+\/?$/;
 const COMUNI = [
   { slug: 'bologna', name: 'Bologna' },
@@ -53,7 +53,7 @@ export default {
   name: 'Immobiliare San Lazzaro',
 
   probeChecks: {
-    listingUrl: `${RESULTS}?status=vendita&location=san-lazzaro-di-savena&min-area=40`,
+    listingUrl: `${RESULTS}?status=vendita&location=san-lazzaro-di-savena&min-area=${MIN_MQ}`,
     cardSelectors: ['a[href*="/immobile/"]'],
     linkPattern: '\\/immobile\\/[^/]+\\/?$',
     minLinks: 5, // 33 annunci a San Lazzaro verificati (nessun filtro prezzo)

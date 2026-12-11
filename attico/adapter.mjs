@@ -23,7 +23,9 @@ const COMUNI = [
   { slug: 'in-San-Lazzaro-di-Savena', name: 'San Lazzaro di Savena' },
 ];
 const MAX_PREZZO = 160000;
-const MIN_MQ = 40;
+// MIC: min 20 m² (D18); BIG/SMA (45 m²) filtrati a valle. Token URL
+// dimensione-20 non verificato live: se 404, checkBlocked si ferma (D4).
+const MIN_MQ = 20;
 
 function parsePrice(txt) {
   const m = String(txt || '').replace(/\./g, '').match(/(\d{3,})/);
@@ -35,7 +37,7 @@ export default {
   name: 'Attico.it',
 
   probeChecks: {
-    listingUrl: 'https://www.attico.it/vendita-residenziale/dimensione-40-qualsiasi-per-0-160000-in-Bologna/lista-1',
+    listingUrl: 'https://www.attico.it/vendita-residenziale/dimensione-20-qualsiasi-per-0-160000-in-Bologna/lista-1',
     cardSelectors: ['.listing-list a[href*="/immobile-"]'],
     linkPattern: '\\/immobile-[^/]+-\\d+',
     minLinks: 3,

@@ -1,9 +1,10 @@
 // Fronte "Colli" — configurazione speciale di ricerca (decisione D15).
 // Obiettivo dell'utente: casa sui colli/appennino bolognese e modenese,
-// budget 25.000 € (tetto trattabile 30.000 €), discrete condizioni, posto
-// camper ≥ 6,7 m, ingresso indipendente, orto/terreno, 2 camere + 1 bagno +
-// cucina. Bonus SOFT (mai esclusione): vicinanza a centri vitali, ferrovia,
-// trekking/scorci naturalistici.
+// budget target 25.000 € con tetto hard 40.000 € (alzato da 30.000 € il
+// 10/12/2026, decisione D24), quota minima 600 m s.l.m. (D24), discrete
+// condizioni, posto camper ≥ 6,7 m, ingresso indipendente, orto/terreno,
+// 2 camere + 1 bagno + cucina. Bonus SOFT (mai esclusione): vicinanza a centri
+// vitali, ferrovia, trekking/scorci naturalistici.
 //
 // Questo modulo è l'UNICA fonte di verità geografica/economica del fronte.
 // NON modifica core/geo.mjs (che resta la whitelist del radar storico
@@ -25,7 +26,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 // Economia
 // ---------------------------------------------------------------------------
 export const PREZZO_TARGET = 25000;   // obiettivo dichiarato dall'utente
-export const PREZZO_MAX = 30000;      // tetto "hard": oltre = escluso
+export const PREZZO_MAX = 40000;      // tetto "hard": oltre = escluso (D24: era 30.000)
 export const MQ_MIN = 40;             // sotto = fuori target abitativo
 
 // ---------------------------------------------------------------------------
@@ -219,6 +220,23 @@ export const CLIMA_RIF = {
   query: 'Savena, Monte Donato, Bologna, Italia',
   addresstype: 'suburb',
 };
+
+// ---------------------------------------------------------------------------
+// Criterio altimetrico HARD (decisione D24, richiesta utente 10/12/2026):
+// l'immobile deve stare ad almeno QUOTA_MIN metri s.l.m. È un criterio
+// AGGIUNTIVO e indipendente da quello climatico: entrambi devono passare per
+// essere "Selezionato". La quota è letta sulle COORDINATE DELL'IMMOBILE via
+// API altimetrica pubblica (OpenTopoData srtm30m, fallback open-elevation —
+// verificata il 10/12/2026, nessuna chiave richiesta), con cache per punto in
+// core/quota-cache.json gestita da core/quota-colli.mjs. Mai scritta a mano
+// (D2). Fail-open: quota non ricavabile → criterio "non valutabile" (mai
+// 'Selezionato', mai esclusione).
+// ---------------------------------------------------------------------------
+export const QUOTA_MIN = 600;              // metri s.l.m.
+export const QUOTA_CACHE_FILE = path.join(HERE, 'quota-cache.json');
+// Arrotondamento della chiave di cache: 0,001° ≈ 100 m — punti vicini
+// condividono il dato senza confondere quote diverse (srtm30m è puntuale).
+export const QUOTA_CELLA = 0.001;
 
 // ---------------------------------------------------------------------------
 // Regex lessicali per i criteri HARD testuali (camper, ingresso indipendente,

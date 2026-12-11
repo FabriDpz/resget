@@ -54,6 +54,28 @@ export function setFrazioneCentro(zona, comune, entry) {
   cache[`${String(comune).toLowerCase()}|${String(zona).toLowerCase()}`] = entry;
 }
 
+// Comune REALE di una zona che è una frazione nota di un altro comune target.
+// Gli aggregatori geocodificano la frazione sotto il comune sbagliato (mitula
+// "3 locali a Livergnano" listato Bologna: Livergnano è frazione di Pianoro,
+// verificata Nominatim). Ritorna il comune proprietario della frazione, o ''
+// se la zona non è una frazione nota o appartiene già al comune dichiarato.
+// Solo nomi ESATTI di FRAZIONI_NOTE: niente match parziali (Borgo San Paolo ≠
+// Borgo Panigale). Se la frazione è omonima tra due comuni target, non decide.
+export function comuneDaFrazione(zona, comuneDichiarato) {
+  const raw = String(zona || '').split('/').pop().trim().toLowerCase()
+    .replace(/^zona\s+/, '').replace(/\s+/g, ' ');
+  if (!raw) return '';
+  const c = String(comuneDichiarato || '').trim().toLowerCase();
+  const owners = [];
+  for (const [comune, nomi] of Object.entries(FRAZIONI_NOTE)) {
+    if (nomi.some((n) => n.toLowerCase() === raw)) owners.push(comune);
+  }
+  if (owners.length !== 1) return '';
+  const owner = owners[0];
+  if (owner.toLowerCase() === c) return '';
+  return owner;
+}
+
 // Match sulla zona normalizzata. Forme reali dei portali: "Savena",
 // "Navile-Lame-Pescarola" (quartiere composto: prova ogni segmento),
 // "Borgo Panigale - Aeroporto" (tratti/parentesi: prova il primo segmento).
