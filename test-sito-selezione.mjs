@@ -1,19 +1,43 @@
 // Verifica runtime (Playwright headless) di selezione export + preferiti a
-// stella sul sito GENERATO (D26). Richiede `node build-site.mjs` prima:
-// apre site/index.html da file:// e guida l'UI come un utente.
+// stella sul sito GENERATO (D26). Da D33 i registri azioni vivono su D1:
+// il test guida l'UI sul worker locale (`npm run cf:dev`, porta 8789) dopo
+// login, così le scritture sono reali. SITE_TEST_BASE può puntare altrove.
 // Uso: node test-sito-selezione.mjs  (exit 0 = tutto verde)
 import { chromium } from 'playwright';
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const root = path.dirname(fileURLToPath(import.meta.url));
-const siteIndex = path.join(root, 'site', 'index.html');
-if (!fs.existsSync(siteIndex)) {
-  console.error('sito non generato: lancia prima `node build-site.mjs`');
+const BASE = process.env.SITE_TEST_BASE || 'http://127.0.0.1:8789';
+const PASSWORD = process.env.CRM_PASSWORD || 'iolasotuno';
+const url = `${BASE}/`;
+
+// Login via API: il cookie firmato finisce nel context del browser.
+const login = await fetch(`${BASE}/__login`, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+  body: `password=${encodeURIComponent(PASSWORD)}`,
+  redirect: 'manual',
+});
+if (login.status !== 303) {
+  console.error(`worker non pronto su ${BASE} (login: ${login.status}). Avvia: npm run cf:dev`);
   process.exit(2);
 }
-const url = pathToFileURL(siteIndex).href;
+const cookies = (login.headers.getSetCookie?.() || []).map((raw) => {
+  const [pair] = raw.split(';');
+  const eq = pair.indexOf('=');
+  return { name: pair.slice(0, eq).trim(), value: pair.slice(eq + 1).trim(), url: BASE };
+});
+// Stato pulito: i registri D1 del worker locale vengono azzerati via API.
+for (const kind of ['scarto', 'preferito', 'visitato']) {
+  const r = await fetch(`${BASE}/api/marks`, { headers: { Cookie: cookies.map((c) => `${c.name}=${c.value}`).join('; ') } });
+  const reg = (await r.json()).registri?.[kind] || {};
+  const keys = Object.keys(reg);
+  if (keys.length) {
+    await fetch(`${BASE}/api/marks`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookies.map((c) => `${c.name}=${c.value}`).join('; ') },
+      body: JSON.stringify({ op: 'delete', kind, keys }),
+    });
+  }
+}
 
 let ok = 0, ko = 0;
 const t = (name, cond, extra = '') => {
@@ -22,13 +46,20 @@ const t = (name, cond, extra = '') => {
 };
 
 const browser = await chromium.launch();
-const page = await browser.newPage();
+const context = await browser.newContext();
+await context.addCookies(cookies);
+const page = await context.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
-// Il fetch di /api/chat/status fallisce sempre su file:// (comportamento noto, pre-esistente).
-// Il fetch delle API fallisce sempre su file:// (nessun server): il test del
-// modale verifica proprio il messaggio d'errore dedicato.
-page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('/api/chat/status') && !m.text().includes('/api/crm')) errors.push('console: ' + m.text()); });
+// La chat online può non essere configurata sul worker di test (pre-esistente).
+// Il console-error del 405 simulato più sotto è filtrato col flag simulate405.
+let simulate405 = false;
+page.on('console', (m) => {
+  if (m.type() !== 'error') return;
+  if (m.text().includes('/api/chat/status')) return;
+  if (simulate405 && m.text().includes('405')) return;
+  errors.push('console: ' + m.text());
+});
 
 // Intercetta il CSV: cattura il testo del Blob invece di scaricare il file.
 await page.addInitScript(() => {
@@ -47,11 +78,11 @@ await page.waitForSelector('#tbl tbody tr.row', { timeout: 90000 });
 
 // --- 1. struttura: celle di servizio in testa e in ogni riga
 const head = await page.evaluate(() => Array.from(document.querySelectorAll('#tbl thead th')).map((th) => th.dataset.key || th.textContent.trim()));
-t('thead: prime tre colonne di servizio __sel/__pref/__vis', head[0] === '__sel' && head[1] === '__pref' && head[2] === '__vis', JSON.stringify(head.slice(0, 4)));
+t('thead: prime quattro colonne di servizio __sel/__pref/__vis/__scarta', head[0] === '__sel' && head[1] === '__pref' && head[2] === '__vis' && head[3] === '__scarta', JSON.stringify(head.slice(0, 5)));
 const rowCount = await page.locator('#tbl tbody tr.row').count();
-const svcOk = await page.evaluate(() => Array.from(document.querySelectorAll('#tbl tbody tr.row')).every((tr) => tr.querySelectorAll('td.svc').length === 3 && tr.querySelector('.row-sel') && tr.querySelector('.star') && tr.querySelector('.visita-btn')));
-t('ogni riga ha checkbox + stella + visitato', svcOk && rowCount > 0, `righe=${rowCount}`);
-t('CSV non contiene le colonne di servizio', !head.slice(3).some((h) => h.includes('__')));
+const svcOk = await page.evaluate(() => Array.from(document.querySelectorAll('#tbl tbody tr.row')).every((tr) => tr.querySelectorAll('td.svc').length === 4 && tr.querySelector('.row-sel') && tr.querySelector('.star') && tr.querySelector('.visita-btn') && tr.querySelector('.scarta-btn')));
+t('ogni riga ha checkbox + stella + visitato + scarta', svcOk && rowCount > 0, `righe=${rowCount}`);
+t('CSV non contiene le colonne di servizio', !head.slice(4).some((h) => h.includes('__')));
 
 // --- 2. stella: segna un preferito senza aprire il dettaglio
 const firstId = await page.locator('#tbl tbody tr.row .star').first().getAttribute('data-pref');
@@ -59,11 +90,11 @@ await page.locator('#tbl tbody tr.row .star').first().click();
 await page.waitForTimeout(150);
 const st1 = await page.evaluate((id) => {
   const btn = document.querySelector(`#tbl tbody tr.row .star[data-pref="${CSS.escape(id)}"]`);
-  return { cls: btn.className, txt: btn.textContent, expanded: !!document.querySelector('#tbl tbody tr.detail'), ls: localStorage.getItem('radar-preferiti') };
+  return { cls: btn.className, txt: btn.textContent, expanded: !!document.querySelector('#tbl tbody tr.detail'), ls: localStorage.getItem('radar-cache-preferiti') };
 }, firstId);
 t('stella → piena e .on', st1.txt === '★' && st1.cls.includes('on'), st1.txt + ' / ' + st1.cls);
 t('clic sulla stella NON apre il dettaglio', !st1.expanded);
-t('localStorage radar-preferiti popolato', !!st1.ls && st1.ls.includes(firstId), String(st1.ls).slice(0, 120));
+t('cache locale radar-cache-preferiti popolata', !!st1.ls && st1.ls.includes(firstId), String(st1.ls).slice(0, 120));
 
 // --- 3. checkbox riga: selezione senza aprire il dettaglio
 await page.locator('#tbl tbody tr.row .row-sel').first().check();
@@ -110,15 +141,15 @@ t('CSV: colonna Visitato presente', visCol > 0, csvRows[0].join('|').slice(0, 20
 t('CSV: nessun visitato in questo lotto', csvRows.slice(1).every((r) => r[visCol] === ''), JSON.stringify(csvRows.slice(1).map((r) => r[visCol])));
 t('CSV: una riga marcata S (la preferita)', csvRows.slice(1).filter((r) => r[prefCol] === 'S').length === 1, JSON.stringify(csvRows.slice(1).map((r) => r[prefCol])));
 t('CSV: l\'altra riga non marcata', csvRows.slice(1).filter((r) => r[prefCol] === '').length === 1);
-t('CSV: le colonne di servizio non finiscono nel file', !csvRows[0].some((h) => h.startsWith('__') || h === '★' || h === '🏠'), csvRows[0].slice(0, 3).join('|'));
+t('CSV: le colonne di servizio non finiscono nel file', !csvRows[0].some((h) => h.startsWith('__') || h === '★' || h === '🏠' || h === '🗑'), csvRows[0].slice(0, 3).join('|'));
 
 // --- 5. sel-all e persistenza al riordino
 await page.locator('#sel-all').check();
 await page.waitForTimeout(200);
 const allSel = await page.evaluate(() => ({ n: document.querySelectorAll('#tbl tbody tr.row.is-selected').length, tot: document.querySelectorAll('#tbl tbody tr.row').length, lbl: document.querySelector('#sel-count').textContent }));
 t('#sel-all seleziona tutte le righe visibili', allSel.n === allSel.tot && allSel.tot > 2, `${allSel.n}/${allSel.tot}`);
-const nth = await page.locator('#tbl thead th').nth(4).getAttribute('data-key');
-await page.locator('#tbl thead th').nth(4).click();
+const nth = await page.locator('#tbl thead th').nth(5).getAttribute('data-key');
+await page.locator('#tbl thead th').nth(5).click();
 await page.waitForSelector('#tbl tbody tr.row');
 await page.waitForTimeout(200);
 const afterSort = await page.evaluate(() => ({ n: document.querySelectorAll('#tbl tbody tr.row.is-selected').length, lbl: document.querySelector('#sel-count').textContent }));
@@ -147,7 +178,7 @@ t('dettaglio: checkbox export allineato alla riga (vuota)', det.sel === false);
 await page.locator('#tbl tbody tr.detail .btn-pref').click();
 await page.waitForTimeout(250);
 const afterDet = await page.evaluate((rowPref) => {
-  const reg = JSON.parse(localStorage.getItem('radar-preferiti') || '{}');
+  const reg = JSON.parse(localStorage.getItem('radar-cache-preferiti') || '{}');
   const rowStar = document.querySelector(`#tbl tbody tr.row .star[data-pref="${CSS.escape(rowPref.id)}"]`);
   const detBtn = document.querySelector('#tbl tbody tr.detail .btn-pref');
   return { nReg: Object.keys(reg).length, rowOn: rowStar ? rowStar.classList.contains('on') : null, detOn: detBtn.className.includes('on'), detLabel: detBtn.textContent, rowPref };
@@ -169,9 +200,15 @@ const afterNav = await page.evaluate(() => ({ bar: document.querySelector('#sel-
 t('cambio vista azzera la selezione', afterNav.bar.includes('hidden') && afterNav.n === 0, JSON.stringify(afterNav));
 
 // --- 8. vista Preferiti (global) dopo reload: persistenza + conteggio nav
-// Partenza deterministica: registro azzerato ANCHE in memoria (reload), poi un
-// solo preferito marcato esplicitamente (clic solo se la stella è vuota).
-await page.evaluate(() => { localStorage.removeItem('radar-preferiti'); });
+// Partenza deterministica: registro azzerato sul SERVER (fonte di verità, D33)
+// e cache locale, poi reload: un solo preferito marcato esplicitamente.
+const cookieHdr = cookies.map((c) => `${c.name}=${c.value}`).join('; ');
+const regNow = await (await fetch(`${BASE}/api/marks`, { headers: { Cookie: cookieHdr } })).json();
+const prefKeys = Object.keys(regNow.registri?.preferito || {});
+if (prefKeys.length) {
+  await fetch(`${BASE}/api/marks`, { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookieHdr }, body: JSON.stringify({ op: 'delete', kind: 'preferito', keys: prefKeys }) });
+}
+await page.evaluate(() => { localStorage.removeItem('radar-cache-preferiti'); });
 await page.reload({ waitUntil: 'load', timeout: 180000 });
 await page.waitForSelector('#portal-nav .nav-item', { timeout: 90000 });
 await page.evaluate(() => { location.hash = '#/global/tutti'; });
@@ -183,8 +220,8 @@ if (!(await page.locator(starSel).first().evaluate((el) => el.classList.contains
   await page.locator(starSel).first().click();
   await page.waitForTimeout(200);
 }
-const savedAfterClick = await page.evaluate(() => localStorage.getItem('radar-preferiti'));
-t('stella in tabella: scritto il registro localStorage', !!savedAfterClick && savedAfterClick !== '{}', String(savedAfterClick).slice(0, 100));
+const savedAfterClick = await page.evaluate(() => localStorage.getItem('radar-cache-preferiti'));
+t('stella in tabella: scritta la cache locale', !!savedAfterClick && savedAfterClick !== '{}', String(savedAfterClick).slice(0, 100));
 await page.reload({ waitUntil: 'load', timeout: 180000 });
 await page.waitForSelector('#portal-nav .nav-item', { timeout: 90000 });
 await page.evaluate(() => { location.hash = '#/global/preferiti'; });
@@ -198,9 +235,9 @@ const pv = await page.evaluate((id) => ({
   hash: location.hash,
   count: document.querySelector('#count').textContent,
   headPrefCol: Array.from(document.querySelectorAll('#tbl thead th')).some((th) => th.textContent.includes('Preferito il')),
-  reg: Object.keys(JSON.parse(localStorage.getItem('radar-preferiti') || '{}')),
+  reg: Object.keys(JSON.parse(localStorage.getItem('radar-cache-preferiti') || '{}')),
 }), prefId);
-t('reload: preferito persiste e popola la vista ★ Preferiti', pv.rows === 1 && pv.stars === 1 && pv.ids[0] === prefId, JSON.stringify(pv));
+t('reload: preferito persiste (da D1) e popola la vista ★ Preferiti', pv.rows === 1 && pv.stars === 1 && pv.ids[0] === prefId, JSON.stringify(pv));
 t('nav: badge conteggio preferiti', pv.navN === '1', pv.navN);
 t('vista Preferiti: colonna "Preferito il"', pv.headPrefCol);
 t('hash condivisibile #/global/preferiti', pv.hash === '#/global/preferiti', pv.hash);
@@ -211,7 +248,7 @@ await page.locator('#tbl tbody tr.row .star').first().click();
 await page.waitForTimeout(350);
 const emptied = await page.evaluate(() => document.querySelectorAll('#tbl tbody tr.row').length);
 t('vista Preferiti: smarcando la stella la riga esce dalla lista', emptied === 0, `righe=${emptied}`);
-const lsAfter = await page.evaluate(() => localStorage.getItem('radar-preferiti'));
+const lsAfter = await page.evaluate(() => localStorage.getItem('radar-cache-preferiti'));
 t('registro svuotato', lsAfter === '{}' || lsAfter === null || lsAfter === '', String(lsAfter));
 
 // --- 10. fronte Colli: vista preferiti raggiungibile via hash
@@ -238,7 +275,7 @@ t('Mappa: pannello laterale ha stella, selezione e visitato', mapSide.pref && ma
 await page.locator('#mapview-side .btn-pref').click();
 await page.waitForTimeout(250);
 const mapState = await page.evaluate(() => ({
-  nReg: Object.keys(JSON.parse(localStorage.getItem('radar-preferiti') || '{}')).length,
+  nReg: Object.keys(JSON.parse(localStorage.getItem('radar-cache-preferiti') || '{}')).length,
   btnOn: document.querySelector('#mapview-side .btn-pref').className.includes('on'),
   label: document.querySelector('#mapview-side .btn-pref').textContent,
   navN: document.querySelector('#portal-nav [data-view="preferiti"] .n')?.textContent || '',
@@ -303,23 +340,124 @@ t('"Aggiungi tutte" aggiorna il conteggio della CTA', bulk.cta === `Crea link ($
 if (viewRows <= 60) t('"Aggiungi tutte" si disabilita quando la vista è tutta dentro', bulk.addAllDis === true, String(bulk.addAllDis));
 else t('"Aggiungi tutte" si disabilita al tetto di 60 righe', bulk.addAllDis === true, String(bulk.addAllDis));
 
-// su file:// le API non esistono: il messaggio deve indirizzare al worker locale
+// Sul worker le API esistono: il messaggio per server statico si verifica
+// intercettando la rotta con un 405 (la creazione reale è in test-crm-e2e).
+simulate405 = true;
+await page.route('**/api/crm/requests', (route) => route.fulfill({ status: 405, contentType: 'application/json', body: '{"error":"Method Not Allowed"}' }));
 await page.locator('#crm-create').click();
 await page.waitForTimeout(1200);
-const createErr = await page.evaluate(() => ({ err: document.querySelector('#crm-err')?.textContent || '', cta: document.querySelector('#crm-create')?.textContent || '' }));
+const createErr = await page.evaluate(() => ({
+  err: document.querySelector('#crm-err')?.textContent || '',
+  cta: document.querySelector('#crm-create')?.textContent || '',
+  link: document.querySelector('#crm-err a')?.getAttribute('href') || '',
+}));
 t('creazione fallita: messaggio che indica come avere le API', /cf:dev|non riuscita/.test(createErr.err), createErr.err);
+// Sul worker il link non serve (ci si è già): il messaggio resta quello giusto.
+t('creazione fallita sul worker: nessun link ridondante', createErr.link === '', createErr.link);
 t('creazione fallita: la CTA torna cliccabile', /Crea link/.test(createErr.cta), createErr.cta);
+await page.unroute('**/api/crm/requests');
+simulate405 = false;
 await page.locator('#crm-modal .crm-x').click();
 await page.waitForTimeout(200);
 t('modale chiudibile senza errori', await page.evaluate(() => document.querySelector('#crm-modal').classList.contains('hidden')));
 await page.locator('#btn-sel-clear').click();
 await page.waitForTimeout(150);
 
-// --- 13. errori runtime
+// --- 13. scarto diretto dalla riga (🗑): modale motivo senza aprire il dettaglio
+// (un dettaglio può essere rimasto aperto dai test mappa precedenti: si chiude)
+await page.evaluate(() => { const d = document.querySelector('#tbl tbody tr.detail'); if (d) d.previousElementSibling.click(); });
+await page.waitForTimeout(200);
+const scartaId = await page.locator('#tbl tbody tr.row .scarta-btn').first().getAttribute('data-scarta');
+await page.locator('#tbl tbody tr.row .scarta-btn').first().click();
+await page.waitForSelector('#motivo-modal:not(.hidden)', { timeout: 30000 });
+const modState = await page.evaluate(() => ({
+  detail: !!document.querySelector('#tbl tbody tr.detail'),
+  editor: !!document.querySelector('#motivo-body [data-scarto-editor]'),
+  conferma: !!document.querySelector('#motivo-body [data-motivo-conferma]'),
+}));
+t('🗑 di riga: apre la modale motivo senza aprire il dettaglio', !modState.detail && modState.editor && modState.conferma, JSON.stringify(modState));
+// annulla: nessun registro scritto
+await page.locator('#motivo-modal [data-motivo-annulla]').last().click();
+await page.waitForTimeout(200);
+const annullato = await page.evaluate(() => ({ hidden: document.querySelector('#motivo-modal').classList.contains('hidden'), ls: localStorage.getItem('radar-cache-scarti') }));
+t('🗑 annulla: modale chiusa e registro intatto', annullato.hidden && (annullato.ls === null || annullato.ls === '{}'), String(annullato.ls).slice(0, 80));
+// conferma con motivo + categoria
+await page.locator('#tbl tbody tr.row .scarta-btn').first().click();
+await page.waitForSelector('#motivo-modal:not(.hidden)', { timeout: 30000 });
+await page.fill('#motivo-body [data-motivo]', 'troppo caro per la zona, fuori budget BIG');
+await page.locator('#motivo-body [data-cat="prezzo"]').click();
+await page.locator('#motivo-body [data-motivo-conferma]').click();
+await page.waitForTimeout(400);
+const scartato = await page.evaluate((id) => ({
+  inLista: !!document.querySelector(`#tbl tbody tr.row .scarta-btn[data-scarta="${CSS.escape(id)}"], #tbl tbody tr.row .scarta-btn[data-ripristina="${CSS.escape(id)}"]`),
+  ls: localStorage.getItem('radar-cache-scarti') || '',
+  navN: document.querySelector('#portal-nav [data-view="scarti"] .n')?.textContent || '',
+}), scartaId);
+t('🗑 conferma: la riga esce dalla lista operativa', !scartato.inLista, scartaId);
+t('🗑 conferma: cache radar-cache-scarti scritta', scartato.ls.includes(scartaId), scartato.ls.slice(0, 120));
+t('🗑 conferma: badge nav scarti aggiornato', scartato.navN !== '' && Number(scartato.navN) >= 1, scartato.navN);
+// vista Scarti: il 🗑 diventa ripristina
+await page.evaluate(() => { location.hash = '#/global/scarti'; });
+await page.waitForSelector('#tbl tbody tr.row', { timeout: 60000 });
+const inScarti = await page.evaluate((id) => {
+  const btn = document.querySelector(`#tbl tbody tr.row .scarta-btn[data-ripristina="${CSS.escape(id)}"]`);
+  return { btn: !!btn, on: btn?.classList.contains('on'), ripristinaCol: Array.from(document.querySelectorAll('#tbl thead th')).some((th) => th.textContent.includes('Ripristina')) };
+}, scartaId);
+t('vista Scarti: 🗑 in stato ripristina per la riga scartata', inScarti.btn && inScarti.on, JSON.stringify(inScarti));
+await page.locator('#tbl tbody tr.row .scarta-btn.on').first().click();
+await page.waitForTimeout(400);
+const ripristinato = await page.evaluate((id) => ({
+  inLista: !!document.querySelector(`#tbl tbody tr.row .scarta-btn[data-ripristina="${CSS.escape(id)}"]`),
+  ls: localStorage.getItem('radar-cache-scarti') || '',
+}), scartaId);
+t('🗑 ripristina: la riga esce dagli Scarti e il registro si svuota', !ripristinato.inLista && (ripristinato.ls === '{}' || ripristinato.ls === ''), JSON.stringify(ripristinato).slice(0, 120));
+await page.evaluate(() => { location.hash = '#/global/big'; });
+await page.waitForSelector('#tbl tbody tr.row', { timeout: 60000 });
+const tornato = await page.evaluate((id) => !!document.querySelector(`#tbl tbody tr.row .scarta-btn[data-scarta="${CSS.escape(id)}"]`), scartaId);
+t('🗑 ripristina: l\'annuncio torna nella vista BIG', tornato, scartaId);
+
+// --- 14. persistenza su D1 (D33): un secondo browser (context pulito, niente
+// cache locale) ritrova lo scarto fatto qui sopra.
+const scartaId2 = await page.locator('#tbl tbody tr.row .scarta-btn').first().getAttribute('data-scarta');
+await page.locator('#tbl tbody tr.row .scarta-btn').first().click();
+await page.waitForSelector('#motivo-modal:not(.hidden)', { timeout: 30000 });
+await page.fill('#motivo-body [data-motivo]', 'persistenza D1: scarto dal primo browser');
+await page.locator('#motivo-body [data-motivo-conferma]').click();
+await page.waitForTimeout(600);
+const ctx2 = await browser.newContext();
+await ctx2.addCookies(cookies);
+const page2 = await ctx2.newPage();
+await page2.goto(`${BASE}/#/global/big`, { waitUntil: 'load', timeout: 180000 });
+await page2.waitForSelector('#tbl tbody tr.row', { timeout: 90000 });
+await page2.waitForTimeout(600);
+const cross = await page2.evaluate((id) => ({
+  inLista: !!document.querySelector(`#tbl tbody tr.row .scarta-btn[data-scarta="${CSS.escape(id)}"]`),
+  cacheVuota: !localStorage.getItem('radar-cache-scarti') || localStorage.getItem('radar-cache-scarti') === '{}',
+}), scartaId2);
+t('D1: secondo browser senza cache locale vede lo scarto del primo', !cross.inLista, JSON.stringify(cross));
+// ripristino dal secondo browser, verificato dal primo dopo reload
+await page2.evaluate(() => { location.hash = '#/global/scarti'; });
+await page2.waitForSelector('#tbl tbody tr.row', { timeout: 60000 });
+await page2.locator(`#tbl tbody tr.row .scarta-btn.on`).first().click();
+await page2.waitForTimeout(600);
+await page.reload({ waitUntil: 'load', timeout: 180000 });
+await page.waitForSelector('#tbl tbody tr.row', { timeout: 90000 });
+await page.waitForTimeout(600);
+const crossBack = await page.evaluate((id) => !!document.querySelector(`#tbl tbody tr.row .scarta-btn[data-scarta="${CSS.escape(id)}"]`), scartaId2);
+t('D1: ripristino dal secondo browser visibile dal primo dopo reload', crossBack, scartaId2);
+await ctx2.close();
+
+// --- 15. errori runtime
 t('nessun errore JS a runtime', errors.length === 0, errors.slice(0, 4).join(' | '));
 
-// Pulizia: il test non lascia preferiti nel profilo del browser.
-await page.evaluate(() => localStorage.removeItem('radar-preferiti'));
+// Pulizia: il test non lascia registri sporchi sul worker di test.
+const regFin = await (await fetch(`${BASE}/api/marks`, { headers: { Cookie: cookieHdr } })).json();
+for (const kind of ['scarto', 'preferito', 'visitato']) {
+  const keys = Object.keys(regFin.registri?.[kind] || {});
+  if (keys.length) {
+    await fetch(`${BASE}/api/marks`, { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookieHdr }, body: JSON.stringify({ op: 'delete', kind, keys }) });
+  }
+}
 await browser.close();
 console.log(`\nRISULTATO: ${ok} ok, ${ko} ko`);
 process.exit(ko ? 1 : 0);

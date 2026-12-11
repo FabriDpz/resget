@@ -56,22 +56,30 @@
 
   // ------------------------------------------------------------- scarti manuali
   // Pulsante 🗑 per nascondere annunci già valutati (es. posizione reale fuori
-  // radar nonostante il comune dichiarato). Registro in localStorage: sopravvive
-  // ai rebuild del sito (chiave portale:id + URL, non l'indice di riga).
-  // Logica condivisa con core/scarti.mjs via scarti-core.js (test-scarti.mjs).
+  // radar nonostante il comune dichiarato). Registro su D1 via /api/marks (D33):
+  // un'azione fatta dal PC vale anche dal telefono. localStorage è solo cache
+  // offline (radar-cache-*) e per le preferenze UI. Chiavi portale:id + URL
+  // come sempre, logica condivisa con core/scarti.mjs via scarti-core.js.
     const SC = window.RADAR_SCARTI;
   const RM = window.RADAR_MOTIVI;
-  const SCARTI_LS = 'radar-scarti';
   const MOTIVO_MAX = 2000;
   // Il motivo lungo resta nel registro e nel title: in tabella si legge il
   // primo tratto (righe leggibili, nessuna cella alta 2000 caratteri).
   const MOTIVO_TRONCA = 120;
+
+  // ------------------------------------------------- registri azioni (D1, D33)
+  // Cache locale con prefisso dedicato: NON è la fonte di verità, serve solo a
+  // non perdere le azioni se il server non risponde (file://, rete assente).
+  const CACHE_LS = { scarto: 'radar-cache-scarti', preferito: 'radar-cache-preferiti', visitato: 'radar-cache-visitati' };
+  // Vecchie chiavi (pre-D33): lette una sola volta per la migrazione verso D1.
+  const LEGACY_LS = { scarto: 'radar-scarti', preferito: 'radar-preferiti', visitato: 'radar-visitati' };
+  const MIGRATED_LS = 'radar-marks-migrated';
   // scarti-core tronca il motivo a 200 caratteri (limite storico condiviso con
   // l'agente): qui si rilegge il JSON grezzo per recuperare testo lungo e
   // categorie, mantenendo SC.normalizeScarti come base fail-closed.
-  function leggiScarti() {
+  function leggiRegistro(lsKey) {
     let raw = null;
-    try { raw = JSON.parse(localStorage.getItem(SCARTI_LS)); } catch { return {}; }
+    try { raw = JSON.parse(localStorage.getItem(lsKey)); } catch { return {}; }
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
     const base = SC.normalizeScarti(raw);
     for (const k of Object.keys(base)) {
@@ -82,8 +90,108 @@
     }
     return base;
   }
-  let scarti = leggiScarti();
-  const saveScarti = () => { try { localStorage.setItem(SCARTI_LS, JSON.stringify(scarti)); } catch { /* quota */ } };
+  let scarti = leggiRegistro(CACHE_LS.scarto);
+  const saveScarti = () => { try { localStorage.setItem(CACHE_LS.scarto, JSON.stringify(scarti)); } catch { /* quota */ } };
+
+  // Stato della sincronizzazione: banner discreto quando un'azione non è
+  // arrivata al server. L'azione resta nella cache locale (visibile finché non
+  // si ricarica), ma il server è la fonte di verità: «Riprova» rilegge e riallinea.
+  const MARKS = { loaded: false, failed: false, queue: Promise.resolve() };
+  function marksBanner() {
+    let el = $('#marks-sync');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'marks-sync';
+      el.className = 'marks-sync hidden';
+      document.body.appendChild(el);
+    }
+    el.classList.toggle('hidden', !MARKS.failed);
+    if (MARKS.failed) el.innerHTML = '⚠ Azioni non sincronizzate col server (cache locale attiva). <button type="button" id="marks-retry">Riprova</button>';
+    $('#marks-retry')?.addEventListener('click', () => marksRetry());
+  }
+  async function marksFetch(path, opts = {}) {
+    try {
+      const r = await fetch(`/api/marks${path || ''}`, {
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        ...opts,
+      });
+      let body = null;
+      try { body = await r.json(); } catch { /* risposta non JSON */ }
+      return { ok: r.ok, status: r.status, body };
+    } catch { return { ok: false, status: 0, body: null }; }
+  }
+  // Le scritture viaggiano in coda: niente corse tra toggle ravvicinati.
+  function marksPush(op) {
+    MARKS.queue = MARKS.queue.then(async () => {
+      const res = await marksFetch('', { method: 'POST', body: JSON.stringify(op) });
+      MARKS.failed = !res.ok;
+      marksBanner();
+      return res;
+    });
+    return MARKS.queue;
+  }
+  // Riprova: rilegge dal server e riallinea la cache. Le azioni perse NON si
+  // reinventano dal client (il server è la fonte di verità): se una scrittura
+  // era fallita, il banner invita a ripeterla dopo il ripristino.
+  function marksRetry() {
+    MARKS.queue = MARKS.queue.then(async () => {
+      const res = await marksFetch('');
+      if (res.ok && res.body?.registri) {
+        applyRegistri(res.body.registri);
+        MARKS.failed = false;
+      } else {
+        MARKS.failed = true;
+      }
+      marksBanner();
+      render();
+    });
+    return MARKS.queue;
+  }
+  function applyRegistri(registri) {
+    scarti = registri.scarto || {};
+    preferiti = registri.preferito || {};
+    visitati = registri.visitato || {};
+    saveScarti(); savePreferiti(); saveVisitati();
+  }
+  // Caricamento iniziale + migrazione one-shot dei vecchi registri localStorage.
+  async function loadMarks() {
+    const res = await marksFetch('');
+    if (!res.ok) {
+      // Niente server (file://, worker spento): la cache locale resta la base.
+      // Su server solo statico (404/405) niente banner: è l'ambiente noto, non
+      // un guasto; il banner serve per un worker che dovrebbe esserci e non risponde.
+      MARKS.loaded = true;
+      MARKS.failed = res.status !== 404 && res.status !== 405;
+      marksBanner();
+      render();
+      return;
+    }
+    let registri = res.body?.registri || { scarto: {}, preferito: {}, visitato: {} };
+    let migrated = false;
+    try { migrated = localStorage.getItem(MIGRATED_LS) === '1'; } catch { /* storage negato */ }
+    if (!migrated) {
+      const legacy = {};
+      let hasLegacy = false;
+      for (const kind of Object.keys(LEGACY_LS)) {
+        const reg = leggiRegistro(LEGACY_LS[kind]);
+        if (Object.keys(reg).length) { legacy[kind] = reg; hasLegacy = true; }
+      }
+      if (hasLegacy) {
+        const m = await marksFetch('', { method: 'POST', body: JSON.stringify({ op: 'migrate', registri: legacy }) });
+        if (m.ok && m.body?.registri) registri = m.body.registri;
+      }
+      try { localStorage.setItem(MIGRATED_LS, '1'); } catch { /* storage negato */ }
+    }
+    applyRegistri(registri);
+    // Le vecchie chiavi non sono più la fonte di verità: si rimuovono dopo la
+    // migrazione riuscita (se il server non ha risposto restano per il prossimo giro).
+    if (res.ok) for (const key of Object.values(LEGACY_LS)) { try { localStorage.removeItem(key); } catch { /* storage negato */ } }
+    MARKS.loaded = true;
+    MARKS.failed = false;
+    marksBanner();
+    render();
+  }
   const isScartato = (a) => SC.isScartato(a, scarti);
   // Voce del registro che copre l'annuncio: chiavi portale:id (+ fonti), poi URL.
   const voceScarto = (a) => {
@@ -96,16 +204,17 @@
   };
   const entryScarto = (a) => voceScarto(a)?.entry || null;
   const scartaAd = (a, motivo, categorie) => {
-    for (const k of SC.chiaviAd(a)) {
-      scarti[k] = {
-        motivo: String(motivo || '').slice(0, MOTIVO_MAX),
-        categorie: RM.normalizzaCategorie(categorie),
-        data: new Date().toISOString().slice(0, 10),
-        url: a.url || '',
-        titolo: a.titolo || '',
-      };
-    }
+    const entry = {
+      motivo: String(motivo || '').slice(0, MOTIVO_MAX),
+      categorie: RM.normalizzaCategorie(categorie),
+      data: new Date().toISOString().slice(0, 10),
+      url: a.url || '',
+      titolo: a.titolo || '',
+    };
+    const keys = SC.chiaviAd(a);
+    for (const k of keys) scarti[k] = { ...entry };
     saveScarti();
+    marksPush({ op: 'save', kind: 'scarto', keys, entry });
   };
   // Aggiorna testo/categorie senza toccare la data dello scarto originale.
   const aggiornaMotivo = (a, motivo, categorie) => {
@@ -120,15 +229,26 @@
       const voce = voceScarto(a);
       if (voce) { scarti[voce.chiave] = { ...scarti[voce.chiave], ...v }; n++; }
     }
-    if (n) saveScarti();
+    if (n) {
+      saveScarti();
+      // Autosalvataggio del motivo: upsert delle chiavi toccate (data invariata).
+      const adKeys = SC.chiaviAd(a);
+      const keys = adKeys.filter((k) => scarti[k]);
+      const voce = keys.length ? null : voceScarto(a);
+      if (voce) keys.push(voce.chiave);
+      const any = scarti[keys[0]];
+      if (any) marksPush({ op: 'save', kind: 'scarto', keys, entry: any });
+    }
     return n;
   };
   const ripristinaAd = (a) => {
-    for (const k of SC.chiaviAd(a)) delete scarti[k];
+    const keys = SC.chiaviAd(a);
+    for (const k of keys) delete scarti[k];
     // Anche eventuali entry salvate col solo URL (versioni future/altro device).
     const u = SC.normUrl(a.url);
     for (const [k, s] of Object.entries(scarti)) if (u && SC.normUrl(s.url) === u) delete scarti[k];
     saveScarti();
+    marksPush({ op: 'delete', kind: 'scarto', keys, url: a.url || '' });
   };
   const scartiCount = () => Object.keys(scarti).length;
   // Corpus per l'esportazione/affinamento: un annuncio (anche multi-portale) è
@@ -398,21 +518,21 @@
   // sopravvive ai rebuild del sito. Stesse chiavi degli scarti (portale:id +
   // fonti + URL normalizzato) via RADAR_SCARTI: un preferito resta tale anche
   // se lo stesso immobile arriva da un altro portale (deduplicato GLOBAL).
-  const PREF_LS = 'radar-preferiti';
-  let preferiti = {};
-  try { preferiti = SC.normalizeScarti(JSON.parse(localStorage.getItem(PREF_LS))); } catch { /* registro assente/corrotto */ }
-  const savePreferiti = () => { try { localStorage.setItem(PREF_LS, JSON.stringify(preferiti)); } catch { /* quota */ } };
+  let preferiti = leggiRegistro(CACHE_LS.preferito);
+  const savePreferiti = () => { try { localStorage.setItem(CACHE_LS.preferito, JSON.stringify(preferiti)); } catch { /* quota */ } };
   const isPreferito = (a) => SC.isScartato(a, preferiti);
   const togglePreferito = (a) => {
     const on = !isPreferito(a);
+    const keys = SC.chiaviAd(a);
     if (on) {
-      for (const k of SC.chiaviAd(a)) {
-        preferiti[k] = { motivo: '', data: new Date().toISOString().slice(0, 10), url: a.url || '', titolo: a.titolo || '' };
-      }
+      const entry = { motivo: '', data: new Date().toISOString().slice(0, 10), url: a.url || '', titolo: a.titolo || '' };
+      for (const k of keys) preferiti[k] = { ...entry };
+      marksPush({ op: 'save', kind: 'preferito', keys, entry });
     } else {
-      for (const k of SC.chiaviAd(a)) delete preferiti[k];
+      for (const k of keys) delete preferiti[k];
       const u = SC.normUrl(a.url);
       for (const [k, s] of Object.entries(preferiti)) if (u && SC.normUrl(s.url) === u) delete preferiti[k];
+      marksPush({ op: 'delete', kind: 'preferito', keys, url: a.url || '' });
     }
     savePreferiti();
     return on;
@@ -428,21 +548,21 @@
   // rivaluta a ogni run. Stesse chiavi di scarti/preferiti (portale:id + fonti +
   // URL normalizzato) via RADAR_SCARTI.isMarcato: un immobile multi-portale
   // resta visitato anche se lo stesso annuncio arriva da un altro portale.
-  const VISITATI_LS = 'radar-visitati';
-  let visitati = {};
-  try { visitati = SC.normalizeScarti(JSON.parse(localStorage.getItem(VISITATI_LS))); } catch { /* registro assente/corrotto */ }
-  const saveVisitati = () => { try { localStorage.setItem(VISITATI_LS, JSON.stringify(visitati)); } catch { /* quota */ } };
+  let visitati = leggiRegistro(CACHE_LS.visitato);
+  const saveVisitati = () => { try { localStorage.setItem(CACHE_LS.visitato, JSON.stringify(visitati)); } catch { /* quota */ } };
   const isVisitato = (a) => SC.isMarcato(a, visitati);
   const voceVisitato = (a) => visitati[SC.chiaviAd(a).find((k) => visitati[k])] || null;
   const segnaVisitato = (a, on = true) => {
+    const keys = SC.chiaviAd(a);
     if (on) {
-      for (const k of SC.chiaviAd(a)) {
-        visitati[k] = { motivo: '', data: new Date().toISOString().slice(0, 10), url: a.url || '', titolo: a.titolo || '' };
-      }
+      const entry = { motivo: '', data: new Date().toISOString().slice(0, 10), url: a.url || '', titolo: a.titolo || '' };
+      for (const k of keys) visitati[k] = { ...entry };
+      marksPush({ op: 'save', kind: 'visitato', keys, entry });
     } else {
-      for (const k of SC.chiaviAd(a)) delete visitati[k];
+      for (const k of keys) delete visitati[k];
       const u = SC.normUrl(a.url);
       for (const [k, s] of Object.entries(visitati)) if (u && SC.normUrl(s.url) === u) delete visitati[k];
+      marksPush({ op: 'delete', kind: 'visitato', keys, url: a.url || '' });
     }
     saveVisitati();
     return on;
@@ -559,9 +679,11 @@
     const sel = isSelected(a);
     const pref = isPreferito(a);
       const vis = isVisitato(a);
+    const scart = isScartato(a);
     return `<td class="svc"><input type="checkbox" class="row-sel" data-sel="${esc(a.id)}"${sel ? ' checked' : ''} aria-label="Seleziona ${esc(a.id)} per l'export"></td>`
         + `<td class="svc"><button type="button" class="star${pref ? ' on' : ''}" data-pref="${esc(a.id)}" aria-pressed="${pref}" aria-label="${pref ? 'Togli dai preferiti' : 'Segna come preferito'}" title="${pref ? 'Togli dai preferiti' : 'Segna come preferito'}">${pref ? '★' : '☆'}</button></td>`
-        + `<td class="svc"><button type="button" class="visita-btn${vis ? ' on' : ''}" data-visita="${esc(a.id)}" aria-pressed="${vis}" aria-label="${vis ? 'Rimetti in gioco' : 'Segna come visitato'}" title="${vis ? 'Rimetti in gioco' : 'Segna come visitato (esce dalle liste operative)'}">🏠</button></td>`;
+        + `<td class="svc"><button type="button" class="visita-btn${vis ? ' on' : ''}" data-visita="${esc(a.id)}" aria-pressed="${vis}" aria-label="${vis ? 'Rimetti in gioco' : 'Segna come visitato'}" title="${vis ? 'Rimetti in gioco' : 'Segna come visitato (esce dalle liste operative)'}">🏠</button></td>`
+        + `<td class="svc"><button type="button" class="scarta-btn${scart ? ' on' : ''}" ${scart ? 'data-ripristina' : 'data-scarta'}="${esc(a.id)}" aria-pressed="${scart}" aria-label="${scart ? 'Ripristina annuncio scartato' : 'Scarta annuncio (chiede il motivo)'}" title="${scart ? 'Ripristina: torna nelle liste operative' : 'Scarta annuncio (chiede il motivo, esce dalle liste operative)'}">🗑</button></td>`;
   }
   function paintStar(btn, on) {
     btn.classList.toggle('on', on);
@@ -873,7 +995,8 @@
         }, (a) => (entryScarto(a) || {}).motivo || ''),
         ...(isGlobal() ? [fonteCol()] : []),
         ...baseCols(),
-        col('ripristina', '', (a) => `<button type="button" class="btn-ripristina" data-ripristina="${esc(a.id)}">↩ Ripristina</button>`, () => ''),
+        // Il ripristino vive nella colonna di servizio 🗑 (come nelle altre
+        // viste): niente colonna dedicata, niente bottone vuoto nel CSV.
       ],
     },
     // Vista Preferiti (★): registro locale degli annunci marcati con la stella.
@@ -2345,18 +2468,24 @@
       + `<th class="svc" data-key="__sel" title="Seleziona/deseleziona tutte le righe visibili"><input type="checkbox" id="sel-all" aria-label="Seleziona tutte le righe visibili"></th>`
       + `<th class="svc" data-key="__pref" title="Preferiti (★)">★</th>`
             + `<th class="svc" data-key="__vis" title="Visitati (🏠): escono dalle liste operative">🏠</th>`
+      + `<th class="svc" data-key="__scarta" title="Scarta (🗑): chiede il motivo ed esce dalle liste operative">🗑</th>`
       + cols.map((c) =>
       `<th data-key="${c.key}">${esc(c.label)}${c.key === sortKey ? ` <span class="arrow">${sortDir > 0 ? '▲' : '▼'}</span>` : ''}</th>`).join('') + '</tr>';
     const tb = $('#tbl tbody');
     tb.innerHTML = '';
     // Azioni scarto/ripristino: event delegation sul tbody (sopravvive ai
     // re-render). stopPropagation: il click sul bottone non apre/chiude la riga.
-    tb.onclick = async (ev) => {
+    tb.onclick = (ev) => {
       const bs = ev.target.closest('[data-scarta]');
       const br = ev.target.closest('[data-ripristina]');
       const bn = ev.target.closest('[data-nonvisitato]');
+      // Stop SINCRONO: con un handler async lo stop dopo l'await arriverebbe
+      // tardi e il click aprirebbe anche il dettaglio della riga.
+      if (bs || br || bn) ev.stopPropagation();
+      gestisciScartoClick(ev, bs, br, bn);
+    };
+    const gestisciScartoClick = async (ev, bs, br, bn) => {
       if (bn) {
-      ev.stopPropagation();
       const id = bn.dataset.nonvisitato;
       const a = rows.find((x) => String(x.id) === id) || rawAds().find((x) => String(x.id) === id);
       if (!a) return;
@@ -2365,7 +2494,6 @@
       return;
       }
       if (!bs && !br) return;
-      ev.stopPropagation();
       const id = (bs || br).dataset.scarta || (bs || br).dataset.ripristina;
       const a = rows.find((x) => String(x.id) === id) || rawAds().find((x) => String(x.id) === id);
       if (!a) return;
@@ -2375,6 +2503,8 @@
         state.expanded = null;
       } else {
         ripristinaAd(a);
+        // Ripristino dal 🗑 di riga: un eventuale dettaglio aperto resta aperto.
+        if (!br.classList.contains('scarta-btn')) state.expanded = null;
       }
       render();
     };
@@ -2411,7 +2541,11 @@
         // il re-render è sempre necessario, anche per il contatore in sidebar.
         render();
         });
-      tr.addEventListener('click', () => {
+      tr.addEventListener('click', (ev) => {
+        // Le celle di servizio (☑ ★ 🏠 🗑) non aprono il dettaglio: il listener
+        // della riga precede la delegation sul tbody nel bubbling, quindi il
+        // filtro va fatto qui (uno stopPropagation sul tbody arriverebbe tardi).
+        if (ev.target.closest('td.svc')) return;
         state.expanded = state.expanded === a.id ? null : a.id;
         render();
       });
@@ -2437,7 +2571,7 @@
     refreshPrefCounts();
     $('#tbl thead').querySelectorAll('th').forEach((th) => th.addEventListener('click', () => {
       const k = th.dataset.key;
-      if (k === '__sel' || k === '__pref' || k === '__vis') return; // colonne di servizio: non ordinabili
+      if (k === '__sel' || k === '__pref' || k === '__vis' || k === '__scarta') return; // colonne di servizio: non ordinabili
       if (state.sortKey === k || (!state.sortKey && k === v.sortKey)) {
         state.sortDir = (state.sortKey ? state.sortDir : (v.sortDir || 1)) * -1;
       } else {
@@ -2484,6 +2618,22 @@
         'Usa il worker locale: `npm run cf:dev` → http://127.0.0.1:8789.';
     }
     return res.body?.error || `${action} non riuscita (HTTP ${res.status}).`;
+  }
+
+  // Su un server solo statico il messaggio include un link che riapre la stessa
+  // vista (hash con filtri incluso) sul worker locale, dove le API esistono.
+  function crmShowError(el, res, action = 'Creazione') {
+    if (!el) return;
+    const text = crmErrorText(res, action);
+    const staticEnv = res.netError || res.status === 404 || res.status === 405;
+    // Il link serve solo se questa pagina NON è già sul worker locale.
+    const onWorker = location.hostname === '127.0.0.1' && location.port === '8789';
+    if (staticEnv && !onWorker) {
+      const href = `http://127.0.0.1:8789/${location.hash || ''}`;
+      el.innerHTML = `${esc(text)} <a href="${esc(href)}" target="_blank" rel="noopener">Apri questa vista sul worker locale →</a>`;
+    } else {
+      el.textContent = text;
+    }
   }
 
   const crmDate = (ms) => (ms ? new Date(Number(ms)).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
@@ -2658,7 +2808,7 @@
     });
     CRM.busy = false;
     if (!res.ok || !res.body?.ok) {
-      if (errEl) errEl.textContent = crmErrorText(res);
+      crmShowError(errEl, res);
       btn.disabled = false;
       btn.textContent = `Crea link (${included.length})`;
       return;
@@ -2715,7 +2865,7 @@
     const res = await crmFetch(`/requests/${encodeURIComponent(id)}/${kind}`, { method: 'POST', body: '{}' });
     if (!res.ok) {
       const errEl = $('#crm-err') || document.querySelector('#crm-detail [data-detail-err]');
-      if (errEl) errEl.textContent = crmErrorText(res, 'Operazione');
+      crmShowError(errEl, res, 'Operazione');
       return;
     }
     if (kind === 'reissue') { crmRenderResult(res.body); return; }
@@ -2750,8 +2900,9 @@
     const res = await crmFetch('/requests');
     if (!res.ok) {
       sec.innerHTML = `<div class="card"><h3>Valutazioni</h3>
-        <p class="motiv">${esc(crmErrorText(res, 'Elenco'))}</p>
+        <p class="motiv" id="crm-list-err"></p>
         <button type="button" class="crm-ghost" id="crm-refresh">Aggiorna</button></div>`;
+      crmShowError($('#crm-list-err'), res, 'Elenco');
       $('#crm-refresh')?.addEventListener('click', () => loadCrmList(sec));
       return;
     }
@@ -3239,4 +3390,7 @@
     lastHash = location.hash;
     lastMainKey = `${state.portal}/${state.view}`;
   }
+  // Registri azioni da D1 (D33): appena arrivano (ed eventuale migrazione dai
+  // vecchi localStorage) si ri-renderizza con lo stato autorevole del server.
+  loadMarks();
 })();

@@ -2864,3 +2864,89 @@ per riga, «seleziona tutte» nei due versi, aggiunta in blocco con titolo
 conservato e tetto 60, messaggio d'errore con l'indicazione del worker locale,
 CTA che torna cliccabile). `npm run test:sito` 51+38 verdi,
 `test-crm.mjs` 28 verdi, `test-crm-e2e.mjs` 25 verdi su worker locale.
+
+**Aggiornamento (stesso giorno).** Il messaggio include ora anche un link
+«Apri questa vista sul worker locale →» che riapre lo stesso hash (vista, filtri
+e ricerca inclusi) su `http://127.0.0.1:8789/`, dove le API esistono: dall'anteprima
+Live Server si passa al worker con un clic, senza ricopiare l'URL a mano.
+`crmShowError` lo mostra solo fuori dal worker (su `file://` apre una scheda,
+su Live Server una nuova origine con login). Test di selezione: 52 verdi.
+
+## D32 — Scarto diretto dalla riga: quarta colonna di servizio 🗑 (15/12/2026)
+
+**Richiesta utente.** «Da queste viste devo poter scartare anch'io prima»:
+dalle liste operative (BIG/SMA/…) lo scarto richiedeva di aprire il dettaglio
+dell'annuncio; ora si scarta prima, senza entrare nel dettaglio, con lo stesso
+flusso motivo+categorie dell'agente.
+
+**Quarta colonna di servizio.** Accanto a ☑ (selezione), ★ (preferiti) e 🏠
+(visitati) ogni riga ha 🗑: apre la modale motivo esistente (`apriMotivoScarto`,
+D29) senza aprire il dettaglio. Conferma → `scartaAd` con testo e categorie,
+la riga esce dalle liste operative, badge nav e contatore si aggiornano.
+Nella vista Scarti (e con «mostra scarti» attivo) lo stesso bottone è in stato
+`on` e diventa **ripristina** (`data-ripristina`): la colonna «↩ Ripristina»
+dedicata della vista Scarti è rimossa, il gesto è unico in tutte le viste.
+`__scarta` è esclusa da sort e CSV come le altre colonne di servizio.
+
+**Bug corretto nel passaggio.** Il listener della riga (`tr`) precede la
+delegation sul `tbody` nel bubbling: uno `stopPropagation` nel gestore del
+bottone arrivava troppo tardi e il click su 🗑 apriva anche il dettaglio. Ora
+il listener della riga ignora i click dentro `td.svc` (vale per tutte e
+quattro le celle di servizio) e la delegation sul tbody resta sincrona fino
+allo stop, con la parte async separata.
+
+**Cosa NON cambia.** Registro `radar-scarti`, chiavi condivise (D29/D30),
+modale motivo, affinamento, export motivi JSON, pannello Mappa e dettaglio
+(escono dalle stesse funzioni). Nessun dato di portale, nessuna route.
+
+**Collaudo.** `test-sito-selezione.mjs` passa da 52 a 60 test (quarta colonna,
+🗑 apre la modale senza dettaglio, annulla non scrive, conferma scrive il
+registro e aggiorna il badge, vista Scarti con 🗑-ripristina, ripristino che
+svuota il registro e riporta la riga in BIG). `test-sito-visitati.mjs` 38,
+`test-scarti.mjs` 18, `test-motivi-scarto.mjs` 18: tutti verdi.
+Deploy in produzione verificato (branch main).
+
+## D33 — Registri azioni su D1: localStorage solo per la UI (15/12/2026)
+
+**Decisione utente.** «Le azioni vanno persistite su DB. LocalStorage solo per
+info che riguardano la UI.» Scarti 🗑, preferiti ★ e visitati 🏠 passano dal
+localStorage del singolo browser a D1 (binding `CRM_DB` esistente): un'azione
+fatta dal PC vale dal telefono e da qualunque origine, e sopravvive a ogni scan.
+
+**Schema.** `migrations/0003_marks.sql`: tabella `marks (kind, k, motivo,
+categorie, data, url, titolo, updated_at)`, PK `(kind, k)`. Una riga per chiave
+`portale:id` (annuncio + tutte le fonti dedup), identico al vecchio registro:
+il match lato client resta `RADAR_SCARTI.isScartato/isMarcato`, invariato.
+`kind` ∈ {scarto, preferito, visitato}; il prefisso del kind tiene i registri
+indipendenti sulla stessa chiave.
+
+**API.** `/api/marks` (GET tutti i registri; POST con `op: save | delete |
+migrate`), dietro il gate password esistente: nessuna modifica all'autenticazione.
+`core/marks-db.mjs` valida kind, forma della chiave, lunghezze; upsert via batch;
+delete anche per URL normalizzato (annuncio rientrato con id diverso).
+
+**Client.** `app.js`: i tre registri si caricano da `/api/marks` all'avvio
+(`loadMarks`, poi re-render); ogni mutazione aggiorna la memoria, scrive la
+cache locale e accoda la scrittura al server (`marksPush`, coda seriale: niente
+corse tra toggle ravvicinati). Cache con nuove chiavi `radar-cache-*`: NON è la
+fonte di verità, serve solo offline. Se una scrittura fallisce, banner discreto
+«Azioni non sincronizzate» con «Riprova» (rilegge dal server e riallinea).
+
+**Migrazione one-shot.** Al primo caricamento con server disponibile, le
+vecchie chiavi `radar-scarti/preferiti/visitati` vengono importate con
+`op:'migrate'` (INSERT … ON CONFLICT DO NOTHING: il server non si fa
+sovrascrivere dal locale), poi rimosse dal browser; flag
+`radar-marks-migrated` evita reimport. I vecchi scarti/visitati/preferiti
+dell'utente non vanno persi.
+
+**Resta in localStorage (UI).** Nav aperta/chiusa, ultima vista, larghezza
+chat, tema/font (theme.js/font.js), selezione export (in memoria). Nient'altro.
+
+**Collaudo.** Nuovo `test-marks.mjs` (12, node:sqlite sulle migrazioni reali),
+nuovo `test-marks-e2e.mjs` (5: gate 401, save/delete, op/kind ignoti 400,
+delete per URL, migrazione one-shot col browser e niente reimport).
+`test-sito-selezione.mjs` (62) e `test-sito-visitati.mjs` (38) ora girano sul
+worker locale con login e scritture reali, incluso il cross-browser: secondo
+context senza cache locale vede lo scarto del primo, e viceversa sul ripristino.
+CRM (28+25), scarti (18), motivi (18): invariati, tutti verdi.
+Migrazione applicata a D1 locale e remoto; deploy produzione verificato.

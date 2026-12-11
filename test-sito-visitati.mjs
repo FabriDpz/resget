@@ -1,22 +1,40 @@
 // Verifica runtime (Playwright headless) dello stato "visitato" (🏠) sul sito
-// GENERATO. Richiede `node build-site.mjs` prima: apre site/index.html da
-// file:// e guida l'UI come un utente.
+// GENERATO. Da D33 il registro vive su D1: il test guida l'UI sul worker
+// locale (`npm run cf:dev`, porta 8789) dopo login, così le scritture sono reali.
 //
 // Il visitato NON è uno scarto: non chiede un motivo, non entra nelle liste
 // operative e si ripristina dalla vista dedicata o dal toggle in topbar.
 // Uso: node test-sito-visitati.mjs  (exit 0 = tutto verde)
 import { chromium } from 'playwright';
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const root = path.dirname(fileURLToPath(import.meta.url));
-const siteIndex = path.join(root, 'site', 'index.html');
-if (!fs.existsSync(siteIndex)) {
-  console.error('sito non generato: lancia prima `node build-site.mjs`');
+const BASE = process.env.SITE_TEST_BASE || 'http://127.0.0.1:8789';
+const PASSWORD = process.env.CRM_PASSWORD || 'iolasotuno';
+const url = `${BASE}/`;
+
+const login = await fetch(`${BASE}/__login`, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+  body: `password=${encodeURIComponent(PASSWORD)}`,
+  redirect: 'manual',
+});
+if (login.status !== 303) {
+  console.error(`worker non pronto su ${BASE} (login: ${login.status}). Avvia: npm run cf:dev`);
   process.exit(2);
 }
-const url = pathToFileURL(siteIndex).href;
+const cookies = (login.headers.getSetCookie?.() || []).map((raw) => {
+  const [pair] = raw.split(';');
+  const eq = pair.indexOf('=');
+  return { name: pair.slice(0, eq).trim(), value: pair.slice(eq + 1).trim(), url: BASE };
+});
+const cookieHdr = cookies.map((c) => `${c.name}=${c.value}`).join('; ');
+// Stato pulito sul server (fonte di verità, D33).
+for (const kind of ['scarto', 'preferito', 'visitato']) {
+  const r = await fetch(`${BASE}/api/marks`, { headers: { Cookie: cookieHdr } });
+  const keys = Object.keys((await r.json()).registri?.[kind] || {});
+  if (keys.length) {
+    await fetch(`${BASE}/api/marks`, { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookieHdr }, body: JSON.stringify({ op: 'delete', kind, keys }) });
+  }
+}
 
 let ok = 0, ko = 0;
 const t = (name, cond, extra = '') => {
@@ -25,10 +43,12 @@ const t = (name, cond, extra = '') => {
 };
 
 const browser = await chromium.launch();
-const page = await browser.newPage();
+const context = await browser.newContext();
+await context.addCookies(cookies);
+const page = await context.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
-// Il fetch di /api/chat/status fallisce sempre su file:// (pre-esistente).
+// La chat online può non essere configurata sul worker di test (pre-esistente).
 page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('/api/chat/status')) errors.push('console: ' + m.text()); });
 
 const gotoView = async (hash) => {
@@ -43,17 +63,18 @@ const stato = () => page.evaluate(() => ({
   navN: document.querySelector('#portal-nav [data-view="visitati"] .n')?.textContent || '',
   lblHidden: document.querySelector('#lbl-visitati')?.className.includes('hidden'),
   chk: document.querySelector('#chk-visitati')?.checked,
-  reg: Object.keys(JSON.parse(localStorage.getItem('radar-visitati') || '{}')),
-  scarti: Object.keys(JSON.parse(localStorage.getItem('radar-scarti') || '{}')),
+  reg: Object.keys(JSON.parse(localStorage.getItem('radar-cache-visitati') || '{}')),
+  scarti: Object.keys(JSON.parse(localStorage.getItem('radar-cache-scarti') || '{}')),
 }));
 
 await page.goto(url, { waitUntil: 'load', timeout: 180000 });
 await page.waitForSelector('#portal-nav .nav-item', { timeout: 90000 });
 
-// Partenza deterministica (profilo nuovo, ma non lo diamo per scontato).
-await page.evaluate(() => { localStorage.removeItem('radar-visitati'); localStorage.removeItem('radar-scarti'); });
+// Partenza deterministica: server già azzerato sopra, cache locale pulita.
+await page.evaluate(() => { localStorage.removeItem('radar-cache-visitati'); localStorage.removeItem('radar-cache-scarti'); });
 await page.reload({ waitUntil: 'load', timeout: 180000 });
 await page.waitForSelector('#portal-nav .nav-item', { timeout: 90000 });
+await page.waitForTimeout(500);
 
 // --- 1. stato iniziale: nessun visitato, toggle nascosto, badge nav senza numero
 await gotoView('#/global/tutti');
@@ -71,7 +92,7 @@ await page.locator('#tbl tbody tr.row .visita-btn').first().click();
 await page.waitForTimeout(350);
 const s1 = await stato();
 t('clic 🏠 NON apre il dettaglio', !s1.detail);
-t('🏠 scrive il registro radar-visitati', s1.reg.length >= 1 && s1.reg.some((k) => k.endsWith(':' + visId)), s1.reg.slice(0, 3).join(', '));
+t('🏠 scrive la cache radar-cache-visitati', s1.reg.length >= 1 && s1.reg.some((k) => k.endsWith(':' + visId)), s1.reg.slice(0, 3).join(', '));
 t('🏠 toglie subito la riga dalla lista', s1.rows === baseRows - 1, `${s1.rows} vs ${baseRows - 1}`);
 t('🏠 aggiorna il badge nav', s1.navN === '1', s1.navN);
 t('nota 🏠 nel contatore', s1.count.includes('visitati nascosti'), s1.count.slice(0, 200));
@@ -116,7 +137,7 @@ await page.locator('#tbl tbody tr.row [data-nonvisitato]').click();
 await page.waitForTimeout(400);
 const v2 = await page.evaluate(() => ({
   rows: document.querySelectorAll('#tbl tbody tr.row').length,
-  reg: Object.keys(JSON.parse(localStorage.getItem('radar-visitati') || '{}')),
+  reg: Object.keys(JSON.parse(localStorage.getItem('radar-cache-visitati') || '{}')),
   navN: document.querySelector('#portal-nav [data-view="visitati"] .n')?.textContent || '',
 }));
 t('Rimetti in gioco: la riga esce dalla vista Visitati', v2.rows === 0, `righe=${v2.rows}`);
@@ -135,11 +156,11 @@ await page.evaluate(() => { location.hash = '#/global/visitati'; });
 await page.waitForSelector('#tbl tbody tr.row', { timeout: 90000 });
 await page.waitForTimeout(300);
 const p1 = await page.evaluate((id) => ({
-  reg: Object.keys(JSON.parse(localStorage.getItem('radar-visitati') || '{}')).length,
+  reg: Object.keys(JSON.parse(localStorage.getItem('radar-cache-visitati') || '{}')).length,
   navN: document.querySelector('#portal-nav [data-view="visitati"] .n')?.textContent || '',
   righeVisitati: Array.from(document.querySelectorAll('#tbl tbody tr.row .visita-btn')).map((b) => b.dataset.visita),
 }), visId);
-t('reload: il visitato persiste nel registro', p1.reg >= 1, String(p1.reg));
+t('reload: il visitato persiste (da D1)', p1.reg >= 1, String(p1.reg));
 t('reload: badge nav ricostruito', p1.navN === '1', p1.navN);
 t('reload: l\'annuncio compare nella vista Visitati', p1.righeVisitati.length === 1 && p1.righeVisitati[0] === visId, JSON.stringify(p1.righeVisitati));
 await page.evaluate(() => { location.hash = '#/global/tutti'; });
@@ -180,8 +201,14 @@ t('Colli: la vista non mostra annunci GLOBAL', colli.err === 0, `righe=${colli.e
 // --- 10. errori runtime complessivi
 t('nessun errore JS a runtime', errors.length === 0, errors.slice(0, 4).join(' | '));
 
-// Pulizia: il test non lascia registri nel profilo del browser.
-await page.evaluate(() => { localStorage.removeItem('radar-visitati'); localStorage.removeItem('radar-scarti'); });
+// Pulizia: il test non lascia registri sul worker di test.
+const regFin = await (await fetch(`${BASE}/api/marks`, { headers: { Cookie: cookieHdr } })).json();
+for (const kind of ['scarto', 'preferito', 'visitato']) {
+  const keys = Object.keys(regFin.registri?.[kind] || {});
+  if (keys.length) {
+    await fetch(`${BASE}/api/marks`, { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookieHdr }, body: JSON.stringify({ op: 'delete', kind, keys }) });
+  }
+}
 await browser.close();
 console.log(`\nRISULTATO: ${ok} ok, ${ko} ko`);
 process.exit(ko ? 1 : 0);

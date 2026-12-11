@@ -24,6 +24,7 @@ CHAT_MAX_CALLS_PER_HOUR = "60"
 # agente vivono nelle stesse tabelle (hash, mai token in chiaro).
 # Creazione del database (una volta):  wrangler d1 create radar-crm
 # Migrazione locale:  npm run crm:migrate:local    Remota: npm run crm:migrate
+# Registri azioni (D33): npm run crm:migrate:marks[:local]  → migrations/0003
 [[d1_databases]]
 binding = "CRM_DB"
 database_name = "radar-crm"
