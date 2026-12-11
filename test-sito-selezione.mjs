@@ -459,6 +459,83 @@ await page.waitForSelector('#tbl tbody tr.row', { timeout: 60000 });
 const tornato = await page.evaluate((id) => !!document.querySelector(`#tbl tbody tr.row .scarta-btn[data-scarta="${CSS.escape(id)}"]`), scartaId);
 t('🗑 ripristina: l\'annuncio torna nella vista BIG', tornato, scartaId);
 
+// --- 13b. «Apri annunci»: apre gli originali dei selezionati in nuove schede
+await page.evaluate(() => { location.hash = '#/global/mic?extra=Selezionato'; });
+await page.waitForSelector('#tbl tbody tr.row', { timeout: 90000 });
+if (!(await page.evaluate(() => document.querySelector('#sel-bar').classList.contains('hidden')))) {
+  await page.locator('#btn-sel-clear').click();
+  await page.waitForTimeout(150);
+}
+await page.locator('#tbl tbody tr.row .row-sel').first().check();
+await page.locator('#tbl tbody tr.row .row-sel').nth(1).check();
+await page.waitForTimeout(150);
+const popupPromise = page.context().waitForEvent('page', { timeout: 15000 });
+await page.locator('#btn-open-ads').click();
+const popup1 = await popupPromise;
+await page.waitForTimeout(400);
+const nPages = page.context().pages().length;
+t('Apri annunci: una nuova scheda per annunci selezionato', nPages === 3, `pagine=${nPages}`); // principale + 2
+const popupUrl = popup1.url();
+t('Apri annunci: URL http(s) del portale originale', /^https?:\/\//.test(popupUrl), popupUrl);
+for (const p of page.context().pages()) { if (p !== page) await p.close(); }
+await page.locator('#btn-sel-clear').click();
+await page.waitForTimeout(150);
+
+// --- 13c. «Apri annunci»: Chrome senza permesso popup blocca dopo la prima
+// scheda → toast con istruzioni e cursore che riprende; col permesso apre tutto.
+await page.evaluate(() => { location.hash = '#/global/mic?extra=Selezionato'; });
+await page.waitForSelector('#tbl tbody tr.row', { timeout: 90000 });
+await page.locator('#sel-all').check();
+await page.waitForTimeout(200);
+// Stub di window.open: __allow = quante aperture Chrome concede PER GESTO
+// (un clic = un gesto); i tentativi oltre il primo nella stessa raffica
+// (<100 ms) restituiscono null come fa il popup-blocker reale.
+await page.evaluate(() => {
+  window.__aperti = [];
+  window.__tentativi = 0;
+  window.__burst = 0;
+  window.__lastCall = 0;
+  window.__realOpen = window.open;
+  window.open = (u) => {
+    const now = Date.now();
+    if (now - window.__lastCall > 100) window.__burst = 0; // nuovo gesto
+    window.__lastCall = now;
+    window.__tentativi += 1;
+    window.__burst += 1;
+    if (window.__burst <= window.__allow) { window.__aperti.push(u); return { opener: null, close() {} }; }
+    return null; // bloccato dal popup-blocker
+  };
+});
+await page.evaluate(() => { window.__allow = 1; });
+await page.locator('#btn-open-ads').click();
+await page.waitForTimeout(300);
+const stato1 = await page.evaluate(() => ({
+  aperti: window.__aperti.length,
+  tentativi: window.__tentativi,
+  toast: !!document.querySelector('#ads-toast'),
+  testoToast: (document.querySelector('#ads-toast') || {}).textContent || '',
+}));
+t('Blocco popup: apre solo la prima scheda, poi si ferma', stato1.aperti === 1 && stato1.tentativi === 2, JSON.stringify(stato1).slice(0, 90));
+t('Blocco popup: toast con le istruzioni per Chrome', stato1.toast && /Consenti sempre/i.test(stato1.testoToast), stato1.testoToast.slice(0, 60));
+// Secondo clic: il cursore riprende dalla scheda successiva (1 altra apertura)
+await page.locator('#btn-open-ads').click();
+await page.waitForTimeout(300);
+const stato2 = await page.evaluate(() => window.__aperti.length);
+t('Blocco popup: il cursore riprende al secondo clic', stato2 === 2, `aperti=${stato2}`);
+// Permesso concesso: apre tutte le rimanenti in un clic solo
+await page.evaluate(() => { window.__allow = 999; window.__aperti = []; });
+await page.locator('#btn-open-ads').click();
+await page.waitForTimeout(300);
+const stato3 = await page.evaluate(() => ({
+  aperti: window.__aperti.length,
+  testo: document.querySelector('#btn-open-ads').textContent,
+}));
+const totUrl = Number((stato3.testo.match(/(\d+)\s*$/) || [0, 0])[1]); // «Aperte N» a giro completo
+t('Permesso popup: apre tutte le rimanenti in un clic', stato3.aperti > 5 && totUrl === stato3.aperti + 2, `${JSON.stringify(stato3)}`);
+await page.evaluate(() => { window.open = window.__realOpen; delete window.__realOpen; delete window.__aperti; delete window.__tentativi; delete window.__allow; });
+await page.locator('#btn-sel-clear').click();
+await page.waitForTimeout(150);
+
 // --- 14. persistenza su D1 (D33): un secondo browser (context pulito, niente
 // cache locale) ritrova lo scarto fatto qui sopra.
 const scartaId2 = await page.locator('#tbl tbody tr.row .scarta-btn').first().getAttribute('data-scarta');

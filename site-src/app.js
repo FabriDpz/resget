@@ -722,6 +722,11 @@
     if (btn) btn.title = n
       ? `Esporta in CSV SOLO le ${n} righe selezionate, anche di altre viste (✕ per azzerare)`
       : 'Esporta la vista corrente (righe filtrate e ordinate) in CSV';
+      // Apertura annunci originali: stessa regola del CSV (selezione o vista).
+      const ob = $('#btn-open-ads');
+      if (ob && !ob._resetTimer) ob.title = n
+        ? `Apre gli annunci originali delle ${n} righe selezionate (anche di altre viste) in nuove schede`
+        : 'Apre gli annunci originali della vista corrente in nuove schede. Chrome può chiedere di consentire i popup per questo sito.';
       // Invio in valutazione: parte dalla stessa selezione, a zero è disabilitato.
       const crb = $('#btn-crm');
       if (crb) {
@@ -3033,6 +3038,66 @@
     setTimeout(() => URL.revokeObjectURL(link.href), 5000);
   }
   $('#btn-csv').addEventListener('click', exportCsv);
+  // Apre gli annunci ORIGINALI sui portali in nuove schede: le selezionate
+  // (anche di altre viste, D34) o, senza selezione, la vista corrente.
+  // Tetto 25 schede per clic: oltre, Chrome strozza i popup e il browser soffre.
+  const OPEN_ADS_MAX = 25;
+  let openAdsCursor = 0; // riprende da dove era rimasto tra un clic e l'altro
+  let openAdsSig = '';   // insieme di URL corrente: se cambia, si riparte da zero
+  // Chrome di default consente UN popup per gesto e blocca i successivi: senza
+  // permesso l'utente vede aprirsi una sola scheda. Con permesso («Consenti
+  // sempre i popup») le apre tutte. NB: window.open con 'noopener' restituisce
+  // SEMPRE null (spec) anche in caso di successo, quindi si apre senza e si
+  // annulla subito win.opener (stessa sicurezza, ritorno affidabile per il
+  // rilevamento del blocco). Il cursore avanza solo delle schede davvero
+  // aperte: «riprova» riprende dalle rimanenti.
+  function openAdsToast(msg, howLong = 14000) {
+    let el = $('#ads-toast');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'ads-toast';
+      el.className = 'marks-sync'; // stesse sembianze del banner sync
+      document.body.appendChild(el);
+    }
+    el.innerHTML = msg;
+    clearTimeout(el._t);
+    el._t = setTimeout(() => el.remove(), howLong);
+  }
+  function openSelectedAds() {
+    const rows = selectionCount() ? selectedAdsAll() : currentRows();
+    const urls = [...new Set(rows.map((a) => a.urlOrigine || a.url).filter((u) => /^https?:\/\//i.test(String(u || ''))))];
+    if (!urls.length) return;
+    const sig = urls.join('|');
+    if (sig !== openAdsSig) { openAdsSig = sig; openAdsCursor = 0; }
+    const batch = urls.slice(openAdsCursor, openAdsCursor + OPEN_ADS_MAX);
+    let opened = 0;
+    for (const u of batch) {
+      const w = window.open(u, '_blank');
+      if (!w) break; // Chrome blocca in ordine: inutile insistere sulle altre
+      try { w.opener = null; } catch { /* noopener-equivalente */ }
+      opened += 1;
+    }
+    const blocked = batch.length - opened;
+    openAdsCursor += opened;
+    const rest = urls.length - openAdsCursor;
+    const btn = $('#btn-open-ads');
+    if (btn) {
+      const orig = '🔗 Apri annunci';
+      btn.textContent = rest > 0 ? `🔗 Aperte ${openAdsCursor}/${urls.length} — next ${Math.min(rest, OPEN_ADS_MAX)}` : `🔗 Aperte ${urls.length}`;
+      clearTimeout(btn._resetTimer);
+      btn._resetTimer = setTimeout(() => {
+        btn._resetTimer = null;
+        btn.textContent = orig;
+        updateSelUi(currentRows());
+      }, 5000);
+    }
+    if (blocked > 0) {
+      openAdsToast(`⚠ Chrome ha bloccato ${blocked} schede su ${batch.length}: senza permesso apre un solo popup per clic. Nella barra degli indirizzi clicca l'icona «popup bloccato» → <b>Consenti sempre i popup da questo sito</b> → poi ripremi 🔗 per aprire le ${blocked} rimanenti.`);
+    } else if (rest <= 0) {
+      openAdsCursor = 0; // giro completo: il prossimo clic riparte
+    }
+  }
+  $('#btn-open-ads')?.addEventListener('click', openSelectedAds);
   // Toolbar selezione: ✕ azzera e ri-renderizza (checkbox e righe si riallineano).
   const btnSelClear = $('#btn-sel-clear');
   if (btnSelClear) btnSelClear.addEventListener('click', () => { clearSelection(); render(); });

@@ -2978,3 +2978,36 @@ corrente; tetto 60 per richiesta; idempotenza; nessuna route né migrazione.
 la selezione, toolbar con «in altre viste», pulsante invio col totale, modale
 con SMA+MIC anche fuori vista, CSV multi-vista, ✕ che azzera tutto.
 Visitati 38 invariato. Deploy produzione verificato.
+
+## D35 — Pulsante «🔗 Apri annunci»: gli originali dei portali in nuove schede (15/12/2026)
+
+**Richiesta utente.** «Aggiungi un pulsante, apri selezionati in nuove schede
+(chrome)» — chiarito: gli **annunci originali** sui portali, non le schede del sito.
+Segue segnalazione: «apre solo 1 annuncio anche se + selezionati. È chrome che
+blocca?» — sì: Chrome senza permesso apre **un popup per gesto utente** e blocca
+gli altri (sondato: anche l'ancora `a.click()` viene bloccata, e `window.open`
+con `'noopener'` restituisce sempre `null` per spec, quindi inutilizzabile per
+rilevare il blocco).
+
+**Comportamento.** Nuovo pulsante `#btn-open-ads` nella toolbar, tra CSV e
+Invia in valutazione. Stessa regola del CSV (D34): apre gli annunci delle righe
+**selezionate** (anche di altre viste dello stesso fronte); senza selezione,
+quelli della **vista corrente**. L'URL aperto è `urlOrigine || url` (il link
+del portale), deduplicato, solo http(s), **una scheda per annuncio**.
+
+**Aperture e popup-blocker.** `window.open(u, '_blank')` **senza** `noopener`
+(il ritorno `WindowProxy`/`null` distingue apertura riuscita da bloccata), poi
+`win.opener = null` per la stessa sicurezza. Il loop **si ferma al primo
+blocco**: il cursore avanza solo delle schede davvero aperte. Se qualcosa è
+stato bloccato appare un toast (`#ads-toast`, grafica del banner sync) con la
+procedura: icona «popup bloccato» nella barra indirizzi → **Consenti sempre i
+popup da questo sito** → ripremere 🔗 apre le rimanenti. Col permesso concesso
+Chrome apre tutto il batch in un clic (tetto `OPEN_ADS_MAX` = 25; testo
+«Aperte X/Y — next N»; a giro completo riparte). Nessuna scrittura: apertura
+sola, non marca «visitato».
+
+**Collaudo.** `test-sito-selezione.mjs` 67 → 73: popup reali del context (2
+selezionate → 2 schede, URL http del portale) + sezione con stub `window.open`
+per-gesto: 1ª apertura ok e stop, toast con istruzioni, cursore che riprende al
+2° clic, tutte le rimanenti col permesso. Visitati 38 invariato. Deploy
+produzione verificato.
