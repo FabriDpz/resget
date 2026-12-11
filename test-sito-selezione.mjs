@@ -190,14 +190,52 @@ t('dettaglio: toggle preferito allinea riga + box + registro',
 await page.locator('#tbl tbody tr.detail .btn-pref').click();
 await page.waitForTimeout(250);
 
-// --- 7. cambio vista azzera la selezione
-await page.locator('#tbl tbody tr.row .row-sel').first().check();
-await page.waitForTimeout(100);
+// --- 7. cambio vista CONSERVA la selezione (D34): SMA + MIC si sommano
+// (la selezione può essere già vuota dopo i test dettaglio: ✕ solo se visibile)
+if (!(await page.evaluate(() => document.querySelector('#sel-bar').classList.contains('hidden')))) {
+  await page.locator('#btn-sel-clear').click();
+  await page.waitForTimeout(100);
+}
+await page.evaluate(() => { location.hash = '#/global/sma?extra=Selezionato'; });
+await page.waitForSelector('#tbl tbody tr.row');
+await page.waitForTimeout(200);
+const smaCount = await page.locator('#tbl tbody tr.row').count();
+await page.locator('#sel-all').check();
+await page.waitForTimeout(200);
+await page.evaluate(() => { location.hash = '#/global/mic?extra=Selezionato'; });
+await page.waitForSelector('#tbl tbody tr.row');
+await page.waitForTimeout(200);
+const micCount = await page.locator('#tbl tbody tr.row').count();
+const crossSel = await page.evaluate(() => ({
+  bar: document.querySelector('#sel-bar').className,
+  lbl: document.querySelector('#sel-count').textContent,
+  crm: document.querySelector('#btn-crm').textContent,
+}));
+t('cambio vista SMA→MIC: la selezione SMA resta', !crossSel.bar.includes('hidden') && crossSel.crm.includes(`(${smaCount})`), JSON.stringify(crossSel));
+t('toolbar: conteggio dichiara le righe in altre viste', crossSel.lbl.includes('altre viste'), crossSel.lbl);
+await page.locator('#sel-all').check();
+await page.waitForTimeout(200);
+const bothSel = await page.evaluate(() => document.querySelector('#btn-crm').textContent);
+t('SMA + MIC selezionati insieme nel pulsante invio', bothSel.includes(`(${smaCount + micCount})`), `${bothSel} attesi=${smaCount + micCount}`);
+// il modale prende TUTTE le selezionate, anche quelle fuori vista
+await page.locator('#btn-crm').click();
+await page.waitForSelector('#crm-modal:not(.hidden)', { timeout: 30000 });
+const modalCross = await page.evaluate(() => document.querySelectorAll('#crm-body .crm-row').length);
+t('modale: contiene SMA + MIC (anche fuori vista)', modalCross === smaCount + micCount, `${modalCross} vs ${smaCount + micCount}`);
+await page.locator('#crm-modal .crm-x').click();
+await page.waitForTimeout(150);
+// CSV multi-vista: esporta tutte le selezionate del fronte
+await page.locator('#btn-csv').click();
+await page.waitForTimeout(400);
+const csvCross = parseCsv(await page.evaluate(() => window.__csv));
+t('CSV: tutte le selezionate SMA + MIC, anche fuori vista', csvCross.length === smaCount + micCount + 1, `righe=${csvCross.length - 1} attese=${smaCount + micCount}`);
+await page.locator('#btn-sel-clear').click();
+await page.waitForTimeout(150);
+const afterClear = await page.evaluate(() => document.querySelector('#sel-bar').className);
+t('✕ azzera la selezione multi-vista', afterClear.includes('hidden'));
 await page.evaluate(() => { location.hash = '#/global/tutti'; });
 await page.waitForSelector('#tbl tbody tr.row');
 await page.waitForTimeout(200);
-const afterNav = await page.evaluate(() => ({ bar: document.querySelector('#sel-bar').className, n: document.querySelectorAll('#tbl tbody tr.row.is-selected').length }));
-t('cambio vista azzera la selezione', afterNav.bar.includes('hidden') && afterNav.n === 0, JSON.stringify(afterNav));
 
 // --- 8. vista Preferiti (global) dopo reload: persistenza + conteggio nav
 // Partenza deterministica: registro azzerato sul SERVER (fonte di verità, D33)
@@ -290,6 +328,11 @@ t('Mappa: selezione dal pannello aggiorna la toolbar', mapSel.bar && /1 selezion
 // --- 12. modale "Invia in valutazione": selezione righe + aggiunta in blocco
 await page.evaluate(() => { location.hash = '#/global/big'; });
 await page.waitForSelector('#tbl tbody tr.row', { timeout: 90000 });
+// Da D34 la selezione vive tra le viste: partenza pulita per il conteggio (1).
+if (!(await page.evaluate(() => document.querySelector('#sel-bar').classList.contains('hidden')))) {
+  await page.locator('#btn-sel-clear').click();
+  await page.waitForTimeout(150);
+}
 const viewRows = await page.locator('#tbl tbody tr.row').count();
 await page.locator('#tbl tbody tr.row .row-sel').first().check();
 await page.waitForTimeout(150);

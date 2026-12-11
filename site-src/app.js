@@ -514,8 +514,8 @@
   }
 
   // ------------------------------------------------------------- preferiti (★)
-  // Stella piena per marcare gli annunci preferiti: registro in localStorage,
-  // sopravvive ai rebuild del sito. Stesse chiavi degli scarti (portale:id +
+  // Stella piena per marcare gli annunci preferiti: registro su D1 (D33),
+  // cache locale solo offline. Stesse chiavi degli scarti (portale:id +
   // fonti + URL normalizzato) via RADAR_SCARTI: un preferito resta tale anche
   // se lo stesso immobile arriva da un altro portale (deduplicato GLOBAL).
   let preferiti = leggiRegistro(CACHE_LS.preferito);
@@ -542,7 +542,7 @@
   const isPreferitiView = () => state.view === 'preferiti';
 
   // ------------------------------------------------------------------ visitati 🏠
-  // Terzo registro locale: annunci già visti di persona. A differenza dello scarto
+  // Terzo registro (D1, D33): annunci già visti di persona. A differenza dello scarto
   // non esprime un rifiuto (niente motivo obbligatorio) e non è un preferito:
   // serve solo a togliere l'annuncio dai giochi senza perderlo, così non lo si
   // rivaluta a ogni run. Stesse chiavi di scarti/preferiti (portale:id + fonti +
@@ -577,19 +577,22 @@
 
   // --------------------------------------------- selezione per export selettivo
   // Checkbox per riga + toolbar in topbar. La selezione è effimera (non in
-  // localStorage): serve solo a scegliere cosa esportare col pulsante CSV.
+  // localStorage) ma vive TRA LE VISTE dello stesso fronte (D34): SMA + MIC
+  // si sommano per un unico invio in valutazione o CSV multi-vista.
   // Chiave = id annuncio, così sopravvive a riordini/filtri/re-render.
   const selectedIds = () => state.selected;
   const isSelected = (a) => selectedIds().has(String(a.id));
   const setSelected = (a, on) => { on ? selectedIds().add(String(a.id)) : selectedIds().delete(String(a.id)); };
   const clearSelection = () => { selectedIds().clear(); };
   const selectionCount = () => selectedIds().size;
-  // Righe da esportare: solo le selezionate se c'è una selezione attiva,
-  // altrimenti l'intera vista corrente (comportamento storico).
-  const exportRows = () => {
-    const rows = currentRows();
-    return selectionCount() ? rows.filter(isSelected) : rows;
+  // Selezionati ovunque nel pool del fronte corrente (anche fuori vista).
+  const selectedAdsAll = () => {
+    const pool = state.portal === 'colli' ? (D.colli?.ads || []) : (D.global?.ads || []);
+    return pool.filter(isSelected);
   };
+  // Righe da esportare: tutte le selezionate del fronte (anche di altre viste,
+  // D34); senza selezione, l'intera vista corrente (comportamento storico).
+  const exportRows = () => (selectionCount() ? selectedAdsAll() : currentRows());
 
   const isGlobal = () => state.portal === 'global';
   // Vista Scarti: registro dedicato, unico punto in cui gli scartati restano visibili.
@@ -709,11 +712,15 @@
     if (bar) {
       bar.classList.toggle('hidden', !n);
       const lbl = $('#sel-count');
-      if (lbl) lbl.textContent = `${n} selezionat${n === 1 ? 'o' : 'i'} per il CSV`;
+      // Conteggio totale + quante nella vista corrente: la selezione vive tra
+      // le viste (D34), quindi altrove possono essercene altre.
+      const inVista = rows ? rows.filter(isSelected).length : n;
+      const fuori = n - inVista;
+      if (lbl) lbl.textContent = `${n} selezionat${n === 1 ? 'o' : 'i'}${fuori > 0 ? ` (${inVista} qui, ${fuori} in altre viste)` : ''}`;
     }
     const btn = $('#btn-csv');
     if (btn) btn.title = n
-      ? `Esporta in CSV SOLO le ${n} righe selezionate (✕ per azzerare la selezione)`
+      ? `Esporta in CSV SOLO le ${n} righe selezionate, anche di altre viste (✕ per azzerare)`
       : 'Esporta la vista corrente (righe filtrate e ordinate) in CSV';
       // Invio in valutazione: parte dalla stessa selezione, a zero è disabilitato.
       const crb = $('#btn-crm');
@@ -999,12 +1006,12 @@
         // viste): niente colonna dedicata, niente bottone vuoto nel CSV.
       ],
     },
-    // Vista Preferiti (★): registro locale degli annunci marcati con la stella.
+    // Vista Preferiti (★): registro D1 degli annunci marcati con la stella.
     // Come per gli scarti, è l'unico punto in cui la lista è visibile per intero
     // (le stelle restano comunque cliccabili in ogni vista). Il fronte Colli ha
     // la sua lista separata (portal 'colli'), coerente con la sezione D15.
     preferiti: {
-      title: 'Preferiti — annunci con la stella (registro del browser)',
+      title: 'Preferiti — annunci con la stella (registro sul server)', 
       rows: () => state.portal === 'colli'
         ? (D.colli?.ads || []).filter(isPreferito).filter(notNascosto)
         : (D.global?.ads || []).filter(isPreferito).filter(notNascosto),
@@ -1020,7 +1027,7 @@
             ...baseCols(),
           ],
     },
-    // Vista Visitati (🏠): registro locale degli immobili già visti di persona.
+    // Vista Visitati (🏠): registro D1 degli immobili già visti di persona.
     // Non è un rifiuto (niente motivo): serve solo a togliere l'annuncio dai
     // giochi, così non lo si rivaluta a ogni run. Il ripristino qui è l'unico
     // modo per rimetterlo in gioco senza perdere lo storico.
@@ -1337,12 +1344,13 @@
       if (caret) caret.textContent = open ? '▾' : '▸';
     }));
     nav.querySelectorAll('.nav-item').forEach((b) => b.addEventListener('click', () => {
+      // La selezione vive tra le viste dello stesso fronte (D34): SMA + MIC si
+      // sommano in un unico invio/CSV. ✕ della toolbar o cambio fronte la azzerano.
+      if (state.portal !== b.dataset.portal) clearSelection();
       state.portal = b.dataset.portal;
       state.view = b.dataset.view;
       state.sortKey = null; state.expanded = null;
       state.chatFilter = null; state.chatRank = null;
-      // La selezione per l'export è legata alla vista: cambio vista = nuova selezione.
-      clearSelection();
       // BIG/SMA/MIC dalla navigazione: mostra subito i Selezionati (i "tutti"
       // restano a un clic dal filtro Esito in alto). Le voci DA VERIFICARE
       // passano il criterio mancante in data-extra.
@@ -1589,7 +1597,7 @@
     if (a.altreCaratteristiche) motiv.push(`Altre caratteristiche: ${esc(a.altreCaratteristiche)}`);
     if (a.dettaglioSuperficie) motiv.push(`Dettaglio superficie: ${esc(a.dettaglioSuperficie)}`);
 
-    // Scarto manuale: nasconde l'annuncio da TUTTE le liste (registro locale,
+    // Scarto manuale: nasconde l'annuncio da TUTTE le liste (registro D1,
         // ripristinabile dalla vista Scarti). L'editor è sempre visibile: il motivo
         // con categorie è ciò che alimenta l'affinamento del filtro (D29).
         const scartoHtml = scartoEditorHtml(a);
@@ -1601,7 +1609,7 @@
     const prefHtml = `<div class="scarto-box pref-box">
       <button type="button" class="btn-pref${prefOn ? ' on' : ''}" data-pref="${esc(a.id)}" aria-pressed="${prefOn}">${prefOn ? '★ Preferito' : '☆ Segna come preferito'}</button>
       <label class="sel-label" title="Seleziona per l'export CSV"><input type="checkbox" data-sel="${esc(a.id)}"${selOn ? ' checked' : ''}> seleziona per l'export</label>
-      <span class="motiv">registro del browser: sopravvive ai rebuild</span>
+      <span class="motiv">registro sul server: valido su tutti i dispositivi</span>
     </div>`;
 
       // Visitato (🏠): terzo stato accanto a preferito e scarto. Non chiede un
@@ -2302,11 +2310,13 @@
         : (view in VIEWS);
     if (!viewOk) return false;
     const p = new URLSearchParams(m[3] || '');
+    // Come dalla sidebar (D34): la selezione sopravvive al cambio vista nello
+    // stesso fronte; un link condiviso su altro fronte riparte vuoto.
+    if (state.portal !== portal) clearSelection();
     state.portal = portal;
     state.view = view;
     state.sortKey = null; state.sortDir = 1;
     state.expanded = null; state.chatFilter = null; state.chatRank = null;
-    clearSelection(); // navigazione via URL: la selezione per l'export riparte vuota
     state.extra = p.get('extra') || '';
     // I select vengono ripopolati da render() (keep=true): il valore nell'URL
     // va impostato DOPO, o fillSelect lo scarterebbe come opzione inesistente.
@@ -2445,9 +2455,9 @@
     $('#count').textContent = `${rows.length} annunci${rows.length !== ads.length ? ` (filtrati da ${ads.length})` : ''}${chatNote}${scartiNote}${visitatiNote} — clic su una riga per il dettaglio, clic sulle intestazioni per ordinare`
       + (state.view === 'lead' ? ' · 💬 Affitti da privato in scope BIG/SMA: verificare CASO PER CASO chi pubblica (badge Privato), poi contattare MANUALMENTE dal portale per chiedere interesse alla vendita. Il canone non è un prezzo di vendita.' : '')
       + (state.view === 'affitto' ? ' · 🏚 Affitti datati o sotto mercato (privati E agenzie): score da keyword testo, canone vs mediana zona, permanenza/ribassi e foto AI. Contatto MANUALMENTE dal portale per chiedere se il proprietario vende. Il canone non è un prezzo di vendita.' : '')
-      + (state.view === 'scarti' ? ' · 🗑 Annunci scartati manualmente: restano qui (registro del browser, sopravvive ai rebuild). ↩ Ripristina li rimette nelle liste.' : '')
-      + (isVisitatiView() ? ' · 🏠 Immobili già visti di persona: escono dalle liste operative (registro del browser, sopravvive ai rebuild). ↩ Rimetti in gioco li riporta nei giochi; da lì 🏠 li rimarca.' : '')
-      + (isPreferitiView() ? ' · ★ Annunci marcati come preferiti: registro del browser, sopravvive ai rebuild. Clic sulla stella per toglierli.' : '');
+      + (state.view === 'scarti' ? ' · 🗑 Annunci scartati manualmente: restano qui (registro sul server, valido su tutti i dispositivi). 🗑 Ripristina li rimette nelle liste.' : '')
+      + (isVisitatiView() ? ' · 🏠 Immobili già visti di persona: escono dalle liste operative (registro sul server, valido su tutti i dispositivi). ↩ Rimetti in gioco li riporta nei giochi; da lì 🏠 li rimarca.' : '')
+      + (isPreferitiView() ? ' · ★ Annunci marcati come preferiti: registro sul server, valido su tutti i dispositivi. Clic sulla stella per toglierli.' : '');
     // Toggle "mostra scarti" e "mostra visitati": visibili solo se il registro
     // corrispondente non è vuoto e non siamo nella vista dedicata.
     const lblS = $('#lbl-scarti');
@@ -2587,7 +2597,7 @@
   // ore, e consultazione degli esiti. Tutto passa da /api/crm/* (protetto dal
   // gate password esistente); la pagina dell'agente vive fuori dal gate e vede
   // solo il proprio lotto. Il giudizio dell'agente è della richiesta: non
-  // tocca preferiti né scarti personali (registri localStorage separati).
+  // tocca preferiti né scarti personali (registri D1 separati).
   const CRM = { detail: null, busy: false };
   const CRM_LS = 'radar-crm-drafts';
   // Tetto per richiesta, allineato a MAX_ITEMS in core/crm.mjs: il modale non
@@ -2651,7 +2661,9 @@
   // Immobili nella forma attesa da /api/crm/requests. Le fonti arrivano da
   // a.fonti (stessa forma del dedup), con fallback sul singolo ad.
   function crmItemsFromRows(rows) {
-    const pool = rawAds();
+    // Pool completo del fronte: con la selezione multi-vista (D34) una riga
+    // selezionata può non essere nella vista corrente (rawAds la filtrerebbe).
+    const pool = state.portal === 'colli' ? (D.colli?.ads || []) : (D.global?.ads || []);
     return rows.map((sel) => {
       const a = pool.find((x) => String(x.id) === String(sel.id)) || sel;
       const fonti = Array.isArray(a.fonti) && a.fonti.length
@@ -2671,7 +2683,9 @@
     });
   }
   function crmItemsFromSelection() {
-    return crmItemsFromRows(currentRows().filter(isSelected));
+    // Tutte le selezionate del fronte, anche quelle di altre viste (D34):
+    // SMA + MIC selezionate in sequenza partono in un unico lotto.
+    return crmItemsFromRows(selectedAdsAll());
   }
   // Righe della vista corrente (filtri e ricerca inclusi) non ancora nel modale.
   function crmViewMissing() {

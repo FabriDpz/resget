@@ -2950,3 +2950,31 @@ worker locale con login e scritture reali, incluso il cross-browser: secondo
 context senza cache locale vede lo scarto del primo, e viceversa sul ripristino.
 CRM (28+25), scarti (18), motivi (18): invariati, tutti verdi.
 Migrazione applicata a D1 locale e remoto; deploy produzione verificato.
+
+## D34 — Selezione multi-vista: SMA + MIC in un unico invio (15/12/2026)
+
+**Richiesta utente.** «Se seleziono tutti in SMA e poi mi sposto in MIC perdo
+la selezione SMA. Si può mantenere nel site?» — revisione esplicita della
+scelta precedente (la selezione si azzerava al cambio vista).
+
+**Comportamento.** La selezione (☑) ora vive tra le viste dello stesso fronte:
+selezioni i Selezionati in SMA, passi a MIC, selezioni anche lì → il pulsante
+«📤 Invia in valutazione (41)» e il CSV usano TUTTE le selezionate, anche quelle
+fuori dalla vista corrente. Si azzera solo con la ✕ della toolbar o cambiando
+fronte (GLOBAL ↔ Colli). Il contatore dichiara la composizione:
+«41 selezionati (25 qui, 16 in altre viste)».
+
+**Implementazione.** `selectedAdsAll()` risolve le selezionate sul pool completo
+del fronte (`D.global.ads` / `D.colli.ads`), non su `currentRows()`: il modale
+(`crmItemsFromSelection`) e il CSV (`exportRows`) esportano l'insieme completo;
+`crmItemsFromRows` attinge al pool completo per non perdere le righe fuori vista.
+`clearSelection` resta solo su ✕ e cambio fronte (sidebar e `applyHash`).
+La selezione resta effimera (in memoria): un reload riparte vuoto, come prima.
+
+**Cosa NON cambia.** Il bulk-add del modale aggiunge le righe della vista
+corrente; tetto 60 per richiesta; idempotenza; nessuna route né migrazione.
+
+**Collaudo.** `test-sito-selezione.mjs` passa da 62 a 67 test: SMA→MIC conserva
+la selezione, toolbar con «in altre viste», pulsante invio col totale, modale
+con SMA+MIC anche fuori vista, CSV multi-vista, ✕ che azzera tutto.
+Visitati 38 invariato. Deploy produzione verificato.
