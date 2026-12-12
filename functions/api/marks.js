@@ -35,7 +35,7 @@ export async function onRequestPost({ request, env }) {
       return jsonResponse({ ok: true, keys });
     }
     if (body.op === 'delete') {
-      await deleteMark(db, body.kind, body.keys, body.url);
+      await deleteMark(db, body.kind, body.keys, body.url, body.origine || '');
       return jsonResponse({ ok: true });
     }
     if (body.op === 'migrate') {

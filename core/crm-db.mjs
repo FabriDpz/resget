@@ -16,6 +16,7 @@
 import { INVITE_TTL_MS, newToken, sha256Hex, readCookie, sameHash, AGENT_COOKIE,
   canAgentWrite, answerShouldApply, tally, snapshotItems } from './crm.mjs';
 import { normalizzaCategorie } from './motivi-scarto.mjs';
+import { saveMark, deleteMark } from './marks-db.mjs';
 
 const SESSION_TTL_MS = INVITE_TTL_MS; // la sessione agente vive quanto l'invito
 const now = () => Date.now();
@@ -344,11 +345,88 @@ export async function saveAnswer(db, request, { itemId, esito = null, note = nul
       await run(db, 'INSERT INTO answers (request_item_id, request_id, esito, note, note_tags, rev, updated_at) VALUES (?,?,?,?,?,?,?)',
         item.id, ctx.request.id, nextEsito, nextNote, JSON.stringify(nextTags), incoming, nowMs);
   }
+  // D37: lo scarto dell'agente vale come scarto manuale (origine 'agente').
+  await syncAgentScarto(db, item,
+    { esito: nextEsito, note: nextNote, note_tags: JSON.stringify(nextTags), updated_at: nowMs },
+    ctx.request, nowMs);
+  // D38: ponte simmetrico per 'accetta' → kind 'accettato' (non nasconde).
+  await syncAgentAccettato(db, item,
+    { esito: nextEsito, note: nextNote, note_tags: JSON.stringify(nextTags), updated_at: nowMs },
+    ctx.request, nowMs);
   return {
     ok: true,
       item: { id: item.id, esito: nextEsito, note: nextNote, tags: nextTags, rev: incoming },
     tally: tally(await listItems(db, ctx.request.id), await listAnswers(db, ctx.request.id)),
   };
+}
+
+// ---------------------------------------------------------------------------
+// D37 — Ponte valutazione → scarti. Un esito 'scarta' dell'agente diventa uno
+// scarto a tutti gli effetti (origine 'agente', la nota come motivo), così
+// l'annuncio sparisce dalle liste operative e compare in Scarti col badge.
+// La chiave è portale:id dell'item (le sources congelate non riportano l'id
+// delle altre fonti). Il sito espande le fonti al caricamento del registro.
+// Se l'agente cambia idea (accetta / nessun esito) lo scarto-agente si rimuove;
+// gli scarti MANUALI non si toccano mai. Stessa logica nel backfill one-shot
+// (scripts/import-agent-scarti.mjs).
+// ---------------------------------------------------------------------------
+export function agentScartoKeys(item) {
+  return item?.portal && item?.ad_id ? [`${item.portal}:${item.ad_id}`] : [];
+}
+
+export function agentScartoEntry(item, answer, request, nowMs = now()) {
+  const nota = String(answer?.note || '').trim();
+  const chi = String(request?.recipient || '').trim() || 'agente';
+  const cats = normalizzaCategorie(parseTags(answer?.note_tags));
+  return {
+    motivo: nota || `Scartato dall'agente ${chi} (valutazione senza nota)`,
+    categorie: cats.length ? cats : ['altro'],
+    data: new Date(Number(answer?.updated_at) || nowMs).toISOString().slice(0, 10),
+    url: item.url || '',
+    titolo: item.title || '',
+    origine: 'agente',
+  };
+}
+
+export async function syncAgentScarto(db, item, answer, request, nowMs = now()) {
+  const keys = agentScartoKeys(item);
+  if (!keys.length) return;
+  if (answer?.esito === 'scarta') {
+    const entry = agentScartoEntry(item, answer, request, nowMs);
+    // D38: prezzo congelato dell'item, per la riapertura al ribasso ≥ soglia.
+    if (Number.isFinite(Number(item.price)) && Number(item.price) > 0) entry.prezzo = Number(item.price);
+    await saveMark(db, 'scarto', keys, entry, nowMs);
+  } else {
+    // Solo le righe 'agente': un eventuale scarto manuale resta.
+    await deleteMark(db, 'scarto', keys, '', 'agente');
+  }
+}
+
+// ---------------------------------------------------------------------------
+// D38 — Ponte simmetrico per l'esito 'accetta': marks kind 'accettato' con
+// origine 'agente'. NON nasconde l'annuncio (come i preferiti): evidenzia nel
+// sito gli annunci approvati dall'agente. Cambio esito → rimozione della sola
+// riga agente. Il prezzo congelato dell'item viaggia nell'entry.
+// ---------------------------------------------------------------------------
+export async function syncAgentAccettato(db, item, answer, request, nowMs = now()) {
+  const keys = agentScartoKeys(item);
+  if (!keys.length) return;
+  if (answer?.esito === 'accetta') {
+    const chi = String(request?.recipient || '').trim() || 'agente';
+    const nota = String(answer?.note || '').trim();
+    const entry = {
+      motivo: nota || `Approvato dall'agente ${chi}`,
+      categorie: normalizzaCategorie(parseTags(answer?.note_tags)),
+      data: new Date(Number(answer?.updated_at) || nowMs).toISOString().slice(0, 10),
+      url: item.url || '',
+      titolo: item.title || '',
+      origine: 'agente',
+    };
+    if (Number.isFinite(Number(item.price)) && Number(item.price) > 0) entry.prezzo = Number(item.price);
+    await saveMark(db, 'accettato', keys, entry, nowMs);
+  } else {
+    await deleteMark(db, 'accettato', keys, '', 'agente');
+  }
 }
 
 // Conclusione: blocca le modifiche. Solo con ogni immobile valutato.

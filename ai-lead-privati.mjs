@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { leadAffittoPrivato, detectAffitto } from './core/filters.mjs';
 import { aiBatch, frasiPertinenti } from './core/ai.mjs';
 import { loadAiConfig, listOllamaModels, AI_MODELS, DEEPSEEK_MODELS } from './core/ai-config.mjs';
+import { loadRegistro, flushRegistro } from './core/registri.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -31,7 +32,6 @@ if (args.includes('--list-models')) {
   console.log('Ollama locale:', local.length ? local.join(', ') : '(non raggiungibile su localhost:11434)');
   process.exit(0);
 }
-const VERIFICHE_FILE = path.join(__dirname, 'lead-verifiche.json');
 
 function latestJson(dir) {
   const out = path.join(__dirname, dir, 'output');
@@ -45,8 +45,8 @@ const DIRS = fs.readdirSync(__dirname).filter((d) => {
   try { return fs.statSync(path.join(__dirname, d)).isDirectory() && fs.existsSync(path.join(__dirname, d, 'adapter.mjs')); } catch { return false; }
 });
 
-let verifiche = {};
-try { verifiche = JSON.parse(fs.readFileSync(VERIFICHE_FILE, 'utf8')); } catch { /* registro nuovo */ }
+// D38: registro verifiche su D1 (fail-closed: load che lancia = script fermo).
+const verifiche = await loadRegistro('lead_verifiche');
 
 // 1. Seleziona i candidati: SOLO affitti già in scope fisico (imbuto).
 const candidates = [];
@@ -109,6 +109,6 @@ for (const { ad, key } of candidates) {
     console.log(`[??] ${key}: confidence ${conf} < ${cfg.minConfidence} o esito nullo → resta DA VERIFICARE a mano`);
   }
 }
-fs.writeFileSync(VERIFICHE_FILE, JSON.stringify(verifiche, null, 2));
-console.log(`\nRegistro lead-verifiche.json: +${scritte} verifiche, ${incerte} incerte (nessuna scrittura), ${calls} chiamate AI.`);
+await flushRegistro('lead_verifiche', verifiche);
+console.log(`\nRegistro lead-verifiche (D1 store 'lead_verifiche'): +${scritte} verifiche, ${incerte} incerte (nessuna scrittura), ${calls} chiamate AI.`);
 console.log('Ora: node build-site.mjs per propagare al sito.');

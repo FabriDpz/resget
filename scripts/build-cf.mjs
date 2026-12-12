@@ -68,4 +68,11 @@ fs.rmSync(FN_TMP, { recursive: true, force: true });
 // _routes.json generato da wrangler coprirebbe solo /api/*: lo sostituiamo.
 fs.writeFileSync(path.join(OUT, '_routes.json'), JSON.stringify({ version: 1, include: ['/*'], exclude: [] }, null, 2) + '\n');
 
+// Manifest per /api/admin-local/bundle (D39): env.ASSETS non elenca le
+// directory, l'elenco dei file statici viaggia come asset. Esclusi i file
+// interni del Worker (_worker.js, _routes.json) e il manifest stesso.
+const statici = fs.readdirSync(OUT).filter((f) =>
+  fs.statSync(path.join(OUT, f)).isFile() && !f.startsWith('_') && f !== '__bundle-manifest.json');
+fs.writeFileSync(path.join(OUT, '__bundle-manifest.json'), JSON.stringify({ files: statici }, null, 2) + '\n');
+
 console.log(`Bundle Cloudflare pronto: ${OUT}`);

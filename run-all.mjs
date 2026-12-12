@@ -26,6 +26,10 @@ import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { inCooldown } from './core/health.mjs';
 import { TETTO_D4, MAX_ADS_DEROGA } from './core/runner.mjs';
+import { loadSettings } from './core/settings.mjs';
+import { d1Client } from './core/d1-api.mjs';
+import { kvStore } from './core/registry-store.mjs';
+import { loadLedgerD1 } from './core/ledger-store.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 
@@ -57,8 +61,8 @@ const SITE_ONLY = hasFlag('--site-only');
 const ONLY = getOpt('--only', '').split(',').map((s) => s.trim()).filter(Boolean);
 const EXCLUDE = getOpt('--exclude', '').split(',').map((s) => s.trim()).filter(Boolean);
 // Flag inoltrati agli scraper dei portali.
-const PASSTHROUGH = ['--headless', '--no-verify', '--no-geocode', '--no-poi', '--refresh-poi', '--retry-failed', '--redetail', '--force'];
-const PASS_OPTS = ['--max-ads', '--max-km', '--min-poi'];
+const PASSTHROUGH = ['--headless', '--no-verify', '--no-geocode', '--no-poi', '--refresh-poi', '--retry-failed', '--redetail', '--force', '--no-marks-skip'];
+const PASS_OPTS = ['--max-ads', '--max-km', '--min-poi', '--marks-env'];
 
 const log = (...a) => console.log(`[${new Date().toLocaleTimeString('it-IT')}]`, ...a);
 
@@ -174,7 +178,7 @@ function runScript(name, extraArgs = []) {
 // Fase vision dopo la fase radar. Default: cloud Token Plan (veloce, ~2-4 s
 // a foto). --vision-provider ollama per il locale (richiede Ollama attivo).
 // Registro e cache crash-safe: il budget esaurito si riprende al run successivo.
-async function runVisionPhase() {
+async function runVisionPhase(settings) {
   if (hasFlag('--no-vision')) { log('Fase vision saltata (--no-vision).'); return; }
   const provider = getOpt('--vision-provider', 'token-plan');
   if (provider === 'ollama') {
@@ -186,9 +190,11 @@ async function runVisionPhase() {
       return;
     }
   }
-  const minutes = getOpt('--vision-max-minutes', provider === 'ollama' ? '480' : '120');
-  log(`Fase vision ${provider} (budget ${minutes} min)…`);
-  const ok = await runScript('vision-run.mjs', ['--max-minutes', minutes, '--provider', provider]);
+  // Budget da Admin (settings, D38) con override CLI; 0 = default storico.
+  const minutes = getOpt('--vision-max-minutes', String(settings.visionMaxMinutes || (provider === 'ollama' ? 480 : 120)));
+  const extra = settings.visionMaxAds > 0 ? ['--max-ads', String(settings.visionMaxAds)] : [];
+  log(`Fase vision ${provider} (budget ${minutes} min${settings.visionMaxAds > 0 ? `, max ${settings.visionMaxAds} annunci da Admin` : ''})…`);
+  const ok = await runScript('vision-run.mjs', ['--max-minutes', minutes, '--provider', provider, ...extra]);
   if (ok) {
     log('✔ Fase vision completata.');
   } else {
@@ -200,11 +206,12 @@ async function runVisionPhase() {
 // cache per state-hash → ogni run paga solo gli annunci nuovi o cambiati.
 // Gira dopo la vision (lo state include gli esiti foto). Se bl/auth non sono
 // disponibili si salta senza errori: il radar non dipende dal decision.
-async function runDecisionPhase() {
+async function runDecisionPhase(settings) {
   if (hasFlag('--no-decision')) { log('Fase decision saltata (--no-decision).'); return; }
   const minutes = getOpt('--decision-max-minutes', '60');
-  log(`Fase decision-model (budget ${minutes} min)…`);
-  const ok = await runScript('decision-pilot.mjs', ['--max-minutes', minutes]);
+  const extra = settings.decisionMaxAds > 0 ? ['--max-ads', String(settings.decisionMaxAds)] : [];
+  log(`Fase decision-model (budget ${minutes} min${settings.decisionMaxAds > 0 ? `, max ${settings.decisionMaxAds} annunci da Admin` : ''})…`);
+  const ok = await runScript('decision-pilot.mjs', ['--max-minutes', minutes, ...extra]);
   log(ok ? '✔ Fase decision completata.' : '⚠ Fase decision non riuscita (auth? `bl auth status --config token-plan`). Il resto del radar resta valido.');
 }
 
@@ -221,8 +228,17 @@ async function runDedupAiPhase() {
 }
 
 async function main() {
+  // Settings globali (D38, sezione Admin): fail-open sui default se D1 tace.
+  const settings = await loadSettings('dev');
   let targets = ONLY.length ? ONLY : PORTALS;
   targets = targets.filter((p) => !EXCLUDE.includes(p));
+  // Portali disabilitati dall'Admin (settings): mai con --only esplicito.
+  if (!ONLY.length && Array.isArray(settings.portaliDisabilitati) && settings.portaliDisabilitati.length) {
+    const dis = settings.portaliDisabilitati;
+    const tolti = targets.filter((p) => dis.includes(p));
+    if (tolti.length) log(`Disabilitati da Admin: ${tolti.join(', ')} (settings portaliDisabilitati)`);
+    targets = targets.filter((p) => !dis.includes(p));
+  }
   for (const p of targets) {
     if (!fs.existsSync(path.join(ROOT, p, 'scrape.mjs'))) {
       log(`⚠ ${p}: scrape.mjs non trovato, salto.`);
@@ -300,7 +316,7 @@ async function main() {
   // ledger.runs (nuovi/ribassati/spariti cross-run, non il delta del resume).
   if (reportFile) {
     try {
-      const ledger = JSON.parse(fs.readFileSync(path.join(ROOT, 'ledger.json'), 'utf8'));
+      const ledger = await loadLedgerD1('ledger', path.join(ROOT, 'ledger.json'));
       const lastRun = ledger.runs && ledger.runs[ledger.runs.length - 1];
       // E13: la voce di giornata è FUSA tra build (totali cumulati in place):
       // lastRun contiene già i conteggi dell'intera giornata, non solo
@@ -315,6 +331,18 @@ async function main() {
         log(`Ledger ${lastRun.data}: ${lastRun.unici} unici, +${lastRun.nuovi} nuovi, ${lastRun.ribassati} ribassati, ${lastRun.spariti} spariti${lastRun.guardAttivo ? ' (GUARD attiva)' : ''}`);
       }
     } catch (e) { log(`Blocco ledger non aggiunto al report: ${e.message}`); }
+
+    // D38: il report aggregato va su D1 (store run_reports) perché il
+    // cruscotto Admin lo mostri anche da telefono. Fail-open: un upload
+    // fallito non ferma il radar (il file locale resta la copia di lavoro).
+    try {
+      const report = JSON.parse(fs.readFileSync(reportFile, 'utf8'));
+      const s = kvStore(d1Client('dev'), 'run_reports');
+      await s.load();
+      s.set(path.basename(path.dirname(reportFile)), report);
+      await s.flush();
+      log('Report caricato su D1 (cruscotto Admin).');
+    } catch (e) { log(`Upload report su D1 non riuscito: ${String(e.message).slice(0, 120)}`); }
   }
 
   const valid = await runScript('validate-site.mjs');
@@ -323,8 +351,8 @@ async function main() {
   // Fasi successive al radar, solo se la raccolta è andata a buon fine:
   // GPU vision (locale) → decision-model (Token Plan) → sito rigenerato.
   if (valid) {
-    await runVisionPhase();
-    await runDecisionPhase();
+    await runVisionPhase(settings);
+    await runDecisionPhase(settings);
     await runDedupAiPhase();
     if (!hasFlag('--no-vision') || !hasFlag('--no-decision')) {
       log('Rigenero il sito con gli esiti vision/decision…');

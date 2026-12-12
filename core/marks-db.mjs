@@ -12,10 +12,15 @@
 // chiave e lunghezza dei campi: nessuna fiducia nel client.
 // ---------------------------------------------------------------------------
 
-import { scartoKey, normUrl } from './scarti.mjs';
+import { scartoKey, urlConfrontabile } from './scarti.mjs';
 import { normalizzaCategorie } from './motivi-scarto.mjs';
 
-export const MARK_KINDS = ['scarto', 'preferito', 'visitato'];
+// D38: 'accettato' = ponte simmetrico a D37 per l'esito 'accetta' dell'agente
+// (non nasconde: evidenzia nel sito gli annunci approvati dall'agente).
+export const MARK_KINDS = ['scarto', 'preferito', 'visitato', 'accettato'];
+// D37: chi ha espresso il giudizio. 'manuale' = 🗑 dal sito; 'agente' = esito
+// "scarta" di una valutazione (import automatico, nota come motivo).
+export const MARK_ORIGINI = ['manuale', 'agente'];
 export const MOTIVO_MAX = 2000;
 const MAX_ROWS_PER_WRITE = 50;      // un annuncio ha poche fonti; oltre è abuso
 const MAX_MIGRATE_ROWS = 2000;      // migrazione one-shot dei tre registri
@@ -39,14 +44,21 @@ export function normalizeMark(kind, k, v = {}, nowMs = now()) {
   const [p, ...rest] = key.split(':');
   if (scartoKey({ portale: p, id: rest.join(':') }) !== key) throw new Error(`chiave non valida: ${key}`);
   const data = String(v.data || '').slice(0, 10) || new Date(nowMs).toISOString().slice(0, 10);
+  const origine = MARK_ORIGINI.includes(String(v.origine || '')) ? String(v.origine) : 'manuale';
+  // D38: prezzo al momento dello scarto (€ interi). Serve alla riapertura
+  // automatica al ribasso ≥ soglia. Non valido/assente → null.
+  const prezzoNum = Number(v.prezzo);
+  const prezzo = Number.isFinite(prezzoNum) && prezzoNum > 0 ? Math.round(prezzoNum) : null;
   return {
     kind: String(kind),
     k: key,
     motivo: String(v.motivo || '').slice(0, MOTIVO_MAX),
     categorie: JSON.stringify(normalizzaCategorie(v.categorie)),
     data,
-    url: normUrl(v.url || ''),
+    url: urlConfrontabile(v.url || ''),
     titolo: String(v.titolo || '').slice(0, 300),
+    origine,
+    prezzo,
     updated_at: nowMs,
   };
 }
@@ -54,12 +66,15 @@ export function normalizeMark(kind, k, v = {}, nowMs = now()) {
 // Voce nella forma del registro client (categorie come array, non JSON).
 const toEntry = (r) => ({
   motivo: r.motivo, categorie: JSON.parse(r.categorie || '[]'),
-  data: r.data, url: r.url, titolo: r.titolo, updatedAt: Number(r.updated_at),
+  data: r.data, url: r.url, titolo: r.titolo,
+  origine: r.origine || 'manuale',
+  ...(r.prezzo != null ? { prezzo: Number(r.prezzo) } : {}),
+  updatedAt: Number(r.updated_at),
 });
 
 // Tutti i registri in una lettura: { scarto: {k:entry}, preferito: {...}, visitato: {...} }
 export async function listMarks(db) {
-  const out = { scarto: {}, preferito: {}, visitato: {} };
+  const out = { scarto: {}, preferito: {}, visitato: {}, accettato: {} };
   const rows = (await db.prepare('SELECT * FROM marks').bind().all()).results || [];
   for (const r of rows) {
     if (!out[r.kind]) continue;
@@ -76,27 +91,33 @@ export async function saveMark(db, kind, keys, entry, nowMs = now()) {
   const stmts = keys.map((k) => {
     const m = normalizeMark(kind, k, entry, nowMs);
     return db.prepare(
-      `INSERT INTO marks (kind, k, motivo, categorie, data, url, titolo, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO marks (kind, k, motivo, categorie, data, url, titolo, origine, prezzo, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(kind, k) DO UPDATE SET
          motivo = excluded.motivo, categorie = excluded.categorie, data = excluded.data,
-         url = excluded.url, titolo = excluded.titolo, updated_at = excluded.updated_at`
-    ).bind(m.kind, m.k, m.motivo, m.categorie, m.data, m.url, m.titolo, m.updated_at);
+         url = excluded.url, titolo = excluded.titolo, origine = excluded.origine,
+         prezzo = excluded.prezzo, updated_at = excluded.updated_at`
+    ).bind(m.kind, m.k, m.motivo, m.categorie, m.data, m.url, m.titolo, m.origine, m.prezzo, m.updated_at);
   });
   await db.batch(stmts);
   return keys;
 }
 
 // Rimuove le chiavi indicate e, se `url` è valorizzato, anche le voci salvate
-// con lo stesso URL normalizzato (annuncio rientrato con id diverso).
-export async function deleteMark(db, kind, keys, url = '') {
+// con lo stesso URL confrontabile (annuncio rientrato con id diverso).
+// `origine` opzionale (D37): limita la cancellazione a una provenienza — il
+// ponte valutazione→scarti rimuove solo le righe 'agente', mai i 🗑 manuali.
+export async function deleteMark(db, kind, keys, url = '', origine = '') {
   if (!isMarkKind(kind)) throw new Error(`kind non valido: ${kind}`);
   if (!Array.isArray(keys) || !keys.length) throw new Error('nessuna chiave');
   if (keys.length > MAX_ROWS_PER_WRITE) throw new Error('troppe chiavi per scrittura');
-  const u = normUrl(url || '');
+  if (origine && !MARK_ORIGINI.includes(origine)) throw new Error(`origine non valida: ${origine}`);
+  const u = urlConfrontabile(url || '');
   const ph = keys.map(() => '?').join(',');
-  const stmts = [db.prepare(`DELETE FROM marks WHERE kind = ? AND k IN (${ph})`).bind(kind, ...keys)];
-  if (u) stmts.push(db.prepare('DELETE FROM marks WHERE kind = ? AND url = ?').bind(kind, u));
+  const cond = origine ? ' AND origine = ?' : '';
+  const extra = origine ? [origine] : [];
+  const stmts = [db.prepare(`DELETE FROM marks WHERE kind = ? AND k IN (${ph})${cond}`).bind(kind, ...keys, ...extra)];
+  if (u) stmts.push(db.prepare(`DELETE FROM marks WHERE kind = ? AND url = ?${cond}`).bind(kind, u, ...extra));
   await db.batch(stmts);
   return { ok: true };
 }
@@ -115,10 +136,10 @@ export async function migrateMarks(db, registri, nowMs = now()) {
       let m;
       try { m = normalizeMark(kind, k, v || {}, nowMs); } catch { continue; /* chiave corrotta: si salta */ }
       stmts.push(db.prepare(
-        `INSERT INTO marks (kind, k, motivo, categorie, data, url, titolo, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO marks (kind, k, motivo, categorie, data, url, titolo, origine, prezzo, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(kind, k) DO NOTHING`
-      ).bind(m.kind, m.k, m.motivo, m.categorie, m.data, m.url, m.titolo, m.updated_at));
+      ).bind(m.kind, m.k, m.motivo, m.categorie, m.data, m.url, m.titolo, m.origine, m.prezzo, m.updated_at));
     }
   }
   if (stmts.length) {

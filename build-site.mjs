@@ -12,7 +12,8 @@ import { fileURLToPath } from 'node:url';
 import { deduplicate } from './core/dedup.mjs';
 import { sanitizeZona, zonaFromDescrizione, bedroomsFromText } from './core/schema.mjs';
 import { fillTelefono } from './core/phone.mjs';
-import { analyzeFlip, loadPriceHistory } from './core/flip.mjs';
+import { analyzeFlip } from './core/flip.mjs';
+import { loadAllPriceHistoriesD1 } from './core/history-store.mjs';
 import { attachVZone, topVZone } from './core/flip-zone-hook.mjs';
 import { detectNonResidential, applyProfiles, detectAuction, detectAffitto, leadAffittoPrivato } from './core/filters.mjs';
 import { valuta } from './core/valutatore.mjs';
@@ -28,9 +29,13 @@ import { applyVisionRegistry } from './core/vision-apply.mjs';
 import { applyDecisionRegistry } from './core/decision.mjs';
 import { verifiedPairsFromRegistry } from './core/dedup-ai.mjs';
 import {
-  loadLedger, saveLedger, updateLedger, buildKeyIndex,
+  updateLedger, buildKeyIndex,
   ledgerObservations, adLedgerInfo, entryTimeline,
 } from './core/ledger.mjs';
+// D38: registri macchina e ledger su D1 dev (RADAR_REGISTRY_ENV). La forma
+// dei dati è identica ai vecchi JSON: i consumatori qui sotto non cambiano.
+import { loadRegistro } from './core/registri.mjs';
+import { loadLedgerD1, saveLedgerD1 } from './core/ledger-store.mjs';
 import { buildLifullHistoryIndex, recoverHistoricalText } from './core/lifull-history.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -47,52 +52,29 @@ const MIN_POI = parseFloat(getOpt('--min-poi', String(MIN_POI_RANK)));
 // --no-ledger: build effimera (test/preview) senza leggere né scrivere memoria.
 const NO_LEDGER = args.includes('--no-ledger');
 const LEDGER_FILE = path.join(__dirname, 'ledger.json');
-const ledger = NO_LEDGER ? null : loadLedger(LEDGER_FILE);
+const ledger = NO_LEDGER ? null : await loadLedgerD1('ledger', LEDGER_FILE);
 const osservazioni = ledger ? ledgerObservations(ledger) : null;
 
-// Verifiche manuali "privato" dei lead da affitto (caso per caso, regola utente
-// 23/11): {"<portale>:<id>": {privato: true|false, data, nota}}. La verifica
-// umana vince sul flag dell'adapter (conferma o smentita).
-const VERIFICHE_FILE = path.join(__dirname, 'lead-verifiche.json');
-let verificheLead = {};
-try { verificheLead = JSON.parse(fs.readFileSync(VERIFICHE_FILE, 'utf8')); } catch { /* registro assente = nessuna verifica */ }
-
-// Registro vision affitti (ai-affitto-vision.mjs, Ollama locale): esiti foto
-// con confidence ≥ soglia. {"<portale>:<id>": {datato, confidence, evidenza, ...}}.
-const VISION_FILE = path.join(__dirname, 'affitti-vision.json');
-let visionAffitti = {};
-try { visionAffitti = JSON.parse(fs.readFileSync(VISION_FILE, 'utf8')); } catch { /* registro assente = nessun esito foto */ }
-
-// Registro vision esteso (vision-run.mjs): rendering/stato/camere/dotazioni/
-// qualita/pdf per annuncio. Applicato fail-closed da core/vision-apply.mjs.
-const VISION_REG_FILE = path.join(__dirname, 'vision-registro.json');
-let visionRegistro = {};
-try { visionRegistro = JSON.parse(fs.readFileSync(VISION_REG_FILE, 'utf8')); } catch { /* registro assente */ }
-
-// Registro decision-model (decision-pilot.mjs, Alibaba preview): ranking
-// additivo con probabilità. Applicato fail-closed da core/decision.mjs.
-const DECISION_REG_FILE = path.join(__dirname, 'decision-registro.json');
-let decisionRegistro = {};
-try { decisionRegistro = JSON.parse(fs.readFileSync(DECISION_REG_FILE, 'utf8')); } catch { /* registro assente */ }
-
-// Registro giudice dedup AI (dedup-ai.mjs, Fase 3 imbuto): coppie "stesso
-// immobile" confermate con noul ≥ 0.8. Fusioni additive nel dedup; i NO e
-// le risposte sotto soglia non hanno effetto (fail-closed, D2).
-const DEDUP_AI_REG_FILE = path.join(__dirname, 'dedup-ai-registro.json');
-let dedupAiRegistro = {};
-try { dedupAiRegistro = JSON.parse(fs.readFileSync(DEDUP_AI_REG_FILE, 'utf8')); } catch { /* registro assente */ }
+// Registri macchina da D1 (D38). Fail-closed: D1 irraggiungibile → la build
+// si ferma con messaggio chiaro (mai dati parziali spacciati per completi).
+// Primo avvio con store vuoto: import one-shot dal JSON legacy (loadRegistro).
+// Verifiche manuali "privato" dei lead da affitto (caso per caso, regola
+// utente 23/11): {"<portale>:<id>": {privato, data, nota}} — la verifica umana
+// vince sul flag dell'adapter.
+const [verificheLead, visionAffitti, visionRegistro, decisionRegistro, dedupAiRegistro, residuiAI] = await Promise.all([
+  loadRegistro('lead_verifiche'),   // lead-verifiche.json
+  loadRegistro('affitti_vision'),   // affitti-vision.json (ai-affitto-vision.mjs)
+  loadRegistro('vision'),           // vision-registro.json (vision-run.mjs)
+  loadRegistro('decision'),         // decision-registro.json (decision-pilot.mjs)
+  loadRegistro('dedup_ai'),         // dedup-ai-registro.json (dedup-ai.mjs)
+  loadRegistro('residui'),          // ai-residui.json (ai-residui.mjs)
+]);
+console.log(`[registri D1] vision ${Object.keys(visionRegistro).length}, decision ${Object.keys(decisionRegistro).length}, dedup-ai ${Object.keys(dedupAiRegistro).length}, residui ${Object.keys(residuiAI).length}, lead ${Object.keys(verificheLead).length}, affitti-vision ${Object.keys(visionAffitti).length}`);
 
 // Memoria dedicata agli AFFITTI (singleton, niente dedup: il canone non si
 // fonde con una vendita). Alimenta il segnale STALE delle opportunità affitto.
 const LEDGER_AFFITTI_FILE = path.join(__dirname, 'ledger-affitti.json');
-const ledgerAffitti = NO_LEDGER ? null : loadLedger(LEDGER_AFFITTI_FILE);
-
-// Registro residui AI (Fase 2 imbuto, ai-residui.mjs): campi letto dal testo
-// con confidence ≥ soglia. Solo gli "accettato" entrano nei filtri; i rifiuti
-// restano esclusi (D2). La fonte resta tracciata sull'annuncio per il sito.
-const RESIDUI_FILE = path.join(__dirname, 'ai-residui.json');
-let residuiAI = {};
-try { residuiAI = JSON.parse(fs.readFileSync(RESIDUI_FILE, 'utf8')); } catch { /* registro assente */ }
+const ledgerAffitti = NO_LEDGER ? null : await loadLedgerD1('ledger_affitti', LEDGER_AFFITTI_FILE);
 function applicaResiduiAI(ad, key) {
   const r = residuiAI[key];
   if (!r || r.esito !== 'accettato') return;
@@ -183,6 +165,12 @@ const lifullHistory = buildLifullHistoryIndex(__dirname, { log: console.log });
 
 const portals = [];
 const allAds = [];
+// Storico prezzi: UNA lettura D1 per tutti i portali (non una per portale).
+// Store D1 vuoto (primo avvio pre-import): si usano i legacy JSON in lettura,
+// senza scrivere — l'import one-shot è di scripts/registri-import.mjs.
+const storiciPrezzi = await loadAllPriceHistoriesD1();
+const prezziDaLegacy = !Object.keys(storiciPrezzi).length;
+console.log(`[prezzi D1] ${Object.keys(storiciPrezzi).length} portali con storico${prezziDaLegacy ? ' — store vuoto: fallback legacy JSON in sola lettura (esegui npm run registri:import)' : ''}`);
 for (const p of ACTIVE) {
   const f = latestJson(p.dir);
   if (!f) {
@@ -267,7 +255,13 @@ for (const p of ACTIVE) {
   if (prezziCorretti) console.log(`[prezzo-testo] ${p.id}: ${prezziCorretti} prezzi corretti dalla descrizione`);
   if (camereCorrette) console.log(`[camere-testo] ${p.id}: ${camereCorrette} conteggi camere aggiornati dal testo`);
   // Ricalcola il flip con le zone corrette (le mediane per zona cambiano).
-  const storico = loadPriceHistory(path.join(p.dir, 'output', 'prezzi-storico.json'));
+  // Storico prezzi da D1 (D38), precaricato in una lettura. Fallback legacy
+  // solo a store vuoto, in sola lettura (niente import implicito dalla build).
+  const storicoFile = path.join(p.dir, 'output', 'prezzi-storico.json');
+  let storico = storiciPrezzi[p.dir] || {};
+  if (prezziDaLegacy) {
+    try { storico = JSON.parse(fs.readFileSync(storicoFile, 'utf8')); } catch { storico = {}; }
+  }
   analyzeFlip(ads, { detectNonResidential, storico, osservazioni });
   attachVZone(ads);
   const missingFlip = ads.filter((a) => !a.flip).length;
@@ -341,7 +335,7 @@ let obsAffitti = null;
 if (ledgerAffitti) {
   const affittoClusters = affittoAds.map((a) => ({ winner: a, annunci: [a], duplicati: 0, fonti: [], affitto: true }));
   updateLedger(ledgerAffitti, affittoClusters);
-  saveLedger(ledgerAffitti, LEDGER_AFFITTI_FILE);
+  await saveLedgerD1('ledger_affitti', ledgerAffitti);
   const idxA = buildKeyIndex(ledgerAffitti);
   obsAffitti = {};
   for (const a of affittoAds) {
@@ -364,7 +358,7 @@ let gone = [];
 if (ledger) {
   const standardClusters = clusters.filter((c) => !detectAuction(c.winner));
   diff = updateLedger(ledger, standardClusters);
-  saveLedger(ledger, LEDGER_FILE);
+  await saveLedgerD1('ledger', ledger);
   const idx = buildKeyIndex(ledger);
   for (const a of allAds) {
     const info = adLedgerInfo(ledger, idx, a, diff);
@@ -373,6 +367,13 @@ if (ledger) {
   for (const a of globalAds) {
     const info = adLedgerInfo(ledger, idx, a, diff);
     if (info) a.ledger = info;
+  }
+  // Delta del giorno per la vista «Oggi prima» (D39): da/a/pct del ribasso
+  // osservato in QUESTO run. Presente solo sui ribassatiOggi.
+  const deltaById = new Map(diff.ribassati.map((r) => [r.id, r]));
+  for (const a of [...allAds, ...globalAds]) {
+    const r = a.ledger?.ribassatoOggi ? deltaById.get(a.ledger.key) : null;
+    if (r && r.da > 0) a.ledger.deltaOggi = { da: r.da, a: r.a, pct: +(((r.a - r.da) / r.da) * 100).toFixed(1) };
   }
   const cutoff = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
   const goneIds = Object.entries(ledger.entries)

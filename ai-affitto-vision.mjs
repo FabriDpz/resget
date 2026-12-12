@@ -12,8 +12,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { detectAffitto } from './core/filters.mjs';
-import { aiVisionJson, visionCacheKey, loadCache, saveCache } from './core/ai.mjs';
+import { aiVisionJson, visionCacheKey, loadCacheD1, saveCacheD1 } from './core/ai.mjs';
 import { loadAiConfig, VISION_MODELS } from './core/ai-config.mjs';
+import { loadRegistro, flushRegistro } from './core/registri.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -23,7 +24,6 @@ const MODEL = getOpt('--model', VISION_MODELS[0]);
 const DRY = args.includes('--dry-run');
 const ONLY_ID = getOpt('--id', null);
 const MAX = Number(getOpt('--max', '30')) || 30;
-const REGISTRO_FILE = path.join(__dirname, 'affitti-vision.json');
 const MIN_CONF = 0.6; // soglia fissa, come da brief (ai-lead-privati usa cfg.minConfidence)
 
 function latestJson(dir) {
@@ -37,8 +37,8 @@ const DIRS = fs.readdirSync(__dirname).filter((d) => {
   try { return fs.statSync(path.join(__dirname, d)).isDirectory() && fs.existsSync(path.join(__dirname, d, 'adapter.mjs')); } catch { return false; }
 });
 
-let registro = {};
-try { registro = JSON.parse(fs.readFileSync(REGISTRO_FILE, 'utf8')); } catch { /* registro nuovo */ }
+// D38: registro affitti-vision su D1 (fail-closed: load che lancia = script fermo).
+const registro = await loadRegistro('affitti_vision');
 
 // Segnale testuale debole di immobile datato (pre-filtro, non giudizio).
 const SEGNALI = /ristruttur|datat|anni\s*['’]?(60|70|80)|original|ammodern|lavori/i;
@@ -89,7 +89,7 @@ if (!cfg.enabled) {
 
 const SYSTEM = 'Sei un analista immobiliare. Dalle foto dell\'appartamento giudica se l\'immobile appare DATATO/DA RISTRUTTURARE (arredi e finiture anni \'60-\'80, pavimenti/rivestimenti originali, cucina/bagno vecchi, muri segnati). Rispondi SOLO JSON: {"datato": true|false|null, "confidence": 0.0-1.0, "evidenza": "<max 15 parole su cosa si vede>"}. datato=null se le foto non permettono di decidere (solo esterni, foto troppo piccole). NON dedurre dal prezzo.';
 
-const cache = loadCache();
+const cache = await loadCacheD1();
 let analizzati = 0, datati = 0, sottoSoglia = 0, errori = 0, hits = 0, calls = 0;
 
 for (const { ad, key, foto, motivo } of candidates) {
@@ -145,7 +145,7 @@ for (const { ad, key, foto, motivo } of candidates) {
   }
 }
 
-saveCache(cache);
-fs.writeFileSync(REGISTRO_FILE, JSON.stringify(registro, null, 2));
+await saveCacheD1(cache);
+await flushRegistro('affitti_vision', registro);
 console.log(`\nRiepilogo: candidati ${candidates.length}, analizzati ${analizzati} (${hits} cache hit), datati ${datati}, sotto soglia ${sottoSoglia}, errori ${errori}, chiamate ${calls}.`);
-console.log('Registro: affitti-vision.json. Ora: node build-site.mjs per propagare al sito.');
+console.log('Registro: D1 store \'affitti_vision\'. Ora: node build-site.mjs per propagare al sito.');

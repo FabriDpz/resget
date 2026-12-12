@@ -1,0 +1,86 @@
+// ---------------------------------------------------------------------------
+// /api/admin — sezione Admin (D38/D39). Dietro il gate password esistente
+// (functions/_middleware.js + api/_middleware.js): nessun ruolo extra, il
+// sito è mono-amministratore (D13).
+//
+//   GET  ?view=cruscotto         → storico run + conteggi (default)
+//        ?view=dump-sql          → dump SQL completo (download)
+//        ?view=dump-json         → dump JSON completo (download)
+//        ?view=settings          → impostazioni globali correnti
+//        ?view=sync              → ultimi job di sync prod→dev (sync_jobs)
+//   POST { op:'snapshot' }       → snapshot D1 con retention
+//        { op:'settings', patch } → salva impostazioni (solo chiavi note)
+//
+// Il sync prod→dev si avvia dalla macchina locale (scripts/sync-dev.mjs):
+// il Worker non può leggere l'altro database. Qui si legge solo lo stato.
+// ---------------------------------------------------------------------------
+
+import { jsonResponse, readJson } from '../../../core/crm.mjs';
+import { cruscotto, dumpSql, dumpJson, snapshot } from '../../../core/admin-db.mjs';
+// Modulo puro: settings.mjs importa il trasporto CLI wrangler (d1-api),
+// che nel Worker esploderebbe a top level (fileURLToPath di import.meta.url).
+import { SETTINGS_DEFAULTS } from '../../../core/settings-defaults.mjs';
+
+const download = (body, filename, type) => new Response(body, {
+  status: 200,
+  headers: { 'Content-Type': type, 'Content-Disposition': `attachment; filename="${filename}"` },
+});
+
+export async function onRequestGet({ request, env }) {
+  const db = env.CRM_DB;
+  if (!db) return jsonResponse({ error: 'DB non configurato: binding CRM_DB mancante.' }, 503);
+  const view = new URL(request.url).searchParams.get('view') || 'cruscotto';
+  const giorno = new Date().toISOString().slice(0, 10);
+  try {
+    if (view === 'cruscotto') return jsonResponse({ ok: true, ...(await cruscotto(db)) });
+    if (view === 'dump-sql') return download(await dumpSql(db), `radar-d1-${giorno}.sql`, 'application/sql');
+    if (view === 'dump-json') return download(JSON.stringify(await dumpJson(db)), `radar-d1-${giorno}.json`, 'application/json');
+    if (view === 'settings') {
+      const rows = (await db.prepare("SELECT k, v FROM registry WHERE store = 'settings'").bind().all()).results || [];
+      const cur = { ...SETTINGS_DEFAULTS };
+      for (const r of rows) { try { cur[r.k] = JSON.parse(r.v); } catch { /* valore corrotto: default */ } }
+      return jsonResponse({ ok: true, settings: cur, defaults: SETTINGS_DEFAULTS });
+    }
+    if (view === 'sync') {
+      const rows = (await db.prepare('SELECT * FROM sync_jobs ORDER BY started_at DESC LIMIT 5').bind().all()).results || [];
+      return jsonResponse({ ok: true, jobs: rows });
+    }
+    return jsonResponse({ error: `view ignota: ${view}` }, 400);
+  } catch (err) {
+    return jsonResponse({ error: String(err.message || 'Operazione non riuscita.') }, 500);
+  }
+}
+
+export async function onRequestPost({ request, env }) {
+  const db = env.CRM_DB;
+  if (!db) return jsonResponse({ error: 'DB non configurato: binding CRM_DB mancante.' }, 503);
+  let body;
+  try {
+    body = await readJson(request, 100_000);
+  } catch (err) {
+    return jsonResponse({ error: String(err.message || 'Body non valido.') }, 400);
+  }
+  try {
+    if (body.op === 'snapshot') {
+      const ret = Number(body.retention);
+      const res = await snapshot(db, Number.isFinite(ret) && ret > 0 ? Math.min(ret, 30) : 7);
+      return jsonResponse({ ok: true, ...res });
+    }
+    if (body.op === 'settings') {
+      const patch = body.patch || {};
+      const stmts = [];
+      for (const [k, v] of Object.entries(patch)) {
+        if (!(k in SETTINGS_DEFAULTS)) return jsonResponse({ error: `setting ignota: ${k}` }, 400);
+        stmts.push(db.prepare(
+          `INSERT INTO registry (store, k, v, updated_at) VALUES ('settings', ?, ?, ?)
+           ON CONFLICT(store, k) DO UPDATE SET v = excluded.v, updated_at = excluded.updated_at`
+        ).bind(k, JSON.stringify(v), Date.now()));
+      }
+      if (stmts.length) await db.batch(stmts);
+      return jsonResponse({ ok: true });
+    }
+    return jsonResponse({ error: 'op non valida: snapshot | settings.' }, 400);
+  } catch (err) {
+    return jsonResponse({ error: String(err.message || 'Operazione non riuscita.') }, 400);
+  }
+}

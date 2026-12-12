@@ -6,7 +6,7 @@ Mappa ricavata dal codice presente nel repository il 23 novembre 2026. Le catego
 
 Il progetto raccoglie annunci da più portali per individuare opportunità immobiliari a **Bologna, Pianoro e San Lazzaro di Savena**. Normalizza i dati, applica i profili di ricerca **BIG/SMA/MIC** (MIC = monolocali, D18), analizza opportunità di ristrutturazione (**RENO**, affiancato dal modello a zone **V3-ZONE** con tetti d'offerta completi/parziali) e segnali di permanenza sul mercato (**STALE**), quindi genera una dashboard globale deduplicata.
 
-È un progetto **Node.js con moduli JavaScript ESM** (`.mjs`), con **Playwright** per la raccolta e un'interfaccia in **HTML, CSS e JavaScript**. I dati persistono in file JSON; la dashboard generata può essere aperta direttamente da `site/index.html`, senza server.
+È un progetto **Node.js con moduli JavaScript ESM** (`.mjs`), con **Playwright** per la raccolta e un'interfaccia in **HTML, CSS e JavaScript**. Gli output di raccolta sono file JSON; lo **stato macchina e i giudizi umani persistono su Cloudflare D1** (D33/D37/D38: marks/CRM/pipeline su prod, registri AI/ledger/settings sul dev). La dashboard generata può essere aperta direttamente da `site/index.html`, senza server (le azioni live richiedono il Worker: `npm run dev` o il sito pubblicato).
 
 ## Mappa dei flussi
 
@@ -87,10 +87,18 @@ La struttura `<portale>/` è un modello comune, non uniforme: alcune fonti diffe
 | [login-all.mjs](login-all.mjs) | Coordina il login nei profili persistenti usati dalla raccolta, secondo il registro di autenticazione. |
 | [validate-site.mjs](validate-site.mjs) | Carica `site/data.js` e stampa conteggi e controlli di integrità dei dati generati. |
 | [chat-server.mjs](chat-server.mjs) | Server locale della chat del sito (`npm run chat`): serve `site/` e delega a `core/chat-core.mjs` (stesso nucleo della produzione cloud). Le chiavi restano lato server; senza server il sito resta statico e la chat si disattiva. |
-| [wrangler.toml](wrangler.toml) | Configurazione Cloudflare Pages (progetto `radar-flip`, output `dist-cf/`, vars non segrete della chat). I segreti (AI_API_KEY, CHAT_PASSWORD) si impostano con `wrangler pages secret put`, mai nel repo (D12). |
+| [wrangler.toml](wrangler.toml) | Configurazione Cloudflare Pages di **PRODUZIONE** (progetto `radar-flip`, D1 `radar-crm`, output `dist-cf/`, vars non segrete della chat). I segreti (AI_API_KEY, CHAT_PASSWORD) si impostano con `wrangler pages secret put`, mai nel repo (D12). |
+| [wrangler.dev.toml](wrangler.dev.toml) | Configurazione di **SVILUPPO** (D37): progetto `radar-flip-dev`, D1 `radar-crm-dev` con `remote = true`. Usata da `scripts/dev.mjs` e `scripts/deploy.mjs --dev` tramite swap temporaneo di `wrangler.toml` (ripristino garantito, backup `wrangler.prod.toml`). |
 | [scripts/build-cf.mjs](scripts/build-cf.mjs) | Bundle di produzione: build sito → statici in `dist-cf/` + `data.mjs` (modulo ES dei dati) + compilazione di `functions/` in `_worker.js` (`npm run build:cf`). |
-| [scripts/deploy.mjs](scripts/deploy.mjs) | `npm run deploy`: build-cf + `wrangler pages deploy --branch main` sull'account dalpozzo.business@gmail.com (CLOUDFLARE_ACCOUNT_ID forzato). |
-| [functions/](functions/) | Pages Functions della chat online: `api/chat.js` (POST), `api/chat/status.js` (GET), `api/_middleware.js` (password X-Chat-Auth, fail-closed). Sito intero protetto da Cloudflare Access (D12). |
+| [scripts/deploy.mjs](scripts/deploy.mjs) | `npm run deploy` → produzione (`radar-flip`); `npm run deploy:dev` → sviluppo (`radar-flip-dev`). Build-cf + `wrangler pages deploy --branch main` sull'account dalpozzo.business@gmail.com (CLOUDFLARE_ACCOUNT_ID forzato). |
+| [scripts/dev.mjs](scripts/dev.mjs) | `npm run dev`: server locale su http://127.0.0.1:8789 **sempre collegato al D1 remoto di sviluppo** (`radar-crm-dev`, binding `remote = true`): niente D1 locale, niente disallineamenti tra dispositivi (D37). |
+| [scripts/d1-migrate.mjs](scripts/d1-migrate.mjs) | Applica tutte le migrazioni in ordine al D1 remoto: `node scripts/d1-migrate.mjs` (produzione) o `--dev` (sviluppo). Riconosce le ALTER già applicate (duplicate column). |
+| [scripts/import-agent-scarti.mjs](scripts/import-agent-scarti.mjs) | Backfill one-shot (D37): importa gli esiti `scarta` delle valutazioni nel registro marks con `origine='agente'` e la nota come motivo. `--dev` per lo sviluppo, `--dry` per il solo elenco. |
+| [scripts/import-agent-accettati.mjs](scripts/import-agent-accettati.mjs) | Backfill one-shot (D38): esiti `accetta` dell'agente → marks `kind='accettato'` con prezzo. `--dev`, `--dry`. |
+| [scripts/registri-import.mjs](scripts/registri-import.mjs) | Import one-shot (D38) dei JSON legacy nei registri D1 dev (vision/decision/dedup/cache/ledger/prezzi…) via bulk SQL idempotente. `--dry` per il solo conteggio. |
+| [scripts/sync-dev.mjs](scripts/sync-dev.mjs) | Copia marks/pipeline/registry/blobs dal D1 prod al dev («Aggiorna dev da prod», D39); avanzamento in `sync_jobs`, visibile dalla sezione Admin. |
+| [scripts/test-all.mjs](scripts/test-all.mjs) | `npm test`: tutte le suite unit in serie; esclusi i test che richiedono un server vivo (`test-sito-*`, `*-e2e`, `test-font-mobile`). |
+| [functions/](functions/) | Pages Functions: `api/chat.js`, `api/marks.js` (D33), `api/pipeline.js` (D39), `api/admin/index.js` (D39: cruscotto/dump/snapshot/sync/settings), `api/admin-local/bundle.js` (zip del bundle via `env.ASSETS` + manifest `__bundle-manifest.json` scritto dal build), `api/_middleware.js` (gate password, fail-closed). Sito intero protetto da Cloudflare Access (D12). |
 | [test-chat-core.mjs](test-chat-core.mjs) | Test del nucleo chat condiviso locale/cloud con LLM mockato: contratto fail-closed (503/400/429/502, azioni sconosciute → clarify). |
 
 ## Motore condiviso: `core/`
@@ -116,6 +124,18 @@ La struttura `<portale>/` è un modello comune, non uniforme: alcune fonti diffe
 | [dedup.mjs](core/dedup.mjs) | Raggruppa gli annunci dello stesso immobile usando origini e somiglianze; sceglie la fonte preferita conservando i collegamenti alle altre. Oltre a foto/testo copiato applica R1 (indirizzo+civico), R2 (copia di testo su coordinate) e R3 (assorbimento delle card "cieche" degli aggregatori, D25). Accetta `verifiedPairs` dal giudice AI (solo fusioni confermate). |
 | [dedup-ai.mjs](core/dedup-ai.mjs) | Selezione delle coppie ambigue (base fisica, nessun veto, prova di legame positiva) e giudice `noul` "stesso_immobile" via decision-model con fallback chat. Fusione solo con probabilità ≥0.8 (D5). |
 | [ledger.mjs](core/ledger.mjs) | Mantiene identità dei gruppi tra esecuzioni, prime e ultime osservazioni, prezzi, ribassi, sparizioni, riapparizioni e ripubblicazioni. |
+| [d1-api.mjs](core/d1-api.mjs) | Trasporto D1 via CLI wrangler (D38): SELECT paginate (`selectPaginata`, page size per store), scritture a batch su file SQL. Senza token REST ogni chiamata costa ~4-5 s: le letture vanno fatte una volta per processo. |
+| [d1-bulk.mjs](core/d1-bulk.mjs) | Scritture massive (D38): fino a 500 statement / 4 MB per file SQL, upsert idempotenti; usata dall'import dei registri. |
+| [registry-store.mjs](core/registry-store.mjs) | KV su tabella `registry` (store, chiave → JSON): load/set/flush differito a batch; chunk 48 KB. Sostituisce i JSON di stato locali dei registri macchina. |
+| [ledger-store.mjs](core/ledger-store.mjs) | Ledger su tabella `blobs` (chunk ~512 KB con seq): `loadLedgerD1`/`saveLedgerD1` per build e run. |
+| [history-store.mjs](core/history-store.mjs) | Storico prezzi su D1: `loadAllPriceHistoriesD1` (UNA lettura per tutti i portali) e update per portale con store precaricato. |
+| [price-cache.mjs](core/price-cache.mjs) | Cache in-process dello storico prezzi nel runner: flush ogni 15 save + flush finale (finally/REAPPLY/VERIFY). |
+| [marks-snapshot.mjs](core/marks-snapshot.mjs) | Ponte marks → raccolta (D38): snapshot via API fail-open, `decisioneCard` = scarica/skip/riapri; riapertura scarti-per-prezzo con ribasso ≥ soglia (default 10%). |
+| [marks-db.mjs](core/marks-db.mjs) | Registro marks su D1: kind scarto/visitato/selezionato/accettato, `origine` manuale/agente, `prezzo` congelato allo scarto. |
+| [pipeline-db.mjs](core/pipeline-db.mjs) | Pipeline post-selezione (D39): fasi contattato→appuntamento→visitato→offerta→risposta→chiuso, storico append-only con note, campi offerta dedicati. |
+| [admin-db.mjs](core/admin-db.mjs) | Sezione Admin (D39): cruscotto (run, conteggi, marks per kind, pipeline per fase), dump SQL/JSON, snapshot con retention, stato sync. |
+| [settings.mjs](core/settings.mjs) | Settings globali su store `settings` (D38): soglia riapertura, budget vision/decision, portali disabilitati, retention snapshot, interruttore skipMarcati. Lettura fail-open coi default nel codice. |
+| [zip.mjs](core/zip.mjs) | ZIP metodo STORE con CRC32 (Node e Worker): bundle di `dist-cf/` per il download dalla sezione Admin in locale. |
 | [verify-source.mjs](core/verify-source.mjs) | Verifica sui portali originari gli annunci provenienti da aggregatori e registra l'esito. |
 | [scarti.mjs](core/scarti.mjs) | Scarti manuali (D20): chiavi `portale:id` + URL normalizzato, match multi-fonte, `normalizeScarti` fail-closed. Registro nel `localStorage` del browser, fuori dal dataset. Gemello UMD [scarti-core.js](core/scarti-core.js) per il sito (copiato dal build); parità verificata da `test-scarti.mjs`. |
 | [human.mjs](core/human.mjs) | Gestisce browser Playwright, profili persistenti, pause, cookie, navigazione e rilevamento dei blocchi. |
@@ -158,20 +178,17 @@ Il contratto tipico di un adattatore comprende `id`, `name`, `collectListings(pa
 | Percorso | Contenuto e utilizzo |
 | --- | --- |
 | [site-src/index.html](site-src/index.html) | Struttura della dashboard globale. |
-| [site-src/app.js](site-src/app.js) | Legge `window.RADAR_DATA`: navigazione GLOBAL/per-portale, dashboard, viste BIG/SMA, RENO/STALE, novità, lead privati, dettagli ed esportazione CSV. Da D26 anche selezione riga-per-riga per l'export selettivo (effimera) e preferiti a stella (registro `radar-preferiti`, vista ★ Preferiti). |
+| [site-src/app.js](site-src/app.js) | Legge `window.RADAR_DATA`: navigazione GLOBAL/per-portale, dashboard, viste BIG/SMA, RENO/STALE, novità, lead privati, dettagli ed esportazione CSV. Da D26 selezione riga-per-riga ed export selettivo, preferiti a stella. Da D33/D37 marks su D1 (scarti/visitati, badge 🤝 agente). Da D38/D39: vista **«Oggi prima»** (coda giornaliera: riaperti per ribasso, novità, pipeline), registro **accettati**, vista **Pipeline** (fasi + righe orfane) con pannello nel dettaglio, «Riattiva» sugli scarti d'agente, sezione **Admin** (`#/admin`: cruscotto, dump SQL/JSON, snapshot, bundle zip, sync prod→dev, settings). Su `file://` le fetch API sono disattivate (sito statico puro). |
 | [site-src/style.css](site-src/style.css) | Aspetto e adattamento dell'interfaccia alle diverse dimensioni dello schermo. |
 | `site/data.js` | Dati incorporati dal build; permette di aprire la dashboard da file locale. |
 | `<portale>/output/annunci-*.json` | Fotografie dei dati raccolti: il build legge il file più recente per nome. |
-| `<portale>/output/prezzi-storico.json` | Storico dei prezzi osservati per la singola fonte. |
+| `<portale>/output/prezzi-storico.json` | Storico prezzi legacy per fonte (D38: vive su D1, il file resta come backup `.bak-d1`). |
 | `<portale>/output/falliti-*.json`, `run-summary-*.json` | Coda dei dettagli falliti e riepilogo dell'esecuzione. |
-| `ledger.json` | Memoria globale persistente dei gruppi deduplicati. Il build la aggiorna, salvo uso di `--no-ledger`. |
-| `ai-residui.json`, `lead-verifiche.json` | Campi interpretati e verifiche del venditore, letti durante il build. |
-| `dedup-ai-registro.json` | Giudizi AI "stesso_immobile" sulle coppie ambigue (anche i NO e i sotto-soglia); il build fonde solo le coppie confermate con p ≥0.8. |
-| `affitti-vision.json`, `ledger-affitti.json` | Esiti foto degli affitti (vision) e memoria temporale dedicata agli affitti, letti/aggiornati dal build per la sezione "Affitti → acquisto". |
-| `vision-registro.json` | Esiti della vision estesa (rendering, stato, camere, dotazioni, qualità, brochure PDF) per tutti gli annunci; il build li applica fail-closed prima dei profili. |
-| `decision-registro.json` | Esiti del pilot decision-model (score/noul/choice con probabilità); il build aggiunge `ad.decision` come ranking additivo, mai un veto. |
+| D1 `radar-crm-dev` — tabella `registry` | **Registri macchina (D38)**: store `vision`, `decision`, `dedup_ai`, `ai_cache`, `residui`, `lead_verifiche`, `affitti_vision`, `prezzi_storico`, `settings`, `run_reports`. Sostituiscono i JSON locali omonimi (conservati come `*.bak-d1`, fallback in sola lettura se lo store è vuoto). |
+| D1 `radar-crm-dev` — tabella `blobs` | Ledger globale e ledger affitti (chunk ~512 KB). Sostituiscono `ledger.json` / `ledger-affitti.json`. |
+| D1 `radar-crm` (prod) — tabelle `marks`, `pipeline`, CRM | Giudizi umani: scarti/visitati/selezionati/**accettati** (con `origine` e `prezzo`), pipeline post-selezione con storico, valutazioni agente. Il dev ha le stesse tabelle, sincronizzabili da Admin. |
 | `media/<portale>/<id>/` | Archivio permanente di foto e PDF scaricati, con `manifest.json`; cache per URL e pulizia protetta (vedi `core/media.mjs`). |
-| `ai-cache.json`, `core/*-cache.json` | Cache delle risposte AI, dei servizi, delle frazioni e delle verifiche delle origini. |
+| `core/*-cache.json` | Cache locali dei servizi, delle frazioni e delle verifiche delle origini. La cache delle risposte AI è su D1 (store `ai_cache`, D38). |
 | `core/portal-health.json` | Stato dei blocchi e dei cooldown. |
 | `logs/run-*/` | Log per portale e rapporto aggregato `report.json`. |
 | `<portale>/profile/` | Sessioni browser locali, escluse da Git. |
@@ -220,12 +237,17 @@ Da eseguire nella radice del repository:
 | `npm run login:check` | Controllo delle sessioni tramite il flusso di login. |
 | `npm run probe:save -- --id wikicasa --file <json>` | Archiviazione di una ricognizione. |
 | `npm run probe:verify -- --id wikicasa --from-archive` | Verifica delle asserzioni dell'adattatore usando le evidenze archiviate. |
-
-**Disallineamento presente:** `npm run probe` richiama `probe-all.mjs`, che non è presente nella radice analizzata. I comandi `probe:save` e `probe:verify` puntano invece a file esistenti.
+| `npm run probe` | Verifica da archivio di tutti gli adattatori con `probeChecks` (`probe-all.mjs`, D39). |
+| `npm test` | Tutte le suite unit in serie (`scripts/test-all.mjs`); i test con server vivo si lanciano a parte con `npm run dev` attivo. |
+| `npm run dev` | Server locale 8789 sul D1 dev remoto (bundle zip di Admin incluso, via ASSETS). |
+| `npm run deploy:dev` / `npm run deploy` | Pubblicazione su sviluppo (`radar-flip-dev`) / produzione (`radar-flip`). |
+| `npm run registri:import` | Import idempotente dei JSON legacy nei registri D1 dev (già eseguito; `--dry` per verificare). |
+| `npm run sync:dev` | Copia lo stato umano da prod a dev (equivalente CLI del pulsante Admin). |
+| `node scripts/d1-migrate.mjs [--dev]` | Applica le migrazioni 0001–0007 al D1 indicato. |
 
 ## Verifiche esistenti e percorsi di modifica
 
-Le verifiche sono script Node separati: `test-qualita-dati.mjs` per filtri e qualità, `test-superficie.mjs` per le superfici, `test-dedup-origine.mjs` per deduplica e fonti, `test-dedup-ai.mjs` per il giudice AI delle coppie ambigue, `test-ledger.mjs` per la memoria, `test-health.mjs` per cooldown, `test-browser-probe.mjs` per le ricognizioni, `test-ai.mjs` per le funzioni AI offline e `test-scarti.mjs` per gli scarti manuali (parità ESM/UMD). `validate-site.mjs` richiede invece il sito già generato; `test-sito-selezione.mjs` (D26) guida il sito buildato con Playwright headless per verificare selezione export e preferiti a stella. Non è definito uno script npm `test`.
+Le verifiche sono script Node separati, lanciati in serie da **`npm test`** (`scripts/test-all.mjs`, D39): filtri e qualità, superfici, deduplica e fonti, giudice AI delle coppie, ledger, health, ricognizioni, AI offline, scarti (parità ESM/UMD), marks, CRM e ponte agente (accettato/prezzo congelato), pipeline, registry-store, zip. `validate-site.mjs` richiede il sito già generato. Esclusi dal `npm test` perché richiedono un server vivo (`npm run dev`, worker su 8789): `test-sito-*` (Playwright sul sito, con snapshot→azzeramento→ripristino dei registri dev), `test-*-e2e` (API sul worker) e `test-font-mobile` (Playwright su `file://`).
 
 | Modifica desiderata | Da dove iniziare |
 | --- | --- |

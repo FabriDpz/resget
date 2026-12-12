@@ -15,16 +15,30 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { loadAiConfig } from './ai-config.mjs';
+import { openRegistro } from './registri.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CACHE_FILE = path.join(__dirname, '..', 'ai-cache.json');
 
-// Esportate per i consumatori esterni (vision); semantica invariata.
+// DEPRECATE (D38): cache su file JSON legacy. Usare loadCacheD1/saveCacheD1.
+// Mantenute sync solo per eventuali script minori esterni; semantica invariata.
 export function loadCache() {
   try { return JSON.parse(fs.readFileSync(CACHE_FILE, 'utf8')); } catch { return {}; }
 }
 export function saveCache(cache) {
   fs.writeFileSync(CACHE_FILE, JSON.stringify(cache, null, 2));
+}
+
+// Cache su D1 (D38): stesse chiavi/valori del vecchio ai-cache.json.
+// Fail-closed: se D1 è irraggiungibile il load lancia (nessun fallback al file).
+export async function loadCacheD1() {
+  return openRegistro('ai_cache').load();
+}
+export async function saveCacheD1(cache) {
+  const s = openRegistro('ai_cache');
+  await s.load();
+  s.replace(cache || {});
+  await s.flush();
 }
 // Il prompt entra nella chiave: un SYSTEM diverso è una domanda diversa e non
 // deve riusare la risposta vecchia (l'annuncio invariato invece sì). Provider
@@ -154,7 +168,7 @@ export async function aiBatch(items, { model = null, provider = null, log = cons
     return { results, cfg, calls: 0, tokens: { input: 0, output: 0 }, errors: items.length };
   }
   const budget = maxCalls ?? cfg.maxCallsPerRun;
-  const cache = loadCache();
+  const cache = await loadCacheD1(); // D38: cache su D1 (fail-closed)
   let calls = 0, hits = 0, errors = 0;
   const tokens = { input: 0, output: 0 };
   for (const it of items) {
@@ -191,7 +205,7 @@ export async function aiBatch(items, { model = null, provider = null, log = cons
     // Pausa gentile tra chiamate (stesso spirito D4, lato API).
     await new Promise((r2) => setTimeout(r2, 400));
   }
-  saveCache(cache);
+  await saveCacheD1(cache);
   log(`[ai] ${calls} chiamate (${hits} cache hit, ${errors} errori), token in/out: ${tokens.input}/${tokens.output}, provider: ${cfg.provider}, modello: ${cfg.model}`);
   return { results, cfg, calls, tokens, errors };
 }

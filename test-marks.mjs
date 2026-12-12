@@ -27,7 +27,7 @@ const test = async (name, fn) => {
   }
 };
 
-const MIGRAZIONI = ['0001_crm.sql', '0002_crm_note_tags.sql', '0003_marks.sql'];
+const MIGRAZIONI = ['0001_crm.sql', '0002_crm_note_tags.sql', '0003_marks.sql', '0004_marks_origine.sql', '0005_marks_prezzo_accettato.sql', '0006_pipeline.sql', '0007_registry.sql'];
 function freshDb() {
   const sqlite = new DatabaseSync(':memory:');
   for (const f of MIGRAZIONI) sqlite.exec(readFileSync(new URL(`./migrations/${f}`, import.meta.url), 'utf8'));
@@ -104,6 +104,25 @@ await test('deleteMark con url rimuove anche le voci salvate con id diverso', as
   await deleteMark(db, 'preferito', ['nuovo:2'], ENTRY.url);
   const reg = await listMarks(db);
   if (Object.keys(reg.preferito).length) throw new Error('voce per URL rimasta');
+});
+await test('origine: default manuale, agente preservato in save/list (D37)', async () => {
+  const { db } = freshDb();
+  await saveMark(db, 'scarto', ['p:1'], ENTRY);
+  await saveMark(db, 'scarto', ['p:2'], { ...ENTRY, origine: 'agente', motivo: 'nota agente' });
+  await saveMark(db, 'scarto', ['p:3'], { ...ENTRY, origine: 'boh' });
+  const reg = await listMarks(db);
+  if (reg.scarto['p:1'].origine !== 'manuale') throw new Error('default non manuale');
+  if (reg.scarto['p:2'].origine !== 'agente') throw new Error('origine agente persa');
+  if (reg.scarto['p:3'].origine !== 'manuale') throw new Error('origine ignota accettata');
+});
+await test('deleteMark con origine agente non tocca i manuali (D37)', async () => {
+  const { db } = freshDb();
+  await saveMark(db, 'scarto', ['p:1'], ENTRY); // manuale
+  await saveMark(db, 'scarto', ['p:2'], { ...ENTRY, origine: 'agente' });
+  await deleteMark(db, 'scarto', ['p:1', 'p:2'], '', 'agente');
+  const reg = await listMarks(db);
+  if (!reg.scarto['p:1']) throw new Error('manuale cancellato');
+  if (reg.scarto['p:2']) throw new Error('agente rimasto');
 });
 
 console.log('Migrazione one-shot');

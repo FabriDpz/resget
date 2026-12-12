@@ -14,6 +14,7 @@ import { detectAffitto, detectAuction } from './core/filters.mjs';
 import { loadPhotoHashCache, hashesForAd, buildPhotoIndex } from './core/photo-hash.mjs';
 import { DEDUP_AI_CONFIG, candidatePairs, buildPairState, pairCacheKey, judgePair, verifiedPairsFromRegistry } from './core/dedup-ai.mjs';
 import { DECISION_CONFIG } from './core/decision.mjs';
+import { openRegistro } from './core/registri.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -23,9 +24,9 @@ const FORCE = args.includes('--force');
 const MAX = Number(getOpt('--max', String(DEDUP_AI_CONFIG.maxPairsPerRun))) || DEDUP_AI_CONFIG.maxPairsPerRun;
 const ONLY_PAIR = getOpt('--pair', null); // "portale:id,portale:id"
 
-const REGISTRO_FILE = path.join(__dirname, 'dedup-ai-registro.json');
-let registro = {};
-try { registro = JSON.parse(fs.readFileSync(REGISTRO_FILE, 'utf8')); } catch { /* primo run */ }
+// D38: registro dedup-ai su D1 (fail-closed: load che lancia = script fermo).
+const sReg = openRegistro('dedup_ai');
+const registro = await sReg.load();
 
 function latestJson(dir) {
   const out = path.join(__dirname, dir, 'output');
@@ -131,9 +132,10 @@ for (const { a, b, state, key } of limited) {
     value: r.value, probability: r.probability, model: r.via,
     evidenza: r.evidenza || '', data: new Date().toISOString().slice(0, 10),
   };
-  fs.writeFileSync(REGISTRO_FILE, JSON.stringify(registro, null, 2)); // crash-safe
+  sReg.set(key, registro[key]);
+  await sReg.flush(); // crash-safe per coppia (loop sequenziale: niente mutex)
   console.log(`[dedup-ai ${stats.ok}/${limited.length}] ${a.portale}:${a.id} ↔ ${b.portale}:${b.id}: ${r.value ? 'STESSO' : 'diversi'} (p=${r.probability?.toFixed(2) ?? '?'})${usable ? ' → FUSIONE al prossimo build' : ''}`);
 }
-console.log(`\nFine: ${stats.ok} risposte, ${stats.fused} fusioni confermate, ${stats.errors} errori. Registro: dedup-ai-registro.json.`);
+console.log(`\nFine: ${stats.ok} risposte, ${stats.fused} fusioni confermate, ${stats.errors} errori. Registro: D1 store 'dedup_ai'.`);
 console.log('Ora: node build-site.mjs per applicare le fusioni al sito.');
 process.exit(stats.ok === 0 && stats.errors > 0 ? 1 : 0);

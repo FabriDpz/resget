@@ -26,7 +26,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { loadAiConfig, VISION_MODELS, VISION_CLOUD_MODELS, listOllamaModels } from './core/ai-config.mjs';
-import { aiVisionJson, visionCacheKey, loadCache, saveCache } from './core/ai.mjs';
+import { aiVisionJson, visionCacheKey } from './core/ai.mjs';
+import { openRegistro } from './core/registri.mjs';
+import { fetchMarksSnapshot, marksIndex, matchMarcato } from './core/marks-snapshot.mjs';
 import { ensureMedia, collectReferencedUrls, purgeMedia, isPdf } from './core/media.mjs';
 import { visionReadyImage, trovitOwnPhotos } from './core/media-normalize.mjs';
 import { VISION_TASKS } from './core/vision-tasks.mjs';
@@ -55,7 +57,18 @@ const CONCURRENCY = Math.max(1, Number(getOpt('--concurrency', PROVIDER === 'oll
 const REFRESH = args.includes('--refresh');
 const REFRESH_PORTALS = (getOpt('--refresh', '') || '').split(',').map((s) => s.trim()).filter((s) => s && !s.startsWith('--'));
 const MIN_CONF = 0.6; // registrazione esito (l'applicazione ai campi ha soglie più alte)
-const REGISTRO_FILE = path.join(__dirname, 'vision-registro.json');
+// D38: registro vision su D1 (fail-closed: load che lancia = script fermo).
+const sReg = openRegistro('vision');
+// Cache ai-cache su D1: store incrementale per chiave (flush solo delle mutate).
+const sCache = openRegistro('ai_cache');
+// Serializzazione dei flush: i worker restano paralleli sulle chiamate di rete,
+// solo le scritture D1 sono in catena di promesse (un flush alla volta).
+let flushChain = Promise.resolve();
+function queueFlush(store) {
+  const run = flushChain.then(() => store.flush(), () => store.flush());
+  flushChain = run.catch(() => {});
+  return run;
+}
 
 // Ultimo JSON per mtime, non per nome (stesso fix di run-all/decision-pilot:
 // uno scrape parziale può avere stamp nel nome più recente ma mtime minore).
@@ -95,16 +108,16 @@ for (const dir of DIRS) {
 
 // Ordine di lavoro: prima i candidati operativi (affitti, stati da ristrutturare,
 // economici), poi il resto. Chi ha già tutti i task in registro va in coda.
-let registro = {};
-try { registro = JSON.parse(fs.readFileSync(REGISTRO_FILE, 'utf8')); } catch { /* primo run */ }
+let registro = await sReg.load();
 if (REFRESH) {
   // Gli esiti vecchi (foto logo/scarse) non devono fare da gate: si cancellano
   // dal registro e si rifanno. La cache foto+modello evita i doppi costi.
   const before = Object.keys(registro).length;
   for (const k of Object.keys(registro)) {
     const portal = k.split(':')[0];
-    if (!REFRESH_PORTALS.length || REFRESH_PORTALS.includes(portal)) delete registro[k];
+    if (!REFRESH_PORTALS.length || REFRESH_PORTALS.includes(portal)) { delete registro[k]; sReg.delete(k); }
   }
+  await queueFlush(sReg);
   console.log(`--refresh${REFRESH_PORTALS.length ? ` (${REFRESH_PORTALS.join(',')})` : ''}: ${before - Object.keys(registro).length} esiti ignorati (la cache per foto resta valida).`);
 }
 const tasks = VISION_TASKS.filter((t) => !TASKS_FILTER.length || TASKS_FILTER.includes(t.id));
@@ -118,9 +131,20 @@ const done = (a) => {
   const r = registro[`${a.portale}:${a.id}`];
   return r && tasks.every((t) => t.id === 'pdf-brochure' || r[t.id]);
 };
+// Ponte marks (D38): gli annunci già scartati/visitati dal PO non si
+// rianalizzano (nessuna eccezione ribasso: il runner l'ha già riaperto a
+// monte). Snapshot UNA lettura, fail-open: assente = si analizza tutto.
+const marksSnap = await fetchMarksSnapshot(process.env.RADAR_MARKS_ENV || 'prod');
+const marksIdx = marksSnap ? marksIndex(marksSnap) : null;
+let skipMarcati = 0;
 const candidates = allAds
   .filter((a) => !ONLY_ID || `${a.portale}:${a.id}` === ONLY_ID)
+  .filter((a) => {
+    if (marksIdx && matchMarcato(marksIdx, a)) { skipMarcati++; return false; }
+    return true;
+  })
   .sort((a, b) => (done(a) - done(b)) || (priority(a) - priority(b)));
+if (skipMarcati) console.log(`[marks] ${skipMarcati} annunci scartati/visitati esclusi dall'analisi vision (D38)`);
 
 console.log(`Annunci totali: ${allAds.length}; da processare: ${candidates.filter((a) => !done(a)).length}; task: ${tasks.map((t) => t.id).join(', ')}`);
 console.log(`Modello: ${MODEL} (${PROVIDER}). Budget: ${MAX_ADS === Infinity ? 'illimitato' : MAX_ADS} annunci, ${MAX_MINUTES} minuti. Concorrenza: ${CONCURRENCY} annunci.`);
@@ -137,7 +161,7 @@ if (!ONLY_DOWNLOAD) {
   }
 }
 
-const cache = loadCache();
+const cache = await sCache.load();
 const t0 = Date.now();
 const budgetOk = () => (Date.now() - t0) < MAX_MINUTES * 60000;
 const stats = { ads: 0, download: 0, calls: 0, hits: 0, errors: 0, rendering: 0, pdfPages: 0 };
@@ -214,7 +238,8 @@ async function processAd(ad) {
       }
       cached = { data: r.data, model: cfg.model, provider: cfg.provider, data_ai: new Date().toISOString().slice(0, 10) };
       cache[ckey] = cached;
-      await withWriteLock(() => saveCache(cache)); // crash-safe: ogni chiamata pagata è salvata subito
+      sCache.set(ckey, cached);
+      await queueFlush(sCache); // crash-safe: ogni chiamata pagata è salvata subito
       await new Promise((r2) => setTimeout(r2, 300));
     } else {
       stats.hits++;
@@ -236,29 +261,19 @@ async function processAd(ad) {
     }
   }
   stats.ads++;
-  // registro e cache sono condivisi tra worker: un solo writer alla volta
-  // (mutex a catena di promesse) per non corrompere i JSON.
-  await withWriteLock(() => {
-    fs.writeFileSync(REGISTRO_FILE, JSON.stringify(registro, null, 2));
-  });
+  // registro condiviso tra worker: la chiave dell'annuncio è marcata dirty e
+  // il flush è serializzato in catena (un solo writer D1 alla volta).
+  sReg.set(key, entry);
+  await queueFlush(sReg);
   if (stats.ads % 10 === 0) {
     const min = Math.round((Date.now() - t0) / 60000);
     console.log(`[${stats.ads}/${candidates.length}] ${min} min — chiamate ${stats.calls}, cache ${stats.hits}, errori ${stats.errors}, rendering ${stats.rendering}, download ${stats.download}`);
   }
 }
 
-// Mutex scritture condivise (registro + cache). I worker restano paralleli
-// sulle chiamate di rete; solo la scrittura JSON è serializzata.
-let writeChain = Promise.resolve();
-function withWriteLock(fn) {
-  const run = writeChain.then(fn, fn);
-  writeChain = run.catch(() => {});
-  return run;
-}
-
 // Pool di CONCURRENCY worker sulla coda condivisa. Gli annunci sono disgiunti
 // (dedup a monte), quindi registro/manifest per annuncio non collidono; la
-// cache ai-cache.json è condivisa ma le chiavi sono per annuncio+task.
+// cache ai-cache è condivisa ma le chiavi sono per annuncio+task.
 const queue = [...candidates];
 async function worker() {
   while (queue.length) {
@@ -283,7 +298,7 @@ if (processed >= MAX_ADS && queue.length) console.log(`\nBudget annunci (${MAX_A
 const referenced = collectReferencedUrls(allAds);
 const purge = await purgeMedia({ rootDir: __dirname, referencedUrls: referenced, log: console.log, dryRun: PURGE_DRY });
 console.log(`\nPulizia${PURGE_DRY ? ' (dry-run)' : ''}: ${purge.rimossi} media rimossi (${Math.round(purge.bytesLiberati / 1048576)} MB), ${purge.orfani} orfani.`);
-saveCache(cache);
-fs.writeFileSync(REGISTRO_FILE, JSON.stringify(registro, null, 2));
-console.log(`Fine: ${stats.ads} annunci, ${stats.calls} chiamate vision (${stats.hits} cache), ${stats.errors} errori, ${stats.rendering} rendering, ${stats.pdfPages} pagine PDF, ${stats.download} nuovi media. Registro: vision-registro.json.`);
+await sCache.flush(); // idempotente: eventuali chiavi cache non ancora flushate
+await queueFlush(sReg);
+console.log(`Fine: ${stats.ads} annunci, ${stats.calls} chiamate vision (${stats.hits} cache), ${stats.errors} errori, ${stats.rendering} rendering, ${stats.pdfPages} pagine PDF, ${stats.download} nuovi media. Registro: D1 store 'vision'.`);
 console.log('Ora: node build-site.mjs per propagare gli esiti al sito.');

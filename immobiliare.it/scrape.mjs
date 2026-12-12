@@ -507,9 +507,10 @@ function applyProfiles(ad) {
 
 // Calcola ad.flip (RENO + STALE) su tutto il dataset e aggiorna lo storico
 // prezzi. Va chiamata dopo applyProfiles, prima di scrivere il JSON.
-function runFlipAnalysis(ads, { updateHistory = true } = {}) {
-  if (updateHistory) updatePriceHistory(ads, PRICE_HISTORY_FILE);
-  const storico = loadPriceHistory(PRICE_HISTORY_FILE);
+// Storico prezzi su D1 (D38): load/update sono async (re-export da flip.mjs).
+async function runFlipAnalysis(ads, { updateHistory = true } = {}) {
+  if (updateHistory) await updatePriceHistory(ads, PRICE_HISTORY_FILE);
+  const storico = await loadPriceHistory(PRICE_HISTORY_FILE);
   analyzeFlip(ads, { detectNonResidential, storico });
 }
 
@@ -544,11 +545,11 @@ async function main() {
         Object.assign(ad, applyProfiles(ad));
         if (ad.esito !== before) log(`  ${ad.id}: ${before} → ${ad.esito} (${ad.motivazione})`);
       }
-      runFlipAnalysis(prev);
+      await runFlipAnalysis(prev);
       fs.writeFileSync(RESUME_FILE, JSON.stringify(prev, null, 2));
       log(`Filtri riapplicati a ${prev.length} annunci (JSON aggiornato, analisi FLIP inclusa).`);
     } else if (!prev.every((a) => a.flip)) {
-      runFlipAnalysis(prev, { updateHistory: false });
+      await runFlipAnalysis(prev, { updateHistory: false });
       fs.writeFileSync(RESUME_FILE, JSON.stringify(prev, null, 2));
     }
     const sel = prev.filter((a) => a.esito === 'Selezionato').length;
@@ -655,7 +656,7 @@ async function main() {
       for (const ad of ads) {
         Object.assign(ad, applyProfiles(ad));
       }
-      runFlipAnalysis(ads, { updateHistory: false });
+      await runFlipAnalysis(ads, { updateHistory: false });
       fs.writeFileSync(RESUME_FILE, JSON.stringify(ads, null, 2));
       const sel = ads.filter((a) => a.esito === 'Selezionato').length;
       const selSma = ads.filter((a) => a.esito !== 'Selezionato' && a.esitoSma === 'Selezionato').length;
@@ -673,8 +674,8 @@ async function main() {
   let blocked = null; // messaggio del blocco (null = nessun blocco)
   const startedAt = Date.now();
   const adsAtStart = ads.length;
-  const save = () => {
-    runFlipAnalysis(ads);
+  const save = async () => {
+    await runFlipAnalysis(ads);
     fs.writeFileSync(jsonPath, JSON.stringify(ads, null, 2));
   };
   process.on('SIGINT', async () => {

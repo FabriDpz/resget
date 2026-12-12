@@ -27,14 +27,22 @@ const cookies = (login.headers.getSetCookie?.() || []).map((raw) => {
   return { name: pair.slice(0, eq).trim(), value: pair.slice(eq + 1).trim(), url: BASE };
 });
 const cookieHdr = cookies.map((c) => `${c.name}=${c.value}`).join('; ');
-// Stato pulito sul server (fonte di verità, D33).
+// Stato pulito SENZA distruggere dati (D37: il worker dev è collegato al D1
+// remoto condiviso). Snapshot → azzeramento → ripristino finale.
+const marksSnapshot = (await (await fetch(`${BASE}/api/marks`, { headers: { Cookie: cookieHdr } })).json()).registri || {};
 for (const kind of ['scarto', 'preferito', 'visitato']) {
-  const r = await fetch(`${BASE}/api/marks`, { headers: { Cookie: cookieHdr } });
-  const keys = Object.keys((await r.json()).registri?.[kind] || {});
+  const keys = Object.keys(marksSnapshot[kind] || {});
   if (keys.length) {
     await fetch(`${BASE}/api/marks`, { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookieHdr }, body: JSON.stringify({ op: 'delete', kind, keys }) });
   }
 }
+const ripristinaSnapshot = async () => {
+  for (const kind of ['scarto', 'preferito', 'visitato']) {
+    for (const [k, entry] of Object.entries(marksSnapshot[kind] || {})) {
+      await fetch(`${BASE}/api/marks`, { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookieHdr }, body: JSON.stringify({ op: 'save', kind, keys: [k], entry }) });
+    }
+  }
+};
 
 let ok = 0, ko = 0;
 const t = (name, cond, extra = '') => {
@@ -201,7 +209,7 @@ t('Colli: la vista non mostra annunci GLOBAL', colli.err === 0, `righe=${colli.e
 // --- 10. errori runtime complessivi
 t('nessun errore JS a runtime', errors.length === 0, errors.slice(0, 4).join(' | '));
 
-// Pulizia: il test non lascia registri sul worker di test.
+// Pulizia + ripristino dello snapshot iniziale (D37: D1 dev condiviso).
 const regFin = await (await fetch(`${BASE}/api/marks`, { headers: { Cookie: cookieHdr } })).json();
 for (const kind of ['scarto', 'preferito', 'visitato']) {
   const keys = Object.keys(regFin.registri?.[kind] || {});
@@ -209,6 +217,7 @@ for (const kind of ['scarto', 'preferito', 'visitato']) {
     await fetch(`${BASE}/api/marks`, { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookieHdr }, body: JSON.stringify({ op: 'delete', kind, keys }) });
   }
 }
+await ripristinaSnapshot();
 await browser.close();
 console.log(`\nRISULTATO: ${ok} ok, ${ko} ko`);
 process.exit(ko ? 1 : 0);

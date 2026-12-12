@@ -22,7 +22,8 @@ import { applyQuotaAds } from './quota-colli.mjs';
 import { MIN_POI_COLLI } from './colli-config.mjs';
 import { detectNonResidential, detectAffitto, detectAuction } from './filters.mjs';
 import { correggiPrezzoDaTesto, marcaSottoPrezzo, marcaPrezzoSpesaDaTesto } from './text-rules.mjs';
-import { analyzeFlip, loadPriceHistory, updatePriceHistory } from './flip.mjs';
+import { analyzeFlip } from './flip.mjs';
+import { storicoCached, updateStoricoCached, flushStorico } from './price-cache.mjs';
 import { attachVZone } from './flip-zone-hook.mjs';
 import { normalizeAd, bedroomsFromText } from './schema.mjs';
 import { fillDates } from './dates.mjs';
@@ -33,6 +34,10 @@ import { verifyOrigins, DIRECT_LINK_AGGREGATORS } from './verify-source.mjs';
 import { recordBlock, recordSuccess, inCooldown } from './health.mjs';
 import { UNUSABLE_URL, trovitOwnPhotos } from './media-normalize.mjs';
 import { acquireRunLock } from './run-lock.mjs';
+import { fetchMarksSnapshot, marksIndex, decisioneCard, matchMarcato } from './marks-snapshot.mjs';
+import { loadSettings } from './settings.mjs';
+import { d1Client } from './d1-api.mjs';
+import { deleteMark } from './marks-db.mjs';
 
 // Tetto annunci per run. TETTO_D4 = volume personale ammesso dalla policy D4.
 // MAX_ADS_DEROGA è il limite di sicurezza oltre il quale un --max-ads esplicito
@@ -70,12 +75,14 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
   --headless           sconsigliato: i WAF rilevano l'headless
   --force              ignora il cooldown 24h (mai i blocchi live, D4)
   --no-verify --no-geocode --no-poi --refresh-poi
+  --no-marks-skip      non saltare i dettagli già scartati/visitati (D38)
+  --marks-env prod|dev ambiente dei marks (default prod: dove operi dal sito)
   --max-km N --min-poi N              soglie dei filtri`);
     return;
   }
   // Flag sconosciuti: avviso (non blocco, per compatibilità con flag futuri).
-  const KNOWN_FLAGS = new Set(['--headless', '--reapply-filters', '--verify-origins', '--no-verify', '--retry-failed', '--redetail', '--force', '--no-geocode', '--no-poi', '--refresh-poi']);
-  const KNOWN_OPTS = new Set(['--max-ads', '--resume', '--max-km', '--min-poi']);
+  const KNOWN_FLAGS = new Set(['--headless', '--reapply-filters', '--verify-origins', '--no-verify', '--retry-failed', '--redetail', '--force', '--no-geocode', '--no-poi', '--refresh-poi', '--no-marks-skip']);
+  const KNOWN_OPTS = new Set(['--max-ads', '--resume', '--max-km', '--min-poi', '--marks-env']);
   for (let ai = 0; ai < argv.length; ai++) {
     const a = argv[ai];
     if (!a.startsWith('--')) continue;
@@ -113,6 +120,28 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
   const NO_POI = hasFlag('--no-poi');
   const REFRESH_POI = hasFlag('--refresh-poi');
   const POI_CACHE = path.join(dir, '..', 'core', 'poi-cache.json');
+
+  // Ponte marks → raccolta (D38): UNA lettura a inizio run dei registri
+  // azioni dell'ambiente servito dal sito (default prod). Fail-open: snapshot
+  // assente = nessuno skip, si scarica tutto (in dubbio, import — regola PO).
+  // Le settings (soglia ribasso, interruttore) arrivano dal D1 dev, fail-open.
+  const MARKS_ENV = getOpt('--marks-env', 'prod');
+  const NO_MARKS_SKIP = hasFlag('--no-marks-skip') || COLLI;
+  let marksIdx = null;
+  let marksSettings = { riaperturaRibassoPct: 10, skipMarcatiAttivo: true };
+  let skipMarcati = 0;
+  const riaperti = [];
+  if (!NO_MARKS_SKIP && !REAPPLY) {
+    const [snap, settings] = await Promise.all([
+      fetchMarksSnapshot(MARKS_ENV),
+      loadSettings('dev'),
+    ]);
+    marksSettings = settings;
+    if (snap && settings.skipMarcatiAttivo) {
+      marksIdx = marksIndex(snap);
+      log(`[marks] snapshot ${MARKS_ENV}: ${Object.keys(snap.scarto || {}).length} scarti, ${Object.keys(snap.visitato || {}).length} visitati — skip dettagli attivo (riapertura ribasso ≥${settings.riaperturaRibassoPct}%)`);
+    }
+  }
 
   // Profilo "colli" (D15): l'adapter dichiara `profile: 'colli'` e il runner usa
   // i criteri/geocoding del fronte collinare invece dei filtri BIG/SMA storici.
@@ -153,9 +182,12 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
     log(`[${adapter.id}] Ritmo lento: pause ≥ ${Math.round(adapter.pace.minMs / 1000)}s (${adapter.pace.reason || 'richiesto dal portale'})`);
   }
 
-  const runFlip = (ads, { updateHistory = true } = {}) => {
-    if (updateHistory) updatePriceHistory(ads, PRICE_HISTORY_FILE);
-    analyzeFlip(ads, { detectNonResidential, storico: loadPriceHistory(PRICE_HISTORY_FILE) });
+  // Storico prezzi su D1 (D38): cache in-process per la durata del run (save
+  // dopo ogni dettaglio), flush differito delle sole chiavi mutate. Stesse
+  // semantiche: una voce per giorno, solo sui cambi.
+  const runFlip = async (ads, { updateHistory = true } = {}) => {
+    if (updateHistory) await updateStoricoCached(ads, PRICE_HISTORY_FILE);
+    analyzeFlip(ads, { detectNonResidential, storico: await storicoCached(PRICE_HISTORY_FILE) });
     attachVZone(ads);
   };
 
@@ -172,8 +204,9 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
     // updateHistory=false: un replay della STESSA policy non è un nuovo fatto
     // di mercato. Lo storico prezzi registra solo cambiamenti reali osservati
     // in raccolta; rieseguire il replay non deve duplicare né riscrivere voci.
-    runFlip(prev, { updateHistory: false });
+    await runFlip(prev, { updateHistory: false });
     fs.writeFileSync(RESUME_FILE, JSON.stringify(prev, null, 2));
+    await flushStorico().catch(() => {});
     const sel = prev.filter((a) => a.esito === 'Selezionato').length;
     const selSma = prev.filter((a) => a.esito !== 'Selezionato' && a.esitoSma === 'Selezionato').length;
     log(`[${adapter.id}] Filtri riapplicati: ${prev.length} annunci (${sel} BIG, ${selSma} SMA). Storico prezzi non toccato (replay).`);
@@ -198,9 +231,10 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
     for (const ad of prev) profileAd(ad);
     // La verifica origini può backfillare il testo dell'inserzionista (fatto
     // nuovo): lo storico prezzi si aggiorna solo se il prezzo è cambiato
-    // (updatePriceHistory è già idempotente per giorno).
-    runFlip(prev);
+    // (updatePriceHistoryD1 è già idempotente per giorno).
+    await runFlip(prev);
     fs.writeFileSync(RESUME_FILE, JSON.stringify(prev, null, 2));
+    await flushStorico().catch(() => {});
     log(`[${adapter.id}] Verifica origini completata su ${path.basename(RESUME_FILE)}.`);
     return;
   }
@@ -286,7 +320,7 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
   context.on('close', () => { browserClosed = true; });
   page.on('close', () => { browserClosed = true; });
 
-  const save = () => {
+  const save = async () => {
     for (const ad of ads) {
       // Testo completo autorevole sul prezzo (API errate) + flag sotto prezzo.
       const isAffitto = Boolean(detectAffitto(ad));
@@ -295,12 +329,12 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
       marcaSottoPrezzo(ad, { isAffitto });
       profileAd(ad);
     }
-    runFlip(ads);
+    await runFlip(ads);
     fs.writeFileSync(jsonPath, JSON.stringify(ads, null, 2));
   };
   process.on('SIGINT', async () => {
     log('Interrotto: salvo i dati raccolti…');
-    try { save(); } catch { /* best effort */ }
+    try { await save(); } catch { /* best effort */ }
     await context.close();
     process.exit(0);
   });
@@ -323,6 +357,11 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
     for (let ri = 0; ri < daRivedere; ri++) {
       if (browserClosed) { log('Browser chiuso: salvo il parziale.'); break; }
       const old = ads[ri];
+      // Ponte marks (D38): un annuncio già scartato/visitato non si ri-dettaglia
+      // (nessuna eccezione ribasso qui: il redetail non osserva prezzi nuovi).
+      if (marksIdx && matchMarcato(marksIdx, { ...old, portale: old.portale || adapter.id })) {
+        skipMarcati++; ok++; continue;
+      }
       // Riavvio dopo stop: un dettaglio già riaggiornato nelle ultime 24h non
       // si riapre (il resume parziale contiene già testo/foto nuovi) — ma un
       // annuncio senza prezzo va SEMPRE ritentato (scheda non ancora letta bene).
@@ -386,7 +425,7 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
           } else {
             fresh.redetailAt = new Date().toISOString();
             ads[ri] = fresh;
-            save();
+            await save();
             ok++;
             log(`  ✓ aggiornato (${(fresh.descrizione || '').length} char, ${(fresh.fotoLista || []).length} foto)`);
           }
@@ -404,7 +443,7 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
       }
       if (ri < daRivedere - 1) await humanPause(5000, 10000);
     }
-    save();
+    await save();
     if (!blocked) recordSuccess(adapter.id);
     log(`[${adapter.id}] Redetail completato: ${ok}/${daRivedere} aggiornati → ${jsonPath}`);
     try { await context.close(); } catch { /* già chiuso */ }
@@ -450,7 +489,7 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
           blocked = e.message;
           log(`STOP in raccolta: ${e.message}. Nessun aggiramento. Portale non accessibile al momento.`);
           recordBlock(adapter.id, e.message);
-          save();
+          await save();
           return;
         }
         // E1 crash-safe: un errore generico (es. TypeError in page.evaluate)
@@ -459,12 +498,38 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
         // l'errore nel summary e si esce puliti: il finally scrive summary/coda.
         collectError = String(e.message).slice(0, 200);
         log(`ERRORE in raccolta: ${e.message} — salvo i dati parziali (${ads.length} annunci). Usa --resume per completare.`);
-        try { save(); } catch (e2) { log(`Salvataggio parziale fallito: ${e2.message}`); }
+        try { await save(); } catch (e2) { log(`Salvataggio parziale fallito: ${e2.message}`); }
         process.exitCode = 1;
         return;
       }
     }
-    const targets = cards.filter((c) => !doneIds.has(String(c.id))).slice(0, MAX_ADS);
+    // Ponte marks (D38): prima di accodare un dettaglio, la card si confronta
+    // coi giudizi umani. Skip su scarto/visitato; eccezione: scarto-per-prezzo
+    // con ribasso ≥ soglia → si riscarica E il mark si rimuove (riapertura).
+    // Il prezzo card è best-effort: senza prezzo leggibile niente riapertura
+    // (fail-closed sul rientro), lo skip resta.
+    const daVisitare = [];
+    for (const c of cards) {
+      if (doneIds.has(String(c.id))) continue;
+      const card = { ...c, portale: c.portale || adapter.id };
+      const d = decisioneCard(marksIdx, card, { sogliaPct: marksSettings.riaperturaRibassoPct, attivo: !!marksIdx });
+      if (d.azione === 'skip') {
+        skipMarcati++;
+        continue;
+      }
+      if (d.azione === 'riapri') {
+        riaperti.push({ chiave: d.chiave, kind: d.kind, prezzoCard: card.prezzo ?? null, prezzoScarto: d.entry?.prezzo ?? null });
+        log(`  ↩ riaperto ${card.id}: ribasso ${card.prezzo} € vs ${d.entry?.prezzo} € allo scarto (≥${marksSettings.riaperturaRibassoPct}%)`);
+        try {
+          await deleteMark(d1Client(MARKS_ENV), 'scarto', [d.chiave], '', '');
+        } catch (e) {
+          log(`  ⚠ riapertura: mark non rimosso (${String(e.message).slice(0, 100)}) — l'annuncio si raccoglie comunque`);
+        }
+      }
+      daVisitare.push(c);
+    }
+    const targets = daVisitare.slice(0, MAX_ADS);
+    if (skipMarcati) log(`[marks] ${skipMarcati} dettagli saltati (già scartati/visitati), ${riaperti.length} riaperti al ribasso`);
     log(`[${adapter.id}] Annunci da visitare: ${targets.length} (già raccolti: ${doneIds.size})`);
 
     // 2) dettaglio di ogni annuncio, con pause umane e backup incrementale.
@@ -501,7 +566,7 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
         }
         carryOriginText(ad);
         ads.push(ad);
-        save();
+        await save();
         log(`  ✓ ${ad.comune || '?'} — ${ad.prezzo ?? '?'} € — ${ad.superficieMq ?? '?'} m²`);
       } else {
         // Scarto DECISO dall'adapter (dettaglio vuoto, annuncio rimosso, post non
@@ -586,13 +651,13 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
         for (const ad of ads) profileAd(ad);
       } catch (e) { log(`[quota] valutazione parziale: ${e.message}`); }
     }
-    save();
+    await save();
     // Aggregatori con idsOrigine: verifica che gli annunci selezionati esistano
     // ancora sui portali d'origine (regola progetto), poi riapplica i filtri.
     if (!NO_VERIFY && !browserClosed && ads.some((a) => (Array.isArray(a.idsOrigine) && a.idsOrigine.length) || ((a.fonteAggregata || DIRECT_LINK_AGGREGATORS.has(adapter.id)) && /^https?:/i.test(a.url || '')))) {
       try {
         await verifyOrigins(ads, page, { log });
-        save();
+        await save();
       } catch (e) {
         if (e instanceof BlockedError) log(`Verifica origini interrotta: ${e.message}. Nessun aggiramento.`);
         else log(`Verifica origini parziale: ${e.message}`);
@@ -601,7 +666,7 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
     // Rete finale carry-over: un 'sconosciuto' della verifica (anti-bot sul
     // tracker) non cancella il testo d'origine già acquisito in un run passato.
     for (const ad of ads) carryOriginText(ad);
-    save();
+    await save();
     const sel = ads.filter((a) => a.esito === 'Selezionato').length;
     const selSma = ads.filter((a) => a.esito !== 'Selezionato' && a.esitoSma === 'Selezionato').length;
     const selColli = COLLI ? ads.filter((a) => a.esitoColli === 'Selezionato').length : 0;
@@ -642,11 +707,16 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
         blocked,
         retryFailed: RETRY_FAILED,
         enrichSaltati,
+        skipMarcati,
+        ...(riaperti.length ? { riaperti } : {}),
         json: path.basename(jsonPath),
         ...(collectError ? { error: collectError } : {}),
       };
       fs.writeFileSync(summaryPath, JSON.stringify(summary, null, 2));
     } catch (e) { log(`Summary/coda falliti non scritti: ${e.message}`); }
+    // Storico prezzi: flush finale delle chiavi mutate (D38). Fail-open sul
+    // run (i dati sono già nel JSON), ma l'errore si dichiara.
+    try { await flushStorico(); } catch (e) { log(`Storico prezzi: flush D1 non riuscito (${String(e.message).slice(0, 120)})`); }
     if (blocked) process.exitCode = 3;
     lock.release();
   }

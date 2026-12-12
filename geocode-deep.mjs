@@ -11,7 +11,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { geocodeAds, enrichPoi } from './core/enrich.mjs';
 import { applyProfiles } from './core/filters.mjs';
-import { analyzeFlip, loadPriceHistory } from './core/flip.mjs';
+import { analyzeFlip } from './core/flip.mjs';
+import { loadPriceHistoryD1 } from './core/history-store.mjs';
 import { detectNonResidential } from './core/filters.mjs';
 
 const argv = process.argv.slice(2);
@@ -45,7 +46,7 @@ for (const dir of dirs) {
   if (ok) {
     await enrichPoi(ads, path.join('core', 'poi-cache.json'), { log });
     for (const ad of ads) Object.assign(ad, applyProfiles(ad, { maxKm: 3, minPoi: 35 }));
-    const storico = loadPriceHistory(path.join(outDir, 'prezzi-storico.json'));
+    const storico = await loadPriceHistoryD1(path.join(outDir, 'prezzi-storico.json'));
     analyzeFlip(ads, { detectNonResidential, storico });
     fs.writeFileSync(file, JSON.stringify(ads, null, 2));
     const nuoviSel = ads.filter((a) => before.has(a.id) && before.get(a.id) !== 'Selezionato' && (a.esito === 'Selezionato' || a.esitoSma === 'Selezionato'));

@@ -110,6 +110,8 @@
     $('#marks-retry')?.addEventListener('click', () => marksRetry());
   }
   async function marksFetch(path, opts = {}) {
+    // file:// = sito statico senza API: niente fetch (errore console evitato).
+    if (location.protocol === 'file:') return { ok: false, status: 0, body: null };
     try {
       const r = await fetch(`/api/marks${path || ''}`, {
         credentials: 'same-origin',
@@ -152,6 +154,7 @@
     scarti = registri.scarto || {};
     preferiti = registri.preferito || {};
     visitati = registri.visitato || {};
+    accettati = registri.accettato || {};
     saveScarti(); savePreferiti(); saveVisitati();
   }
   // Caricamento iniziale + migrazione one-shot dei vecchi registri localStorage.
@@ -193,15 +196,9 @@
     render();
   }
   const isScartato = (a) => SC.isScartato(a, scarti);
-  // Voce del registro che copre l'annuncio: chiavi portale:id (+ fonti), poi URL.
-  const voceScarto = (a) => {
-    const k = SC.chiaviAd(a).find((x) => scarti[x]);
-    if (k) return { chiave: k, entry: scarti[k] };
-    const u = SC.normUrl(a.url || a.urlOrigine);
-    if (!u) return null;
-    for (const [x, s] of Object.entries(scarti)) if (s.url && SC.normUrl(s.url) === u) return { chiave: x, entry: s };
-    return null;
-  };
+  // Voce del registro che copre l'annuncio: chiavi portale:id (+ fonti), poi
+  // URL confrontabile (D36: i redirect di tracciamento non fanno match).
+  const voceScarto = (a) => SC.voceMarcato(a, scarti);
   const entryScarto = (a) => voceScarto(a)?.entry || null;
   const scartaAd = (a, motivo, categorie) => {
     const entry = {
@@ -210,6 +207,9 @@
       data: new Date().toISOString().slice(0, 10),
       url: a.url || '',
       titolo: a.titolo || '',
+      // D38: prezzo congelato al momento dello scarto — serve alla riapertura
+      // automatica quando il prezzo scende sotto la soglia (vista Oggi prima).
+      ...(Number.isFinite(Number(a.prezzo)) && Number(a.prezzo) > 0 ? { prezzo: Math.round(Number(a.prezzo)) } : {}),
     };
     const keys = SC.chiaviAd(a);
     for (const k of keys) scarti[k] = { ...entry };
@@ -244,13 +244,17 @@
   const ripristinaAd = (a) => {
     const keys = SC.chiaviAd(a);
     for (const k of keys) delete scarti[k];
-    // Anche eventuali entry salvate col solo URL (versioni future/altro device).
-    const u = SC.normUrl(a.url);
-    for (const [k, s] of Object.entries(scarti)) if (u && SC.normUrl(s.url) === u) delete scarti[k];
+    // Anche eventuali entry salvate col solo URL (versioni future/altro device):
+    // solo URL confrontabili (D36), mai redirect di tracciamento generici.
+    const u = SC.urlConfrontabile(a.url);
+    for (const [k, s] of Object.entries(scarti)) if (u && SC.urlConfrontabile(s.url) === u) delete scarti[k];
     saveScarti();
     marksPush({ op: 'delete', kind: 'scarto', keys, url: a.url || '' });
   };
-  const scartiCount = () => Object.keys(scarti).length;
+  const scartiCountFor = (portalId) => (portalId === 'colli' ? (D.colli?.ads || []) : (D.global?.ads || [])).filter(isScartato).length;
+  // Come per i visitati: il registro ha più chiavi per annuncio (id + fonti),
+  // quindi badge/testi contano gli annunci realmente presenti nei dati (D36).
+  const scartiCount = () => scartiCountFor('global') + scartiCountFor('colli') || Object.keys(scarti).length;
   // Corpus per l'esportazione/affinamento: un annuncio (anche multi-portale) è
   // una voce sola, risolta dalle chiavi di RADAR_SCARTI.
   const motiviScartoCorpus = () => {
@@ -376,6 +380,7 @@
     return `<div class="scarto-editor${entry ? ' scartato' : ''}" data-scarto-editor>
       <div class="scarto-editor-head">
         <span class="scarto-label">Motivo dello scarto</span>
+        ${entry?.origine === 'agente' ? `<span class="badge info scarto-agente-badge" title="Scarto espresso dall'agente immobiliare in una valutazione: la nota è il motivo">🤝 agente immobiliare</span>` : ''}
         ${entry ? `<span class="scarto-data">🗑 scartato il ${esc(entry.data || '?')}</span>` : ''}
       </div>
       <textarea class="scarto-testo" data-motivo maxlength="2000" rows="3" aria-label="Motivo dello scarto"
@@ -530,8 +535,8 @@
       marksPush({ op: 'save', kind: 'preferito', keys, entry });
     } else {
       for (const k of keys) delete preferiti[k];
-      const u = SC.normUrl(a.url);
-      for (const [k, s] of Object.entries(preferiti)) if (u && SC.normUrl(s.url) === u) delete preferiti[k];
+      const u = SC.urlConfrontabile(a.url);
+      for (const [k, s] of Object.entries(preferiti)) if (u && SC.urlConfrontabile(s.url) === u) delete preferiti[k];
       marksPush({ op: 'delete', kind: 'preferito', keys, url: a.url || '' });
     }
     savePreferiti();
@@ -558,10 +563,16 @@
       const entry = { motivo: '', data: new Date().toISOString().slice(0, 10), url: a.url || '', titolo: a.titolo || '' };
       for (const k of keys) visitati[k] = { ...entry };
       marksPush({ op: 'save', kind: 'visitato', keys, entry });
+      // Sync minimo visitato→pipeline (punto 10): registra la fase 'visitato'.
+      // Se la pipeline non è caricata si salta (verrà ricaricata al prossimo avvio).
+      // In rimozione (on=false) la pipeline NON si tocca: lo storico resta.
+      if (PIPE.loaded && !PIPE.failed) {
+        pipePush({ op: 'save', keys, v: { fase: 'visitato', data: entry.data, note: '', url: a.url || '', titolo: a.titolo || '' } });
+      }
     } else {
       for (const k of keys) delete visitati[k];
-      const u = SC.normUrl(a.url);
-      for (const [k, s] of Object.entries(visitati)) if (u && SC.normUrl(s.url) === u) delete visitati[k];
+      const u = SC.urlConfrontabile(a.url);
+      for (const [k, s] of Object.entries(visitati)) if (u && SC.urlConfrontabile(s.url) === u) delete visitati[k];
       marksPush({ op: 'delete', kind: 'visitato', keys, url: a.url || '' });
     }
     saveVisitati();
@@ -574,6 +585,14 @@
   const visitatiCount = () => visitatiCountFor('global') + visitatiCountFor('colli') || Object.keys(visitati).length;
   // Vista Visitati: registro dedicato, come per scarti e preferiti.
   const isVisitatiView = () => state.view === 'visitati';
+
+  // ------------------------------------------------- accettati 🤝 (D38)
+  // Registro SOLA LETTURA creato dall'agente immobiliare (esito «accetta»
+  // delle valutazioni, ponte simmetrico agli scarti agente D37). Evidenzia,
+  // NON nasconde: niente cache localStorage, il server è l'unica fonte.
+  let accettati = {};
+  const isAccettato = (a) => SC.isMarcato(a, accettati);
+  const voceAccettato = (a) => SC.voceMarcato(a, accettati);
 
   // --------------------------------------------- selezione per export selettivo
   // Checkbox per riga + toolbar in topbar. La selezione è effimera (non in
@@ -644,7 +663,10 @@
     return [
       col('id', 'Annuncio', (a) => {
         const l = a.ledger;
-        const flags = mortoBadge(a) + (l?.nuovo ? badge('NUOVO', 'verde') + ' ' : '') + (l?.ribassatoOggi ? badge('RIBASSATO', 'giallo') + ' ' : '');
+        // D38: approvato dall'agente (registro accettato) — evidenzia, non nasconde.
+        const va = isAccettato(a) ? voceAccettato(a)?.entry : null;
+        const accBadge = va ? `<span class="badge verde" title="Approvato dall'agente immobiliare il ${esc(va.data || '?')}${va.motivo ? ' — ' + esc(va.motivo) : ''}">🤝 approvato</span> ` : '';
+        const flags = accBadge + mortoBadge(a) + (l?.nuovo ? badge('NUOVO', 'verde') + ' ' : '') + (l?.ribassatoOggi ? badge('RIBASSATO', 'giallo') + ' ' : '');
         const obs = l?.giorniOsservati > 0 ? ` title="Visto dal radar dal ${esc(l.firstSeen)} (${l.giorniOsservati} gg)"` : '';
         return `${flags}<a class="id-link" href="${esc(a.urlOrigine || a.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()"${obs || ` title="${esc(a.id)}"`}>${esc(shortId(a.id))}</a>`;
       }, (a) => a.id),
@@ -683,10 +705,15 @@
     const pref = isPreferito(a);
       const vis = isVisitato(a);
     const scart = isScartato(a);
+    // D37: scarto dell'agente immobiliare → 🗑🤝 con tooltip dedicato.
+    const daAgente = scart && entryScarto(a)?.origine === 'agente';
+    const scartTitle = scart
+      ? (daAgente ? 'Scartato dall\'agente immobiliare in una valutazione (nota come motivo). Clicca per ripristinare.' : 'Ripristina: torna nelle liste operative')
+      : 'Scarta annuncio (chiede il motivo, esce dalle liste operative)';
     return `<td class="svc"><input type="checkbox" class="row-sel" data-sel="${esc(a.id)}"${sel ? ' checked' : ''} aria-label="Seleziona ${esc(a.id)} per l'export"></td>`
         + `<td class="svc"><button type="button" class="star${pref ? ' on' : ''}" data-pref="${esc(a.id)}" aria-pressed="${pref}" aria-label="${pref ? 'Togli dai preferiti' : 'Segna come preferito'}" title="${pref ? 'Togli dai preferiti' : 'Segna come preferito'}">${pref ? '★' : '☆'}</button></td>`
         + `<td class="svc"><button type="button" class="visita-btn${vis ? ' on' : ''}" data-visita="${esc(a.id)}" aria-pressed="${vis}" aria-label="${vis ? 'Rimetti in gioco' : 'Segna come visitato'}" title="${vis ? 'Rimetti in gioco' : 'Segna come visitato (esce dalle liste operative)'}">🏠</button></td>`
-        + `<td class="svc"><button type="button" class="scarta-btn${scart ? ' on' : ''}" ${scart ? 'data-ripristina' : 'data-scarta'}="${esc(a.id)}" aria-pressed="${scart}" aria-label="${scart ? 'Ripristina annuncio scartato' : 'Scarta annuncio (chiede il motivo)'}" title="${scart ? 'Ripristina: torna nelle liste operative' : 'Scarta annuncio (chiede il motivo, esce dalle liste operative)'}">🗑</button></td>`;
+        + `<td class="svc"><button type="button" class="scarta-btn${scart ? ' on' : ''}${daAgente ? ' da-agente' : ''}" ${scart ? 'data-ripristina' : 'data-scarta'}="${esc(a.id)}" aria-pressed="${scart}" aria-label="${scart ? 'Ripristina annuncio scartato' : 'Scarta annuncio (chiede il motivo)'}" title="${esc(scartTitle)}">🗑${daAgente ? '<span class="agente-mark" aria-hidden="true">🤝</span>' : ''}</button></td>`;
   }
   function paintStar(btn, on) {
     btn.classList.toggle('on', on);
@@ -772,6 +799,7 @@
     });
         bindScartoEditor(root, a);
             bindVisitaActions(root, a);
+            bindPipelineActions(root, a);
   }
           // Bottone 🏠 dentro i pannelli di dettaglio (riga espansa e vista Mappa).
   function bindVisitaActions(root, a) {
@@ -811,6 +839,232 @@
       else b.insertAdjacentHTML('beforeend', `<span class="n">${n}</span>`);
     });
   }
+
+  // ------------------------------------------------- pipeline trattative 📋
+  // Scheda fasi per annuncio (contattato→chiuso) su /api/pipeline (D1).
+  // Stesso pattern dei marks: coda seriale per le scritture, degradazione
+  // graceful offline (niente banner globale: avviso inline nel pannello).
+  const PIPE_FASI = ['contattato', 'appuntamento', 'visitato', 'offerta', 'risposta', 'chiuso'];
+  const PIPE_LABELS = ['Contattato', 'Appuntamento', 'Visitato', 'Offerta', 'Risposta', 'Chiuso'];
+  const PIPE_ESITI = ['', 'accettata', 'rifiutata', 'trattativa'];
+  const pipeLabel = (f) => PIPE_LABELS[PIPE_FASI.indexOf(f)] || f || '';
+  const oggiIso = () => new Date().toISOString().slice(0, 10);
+  let PIPE = { loaded: false, failed: false, fasi: PIPE_FASI.slice(), byKey: {}, queue: Promise.resolve() };
+  async function pipeFetch(path, opts = {}) {
+    // Su file:// (sito aperto con doppio clic) non c'è API: degrada senza
+    // nemmeno tentare la fetch (scheme "file" non supportato → errore console).
+    if (location.protocol === 'file:') return { ok: false, status: 0, body: null };
+    try {
+      const r = await fetch(`/api/pipeline${path || ''}`, {
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        ...opts,
+      });
+      let body = null;
+      try { body = await r.json(); } catch { /* risposta non JSON */ }
+      return { ok: r.ok, status: r.status, body };
+    } catch { return { ok: false, status: 0, body: null }; }
+  }
+  // Scritture in coda (come marksPush): niente corse tra salvataggi ravvicinati.
+  function pipePush(op) {
+    PIPE.queue = PIPE.queue.then(async () => {
+      const res = await pipeFetch('', { method: 'POST', body: JSON.stringify(op) });
+      // 404/405 = server solo statico (ambiente noto, come per i marks).
+      PIPE.failed = !res.ok && res.status !== 404 && res.status !== 405;
+      return res;
+    });
+    return PIPE.queue;
+  }
+  async function loadPipeline() {
+    const res = await pipeFetch('');
+    PIPE.loaded = true;
+    if (res.ok && res.body?.pipeline) {
+      PIPE.byKey = res.body.pipeline || {};
+      if (Array.isArray(res.body.fasi) && res.body.fasi.length) PIPE.fasi = res.body.fasi;
+      PIPE.failed = false;
+    } else {
+      PIPE.failed = res.status !== 404 && res.status !== 405;
+    }
+    render(); // idempotente: aggiorna vista pipeline e dettagli aperti
+  }
+  // Entry pipeline dell'annuncio: prima chiave presente (come voceVisitato).
+  const vocePipeline = (a) => PIPE.byKey[SC.chiaviAd(a).find((k) => PIPE.byKey[k])] || null;
+  // Pulizia locale di una entry su TUTTE le chiavi dell'annuncio + URL
+  // confrontabile (le scritture server replicano l'entry su tutte le chiavi).
+  function pipeClearLocal(a) {
+    const entry = vocePipeline(a);
+    const keys = new Set(SC.chiaviAd(a));
+    if (entry) for (const [k, e] of Object.entries(PIPE.byKey)) if (e === entry) keys.add(k);
+    const u = SC.urlConfrontabile(a?.url);
+    if (u) for (const [k, e] of Object.entries(PIPE.byKey)) if (e && SC.urlConfrontabile(e.url) === u) keys.add(k);
+    for (const k of keys) delete PIPE.byKey[k];
+  }
+  // Rimozione con conferma: usata dal pannello dettaglio e dalla vista Pipeline.
+  function pipeRimuovi(a) {
+    if (!confirm('Rimuovere la pipeline di questo annuncio? Lo storico delle fasi verrà eliminato.')) return;
+    const keys = Object.entries(PIPE.byKey).filter(([, e]) => e === vocePipeline(a)).map(([k]) => k);
+    for (const k of SC.chiaviAd(a)) if (!keys.includes(k)) keys.push(k);
+    pipePush({ op: 'delete', keys });
+    pipeClearLocal(a);
+    render();
+  }
+
+  // Pannello pipeline nel dettaglio annuncio: timeline fasi + form di salvataggio.
+  function pipeOffertaConfronto(entry, a) {
+    const imp = Number(entry?.offerta?.importo);
+    const tetto = a?.flip?.vzone?.tettoCompleti;
+    if (!Number.isFinite(imp) || imp <= 0 || !(tetto > 0)) return '';
+    const pct = (imp - tetto) / tetto * 100;
+    const sopra = imp > tetto;
+    return `<div class="pipe-vs ${sopra ? 'neg' : 'pos'}">Offerta ${eur(imp)} vs tetto V3 ${eur(tetto)} (${sopra ? 'sopra' : 'sotto'} di ${num(Math.abs(pct), 1)}%)</div>`;
+  }
+  function pipeFormHtml(entry) {
+    const cur = entry ? PIPE_FASI.indexOf(entry.fase) : -1;
+    const def = entry ? PIPE_FASI[Math.min(cur + 1, PIPE_FASI.length - 1)] : 'contattato';
+    const off = entry?.offerta || {};
+    const mostraOff = def === 'offerta' || off.importo != null;
+    return `<div class="pipe-form">
+      <label>Fase <select data-pipe-fase>${PIPE_FASI.map((f, i) => `<option value="${f}"${f === def ? ' selected' : ''}>${esc(PIPE_LABELS[i])}</option>`).join('')}</select></label>
+      <label>Data <input type="date" data-pipe-data value="${esc(oggiIso())}"></label>
+      <label class="pipe-note-label">Note <textarea data-pipe-note maxlength="2000" rows="2" placeholder="Es. chiamato l'agenzia, appuntamento fissato…"></textarea></label>
+      <div class="pipe-offerta${mostraOff ? '' : ' hidden'}" data-pipe-offbox>
+        <label>Offerta € <input type="number" min="0" step="1000" data-pipe-off-importo value="${off.importo != null ? esc(off.importo) : ''}"></label>
+        <label>Data offerta <input type="date" data-pipe-off-data value="${esc(off.data || '')}"></label>
+        <label>Esito <select data-pipe-off-esito>${PIPE_ESITI.map((x) => `<option value="${x}"${x === (off.esito || '') ? ' selected' : ''}>${x ? esc(x) : '— in attesa —'}</option>`).join('')}</select></label>
+      </div>
+      <div class="pipe-actions">
+        <button type="button" class="btn-pipe-save" data-pipe-save>💾 Salva fase</button>
+        ${entry ? '<button type="button" class="btn-pipe-del" data-pipe-del>🗑 Rimuovi pipeline</button>' : ''}
+        <span class="motiv pipe-err hidden" data-pipe-err></span>
+      </div>
+    </div>`;
+  }
+  function pipelineHtml(a) {
+    const entry = vocePipeline(a);
+    let timeline = '';
+    if (entry) {
+      const cur = PIPE_FASI.indexOf(entry.fase);
+      const last = {};
+      for (const h of (entry.storico || [])) last[h.fase] = h;
+      timeline = `<div class="pipe-timeline">` + PIPE_FASI.map((f, i) => {
+        const st = i < cur ? 'done' : i === cur ? 'current' : 'todo';
+        const h = i === cur ? { data: entry.data, note: entry.note } : last[f];
+        const meta = h ? `${esc(h.data || '')}${h.note ? ' — ' + esc(h.note) : ''}` : '';
+        return `<div class="pipe-step ${st}"><span class="pipe-dot" aria-hidden="true">${st === 'done' ? '✓' : st === 'current' ? '●' : '○'}</span><span class="pipe-step-label">${esc(PIPE_LABELS[i])}</span>${meta ? `<span class="pipe-step-meta" title="${esc((h && h.note) || '')}">${meta}</span>` : ''}</div>`;
+      }).join('') + '</div>';
+    }
+    const vs = pipeOffertaConfronto(entry, a);
+    const offBadge = entry?.offerta?.importo != null
+      ? ` <span class="badge ${entry.offerta.esito === 'accettata' ? 'verde' : entry.offerta.esito === 'rifiutata' ? 'rosso' : 'giallo'}">offerta ${eur(entry.offerta.importo)}${entry.offerta.esito ? ' · ' + esc(entry.offerta.esito) : ''}</span>`
+      : '';
+    const body = (!PIPE.loaded || PIPE.failed)
+      ? '<div class="motiv pipe-offline">Pipeline non disponibile offline: le fasi si possono registrare quando il server è raggiungibile.</div>'
+      : pipeFormHtml(entry);
+    return `<div class="pipeline-box">
+      <div class="pipe-head"><span class="pipe-title">📋 Pipeline trattativa</span>${entry ? `<span class="badge info">${esc(pipeLabel(entry.fase))} · ${esc(entry.data || '')}</span>` : '<span class="motiv">nessuna fase registrata</span>'}${offBadge}</div>
+      ${timeline}${vs}${body}
+    </div>`;
+  }
+  // Listener del pannello pipeline (dettaglio riga espansa e pannello mappa).
+  function bindPipelineActions(root, a) {
+    if (!root) return;
+    const box = root.querySelector('.pipeline-box');
+    if (!box) return;
+    const selFase = box.querySelector('[data-pipe-fase]');
+    const offBox = box.querySelector('[data-pipe-offbox]');
+    // Cambio fase: mostra/nasconde i campi offerta senza re-render completo.
+    if (selFase && offBox) selFase.addEventListener('change', () => {
+      offBox.classList.toggle('hidden', selFase.value !== 'offerta');
+    });
+    const save = box.querySelector('[data-pipe-save]');
+    if (save) save.addEventListener('click', async (ev) => {
+      ev.stopPropagation();
+      const fase = selFase ? selFase.value : 'contattato';
+      const v = {
+        fase,
+        data: box.querySelector('[data-pipe-data]')?.value || oggiIso(),
+        note: String(box.querySelector('[data-pipe-note]')?.value || '').slice(0, 2000),
+        url: a.url || '',
+        titolo: a.titolo || '',
+      };
+      const impRaw = box.querySelector('[data-pipe-off-importo]')?.value;
+      const offData = box.querySelector('[data-pipe-off-data]')?.value || '';
+      const offEsito = box.querySelector('[data-pipe-off-esito]')?.value || '';
+      const imp = impRaw != null && impRaw !== '' ? Number(impRaw) : null;
+      // L'offerta si conserva tra le fasi: si invia se c'è un importo o un esito.
+      if ((imp != null && Number.isFinite(imp)) || offEsito) {
+        v.offerta = { importo: imp != null && Number.isFinite(imp) ? imp : null, data: offData, esito: offEsito };
+      }
+      const prev = vocePipeline(a);
+      const keys = SC.chiaviAd(a);
+      // Aggiornamento ottimistico locale su tutte le chiavi (replica server).
+      const entry = {
+        ...(prev || {}),
+        fase: v.fase, data: v.data, note: v.note,
+        url: a.url || '', titolo: a.titolo || '',
+        offerta: v.offerta || prev?.offerta || { importo: null, data: '', esito: '' },
+        storico: prev?.storico || [],
+        updatedAt: new Date().toISOString(),
+      };
+      for (const k of keys) PIPE.byKey[k] = { ...entry };
+      save.disabled = true;
+      const res = await pipePush({ op: 'save', keys, v });
+      if (!res.ok) {
+        // Errore: rollback locale e avviso inline nel pannello (niente banner).
+        for (const k of keys) { if (prev) PIPE.byKey[k] = prev; else delete PIPE.byKey[k]; }
+        const err = box.querySelector('[data-pipe-err]');
+        if (err) {
+          err.classList.remove('hidden');
+          err.textContent = res.status === 0 ? '⚠ Salvataggio non riuscito: server non raggiungibile.' : `⚠ Salvataggio non riuscito: ${res.body?.error || 'errore ' + res.status}`;
+        }
+        save.disabled = false;
+        return;
+      }
+      render();
+    });
+    const del = box.querySelector('[data-pipe-del]');
+    if (del) del.addEventListener('click', (ev) => { ev.stopPropagation(); pipeRimuovi(a); });
+  }
+
+  // ------------------------------------------------- vista «Oggi prima» 🎯
+  // Scarto riapribile (D38): scartato per prezzo, e il prezzo attuale è
+  // sceso di almeno il 10% rispetto a quello congelato nello scarto.
+  const scartoRiapribile = (a) => {
+    if (!isScartato(a)) return false;
+    const s = entryScarto(a);
+    return Boolean(s && (s.categorie || []).includes('prezzo') && s.prezzo > 0 && a.prezzo != null && a.prezzo <= s.prezzo * 0.9);
+  };
+  const oggiClasse = (a) => scartoRiapribile(a) ? 0 : a.ledger?.ribassatoOggi ? 1 : a.ledger?.nuovo ? 2 : 3;
+  const OGGI_TIPI = ['Riapribile', 'Ribassato', 'Nuovo', 'Approvato'];
+  const oggiTipo = (a) => OGGI_TIPI[oggiClasse(a)];
+  const oggiPrioBadge = (a) => {
+    const c = oggiClasse(a);
+    if (c === 0) return badge('↩ RIAPRIBILE', 'giallo');
+    if (c === 1) {
+      const d = a.ledger?.deltaOggi;
+      return badge('▼ RIBASSATO' + (d && d.pct != null ? ' ' + num(d.pct, 1) + '%' : ''), 'giallo');
+    }
+    if (c === 2) return badge('NUOVO', 'verde');
+    return badge('🤝 APPROVATO', 'info');
+  };
+  // Ordinamento composito: classe d'urgenza, poi pct delta più negativa,
+  // poi probabilità decision più alta, poi prezzo più basso.
+  function oggiScore(a) {
+    const classe = oggiClasse(a);
+    const pct = Number(a.ledger?.deltaOggi?.pct);
+    const prob = Number(a.decision?.risposte?.promettente?.probability);
+    const prezzo = Number(a.prezzo);
+    return [classe, Number.isFinite(pct) ? pct : 0, Number.isFinite(prob) ? -prob : 0, Number.isFinite(prezzo) ? prezzo : Infinity];
+  }
+  const oggiSortVal = (a) => {
+    const [c, pct, np, pr] = oggiScore(a);
+    return c * 1e15 + (Math.max(-100, Math.min(100, pct)) + 100) * 1e12 + (np + 1) * 1e9 + Math.min(pr, 1e8);
+  };
+  const oggiDeltaCell = (a) => {
+    const d = a.ledger?.deltaOggi;
+    if (!d || d.da == null || d.a == null) return '';
+    return `${eur(d.da)} → ${eur(d.a)}${d.pct != null ? ` <span class="badge giallo">${num(d.pct, 1)}%</span>` : ''}`;
+  };
 
   // ------------------------------------------------------------- viste
   const VIEWS = {
@@ -988,7 +1242,7 @@
       ],
     },
     scarti: {
-      title: 'Scarti manuali — annunci nascosti (ripristinabili)',
+      title: 'Scarti — annunci nascosti (manuali 🗑 e dell\'agente 🤝, ripristinabili)',
       rows: () => (D.global?.ads || []).filter(isScartato),
       sortKey: 'scartoData', sortDir: -1,
       cols: () => [
@@ -997,13 +1251,19 @@
           return esc(s.data || '');
         }, (a) => (entryScarto(a) || {}).data || ''),
         // Badge delle categorie accanto al motivo; il testo resta nel title per
-        // non alzare le righe (la colonna pu? arrivare a 2000 caratteri).
+        // non alzare le righe (la colonna può arrivare a 2000 caratteri).
+        // D37: badge 🤝 agente quando lo scarto arriva da una valutazione.
         col('scartoMotivo', 'Motivo', (a) => {
           const s = entryScarto(a) || {};
+          // Discoverability (punto 7): per gli scarti agente un «↩ Riattiva»
+          // esplicito accanto al badge 🤝 (stesso handler del 🗑 di riga).
+          const agente = s.origine === 'agente'
+            ? `<span class="badge info" title="Scarto dell'agente immobiliare: la nota della valutazione è il motivo">🤝 agente</span> <button type="button" class="btn-ripristina btn-riattiva" data-ripristina="${esc(a.id)}" title="Riattiva l'annuncio: torna nelle liste operative">↩ Riattiva</button> `
+            : '';
           const cats = (s.categorie || []).map((id) => `<span class="badge info">${esc(RM.categoriaLabel(id))}</span>`).join(' ');
           const testo = String(s.motivo || '').trim();
           const breve = testo.length > MOTIVO_TRONCA ? `${testo.slice(0, MOTIVO_TRONCA)}…` : testo;
-          return `${cats ? `<div class="motivo-cats">${cats}</div>` : ''}${breve ? `<span class="motivo-testo" title="${esc(testo)}">${esc(breve)}</span>` : (cats ? '' : '—')}`;
+          return `${agente || cats ? `<div class="motivo-cats">${agente}${cats}</div>` : ''}${breve ? `<span class="motivo-testo" title="${esc(testo)}">${esc(breve)}</span>` : (cats || agente ? '' : '—')}`;
         }, (a) => (entryScarto(a) || {}).motivo || ''),
         ...(isGlobal() ? [fonteCol()] : []),
         ...baseCols(),
@@ -1046,8 +1306,79 @@
         col('nonvisitato', '', (a) => `<button type="button" class="btn-visita" data-nonvisitato="${esc(a.id)}" title="Rimetti in gioco: torna nelle liste operative">↩ Rimetti in gioco</button>`, () => ''),
       ],
     },
+    // Vista Pipeline (📋): annunci con una trattativa registrata su /api/pipeline
+    // + entry il cui annuncio è sparito dal radar (righe sintetiche minimali).
+    // Colonne proprie (niente baseCols): le righe sintetiche non hanno flip/ledger.
+    pipeline: {
+      title: 'Pipeline — trattative in corso (fasi, offerte, storico)',
+      rows: () => {
+        const ads = (D.global?.ads || []).filter((a) => vocePipeline(a));
+        const usati = new Set();
+        for (const a of ads) for (const k of SC.chiaviAd(a)) if (PIPE.byKey[k]) usati.add(k);
+        const orfane = [];
+        const visti = new Set();
+        for (const [k, e] of Object.entries(PIPE.byKey)) {
+          if (usati.has(k) || visti.has(e) || !e) continue;
+          visti.add(e);
+          const i = k.indexOf(':');
+          orfane.push({
+            id: k,
+            titolo: e.titolo || '',
+            url: e.url || '',
+            portale: i > 0 ? k.slice(0, i) : k,
+            prezzo: null,
+            _soloPipeline: true,
+            _pipeKey: k,
+            _pipeEntry: e,
+          });
+        }
+        return [...ads, ...orfane];
+      },
+      sortKey: 'pipeData', sortDir: -1,
+      extra: { label: 'Fase', get: (a) => pipeLabel((a._soloPipeline ? a._pipeEntry : vocePipeline(a))?.fase), options: PIPE_LABELS },
+      cols: () => {
+        const pe = (a) => (a._soloPipeline ? a._pipeEntry : vocePipeline(a)) || {};
+        return [
+          col('id', 'Annuncio', (a) => a.url
+            ? `<a class="id-link" href="${esc(a.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="${esc(a.id)}">${esc(shortId(a.id))}</a>${a._soloPipeline ? ' <span class="badge giallo" title="Annuncio non più presente nei dati del radar: resta solo la pipeline">fuori radar</span>' : ''}`
+            : esc(shortId(a.id)), (a) => String(a.id)),
+          col('titolo', 'Titolo', (a) => esc(a.titolo || ''), (a) => a.titolo || ''),
+          col('pipeFase', 'Fase', (a) => badge(pipeLabel(pe(a).fase), 'info'), (a) => PIPE_FASI.indexOf(pe(a).fase)),
+          col('pipeData', 'Data fase', (a) => esc(pe(a).data || ''), (a) => pe(a).data || ''),
+          col('pipeNote', 'Note', (a) => {
+            const t = String(pe(a).note || '');
+            const breve = t.length > 80 ? t.slice(0, 80) + '…' : t;
+            return breve ? `<span title="${esc(t)}">${esc(breve)}</span>` : '';
+          }, (a) => pe(a).note || ''),
+          col('pipeOfferta', 'Offerta', (a) => {
+            const o = pe(a).offerta || {};
+            if (o.importo == null) return '';
+            return eur(o.importo) + (o.esito ? ' ' + badge(o.esito, o.esito === 'accettata' ? 'verde' : o.esito === 'rifiutata' ? 'rosso' : 'giallo') : '');
+          }, (a) => pe(a).offerta?.importo, true),
+          col('pipeTetto', 'Tetto V3', (a) => a._soloPipeline ? '' : eur(vz(a)?.tettoCompleti), (a) => a._soloPipeline ? null : vz(a)?.tettoCompleti, true),
+          col('pipeDelta', 'Δ offerta/tetto', (a) => {
+            if (a._soloPipeline) return '';
+            const imp = Number(pe(a).offerta?.importo);
+            const t = vz(a)?.tettoCompleti;
+            if (!Number.isFinite(imp) || !(t > 0)) return '';
+            const pct = (imp - t) / t * 100;
+            return `<span class="${pct > 0 ? 'neg' : 'pos'}">${pct > 0 ? '+' : ''}${num(pct, 1)}%</span>`;
+          }, (a) => {
+            if (a._soloPipeline) return null;
+            const imp = Number(pe(a).offerta?.importo);
+            const t = vz(a)?.tettoCompleti;
+            return Number.isFinite(imp) && t > 0 ? (imp - t) / t * 100 : null;
+          }, true),
+          col('pipeAgg', 'Aggiornato', (a) => { const t = Number(pe(a).updatedAt); return t > 0 ? esc(new Date(t).toISOString().slice(0, 10)) : ''; }, (a) => Number(pe(a).updatedAt) || 0, true),
+          col('pipeDel', '', (a) => `<button type="button" class="btn-pipe-del" data-pipe-del="${esc(a.id)}" title="Rimuove la pipeline (storico incluso)">↩ rimuovi</button>`, () => ''),
+        ];
+      },
+    },
     // Vista Valutazioni: elenco dei lotti inviati all'agente (D1, non data.js).
     valutazioni: { title: 'Valutazioni — esiti dell\'agente', custom: true },
+    // Vista Admin: contenitore dedicato creato in JS (come valutazioni), così
+    // applyHash accetta #/global/admin senza toccare index.html.
+    admin: { title: 'Admin — cruscotto, backup, sync e impostazioni', custom: true },
     multi: {
       title: 'Multi-portale — stesso immobile su più siti',
       rows: () => flipAds().filter((a) => a.multiPortale),
@@ -1057,6 +1388,30 @@
         col('portali', 'Portali', (a) => esc((a.fonti || []).map((f) => portalName(f.portale)).join(', ')), (a) => (a.fonti || []).map((f) => f.portale).join(',')),
         ...baseCols(),
         col('prezzi', 'Prezzi per portale', (a) => esc((a.fonti || []).map((f) => `${portalName(f.portale)}: ${eur(f.prezzo)}`).join(' · ')), (a) => a.prezzo, true),
+      ],
+    },
+    // Vista «Oggi prima» (🎯): coda unica di sola lettura ordinata per urgenza.
+    // Gli scarti riapribili (prezzo sceso ≥10% sotto il prezzo congelato nello
+    // scarto) bypassano notNascosto: è l'unico caso in cui un nascosto rientra.
+    oggi: {
+      title: 'Oggi prima — riapribili, ribassati, nuovi e approvati dall\'agente',
+      rows: () => {
+        const pool = isGlobal() ? (D.global?.ads || []) : (D.portals.find((p) => p.id === state.portal)?.ads || []);
+        return pool.filter((a) => !isAffitto(a) && (scartoRiapribile(a) || (notNascosto(a) && (a.ledger?.nuovo || a.ledger?.ribassatoOggi || isAccettato(a)))));
+      },
+      sortKey: 'oggi', sortDir: 1,
+      extra: { label: 'Tipo', get: (a) => oggiTipo(a), options: OGGI_TIPI },
+      cols: () => [
+        col('oggi', 'Priorità', (a) => oggiPrioBadge(a), oggiSortVal, true),
+        col('oggiDelta', 'Δ prezzo oggi', oggiDeltaCell, (a) => { const p = Number(a.ledger?.deltaOggi?.pct); return Number.isFinite(p) ? p : null; }, true),
+        ...(isGlobal() ? [fonteCol()] : []),
+        ...baseCols(),
+        col('oggiTetto', 'Tetto V3-Zone', (a) => {
+          const t = vz(a)?.tettoCompleti;
+          if (t == null) return '';
+          const sc = a.prezzo > 0 ? (a.prezzo - t) / t * 100 : null;
+          return eur(t) + (sc != null ? ` <span class="badge ${sc > 0 ? 'giallo' : 'verde'}" title="Prezzo richiesto ${sc > 0 ? 'sopra' : 'sotto'} il tetto completi">richiesto ${sc > 0 ? '+' : ''}${num(sc, 1)}%</span>` : '');
+        }, (a) => vz(a)?.tettoCompleti, true),
       ],
     },
     novita: {
@@ -1198,7 +1553,7 @@
     ];
   }
   const isColliView = () => String(state.view).startsWith('colli');
-  const VIEW_LABELS = { dashboard: 'Dashboard', mappa: 'Mappa', novita: 'Novità', big: 'BIG', sma: 'SMA', mic: 'MIC', vzone: 'FLIP V3-ZONE', vzoneDV: 'Tutti i DA VERIFICARE', reno: 'FLIP RENO', stale: 'FLIP STALE', lead: 'Lead privati', affitto: 'Affitti → acquisto', tutti: 'Tutti', multi: 'Multi-portale', preferiti: 'Preferiti', visitati: 'Visitati', scarti: 'Scarti manuali', valutazioni: 'Valutazioni', colliSel: 'Selezionati', colliQuasi: 'Quasi idonei', colliTutti: 'Tutti' };
+  const VIEW_LABELS = { dashboard: 'Dashboard', mappa: 'Mappa', oggi: 'Oggi prima', novita: 'Novità', big: 'BIG', sma: 'SMA', mic: 'MIC', vzone: 'FLIP V3-ZONE', vzoneDV: 'Tutti i DA VERIFICARE', reno: 'FLIP RENO', stale: 'FLIP STALE', lead: 'Lead privati', affitto: 'Affitti → acquisto', tutti: 'Tutti', multi: 'Multi-portale', preferiti: 'Preferiti', visitati: 'Visitati', pipeline: 'Pipeline', scarti: 'Scarti', valutazioni: 'Valutazioni', admin: 'Admin', colliSel: 'Selezionati', colliQuasi: 'Quasi idonei', colliTutti: 'Tutti' };
 
   // ------------------------------------------------------------- sidebar
   function navButton(portalId, viewId, label, count) {
@@ -1241,20 +1596,25 @@
     // Sezione GLOBAL (deduplicata).
     const g = D.global || { ads: [] };
     const saved = state.portal; state.portal = 'global';
-    const gc = { mappa: VIEWS.mappa.rows().length, big: VIEWS.big.rows().length, sma: VIEWS.sma.rows().length, mic: VIEWS.mic.rows().length, vzone: VIEWS.vzone.rows().length, vzoneDV: VIEWS.vzoneDV.rows().length, reno: VIEWS.reno.rows().length, stale: VIEWS.stale.rows().length, lead: VIEWS.lead.rows().length, affitto: VIEWS.affitto.rows().length, tutti: VIEWS.tutti.rows().length, multi: VIEWS.multi.rows().length };
+    const gc = { mappa: VIEWS.mappa.rows().length, big: VIEWS.big.rows().length, sma: VIEWS.sma.rows().length, mic: VIEWS.mic.rows().length, vzone: VIEWS.vzone.rows().length, vzoneDV: VIEWS.vzoneDV.rows().length, reno: VIEWS.reno.rows().length, stale: VIEWS.stale.rows().length, lead: VIEWS.lead.rows().length, affitto: VIEWS.affitto.rows().length, tutti: VIEWS.tutti.rows().length, multi: VIEWS.multi.rows().length, oggi: VIEWS.oggi.rows().length };
     state.portal = saved;
     const novitaCount = D.novita ? (D.novita.nuovi + D.novita.ribassati.length) : null;
     let globalBody = '';
-    for (const id of ['dashboard', 'mappa', 'novita', 'big', 'sma', 'mic', 'vzone', 'reno', 'stale', 'lead', 'affitto', 'multi', 'tutti']) {
+    for (const id of ['dashboard', 'mappa', 'oggi', 'novita', 'big', 'sma', 'mic', 'vzone', 'reno', 'stale', 'lead', 'affitto', 'multi', 'tutti']) {
       const count = id === 'dashboard' ? '' : id === 'novita' ? (novitaCount ?? '') : gc[id];
       globalBody += navButton('global', id, VIEW_LABELS[id], count);
     }
     // Scarti manuali: sempre presente (anche a 0) per ritrovare gli annunci nascosti.
     globalBody += navButton('global', 'preferiti', '★ ' + VIEW_LABELS.preferiti, prefCountFor('global') || '');
     globalBody += navButton('global', 'visitati', '🏠 ' + VIEW_LABELS.visitati, visitatiCountFor('global') || '');
-    globalBody += navButton('global', 'scarti', '🗑 ' + VIEW_LABELS.scarti, scartiCount() || '');
+    // Pipeline: badge = chiavi di registro (replicate per annuncio dal server).
+    globalBody += navButton('global', 'pipeline', '📋 ' + VIEW_LABELS.pipeline, Object.keys(PIPE.byKey).length || '');
+    // Badge = righe della vista Scarti (che elenca il pool GLOBAL), non chiavi di registro.
+    globalBody += navButton('global', 'scarti', '🗑 ' + VIEW_LABELS.scarti, scartiCountFor('global') || '');
         // Valutazioni: i lotti inviati all'agente (D1 lato Cloudflare, fuori da data.js).
         globalBody += navButton('global', 'valutazioni', '📤 ' + VIEW_LABELS.valutazioni, '');
+    // Admin (D38/D39): cruscotto run, backup D1, stato sync e impostazioni globali.
+    globalBody += navButton('global', 'admin', '⚙️ Admin', '');
     const globalActive = state.portal === 'global' && state.view !== 'vzoneDV';
     html += navGroup('global', 'global-portal', '🌐 GLOBAL', 'dedup', globalBody, { activeHere: globalActive });
 
@@ -1278,10 +1638,10 @@
     for (const p of D.portals) {
       if (!p.active) continue;
       const sv = state.portal; state.portal = p.id;
-      const c = { mappa: VIEWS.mappa.rows().length, big: VIEWS.big.rows().length, sma: VIEWS.sma.rows().length, mic: VIEWS.mic.rows().length, vzone: VIEWS.vzone.rows().length, vzoneDV: VIEWS.vzoneDV.rows().length, reno: VIEWS.reno.rows().length, stale: VIEWS.stale.rows().length, lead: VIEWS.lead.rows().length, affitto: VIEWS.affitto.rows().length, tutti: VIEWS.tutti.rows().length };
+      const c = { mappa: VIEWS.mappa.rows().length, big: VIEWS.big.rows().length, sma: VIEWS.sma.rows().length, mic: VIEWS.mic.rows().length, vzone: VIEWS.vzone.rows().length, vzoneDV: VIEWS.vzoneDV.rows().length, reno: VIEWS.reno.rows().length, stale: VIEWS.stale.rows().length, lead: VIEWS.lead.rows().length, affitto: VIEWS.affitto.rows().length, tutti: VIEWS.tutti.rows().length, oggi: VIEWS.oggi.rows().length };
       state.portal = sv;
       let body = '';
-      for (const id of ['dashboard', 'mappa', 'novita', 'big', 'sma', 'mic', 'vzone', 'vzoneDV', 'reno', 'stale', ...(c.lead ? ['lead'] : []), ...(c.affitto ? ['affitto'] : []), 'tutti']) {
+      for (const id of ['dashboard', 'mappa', 'oggi', 'novita', 'big', 'sma', 'mic', 'vzone', 'vzoneDV', 'reno', 'stale', ...(c.lead ? ['lead'] : []), ...(c.affitto ? ['affitto'] : []), 'tutti']) {
         const count = id === 'dashboard' ? '' : id === 'novita' ? VIEWS.novita.rows().length : c[id];
         body += navButton(p.id, id, VIEW_LABELS[id], count);
       }
@@ -1625,12 +1985,23 @@
         <span class="motiv">${visOn ? 'escluso dalle liste operative — ' + esc((voceVisitato(a) || {}).data || '') : 'già visto di persona: esce dai giochi finché non lo rimetti in gioco'}</span>
       </div>`;
 
+      // D38: approvato dall'agente (registro accettato) — box informativo,
+      // accanto a preferito/visitato. Non nasconde e non chiede azioni.
+      const accEntry = isAccettato(a) ? voceAccettato(a)?.entry : null;
+      const accHtml = accEntry
+        ? `<div class="accettato-box">🤝 Approvato dall'agente immobiliare — ${esc(accEntry.data || '?')}${accEntry.motivo ? ' · ' + esc(accEntry.motivo) : ''}</div>`
+        : '';
+      // Pipeline trattativa: DOPO visitato, PRIMA dello scarto.
+      const pipeHtml = pipelineHtml(a);
+
     return `<div class="detail"><div class="detail-grid">
       <div class="detail-imgs">${imgsHtml}<div class="motiv">${esc(a.indirizzo || '')} — ${esc(a.comune || '')}<br>${a.agenzia ? 'Agenzia: ' + esc(a.agenzia) : 'Privato'}<br>Pubblicato: ${esc((a.pubblicatoIl || '').slice(0, 10))} · Aggiornato: ${esc((a.aggiornatoIl || '').slice(0, 10))}</div></div>
       <div>
         ${telHtml}
+        ${accHtml}
         ${prefHtml}
         ${visHtml}
+        ${pipeHtml}
         ${scartoHtml}
         <div class="chips">${chips.join('')}</div>
         ${fontiHtml}
@@ -2141,6 +2512,7 @@
     // quello che si guarda per primo, sopra i numeri di copertura globale.
     const focusBlock = `
       <div class="kpis">
+        ${kpi(VIEWS.oggi.rows().length, '🎯 Oggi prima', 'oggi')}
         ${kpi(ads.length, `Annunci target (+${fuori} fuori comune)`, 'tutti')}
         ${kpi(selBig.length, 'Selezionati BIG', 'big')}
         ${kpi(selSma.length, 'Selezionati SMA', 'sma')}
@@ -2405,7 +2777,14 @@
       // La vista Valutazioni ha un contenitore proprio: va spento per tutte le altre.
       const crmSec = $('#crm-section');
       if (crmSec && state.view !== 'valutazioni') crmSec.classList.add('hidden');
+      // Vista Admin: contenitore creato in JS (index.html intoccabile). Va
+      // spento PRIMA dei return delle altre viste custom, e comunque prima
+      // del lookup VIEWS[state.view].rows() (la vista admin è custom).
+      const adminSec = ensureAdminSection();
+      adminSec.classList.toggle('hidden', state.view !== 'admin');
+      if (state.view !== 'admin') stopAdminSyncPoll();
       if (state.view === 'valutazioni') { renderValutazioni(); return; }
+      if (state.view === 'admin') { renderAdmin(); return; }
     const infoSec = $('#info-section');
     if (state.view === 'info') { renderInfo(); return; }
     if (infoSec) infoSec.classList.add('hidden');
@@ -2455,14 +2834,16 @@
     const sortKey = state.chatRank ? null : (state.sortKey || v.sortKey);
     const sortDir = state.sortKey ? state.sortDir : (v.sortDir || 1);
     const chatNote = state.chatFilter ? ' · 💬 filtro chat attivo (cambia vista per azzerarlo)' : '';
-    const scartiNote = !isScartiView() && scartiCount() ? ` · 🗑 ${scartiCount()} scarti manuali nascosti${state.mostraScarti ? ' (visibili: toggle attivo)' : ''}` : '';
+    const scartiNote = !isScartiView() && scartiCount() ? ` · 🗑 ${scartiCount()} scarti nascosti (manuali + agente)${state.mostraScarti ? ' (visibili: toggle attivo)' : ''}` : '';
     const visitatiNote = !isVisitatiView() && visitatiCount() ? ` · 🏠 ${visitatiCount()} visitati nascosti${state.mostraVisitati ? ' (visibili: toggle attivo)' : ''}` : '';
     $('#count').textContent = `${rows.length} annunci${rows.length !== ads.length ? ` (filtrati da ${ads.length})` : ''}${chatNote}${scartiNote}${visitatiNote} — clic su una riga per il dettaglio, clic sulle intestazioni per ordinare`
       + (state.view === 'lead' ? ' · 💬 Affitti da privato in scope BIG/SMA: verificare CASO PER CASO chi pubblica (badge Privato), poi contattare MANUALMENTE dal portale per chiedere interesse alla vendita. Il canone non è un prezzo di vendita.' : '')
       + (state.view === 'affitto' ? ' · 🏚 Affitti datati o sotto mercato (privati E agenzie): score da keyword testo, canone vs mediana zona, permanenza/ribassi e foto AI. Contatto MANUALMENTE dal portale per chiedere se il proprietario vende. Il canone non è un prezzo di vendita.' : '')
-      + (state.view === 'scarti' ? ' · 🗑 Annunci scartati manualmente: restano qui (registro sul server, valido su tutti i dispositivi). 🗑 Ripristina li rimette nelle liste.' : '')
+      + (state.view === 'scarti' ? ' · 🗑 Annunci scartati: manuali (tu) e 🤝 dell\'agente immobiliare (valutazioni, nota come motivo). Registro sul server, valido su tutti i dispositivi. 🗑 Ripristina li rimette nelle liste.' : '')
       + (isVisitatiView() ? ' · 🏠 Immobili già visti di persona: escono dalle liste operative (registro sul server, valido su tutti i dispositivi). ↩ Rimetti in gioco li riporta nei giochi; da lì 🏠 li rimarca.' : '')
-      + (isPreferitiView() ? ' · ★ Annunci marcati come preferiti: registro sul server, valido su tutti i dispositivi. Clic sulla stella per toglierli.' : '');
+      + (isPreferitiView() ? ' · ★ Annunci marcati come preferiti: registro sul server, valido su tutti i dispositivi. Clic sulla stella per toglierli.' : '')
+      + (state.view === 'oggi' ? ' · 🎯 Coda di sola lettura per urgenza: riapribili (prezzo sceso ≥10% sotto lo scarto), ribassati oggi, nuovi, approvati dall\'agente. Per agire usa 🗑/🏠 o il dettaglio.' : '')
+      + (state.view === 'pipeline' ? ' · 📋 Trattative registrate (contattato → chiuso). Le fasi si salvano dal dettaglio dell\'annuncio; «fuori radar» = annuncio sparito dai dati, resta solo la pipeline.' : '');
     // Toggle "mostra scarti" e "mostra visitati": visibili solo se il registro
     // corrispondente non è vuoto e non siamo nella vista dedicata.
     const lblS = $('#lbl-scarti');
@@ -2494,12 +2875,21 @@
       const bs = ev.target.closest('[data-scarta]');
       const br = ev.target.closest('[data-ripristina]');
       const bn = ev.target.closest('[data-nonvisitato]');
+      const bp = ev.target.closest('[data-pipe-del]');
       // Stop SINCRONO: con un handler async lo stop dopo l'await arriverebbe
       // tardi e il click aprirebbe anche il dettaglio della riga.
-      if (bs || br || bn) ev.stopPropagation();
-      gestisciScartoClick(ev, bs, br, bn);
+      if (bs || br || bn || bp) ev.stopPropagation();
+      gestisciScartoClick(ev, bs, br, bn, bp);
     };
-    const gestisciScartoClick = async (ev, bs, br, bn) => {
+    const gestisciScartoClick = async (ev, bs, br, bn, bp) => {
+      if (bp) {
+        // Vista Pipeline: rimozione (con conferma) della trattativa di riga.
+        const id = bp.dataset.pipeDel;
+        const a = rows.find((x) => String(x.id) === id);
+        if (!a) return;
+        pipeRimuovi(a);
+        return;
+      }
       if (bn) {
       const id = bn.dataset.nonvisitato;
       const a = rows.find((x) => String(x.id) === id) || rawAds().find((x) => String(x.id) === id);
@@ -2561,6 +2951,9 @@
         // della riga precede la delegation sul tbody nel bubbling, quindi il
         // filtro va fatto qui (uno stopPropagation sul tbody arriverebbe tardi).
         if (ev.target.closest('td.svc')) return;
+        // Righe sintetiche della vista Pipeline (annuncio sparito dal radar):
+        // niente dettaglio, non c'è un annuncio reale da espandere.
+        if (a._soloPipeline) return;
         state.expanded = state.expanded === a.id ? null : a.id;
         render();
       });
@@ -3011,6 +3404,399 @@
   const crmModalEl = $('#crm-modal');
   if (crmModalEl) crmModalEl.addEventListener('click', (ev) => { if (ev.target === crmModalEl) crmModalClose(); });
   document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') crmModalClose(); });
+
+  // ------------------------------------------------------------- Admin (D38/D39)
+  // Vista custom: cruscotto run, backup/download D1, stato del sync prod→dev e
+  // impostazioni globali. Tutte le API stanno dietro il gate password (cookie
+  // same-origin); offline o su server solo statico ogni blocco degrada con un
+  // messaggio inline, senza eccezioni che rompono render().
+  const ADM = { cruscotto: null, syncJobs: null, settings: null, defaults: null, syncTimer: null, settingsBusy: false };
+
+  const admFetch = (qsOrOpts, opts = {}) => {
+    if (location.protocol === 'file:') return Promise.resolve({ status: 0, ok: false, body: null, netError: true });
+    const isPost = typeof qsOrOpts === 'object';
+    return fetch('/api/admin' + (isPost ? '' : qsOrOpts), {
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      ...(isPost ? { method: 'POST', body: JSON.stringify(qsOrOpts), ...opts } : opts),
+    }).then(async (r) => {
+      let body = null;
+      try { body = await r.json(); } catch { body = null; }
+      return { status: r.status, ok: r.ok, body };
+    }).catch(() => ({ status: 0, ok: false, body: null, netError: true }));
+  };
+
+  function admErrText(res) {
+    if (res.netError || res.status === 404 || res.status === 405) return 'Admin non disponibile offline (o server solo statico: usa il worker, npm run dev).';
+    if (res.status === 401) return 'Ricarica la pagina e inserisci la password.';
+    return res.body?.error || `Errore HTTP ${res.status}.`;
+  }
+
+  // Contenitore creato in JS: index.html non si tocca. Sta dopo #crm-section
+  // (se la vista Valutazioni l'ha già creato), altrimenti prima di #table-wrap.
+  function ensureAdminSection() {
+    let sec = $('#admin-section');
+    if (!sec) {
+      sec = document.createElement('section');
+      sec.id = 'admin-section';
+      sec.className = 'hidden';
+      const crm = $('#crm-section');
+      const wrap = $('#table-wrap');
+      if (crm && crm.parentNode) crm.insertAdjacentElement('afterend', sec);
+      else if (wrap && wrap.parentNode) wrap.parentNode.insertBefore(sec, wrap);
+      else document.querySelector('.main').appendChild(sec);
+    }
+    return sec;
+  }
+
+  function renderAdmin() {
+    $('#dashboard').classList.add('hidden');
+    $('#table-wrap').classList.add('hidden');
+    document.querySelector('.controls').classList.add('hidden');
+    document.body.classList.remove('map-mode');
+    destroySelMap();
+    const mv = $('#mapview'); if (mv) mv.classList.add('hidden');
+    const infoSec = $('#info-section'); if (infoSec) infoSec.classList.add('hidden');
+    const crmSec = $('#crm-section'); if (crmSec) crmSec.classList.add('hidden');
+    $('#view-title').textContent = 'GLOBAL · ' + VIEW_LABELS.admin;
+    $('#count').textContent = '';
+    const sec = ensureAdminSection();
+    sec.classList.remove('hidden');
+    sec.innerHTML = `
+      <div class="card adm-card"><div class="crm-head-inline"><h3 style="margin:0">📊 Cruscotto run</h3>
+        <button type="button" class="crm-ghost" id="adm-cru-refresh">↻ Aggiorna</button></div>
+        <div id="adm-cruscotto"><p class="motiv">Caricamento…</p></div></div>
+      <div class="card adm-card"><h3>💾 Backup e download</h3>
+        <div class="crm-actions" style="margin-top:0">
+          <a class="crm-ghost" href="/api/admin?view=dump-sql" download>⬇ Dump SQL</a>
+          <a class="crm-ghost" href="/api/admin?view=dump-json" download>⬇ Dump JSON</a>
+          <button type="button" class="crm-ghost" id="adm-snapshot">📸 Snapshot ora</button>
+          <button type="button" class="crm-ghost" id="adm-bundle">📦 Bundle sito (zip)</button>
+        </div>
+        <p class="motiv">Lo snapshot copia le tabelle dati in *_snap_&lt;data&gt; con retention; il dump scarica tutto il DB dell'ambiente servito.</p>
+        <p class="motiv" id="adm-backup-msg"></p></div>
+      <div class="card adm-card"><div class="crm-head-inline"><h3 style="margin:0">🔁 Sync dev ← prod</h3>
+        <button type="button" class="crm-ghost" id="adm-sync-refresh">🔄 Aggiorna stato</button></div>
+        <p class="motiv">Direzione unica: i dati di <b>prod</b> vengono copiati su <b>dev</b>. Il sync non parte dal server: si avvia dalla macchina locale del radar con il comando qui sotto.</p>
+        <p class="adm-cmd"><code id="adm-sync-cmd">node scripts/sync-dev.mjs --yes</code>
+          <button type="button" class="crm-ghost" id="adm-copy-cmd">📋 Copia</button></p>
+        <p class="motiv">⚠ Prima di copiare parte uno snapshot automatico di dev. I dati di dev vengono <b>SOSTITUITI</b> da quelli di prod.</p>
+        <div id="adm-sync"><p class="motiv">Caricamento…</p></div></div>
+      <div class="card adm-card"><h3>⚙️ Impostazioni globali</h3>
+        <div id="adm-settings"><p class="motiv">Caricamento…</p></div></div>`;
+    $('#adm-cru-refresh')?.addEventListener('click', () => loadAdmCruscotto(true));
+    $('#adm-snapshot')?.addEventListener('click', admSnapshot);
+    $('#adm-bundle')?.addEventListener('click', admBundle);
+    $('#adm-copy-cmd')?.addEventListener('click', admCopyCmd);
+    $('#adm-sync-refresh')?.addEventListener('click', () => loadAdmSync());
+    // Cruscotto e impostazioni: cache in closure, fetch solo al primo ingresso
+    // (o col refresh manuale). Lo stato sync si rilegge a ogni ingresso.
+    if (ADM.cruscotto) renderAdmCruscotto(); else loadAdmCruscotto();
+    if (ADM.settings) renderAdmSettings(); else loadAdmSettings();
+    loadAdmSync();
+  }
+
+  // ------------------------------------------------------------ cruscotto run
+  async function loadAdmCruscotto(force) {
+    const box = $('#adm-cruscotto');
+    if (!box) return;
+    if (force) box.innerHTML = '<p class="motiv">Caricamento…</p>';
+    const res = await admFetch('?view=cruscotto');
+    if (state.view !== 'admin') return; // vista cambiata mentre il fetch era in volo
+    if (!res.ok) {
+      const b = $('#adm-cruscotto');
+      if (b) b.innerHTML = `<p class="motiv">${esc(admErrText(res))}</p>`;
+      return;
+    }
+    ADM.cruscotto = res.body;
+    renderAdmCruscotto();
+  }
+
+  // Forma reale (core/admin-db.mjs cruscotto): {runs, counts, marksPerKind,
+  // pipelinePerFase}. Ogni run è il report.json di run-all: {id, runAt,
+  // portals:[{portal, exit, blocked, ads, newAds, big, sma, failed,
+  // durationMin, blockReason}], skippedCooldown, ledger:{unici, nuovi, …}}.
+  function renderAdmCruscotto() {
+    const box = $('#adm-cruscotto');
+    if (!box || !ADM.cruscotto) return;
+    const d = ADM.cruscotto;
+    const runs = Array.isArray(d.runs) ? d.runs : [];
+    const counts = d.counts || {};
+    let html = `<div class="kpis" style="margin:12px 0">
+      ${kpi(esc(num(counts.marks)), 'Marchi (scarti/preferiti/visitati)')}
+      ${kpi(esc(num(counts.pipeline)), 'Pipeline (trattative)')}
+      ${kpi(esc(num(runs.length)), 'Run in archivio')}</div>`;
+    if ((d.marksPerKind || []).length) {
+      html += '<div class="adm-chips">' + d.marksPerKind.map((r) =>
+        `<span class="badge info" title="kind: ${esc(r.kind)} · origine: ${esc(r.origine || 'n/d')}">${esc(r.kind)}${r.origine ? ' · ' + esc(r.origine) : ''}: ${esc(num(r.n))}</span>`).join(' ') + '</div>';
+    }
+    if ((d.pipelinePerFase || []).length) {
+      html += '<div class="adm-chips">' + d.pipelinePerFase.map((r) =>
+        `<span class="badge info">pipeline ${esc(r.fase)}: ${esc(num(r.n))}</span>`).join(' ') + '</div>';
+    }
+    if (!runs.length) {
+      html += '<p class="motiv">Nessun run caricato: il cruscotto si popola dopo il prossimo npm run radar (run-all carica il report su D1).</p>';
+      box.innerHTML = html;
+      return;
+    }
+    html += `<div class="table-scroll"><table class="adm-table"><thead><tr>
+      <th>Data run</th><th>Portali</th><th>Annunci</th><th>Nuovi</th><th>Ribassati</th><th>BIG</th><th>SMA</th><th>Falliti</th><th>Blocchi</th><th>Durata</th>
+      </tr></thead><tbody>`;
+    for (const r of runs) {
+      const ps = Array.isArray(r.portals) ? r.portals : [];
+      const sum = (k) => ps.reduce((t, p) => t + (Number(p[k]) || 0), 0);
+      const dur = sum('durationMin');
+      const falliti = sum('failed') + ps.filter((p) => !p.blocked && Number(p.exit) !== 0).length;
+      const blocchi = ps.filter((p) => p.blocked).length + (Array.isArray(r.skippedCooldown) ? r.skippedCooldown.length : 0);
+      // I nuovi REALI (dedup cross-run) stanno nel blocco ledger; newAds dei
+      // portali è il delta del resume e non va confuso con quelli.
+      const nuovi = r.ledger ? r.ledger.nuovi : null;
+      const quando = r.runAt ? new Date(r.runAt).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : (r.id || '—');
+      html += `<tr><td title="${esc(r.id || '')}">${esc(quando)}</td>
+        <td>${esc(num(ps.length))}</td><td>${esc(num(sum('ads')))}</td>
+        <td>${nuovi == null ? '—' : esc(num(nuovi))}</td>
+        <td>${r.ledger ? esc(num(r.ledger.ribassati)) : '—'}</td>
+        <td>${esc(num(sum('big')))}</td><td>${esc(num(sum('sma')))}</td>
+        <td>${falliti ? badge(String(falliti), 'rosso') : '0'}</td>
+        <td>${blocchi ? badge(String(blocchi), 'giallo') : '0'}</td>
+        <td>${dur ? esc(num(dur, 1)) + ' min' : '—'}</td></tr>`;
+    }
+    html += '</tbody></table></div>';
+    // Stato per portale dell'ultimo run: exit/blocchi/cooldown.
+    const last = runs[0];
+    const lp = Array.isArray(last.portals) ? last.portals : [];
+    const sk = Array.isArray(last.skippedCooldown) ? last.skippedCooldown : [];
+    if (lp.length || sk.length) {
+      html += `<h4 class="adm-sub">Portali — ultimo run (${esc(last.runAt ? new Date(last.runAt).toLocaleString('it-IT') : String(last.id || ''))})</h4>
+        <div class="table-scroll"><table class="adm-table"><thead><tr><th>Portale</th><th>Stato</th><th>Annunci</th><th>Nuovi (resume)</th><th>Durata</th><th>Nota</th></tr></thead><tbody>`;
+      for (const p of lp) {
+        const st = p.blocked ? badge('bloccato', 'rosso') : Number(p.exit) === 0 ? badge('ok', 'verde') : badge('exit ' + String(p.exit), 'giallo');
+        // blockReason nel report è spesso === blocked: evita la ripetizione.
+        const nota = typeof p.blockReason === 'string' && p.blockReason !== String(p.blocked) ? p.blockReason : (typeof p.blocked === 'string' ? p.blocked : '');
+        html += `<tr><td>${esc(portalName(p.portal))}</td><td>${st}</td><td>${esc(num(p.ads))}</td><td>${esc(num(p.newAds))}</td><td>${p.durationMin != null ? esc(num(p.durationMin, 1)) + ' min' : '—'}</td><td>${esc(nota)}</td></tr>`;
+      }
+      for (const s of sk) {
+        html += `<tr><td>${esc(portalName(s.portal))}</td><td>${badge('cooldown', 'giallo')}</td><td>—</td><td>—</td><td>—</td><td>${esc(`${s.hoursLeft != null ? s.hoursLeft + 'h residue' : ''}${s.until ? ' fino a ' + s.until : ''}${s.reason ? ' — ' + s.reason : ''}`)}</td></tr>`;
+      }
+      html += '</tbody></table></div>';
+    }
+    box.innerHTML = html;
+  }
+
+  // -------------------------------------------------------- backup e download
+  async function admSnapshot() {
+    const btn = $('#adm-snapshot');
+    const msg = $('#adm-backup-msg');
+    if (btn) btn.disabled = true;
+    if (msg) msg.textContent = 'Snapshot in corso…';
+    const ret = Number(ADM.settings?.snapshotRetention);
+    const res = await admFetch({ op: 'snapshot', ...(Number.isFinite(ret) && ret > 0 ? { retention: ret } : {}) });
+    const b = $('#adm-snapshot'); if (b) b.disabled = false;
+    const m = $('#adm-backup-msg'); if (!m) return;
+    if (!res.ok) { m.innerHTML = `⚠ ${esc(admErrText(res))}`; return; }
+    const tabelle = Array.isArray(res.body?.tabelle) ? res.body.tabelle : [];
+    const rimossi = Array.isArray(res.body?.rimossi) ? res.body.rimossi : [];
+    m.innerHTML = `✔ Snapshot creato (<code>${esc(res.body?.suffisso || '')}</code>): ${esc(num(tabelle.length))} tabelle/store copiati${rimossi.length ? `, ${esc(num(rimossi.length))} snapshot vecchi rimossi (retention)` : ''}. <span class="motiv">${esc(tabelle.join(', '))}</span>`;
+  }
+
+  // Bundle zip del sito pubblicato (env.ASSETS + manifest del build):
+  // funziona in locale e sul progetto remoto; offline si degrada con grazia.
+  async function admBundle() {
+    const msg = $('#adm-backup-msg');
+    if (msg) msg.textContent = 'Verifico il bundle…';
+    let ok = false;
+    try {
+      if (location.protocol !== 'file:') {
+        const r = await fetch('/api/admin-local/bundle', { method: 'HEAD', credentials: 'same-origin' });
+        ok = r.ok;
+      }
+    } catch { ok = false; }
+    const m = $('#adm-backup-msg'); if (!m) return;
+    if (!ok) {
+      m.textContent = 'Bundle non disponibile offline (o build senza manifest): usa il worker (npm run dev) o rigenera con npm run build:cf.';
+      return;
+    }
+    m.textContent = '';
+    const a = document.createElement('a');
+    a.href = '/api/admin-local/bundle';
+    a.download = '';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+
+  // --------------------------------------------------------- sync dev ← prod
+  const admFmtMs = (ms) => {
+    const n = Number(ms);
+    return n > 0 ? new Date(n).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—';
+  };
+
+  async function admCopyCmd() {
+    const cmd = 'node scripts/sync-dev.mjs --yes';
+    const done = (ok) => {
+      const b = $('#adm-copy-cmd');
+      if (!b) return;
+      b.textContent = ok ? '✔ Copiato' : '⚠ Seleziona e copia';
+      setTimeout(() => { const x = $('#adm-copy-cmd'); if (x) x.textContent = '📋 Copia'; }, 2000);
+    };
+    try {
+      await navigator.clipboard.writeText(cmd);
+      done(true);
+    } catch {
+      // Fallback: seleziona il testo del <code>, l'utente copia con Ctrl+C.
+      const el = $('#adm-sync-cmd');
+      if (el && window.getSelection) {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+      }
+      done(false);
+    }
+  }
+
+  function stopAdminSyncPoll() {
+    if (ADM.syncTimer) { clearInterval(ADM.syncTimer); ADM.syncTimer = null; }
+  }
+
+  async function loadAdmSync() {
+    const res = await admFetch('?view=sync');
+    // Vista cambiata (o tick partito prima dell'uscita): non toccare il DOM e
+    // ferma l'eventuale polling. Un solo timer, mai sovrapposto.
+    if (state.view !== 'admin') { stopAdminSyncPoll(); return; }
+    const box = $('#adm-sync');
+    if (!res.ok) {
+      stopAdminSyncPoll();
+      if (box) box.innerHTML = `<p class="motiv">${esc(admErrText(res))}</p>`;
+      return;
+    }
+    ADM.syncJobs = res.body?.jobs || [];
+    renderAdmSync();
+    const running = ADM.syncJobs.some((j) => j.stato === 'running');
+    if (running && !ADM.syncTimer) ADM.syncTimer = setInterval(loadAdmSync, 3000);
+    if (!running) stopAdminSyncPoll();
+  }
+
+  function renderAdmSync() {
+    const box = $('#adm-sync');
+    if (!box) return;
+    const jobs = ADM.syncJobs || [];
+    if (!jobs.length) {
+      box.innerHTML = '<p class="motiv">Nessun sync registrato: avvia il comando dalla macchina locale del radar.</p>';
+      return;
+    }
+    let html = `<div class="table-scroll"><table class="adm-table"><thead><tr>
+      <th>Job</th><th>Stato</th><th>Tabella</th><th>Fatte/totali</th><th>Righe</th><th>Errore</th><th>Avviato</th><th>Aggiornato</th>
+      </tr></thead><tbody>`;
+    for (const j of jobs) {
+      const st = j.stato === 'running' ? badge('running', 'info') : j.stato === 'done' ? badge('done', 'verde') : badge('error', 'rosso');
+      html += `<tr><td title="${esc(j.id)}">${esc(shortId(j.id))}</td><td>${st}</td>
+        <td>${esc(j.tabella || '—')}</td><td>${esc(num(j.fatte))}/${esc(num(j.totali))}</td>
+        <td>${esc(num(j.righe))}</td><td>${esc(j.errore || '')}</td>
+        <td>${esc(admFmtMs(j.started_at))}</td><td>${esc(admFmtMs(j.updated_at))}</td></tr>`;
+    }
+    html += '</tbody></table></div>';
+    if (jobs.some((j) => j.stato === 'running')) html += '<p class="motiv">⏳ Sync in corso: stato aggiornato automaticamente ogni 3 secondi.</p>';
+    box.innerHTML = html;
+  }
+
+  // ------------------------------------------------------ impostazioni globali
+  const ADM_SET_LABELS = {
+    riaperturaRibassoPct: 'Riapertura scarti: ribasso minimo %',
+    visionMaxMinutes: 'Budget vision: minuti max (0 = illimitato)',
+    visionMaxAds: 'Budget vision: annunci max (0 = illimitato)',
+    decisionMaxAds: 'Budget decision: annunci max (0 = illimitato)',
+    portaliDisabilitati: 'Portali disabilitati (id separati da virgola)',
+    snapshotRetention: 'Retention snapshot (giorni)',
+    skipMarcatiAttivo: 'Salta dettagli già scartati/visitati',
+  };
+  // Normalizza per il confronto «chiave cambiata»: array ordinati come stringa.
+  const admNorm = (v) => Array.isArray(v) ? JSON.stringify([...v].sort()) : JSON.stringify(v ?? null);
+
+  async function loadAdmSettings() {
+    const res = await admFetch('?view=settings');
+    if (state.view !== 'admin') return;
+    const box = $('#adm-settings');
+    if (!res.ok) {
+      if (box) box.innerHTML = `<p class="motiv">${esc(admErrText(res))}</p>`;
+      return;
+    }
+    ADM.settings = res.body?.settings || {};
+    ADM.defaults = res.body?.defaults || {};
+    renderAdmSettings();
+  }
+
+  function renderAdmSettings() {
+    const box = $('#adm-settings');
+    if (!box || !ADM.defaults) return;
+    const cur = ADM.settings || {};
+    let html = '<div class="adm-set-grid">';
+    for (const [k, def] of Object.entries(ADM.defaults)) {
+      const v = cur[k] ?? def;
+      const label = ADM_SET_LABELS[k] || k;
+      let field;
+      if (typeof def === 'boolean') {
+        field = `<label class="adm-set-chk"><input type="checkbox" data-adm-set="${esc(k)}"${v ? ' checked' : ''}> attivo</label>`;
+      } else if (Array.isArray(def)) {
+        field = `<input type="text" data-adm-set="${esc(k)}" value="${esc((Array.isArray(v) ? v : []).join(', '))}" placeholder="es. subito, immobiliare">`;
+      } else {
+        const max = k === 'riaperturaRibassoPct' ? ' max="90"' : '';
+        field = `<input type="number" data-adm-set="${esc(k)}" min="0" step="1"${max} value="${esc(v)}">`;
+      }
+      html += `<div class="adm-set-row"><label>${esc(label)}</label>${field}
+        <span class="motiv">default: ${esc(Array.isArray(def) ? (def.join(', ') || '(nessuno)') : String(def))}</span></div>`;
+    }
+    html += `</div><div class="crm-actions"><button type="button" class="crm-primary" id="adm-set-save"${ADM.settingsBusy ? ' disabled' : ''}>💾 Salva impostazioni</button></div>
+      <p class="motiv" id="adm-set-msg"></p>`;
+    box.innerHTML = html;
+    $('#adm-set-save')?.addEventListener('click', admSaveSettings);
+  }
+
+  async function admSaveSettings() {
+    if (ADM.settingsBusy || !ADM.defaults) return;
+    const box = $('#adm-settings');
+    const msg = $('#adm-set-msg');
+    const patch = {};
+    for (const [k, def] of Object.entries(ADM.defaults)) {
+      const el = box?.querySelector(`[data-adm-set="${k}"]`);
+      if (!el) continue;
+      let v;
+      if (typeof def === 'boolean') v = el.checked;
+      else if (Array.isArray(def)) v = el.value.split(',').map((s) => s.trim()).filter(Boolean);
+      else {
+        v = Number(el.value);
+        if (!Number.isFinite(v) || v < 0) {
+          if (msg) msg.textContent = `⚠ Valore non valido per «${ADM_SET_LABELS[k] || k}»: numero ≥ 0.`;
+          return;
+        }
+        if (k === 'riaperturaRibassoPct' && v > 90) {
+          if (msg) msg.textContent = '⚠ Riapertura ribasso %: massimo 90.';
+          return;
+        }
+      }
+      // PATCH minimale: solo le chiavi davvero cambiate rispetto ai valori caricati.
+      if (admNorm(v) !== admNorm(ADM.settings?.[k] ?? def)) patch[k] = v;
+    }
+    if (!Object.keys(patch).length) {
+      if (msg) msg.textContent = 'Nessuna modifica da salvare.';
+      return;
+    }
+    ADM.settingsBusy = true;
+    const btn = $('#adm-set-save'); if (btn) btn.disabled = true;
+    if (msg) msg.textContent = 'Salvataggio…';
+    const res = await admFetch({ op: 'settings', patch });
+    ADM.settingsBusy = false;
+    if (!res.ok) {
+      const m = $('#adm-set-msg'); if (m) m.innerHTML = `⚠ ${esc(admErrText(res))}`;
+      const b = $('#adm-set-save'); if (b) b.disabled = false;
+      return;
+    }
+    // Ricarica i valori dal server dopo il save (fonte di verità).
+    await loadAdmSettings();
+    const m = $('#adm-set-msg');
+    if (m) m.textContent = `✔ Impostazioni salvate (${Object.keys(patch).length}).`;
+  }
 
   // ------------------------------------------------------------- export CSV
   // Se ci sono righe selezionate (checkbox) il CSV contiene SOLO quelle;
@@ -3472,4 +4258,7 @@
   // Registri azioni da D1 (D33): appena arrivano (ed eventuale migrazione dai
   // vecchi localStorage) si ri-renderizza con lo stato autorevole del server.
   loadMarks();
+  // Pipeline trattative (D38): caricamento indipendente dai marks; offline
+  // degrada con grazia (avviso inline nel dettaglio, vista pipeline vuota).
+  loadPipeline();
 })();

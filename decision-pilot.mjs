@@ -17,7 +17,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DECISION_CONFIG, DECISION_QUESTIONS, buildDecisionState, callDecision, selectPilotAds, decisionStateKey } from './core/decision.mjs';
-import { analyzeFlip, loadPriceHistory, computeMedians, subzonaKey } from './core/flip.mjs';
+import { analyzeFlip, computeMedians, subzonaKey } from './core/flip.mjs';
+import { loadAllPriceHistoriesD1 } from './core/history-store.mjs';
+import { openRegistro, loadRegistro } from './core/registri.mjs';
+import { fetchMarksSnapshot, marksIndex, matchMarcato } from './core/marks-snapshot.mjs';
 import { detectNonResidential, applyProfiles } from './core/filters.mjs';
 import { applyVisionRegistry } from './core/vision-apply.mjs';
 import { analyzeAffittiOpportunities } from './core/affitto.mjs';
@@ -33,7 +36,15 @@ const FORCE = args.includes('--force');
 // Pool di worker sulle chiamate bl decision (ognuna è un processo separato,
 // request-file temporaneo proprio): annunci disgiunti, registro con mutex.
 const CONCURRENCY = Math.max(1, Number(getOpt('--concurrency', '4')) || 1);
-const REGISTRO_FILE = path.join(__dirname, 'decision-registro.json');
+// D38: registro decision su D1 (fail-closed: load che lancia = script fermo).
+const sReg = openRegistro('decision');
+// Serializzazione dei flush D1 tra worker concorrenti (catena di promesse).
+let flushChain = Promise.resolve();
+function queueFlush() {
+  const run = flushChain.then(() => sReg.flush(), () => sReg.flush());
+  flushChain = run.catch(() => {});
+  return run;
+}
 
 function latestJson(dir) {
   const out = path.join(__dirname, dir, 'output');
@@ -52,8 +63,10 @@ const DIRS = fs.readdirSync(__dirname).filter((d) => {
       || (d === 'immobiliare.it' && fs.existsSync(path.join(__dirname, d, 'scrape.mjs')));
   } catch { return false; }
 });
-let visionRegistro = {};
-try { visionRegistro = JSON.parse(fs.readFileSync(path.join(__dirname, 'vision-registro.json'), 'utf8')); } catch { /* assente */ }
+const visionRegistro = await loadRegistro('vision');
+// Storico prezzi: UNA lettura D1 per tutti i portali (non una per portale:
+// sul canale CLI ogni lettura paginata costa minuti).
+const storiciPrezzi = await loadAllPriceHistoriesD1();
 const allAds = [];
 const seen = new Set();
 for (const dir of DIRS) {
@@ -73,22 +86,30 @@ for (const dir of DIRS) {
     fresh.push(ad);
   }
   // Storico prezzi per portale (come nel build): alimenta i segnali stale.
-  const storico = loadPriceHistory(path.join(__dirname, dir, 'output', 'prezzi-storico.json'));
+  const storico = storiciPrezzi[dir] || {};
   analyzeFlip(fresh, { detectNonResidential, storico });
   allAds.push(...fresh);
 }
 const medians = computeMedians(allAds);
 // Opportunità affitto (priorità massima del pilot), senza toccare il ledger.
-let visionAffitti = {};
-try { visionAffitti = JSON.parse(fs.readFileSync(path.join(__dirname, 'affitti-vision.json'), 'utf8')); } catch { /* assente */ }
+const visionAffitti = await loadRegistro('affitti_vision');
 analyzeAffittiOpportunities(allAds, { visionRegistry: visionAffitti });
 
-let registro = {};
-try { registro = JSON.parse(fs.readFileSync(REGISTRO_FILE, 'utf8')); } catch { /* primo run */ }
+const registro = await sReg.load();
 
-const pool = ONLY_ID
+// Ponte marks (D38): scartati/visitati dal PO fuori dal pool (il runner ha
+// già gestito l'eventuale riapertura al ribasso). Fail-open senza snapshot.
+const marksSnap = await fetchMarksSnapshot(process.env.RADAR_MARKS_ENV || 'prod');
+const marksIdx = marksSnap ? marksIndex(marksSnap) : null;
+let skipMarcati = 0;
+const pool = (ONLY_ID
   ? allAds.filter((a) => `${a.portale}:${a.id}` === ONLY_ID)
-  : selectPilotAds(allAds, { all: true });
+  : selectPilotAds(allAds, { all: true })
+).filter((a) => {
+  if (marksIdx && matchMarcato(marksIdx, a)) { skipMarcati++; return false; }
+  return true;
+});
+if (skipMarcati) console.log(`[marks] ${skipMarcati} annunci scartati/visitati esclusi dal decision-model (D38)`);
 
 // Cache strutturale per state-hash: annuncio già analizzato con dati identici
 // → cache hit; dati cambiati (prezzo/stato/vision/ribassi) → nuova chiamata.
@@ -114,10 +135,6 @@ if (DRY) {
 const t0 = Date.now();
 const stats = { ok: 0, errors: 0, consecutivi: 0 };
 let fatalAuth = false;
-// Mutex scrittura registro: i worker sono paralleli sulle chiamate di rete,
-// solo la scrittura JSON è serializzata (stesso pattern di vision-run).
-let writeChain = Promise.resolve();
-const withWriteLock = (fn) => { const run = writeChain.then(fn, fn); writeChain = run.catch(() => {}); return run; };
 const queue = [...todo];
 async function worker() {
   while (queue.length) {
@@ -142,16 +159,15 @@ async function worker() {
     stats.consecutivi = 0;
     stats.ok++;
     const entry = { answers: r.answers, model: DECISION_CONFIG.model, stateKey: stateKey(ad), data: new Date().toISOString().slice(0, 10) };
-    await withWriteLock(() => {
-      registro[key] = entry;
-      fs.writeFileSync(REGISTRO_FILE, JSON.stringify(registro, null, 2)); // crash-safe
-    });
+    registro[key] = entry;
+    sReg.set(key, entry);
+    await queueFlush(); // crash-safe per annuncio (flush serializzato tra worker)
     const brief = Object.entries(r.answers).map(([id, a]) => `${id}=${a.value}${a.probability != null ? ` (${a.probability.toFixed(2)})` : ''}`).join(' ');
     console.log(`[decision ${stats.ok}/${todo.length}] ${key}: ${brief}`);
   }
 }
 console.log(`Concorrenza: ${CONCURRENCY} worker.`);
 await Promise.all(Array.from({ length: CONCURRENCY }, () => worker()));
-console.log(`\nFine: ${stats.ok} ok, ${stats.errors} errori. Registro: decision-registro.json.`);
+console.log(`\nFine: ${stats.ok} ok, ${stats.errors} errori. Registro: D1 store 'decision'.`);
 console.log('Ora: node build-site.mjs per propagare il ranking al sito.');
 process.exit(stats.ok === 0 && stats.errors > 0 ? 1 : 0);

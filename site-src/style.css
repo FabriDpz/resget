@@ -502,6 +502,9 @@ tr.row.is-selected > td { background: var(--accent-soft); }
   line-height: 1; cursor: pointer; opacity: .45; }
 .scarta-btn:hover { opacity: 1; transform: scale(1.15); filter: drop-shadow(0 0 5px var(--rosso-bg)); }
 .scarta-btn.on { opacity: 1; filter: drop-shadow(0 0 5px var(--rosso-bg)); }
+/* D37: scarto dell'agente immobiliare — 🤝 piccolo accanto al 🗑. */
+.scarta-btn .agente-mark { font-size: .72em; vertical-align: super; margin-left: 1px; }
+.scarto-agente-badge { margin-left: 8px; }
 .sel-label { display: inline-flex; align-items: center; gap: 5px; font-size: calc(12px * var(--fs, 1)); color: var(--ink); cursor: pointer; }
 .sel-label input { accent-color: var(--accent); cursor: pointer; }
 
@@ -555,6 +558,68 @@ tr.row.is-selected > td { background: var(--accent-soft); }
 .crm-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .crm-ok { color: var(--verde); font-size: calc(13px * var(--fs, 1)); margin: 0 0 10px; }
 .crm-head-inline { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+
+/* ------------------------------------------------ D38: accettati 🤝 + pipeline 📋
+   Box informativi del dettaglio (stesso linguaggio visivo di .visita-box e
+   .scarto-editor) e timeline fasi della trattativa. Tutti i colori dai token
+   del tema, così restano leggibili nei cinque temi. */
+.accettato-box { border: 1px solid var(--verde); background: var(--verde-bg); color: var(--verde);
+  border-radius: 8px; padding: 8px 12px; margin-bottom: 10px; font-size: calc(12.5px * var(--fs, 1)); }
+.pipeline-box { border: 1px solid var(--line); background: var(--panel); border-radius: 10px;
+  padding: 10px 12px; margin-bottom: 10px; font-size: calc(12.5px * var(--fs, 1)); }
+.pipe-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.pipe-title { font-weight: 600; }
+/* Timeline verticale: fatte ✓ verdi, corrente evidenziata, future grigie. */
+.pipe-timeline { display: flex; flex-direction: column; gap: 2px; margin: 6px 0 8px;
+  border-left: 2px solid var(--line); padding-left: 10px; }
+.pipe-step { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.pipe-step .pipe-dot { width: 14px; flex: 0 0 14px; text-align: center; }
+.pipe-step.done { color: var(--verde); }
+.pipe-step.current { color: var(--ink); font-weight: 600; }
+.pipe-step.current .pipe-dot { color: var(--accent); }
+.pipe-step.todo { color: var(--muted); opacity: .7; }
+.pipe-step-meta { color: var(--muted); font-size: calc(11.5px * var(--fs, 1));
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.pipe-step.current .pipe-step-meta { color: var(--ink); font-weight: 400; }
+/* Confronto offerta vs tetto V3: stesse classi pos/neg delle cost-table. */
+.pipe-vs { margin: 4px 0 8px; font-size: calc(12.5px * var(--fs, 1)); }
+.pipe-vs.pos { color: var(--verde); }
+.pipe-vs.neg { color: var(--rosso); }
+.pipeline-box .pos { color: var(--verde); }
+.pipeline-box .neg { color: var(--rosso); }
+#tbl td .pos { color: var(--verde); }
+#tbl td .neg { color: var(--rosso); }
+/* Form fasi: campi compatti su una riga (vanno a capo su mobile). */
+.pipe-form { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; }
+.pipe-form label { display: flex; flex-direction: column; gap: 3px; font-size: calc(11.5px * var(--fs, 1)); color: var(--muted); }
+.pipe-form select, .pipe-form input, .pipe-form textarea { border: 1px solid var(--line); border-radius: 7px;
+  background: var(--bg); color: var(--ink); font: inherit; font-size: calc(12.5px * var(--fs, 1)); padding: 5px 8px; }
+.pipe-form select:focus, .pipe-form input:focus, .pipe-form textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.pipe-form input[type="number"] { width: 110px; }
+.pipe-form .pipe-note-label { flex: 1 1 100%; }
+.pipe-form textarea { width: 100%; resize: vertical; min-height: 44px; }
+.pipe-offerta { display: flex; flex-wrap: wrap; gap: 8px 12px; flex: 1 1 100%; align-items: flex-end; }
+.pipe-offerta.hidden { display: none; }
+.pipe-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: 1 1 100%; }
+.btn-pipe-save { border: 1px solid var(--accent); border-radius: 8px; background: var(--accent); color: var(--on-accent);
+  font: inherit; font-size: calc(12.5px * var(--fs, 1)); font-weight: 600; padding: 5px 12px; cursor: pointer; white-space: nowrap; }
+.btn-pipe-save:hover { filter: brightness(1.08); }
+.btn-pipe-save[disabled] { opacity: .5; cursor: not-allowed; }
+.btn-pipe-del { border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink);
+  font: inherit; font-size: calc(12px * var(--fs, 1)); padding: 4px 10px; cursor: pointer; white-space: nowrap; }
+.btn-pipe-del:hover { border-color: var(--rosso); color: var(--rosso); }
+.pipe-err { color: var(--rosso); }
+.pipe-err.hidden { display: none; }
+.pipe-offline { color: var(--muted); }
+/* Vista Scarti: «↩ Riattiva» esplicito per gli scarti dell'agente (D37/D38). */
+.btn-riattiva { font-size: calc(11px * var(--fs, 1)); padding: 2px 8px; margin-left: 2px; }
+/* Mobile: il form pipeline resta nei 390px, i campi occupano tutta la riga. */
+@media (max-width: 480px) {
+  .pipeline-box { padding: 9px 10px; }
+  .pipe-form label { flex: 1 1 100%; }
+  .pipe-form select, .pipe-form input, .pipe-form input[type="number"] { width: 100%; }
+  .pipe-step-meta { white-space: normal; }
+}
 .crm-req-list { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
 .crm-req { display: flex; align-items: center; gap: 10px; padding: 10px 12px; cursor: pointer;
   border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
@@ -574,4 +639,24 @@ tr.row.is-selected > td { background: var(--accent-soft); }
   .crm-sheet { max-width: none; max-height: 92vh; border-radius: 14px 14px 0 0; }
   .crm-actions .crm-primary, .crm-actions .crm-ghost { flex: 1 1 100%; }
   .crm-item { flex-direction: column; }
+}
+
+/* ---------------- Sezione Admin (D38/D39): blocchi, tabelle e impostazioni. */
+#admin-section .adm-card { margin-bottom: 14px; }
+#admin-section h4.adm-sub { margin: 16px 0 8px; font-size: calc(12.5px * var(--fs, 1)); color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.adm-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.adm-table { width: 100%; border-collapse: collapse; font-size: calc(12.5px * var(--fs, 1)); }
+.adm-table th, .adm-table td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.adm-table th { color: var(--muted); font-size: calc(11px * var(--fs, 1)); text-transform: uppercase; letter-spacing: .04em; }
+.adm-table td:last-child { white-space: normal; overflow-wrap: anywhere; }
+.adm-cmd { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+.adm-cmd code { background: var(--accent-soft); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: calc(13px * var(--fs, 1)); user-select: all; }
+.adm-set-grid { display: flex; flex-direction: column; gap: 10px; max-width: 640px; }
+.adm-set-row { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(140px, 220px) auto; gap: 10px; align-items: center; }
+.adm-set-row label { font-size: calc(13px * var(--fs, 1)); }
+.adm-set-row input[type="number"], .adm-set-row input[type="text"] { width: 100%; font: inherit; font-size: calc(13px * var(--fs, 1));
+  padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink); }
+.adm-set-chk { display: flex; align-items: center; gap: 6px; font-size: calc(13px * var(--fs, 1)); }
+@media (max-width: 620px) {
+  .adm-set-row { grid-template-columns: 1fr; gap: 4px; }
 }

@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { applyProfiles } from './core/filters.mjs';
 import { aiBatch, frasiPertinenti } from './core/ai.mjs';
 import { loadAiConfig, listOllamaModels, AI_MODELS, DEEPSEEK_MODELS } from './core/ai-config.mjs';
+import { loadRegistro, flushRegistro } from './core/registri.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -56,9 +57,8 @@ const DIRS = fs.readdirSync(__dirname).filter((d) => {
   try { return fs.statSync(path.join(__dirname, d)).isDirectory() && fs.existsSync(path.join(__dirname, d, 'adapter.mjs')); } catch { return false; }
 });
 
-const registroPath = path.join(__dirname, 'ai-residui.json');
-let registro = {};
-try { registro = JSON.parse(fs.readFileSync(registroPath, 'utf8')); } catch { /* nuovo */ }
+// D38: registro residui su D1 (fail-closed: load che lancia = script fermo).
+const registro = await loadRegistro('residui');
 
 // Ragioni che l'AI può risolvere. Un annuncio entra SOLO se tutte le ragioni
 // di entrambi i profili sono di questo tipo (altrimenti l'AI non cambierebbe esito).
@@ -142,6 +142,6 @@ for (const it of items) {
   accepted++;
   console.log(`  ${it.key}: ${JSON.stringify(campo)} (conf ${d.confidence}) — "${registro[it.key].evidenza}"`);
 }
-fs.writeFileSync(registroPath, JSON.stringify(registro, null, 2) + '\n');
-console.log(`\nRegistro ai-residui.json: ${accepted} accettati, ${rejected} rifiutati/non risolti (${calls} chiamate, ${cfg.provider}/${cfg.model}).`);
+await flushRegistro('residui', registro);
+console.log(`\nRegistro ai-residui (D1 store 'residui'): ${accepted} accettati, ${rejected} rifiutati/non risolti (${calls} chiamate, ${cfg.provider}/${cfg.model}).`);
 console.log('I campi accettati entrano nei filtri al prossimo build-site; i rifiuti restano esclusi (D2).');

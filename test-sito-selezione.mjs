@@ -25,19 +25,32 @@ const cookies = (login.headers.getSetCookie?.() || []).map((raw) => {
   const eq = pair.indexOf('=');
   return { name: pair.slice(0, eq).trim(), value: pair.slice(eq + 1).trim(), url: BASE };
 });
-// Stato pulito: i registri D1 del worker locale vengono azzerati via API.
+// Stato pulito SENZA distruggere dati (D37: il worker dev è collegato al D1
+// remoto condiviso). Snapshot dei registri via API, azzeramento per il test,
+// ripristino integrale alla fine (upsert delle voci salvate).
+const cookieHdr0 = cookies.map((c) => `${c.name}=${c.value}`).join('; ');
+const marksSnapshot = (await (await fetch(`${BASE}/api/marks`, { headers: { Cookie: cookieHdr0 } })).json()).registri || {};
 for (const kind of ['scarto', 'preferito', 'visitato']) {
-  const r = await fetch(`${BASE}/api/marks`, { headers: { Cookie: cookies.map((c) => `${c.name}=${c.value}`).join('; ') } });
-  const reg = (await r.json()).registri?.[kind] || {};
-  const keys = Object.keys(reg);
+  const keys = Object.keys(marksSnapshot[kind] || {});
   if (keys.length) {
     await fetch(`${BASE}/api/marks`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Cookie: cookies.map((c) => `${c.name}=${c.value}`).join('; ') },
+      headers: { 'Content-Type': 'application/json', Cookie: cookieHdr0 },
       body: JSON.stringify({ op: 'delete', kind, keys }),
     });
   }
 }
+const ripristinaSnapshot = async () => {
+  for (const kind of ['scarto', 'preferito', 'visitato']) {
+    for (const [k, entry] of Object.entries(marksSnapshot[kind] || {})) {
+      await fetch(`${BASE}/api/marks`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: cookieHdr0 },
+        body: JSON.stringify({ op: 'save', kind, keys: [k], entry }),
+      });
+    }
+  }
+};
 
 let ok = 0, ko = 0;
 const t = (name, cond, extra = '') => {
@@ -570,7 +583,8 @@ await ctx2.close();
 // --- 15. errori runtime
 t('nessun errore JS a runtime', errors.length === 0, errors.slice(0, 4).join(' | '));
 
-// Pulizia: il test non lascia registri sporchi sul worker di test.
+// Pulizia + ripristino dello snapshot iniziale (D37: il D1 dev è condiviso,
+// i dati reali — scarti manuali e dell'agente — non vanno persi).
 const regFin = await (await fetch(`${BASE}/api/marks`, { headers: { Cookie: cookieHdr } })).json();
 for (const kind of ['scarto', 'preferito', 'visitato']) {
   const keys = Object.keys(regFin.registri?.[kind] || {});
@@ -578,6 +592,7 @@ for (const kind of ['scarto', 'preferito', 'visitato']) {
     await fetch(`${BASE}/api/marks`, { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookieHdr }, body: JSON.stringify({ op: 'delete', kind, keys }) });
   }
 }
+await ripristinaSnapshot();
 await browser.close();
 console.log(`\nRISULTATO: ${ok} ok, ${ko} ko`);
 process.exit(ko ? 1 : 0);

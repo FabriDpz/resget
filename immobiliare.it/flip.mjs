@@ -5,8 +5,6 @@
 // Tutti i margini sono STIME INDICATIVE, non perizie.
 // ---------------------------------------------------------------------------
 
-import fs from 'node:fs';
-import path from 'node:path';
 import { FLIP_CONFIG } from './flip-config.mjs';
 import { detectSeminterratoDaTesto, detectImmobileLocato } from '../core/filters.mjs';
 
@@ -279,34 +277,7 @@ export function analyzeFlip(ads, { detectNonResidential, storico = {}, now = new
   return medians;
 }
 
-// Storico prezzi: {id: [{data: 'YYYY-MM-DD', prezzo}]}. Una voce per giorno:
-// run multiple nello stesso giorno aggiornano la voce (non duplicano).
-export function loadPriceHistory(file) {
-  try {
-    return JSON.parse(fs.readFileSync(file, 'utf8'));
-  } catch {
-    return {};
-  }
-}
-
-export function updatePriceHistory(ads, file, now = new Date()) {
-  const hist = loadPriceHistory(file);
-  const today = now.toISOString().slice(0, 10);
-  let changed = 0;
-  for (const ad of ads) {
-    if (!ad.id || ad.prezzo == null) continue;
-    const series = (hist[ad.id] = hist[ad.id] || []);
-    const last = series[series.length - 1];
-    // Lo storico registra solo i cambi prezzo (baseline compresa): una voce
-    // per giorno, run multiple nello stesso giorno aggiornano senza duplicare.
-    if (last && last.data === today) {
-      if (last.prezzo !== ad.prezzo) { last.prezzo = ad.prezzo; changed++; }
-    } else if (!last || last.prezzo !== ad.prezzo) {
-      series.push({ data: today, prezzo: ad.prezzo });
-      changed++;
-    }
-  }
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify(hist, null, 2));
-  return changed;
-}
+// Storico prezzi su D1 (D38): re-export async delle versioni condivise,
+// stessi nomi storici per i chiamanti locali. Semantica invariata:
+// {id: [{data: 'YYYY-MM-DD', prezzo}]}, una voce per giorno, solo sui cambi.
+export { loadPriceHistoryD1 as loadPriceHistory, updatePriceHistoryD1 as updatePriceHistory } from '../core/history-store.mjs';

@@ -43,6 +43,56 @@ both('normUrl: via query/hash/slash finale, case-insensitive', (M) => {
   assert.equal(M.normUrl(''), '');
 });
 
+// D36 — i redirect di tracciamento (path generico, identità solo nella query)
+// non devono partecipare al match per URL: marcavano centinaia di annunci.
+both('urlConfrontabile: tracker generici esclusi, URL reali mantenute', (M) => {
+  assert.equal(M.urlConfrontabile('https://www.caasa.it/ClickTag?id=1715747430&c=37006'), '');
+  assert.equal(M.urlConfrontabile('https://clk.thribee.com/click?brand=2&country=it'), '');
+  assert.equal(M.urlConfrontabile('https://case.trovit.it/detail/trovit-IT-123/?utm=x'), 'https://case.trovit.it/detail/trovit-IT-123'.toLowerCase());
+  assert.equal(M.urlConfrontabile('https://www.idealista.it/immobile/35084504/'), 'https://www.idealista.it/immobile/35084504');
+  // 1 segmento ma con ID numerico: confrontabile (es. /1254967-appartamento)
+  assert.equal(M.urlConfrontabile('https://www.toscano.it/1254967-appartamento-via-podgora'), 'https://www.toscano.it/1254967-appartamento-via-podgora');
+  assert.equal(M.urlConfrontabile('ftp://x.it/a/b'), '');
+  assert.equal(M.urlConfrontabile('non-una-url'), '');
+  assert.equal(M.urlConfrontabile(''), '');
+});
+
+both('isScartato: entry con URL tracker NON marca altri annunci (D36)', (M) => {
+  // Voce salvata per chiave caasa con url=redirect ClickTag: l'annuncio originale
+  // resta scartato per chiave, ma nessun altro annuncio con la stessa forma di
+  // URL di tracciamento deve risultare scartato.
+  const scarti = {
+    'caasa:caasa-1712377456': { motivo: '', data: '2026-12-11', url: 'https://www.caasa.it/ClickTag?id=1715747430', titolo: '' },
+  };
+  const stesso = ad({ id: 'caasa-1712377456', portale: 'caasa', url: 'https://www.caasa.it/ClickTag?id=1715747430' });
+  const altroAnnuncio = ad({ id: 'mitula-X', portale: 'mitula', url: 'https://clk.thribee.com/click?brand=2&pageViewId=999' });
+  const conFonteTracker = ad({
+    id: 'wikicasa:1', portale: 'wikicasa', url: 'https://www.wikicasa.it/annuncio/12345',
+    fonti: [{ portale: 'caasa', id: 'caasa-999', url: 'https://www.caasa.it/ClickTag?id=ALTRO' }],
+  });
+  assert.equal(M.isScartato(stesso, scarti), true, 'per chiave');
+  assert.equal(M.isScartato(altroAnnuncio, scarti), false, 'tracker diverso non deve fare match');
+  assert.equal(M.isScartato(conFonteTracker, scarti), false, 'fonte con altro ClickTag non deve fare match');
+});
+
+both('voceMarcato: risolve la voce per chiave poi per URL confrontabile (D36)', (M) => {
+  const scarti = {
+    'trovit:vecchio-id': { motivo: 'Vicenza', data: '2026-12-10', url: 'https://case.trovit.it/detail/trovit-IT-8350002796292847678/?utm=x', titolo: '' },
+    'caasa:c1': { motivo: 'x', data: '2026-12-11', url: 'https://www.caasa.it/ClickTag?id=1', titolo: '' },
+  };
+  // Per chiave
+  assert.equal(M.voceMarcato(ad({ id: 'vecchio-id' }), scarti).chiave, 'trovit:vecchio-id');
+  // Per URL (id cambiato tra run)
+  const v = M.voceMarcato(ad(), scarti);
+  assert.equal(v.chiave, 'trovit:vecchio-id');
+  assert.equal(v.entry.motivo, 'Vicenza');
+  // Tracker: nessuna voce risolta per URL, ma la chiave sì
+  assert.equal(M.voceMarcato(ad({ id: 'altro', url: 'https://www.caasa.it/ClickTag?id=2' }), scarti), null);
+  assert.equal(M.voceMarcato(ad({ id: 'c1', portale: 'caasa' }), scarti).chiave, 'caasa:c1');
+  assert.equal(M.voceMarcato(ad(), {}), null);
+  assert.equal(M.voceMarcato(null, scarti), null);
+});
+
 both('isScartato: match per chiave principale', (M) => {
   const scarti = { 'trovit:8350002796292847678': { motivo: 'Vicenza', data: '2026-12-10', url: '', titolo: '' } };
   assert.equal(M.isScartato(ad(), scarti), true);

@@ -3011,3 +3011,304 @@ selezionate → 2 schede, URL http del portale) + sezione con stub `window.open`
 per-gesto: 1ª apertura ok e stop, toast con istruzioni, cursore che riprende al
 2° clic, tutte le rimanenti col permesso. Visitati 38 invariato. Deploy
 produzione verificato.
+
+## D36 — Match per URL degli scarti: esclusi i redirect di tracciamento (15/12/2026)
+
+**Segnalazione utente.** «Ricordo distintamente di aver scartato degli annunci ma
+vedo la lista scartati vuota.» Due cause distinte, entrambe reali:
+
+1. **Origine della navigazione.** Gli scarti vivono su D1 remoto (13 righe
+   `kind='scarto'`): il worker locale (`wrangler pages dev`, 8789) ha D1 locale
+   vuoto (0 righe) e Live Server (5500) serve solo file statici, quindi
+   `/api/marks` risponde 404. Navigando in locale la vista Scarti è vuota
+   (resta solo l'eventuale cache offline). In produzione le righe ci sono.
+2. **Bug di match per URL (grave, direzione opposta).** Con i dati del run
+   11/12 (490 annunci unici) la vista Scarti mostrava **269 righe** per 13 voci
+   di registro: due voci con URL di tracciamento — `caasa:caasa-1712377456`
+   (`https://www.caasa.it/ClickTag?id=…`) e `mitula:mitula-IT-7930000793701050079`
+   (`https://clk.thribee.com/click?brand=…`) — ne marcavano rispettivamente
+   **164 e 174** quasi tutte per URL.
+
+**Causa radice.** `normUrl()` scarta la query (`split(/[?#]/)[0]`): per i
+redirect di tracciamento la query è **l'unica** parte che distingue un annuncio
+dall'altro, quindi tutte quelle URL collassano sullo stesso path generico
+(`/clicktag`, `/click`). Gli annunci aggregati multi-portale hanno in `fonti[]`
+proprio voci mitula/caasa con URL di redirect → `isScartato` (match per URL)
+marcava quasi l'intero parco annunci. Misura sui dati reali: 879 URL
+normalizzate distinte, di cui esattamente **2 ambigue** (174 e 164 annunci);
+dopo il filtro, 877 URL e **0 ambigue**.
+
+**Regola introdotta.** Nuova funzione condivisa `urlConfrontabile(u)`
+(`core/scarti.mjs` + gemello `core/scarti-core.js`): normalizza come `normUrl`
+poi decide se l'URL è adatta al confronto. `≥2` segmenti di path → percorso
+reale, confrontabile; **1 segmento** → confrontabile solo se contiene un ID
+numerico di almeno 6 cifre (tiene `attico.it/immobile-…-55368889`,
+`toscano.it/1254967-appartamento-…`); non http(s) o non parsabile → `''`.
+Nessuna whitelist di domini (regola strutturale, non elenco da mantenere) e
+nessun uso di `new URL` (indisponibile nei contesti `vm` dei test ESM/UMD).
+
+**Punti allineati.** `isScartato` (match per URL), nuova `voceMarcato(a,
+registro)` — unica ricerca condivisa che restituisce `{chiave, entry}` e
+sostituisce la copia locale nel sito (`voceScarto`) —, i ripristini per URL di
+scarti/preferiti/visitati in `site-src/app.js`, e `core/marks-db.mjs`
+(`normalizeMark` salva `urlConfrontabile`, `deleteMark` cancella per URL solo se
+confrontabile). Il match per **chiave** `portale:id` (principale + fonti) resta
+la via primaria ed è invariato: le 13 voci di registro continuano a funzionare,
+comprese le due con URL tracker.
+
+**Effetto misurato.** Vista Scarti **269 → 9 righe** (11 voci per chiave su
+annunci presenti + 1 per URL reale; le altre 2 voci puntano ad annunci usciti
+dal run). Nessuna pulizia dati necessaria su D1: le voci spurie non esistono,
+erano falsi positivi di match.
+
+**Conteggi coerenti.** Il badge nav 🗑 contava le **chiavi** di registro (13 per
+9 annunci: un annuncio multi-portale scrive una chiave per fonte) e quindi
+dopo il fix non coincideva più con le righe della vista. Introdotto
+`scartiCountFor(portalId)` sullo stesso criterio già usato da
+`visitatiCountFor`/`prefCountFor` (annunci realmente presenti nei dati);
+`scartiCount()` = somma dei fronti con fallback alle chiavi se i dati non sono
+caricati. Il badge della vista Scarti usa il pool GLOBAL, esattamente come la
+lista.
+
+**Collaudo.** `test-scarti.mjs` 18 → **24** (`urlConfrontabile`: tracker
+esclusi / URL reali mantenute / 1 segmento con ID; `isScartato` con entry
+tracker che non marca altri annunci né fonti con ClickTag diverso; `voceMarcato`
+per chiave, per URL, tracker e registri vuoti — tutti doppi ESM+UMD).
+Invariate: `test-marks.mjs` 12, `test-marks-e2e.mjs` 5, `test-crm.mjs` 28,
+`test-motivi-scarto.mjs` 18, `test-motivi-report.mjs` 8,
+`test-sito-selezione.mjs` 73, `test-sito-visitati.mjs` 38.
+
+## D37 — Due ambienti (produzione/sviluppo) + scarti dell'agente unificati (12/12/2026)
+
+**Richiesta utente.** «Duplica il database/filesystem su cloudflare creando un
+ambiente di staging e la versione localhost deve sempre essere collegata a
+quello eliminando disallineamenti dovuti alla gestione locale. Avremo quindi
+2 ambienti: produzione e sviluppo.» Nomi confermati: `radar-flip` (produzione)
+e `radar-flip-dev` (sviluppo). Segnalazione collegata: «vedo solo 9 scarti
+manuali ma tra me e Francesco ne abbiamo scartati molti di più» — erano i
+**17 scarti di Francesco nelle valutazioni** (`answers.esito='scarta'`), mai
+riversati nel registro marks. Scelta utente: integrazione **automatica**,
+preservando la nota come motivo e l'attribuzione all'agente immobiliare.
+
+### Ambiente di sviluppo
+
+- **D1 `radar-crm-dev`** (`ec919642-0940-4e88-8ff2-8322036c33e7`, EEUR):
+  clone completo della produzione via `wrangler d1 export` + import
+  (6 requests, 86 items, 24 answers, 6 invites, 3 sessioni, 13 marks).
+- **Pages `radar-flip-dev`** (production branch `main`):
+  https://radar-flip-dev.pages.dev — stesso bundle `dist-cf`, secrets
+  CHAT_PASSWORD/AI_API_KEY impostati da `.dev.vars` (mai in chat/repo).
+- **Localhost sempre remoto**: `npm run dev` (`scripts/dev.mjs`) avvia
+  `wrangler pages dev dist-cf` col binding `CRM_DB → radar-crm-dev` e
+  **`remote = true`** (sondato: wrangler 4.168 mostra «D1 Database remote»
+  e stabilisce la connessione remota). Il D1 locale non si usa più: PC,
+  telefono e `radar-flip-dev.pages.dev` vedono tutti lo stesso registro.
+- **Swap del toml**: `wrangler pages dev` non accetta `--env` né `--config`
+  custom (verificato nel bundle wrangler). `scripts/dev.mjs` e
+  `scripts/deploy.mjs --dev` scambiano `wrangler.toml` con
+  `wrangler.dev.toml` solo per la durata del processo, con backup
+  `wrangler.prod.toml` (gitignored), ripristino su exit/SIGINT/SIGTERM/
+  uncaughtException e **guardia anti-doppio-swap** (se il toml è già dev si
+  recupera dal backup o ci si ferma: un deploy prod col toml dev finirebbe
+  sul progetto sbagliato). La guardia guarda la riga `database_name`, non i
+  commenti.
+- **Comandi**: `npm run dev` (build + server 8789), `npm run deploy`
+  (produzione), `npm run deploy:dev` (sviluppo, forza `--branch main`),
+  `node scripts/d1-migrate.mjs [--dev]` (migrazioni 0001…0004, riconosce le
+  ALTER già applicate), `node scripts/import-agent-scarti.mjs [--dev] [--dry]`.
+- I test UI (`test-sito-*`) ora fanno **snapshot → azzeramento → ripristino**
+  dei registri: il D1 dev è condiviso e i dati reali non vanno distrutti.
+
+### Ponte valutazione → scarti (origine)
+
+- **Migrazione 0004**: `marks.origine TEXT NOT NULL DEFAULT 'manuale'`
+  (`'manuale'` = 🗑 dal sito, `'agente'` = esito scarta di una valutazione).
+- **Automatico**: `saveAnswer` (core/crm-db.mjs) dopo ogni risposta chiama
+  `syncAgentScarto`: esito `scarta` → upsert marks `origine='agente'` con
+  **la nota dell'agente come motivo** (senza nota: «Scartato dall'agente
+  <destinatario> (valutazione senza nota)»), categorie dalle note_tags
+  (fallback `altro`), data della risposta, url/titolo dell'item congelato.
+  Cambio esito (accetta/null) → `deleteMark(..., origine='agente')`: rimuove
+  solo le righe agente, **mai i manuali**. Chiave = `portale:id` dell'item
+  (le sources congelate non riportano gli id delle altre fonti).
+- **Backfill**: i 17 scarti esistenti di Francesco importati su produzione e
+  dev con `scripts/import-agent-scarti.mjs` (salta le chiavi già manuali).
+- **API**: `deleteMark` accetta `origine` opzionale; `/api/marks` op delete
+  la inoltra. `normalizeMark`/`toEntry`/`normalizeScarti` (ESM+UMD)
+  preservano il campo.
+- **UI**: vista rinominata «Scarti» (non più «manuali»); badge **🤝 agente**
+  nella colonna Motivo e nell'editor del dettaglio, 🗑🤝 sulla riga con
+  tooltip dedicato; conteggio = annunci (D36). Le note di Francesco sono
+  ora visibili come motivi («piano terra con soffitti bassi…», «torretta su
+  3 piani, scomodissima», …).
+
+**Effetto misurato.** Produzione: vista Scarti **9 → 26 righe** (9 manuali +
+17 dell'agente), badge 26, 17 righe col badge 🤝. Dev identico (26/17).
+Localhost: 30 chiavi di registro (13 manuali + 17 agente) lette dal D1 dev
+remoto.
+
+**Collaudo.** `test-crm.mjs` 28 → **32** (ponte: scarta→marks con nota e
+categorie, senza nota cita l'agente, cambio esito rimuove solo l'agente,
+ripristino manuale vince). `test-marks.mjs` 12 → **14** (origine default/
+preservata/ignota→manuale; delete filtrato per origine). `test-marks-e2e.mjs`
+5 → **6** sul dev remoto (origine round-trip + delete selettivo). Nuovo
+`test-sito-scarti-agente.mjs` **14 ok** (UI: riga esce dalle liste, badge e
+nota in vista Scarti, editor, ripristino, delete selettivo, snapshot
+ripristinato). Invariate: selezione 73, visitati 38, scarti 24, motivi 18+8.
+Deploy produzione `a0570df6` e dev `9b95dafa` verificati via browser.
+
+## D38 — Registri macchina su D1 dev + ponte marks ↔ raccolta (12/12/2026)
+
+**Decisione PO**: niente più basi di dati JSON locali per lo stato macchina;
+i registri vivono su **D1 dev** (`radar-crm-dev`), come i marks/CRM. Gli
+output di raccolta dei portali (annunci JSON, run-summary, report) restano
+file: sono prodotti del run, non stato condiviso.
+
+### Migrazione 0007 — tre tabelle
+
+- **`registry`**: KV `(store, k) → v JSON`. Store: `vision`, `decision`,
+  `dedup_ai`, `ai_cache`, `residui`, `lead_verifiche`, `affitti_vision`,
+  `prezzi_storico`, `settings`, `run_reports`. Scritture differite a batch
+  (`core/registry-store.mjs`: chunk 48 KB, ≤10 stmt/batch), letture paginate.
+- **`blobs`**: valori troppo grandi per una riga (ledger ~4 MB): chunk
+  ~512 KB con `seq`, riassemblati in ordine (`core/ledger-store.mjs`).
+- **`sync_jobs`**: stato del job «Aggiorna dev da prod» della sezione Admin,
+  sul DB di destinazione (dev), letto in polling dalla UI.
+
+### Trasporto e prestazioni (vincoli misurati, non scelti)
+
+- Senza `CLOUDFLARE_API_TOKEN` il trasporto è la CLI wrangler
+  (`core/d1-api.mjs`): una chiamata ~4-5 s. Le SELECT via `--file` non
+  restituiscono righe in modo affidabile → **`selectPaginata`**
+  (LIMIT/OFFSET; page size per store: blobs 1, registry 60, altre 200).
+- Scritture massive: **`core/d1-bulk.mjs`** (fino a 500 stmt / 4 MB per file
+  SQL, una chiamata wrangler). Upsert idempotenti → retry del blocco innocuo.
+- Lo storico prezzi si legge **una volta per processo**:
+  `loadAllPriceHistoriesD1` (`core/history-store.mjs`) e cache in-process nel
+  runner (`core/price-cache.mjs`, flush ogni 15 save + flush finale in
+  `finally`/REAPPLY/VERIFY). Le 38 letture per-portale rendevano la build
+  inutilizzabile (>35 min); con la lettura unica la build torna a minuti.
+- Import una tantum: `npm run registri:import` (bulk; dry-run senza
+  scritture). Eseguito su dev: vision 1857, decision 1820, dedup 32,
+  ai_cache 4792, residui 39, lead 3, ledger 1904, affitti 22, prezzi ~3300
+  serie su 38 portali. I 23 JSON legacy rinominati `*.bak-d1` (gitignored),
+  riletti **in sola lettura** come fallback se lo store D1 è vuoto — nessun
+  import implicito durante build/dry-run.
+
+### Ponte marks → runner/vision/decision (il radar conosce i giudizi umani)
+
+- **`core/marks-snapshot.mjs`**: snapshot dei marks via API
+  (`fetchMarksSnapshot`, fail-open: se l'API non risponde il run prosegue
+  senza filtro). Env di default **prod** (`RADAR_MARKS_ENV` per
+  vision/decision, `--marks-env` per il runner): i giudizi umani del PO
+  stanno in produzione; i registri macchina in dev (`RADAR_REGISTRY_ENV`).
+- **`decisioneCard`** per ogni card in listing: `skip` se scartato/visitato
+  (mai riscaricare un dettaglio già giudicato), `riapri` se scarto con
+  categoria `prezzo` e ribasso osservato **≥ soglia** (default 10%,
+  `settings.riaperturaRibassoPct`), altrimenti `scarica`. `riapri` =
+  download + rimozione del mark scarto + voce nel ledger dei ribassati con
+  `deltaOggi {da,a,pct}`. Interruttore generale `settings.skipMarcatiAttivo`.
+- `vision-run.mjs` filtra i candidates, `decision-pilot.mjs` filtra il pool
+  prima di stateKey/todo: gli annunci già giudicati non consumano budget AI.
+  Dry-run reale: 30 marcati esclusi dal pool decision.
+
+### Migrazione 0005 — `marks.prezzo` + kind `accettato`
+
+- Ogni scarto congela il **prezzo al momento dello scarto** (`prezzo`
+  INTEGER): è il riferimento della riapertura automatica. Il sito lo passa
+  in `scartaAd`; i marks legacy senza prezzo non riaprono mai da soli
+  (riattivazione manuale sempre possibile).
+- Kind **`accettato`**: ponte simmetrico a D37. Esito `accetta` dell'agente
+  → `syncAgentAccettato` upsert marks `origine='agente'`, `kind='accettato'`
+  con prezzo; cambio esito rimuove solo le righe agente. Nel sito gli
+  accettati **non spariscono**: badge 🤝 approvato, registro dedicato e
+  box «Accettato dall'agente» nel dettaglio. Backfill:
+  `scripts/import-agent-accettati.mjs` (7 chiavi prod + 7 dev).
+- **Riattivazione manuale** (punto 7 PO): pulsante «Riattiva» nella vista
+  Scarti per gli scarti d'agente — il mark si rimuove, l'annuncio rientra.
+
+### Settings globali (`core/settings.mjs`)
+
+Store `settings` su D1, lettura fail-open coi DEFAULT nel codice:
+`riaperturaRibassoPct` 10, `visionMaxMinutes`/`visionMaxAds`/`decisionMaxAds`
+0 (nessun limite extra), `portaliDisabilitati` [], `snapshotRetention` 7,
+`skipMarcatiAttivo` true. `run-all.mjs` passa i budget alle fasi AI. Sono
+parametrizzazioni operative, mai criteri immobiliari (D28 invariata).
+
+## D39 — Pipeline post-selezione + sezione Admin + vista «Oggi prima» (12/12/2026)
+
+### Migrazione 0006 — tabella `pipeline`
+
+Una riga per immobile (`k = portale:id`, espansa sul cluster come i marks).
+Fasi: **contattato → appuntamento → visitato → offerta → risposta →
+chiuso**. `storico` JSON append-only `[{fase,data,note}]`: ogni passaggio
+conserva la sua nota (scheda visita con esito/note, punto 10 PO). L'offerta
+ha `offerta_importo`/`offerta_data`/`offerta_esito` dedicati (confronto col
+tetto V3-Zone). API `functions/api/pipeline.js` (GET lista, POST upsert/
+delete, gate password come marks); logica e validazione in
+`core/pipeline-db.mjs`.
+
+### UI (site-src/app.js)
+
+- **Pannello pipeline nel dettaglio**: avanzamento fase con data+nota,
+  campi offerta, storico consultabile. `segnaVisitato` sincronizza la fase
+  `visitato` (il vecchio registro visitati resta per la UI).
+- **Vista «Pipeline»**: tutte le righe per fase, incluse le **righe orfane**
+  (immobili usciti dal radar ma ancora in trattativa).
+- **Vista «Oggi prima»**: coda giornaliera ordinata per priorità —
+  riaperti per ribasso (con delta %), novità ad alto punteggio, pipeline in
+  scadenza. È il «ti avvisa lui» senza notifiche push (punto C parcheggiato).
+- **Registro accettati** + badge 🤝 in lista (D38).
+
+### Sezione Admin (`#/admin`, solo UI autenticata)
+
+API `functions/api/admin/index.js` + `core/admin-db.mjs`, tutto dietro il
+gate password esistente:
+
+- **Cruscotto**: ultimi run (`run_reports`), conteggi marks/pipeline,
+  marks per kind, pipeline per fase.
+- **Backup**: dump SQL / JSON del D1; **snapshot** delle tabelle vive in
+  copie `*_snapshot` con retention configurabile; **bundle zip** del sito
+  pubblicato: la Function `api/admin-local/bundle.js` legge gli asset via
+  `env.ASSETS` (elenco dal manifest `__bundle-manifest.json` scritto da
+  `build-cf.mjs`) e costruisce lo zip con `core/zip.mjs` (ZIP STORE, puro,
+  gira in Node e Worker). Funziona in locale e sul progetto remoto; niente
+  plugin wrangler (la 4.168 non supporta `--plugin`: verificato, rimosso).
+- **Sync prod → dev**: `scripts/sync-dev.mjs` copia marks/pipeline/registry/
+  blobs dal D1 prod al dev; la UI mostra il job in polling (3 s) e il
+  comando CLI copiabile. Il job vive in `sync_jobs` sul dev.
+- **Settings**: form sulle chiavi di `core/settings.mjs`, patch delle sole
+  chiavi cambiate.
+
+### Qualità (gap E, senza CI — scelta PO)
+
+`npm test` (`scripts/test-all.mjs`) lancia tutte le suite unit in serie
+(esclusi i test che richiedono server vivo: `test-sito-*`, `*-e2e`,
+`test-font-mobile`); `npm run probe` (`probe-all.mjs`) verifica gli adapter
+da archivio. **44/44 suite verdi** al collaudo; `test-font-mobile` 15/15
+(fetch API disattivati su `file://` per non sporcare la console).
+
+### Collaudo e deploy (12/12)
+
+- Worker locale su D1 dev: `test-marks-e2e` **6/6**, `test-crm-e2e` **25/25**,
+  `test-sito-selezione` **73 ok**, `test-sito-visitati` **38 ok**,
+  `test-sito-scarti-agente` **14 ok**. Round-trip pipeline via API
+  (save→avanzamento fase con storico→delete) verificato; cruscotto/settings/
+  sync/bundle zip (13,3 MB, magic PK) rispondono JSON/zip corretti.
+- Browser headless su **dev remoto** e **produzione**: viste `#/global/oggi`
+  (5 righe di coda), `#/global/pipeline`, `#/global/admin` (cruscotto con
+  37 marks prod / 38 dev, accettati 7) senza errori JS.
+- Deploy: dev `b9094e15.radar-flip-dev.pages.dev`, produzione
+  `85dce847.radar-flip.pages.dev` (branch main).
+- **Fix emersi dal collaudo**: (1) `functions/api/admin` importava
+  `core/settings.mjs` → `d1-api.mjs` (CLI wrangler, `fileURLToPath` a top
+  level): il Worker esplodeva al publish → DEFAULT spostati nel modulo puro
+  `core/settings-defaults.mjs`. (2) Il bundle zip via plugin wrangler non è
+  supportato dalla 4.168 (`--plugin` ignoto) → riscritto su `env.ASSETS` +
+  manifest. (3) `scripts/deploy.mjs` senza `--branch` su checkout `develop`
+  pubblicava in **Preview** (alias `develop.*`, il dominio restava vecchio):
+  ora forza `--branch main` come il dev. (4) Un `npm run dev` orfano di
+  mattina occupava la 8789 e serviva il worker vecchio: i collaudi API
+  fallivano in modo fuorviante (index.html al posto del JSON) — ucciso,
+  lezioni: verificare sempre CHI ascolta sulla porta prima di diagnosticare
+  il routing.

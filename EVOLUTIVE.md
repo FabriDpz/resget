@@ -254,3 +254,36 @@ Le decisioni architetturali restano in DECISIONI.md; qui solo la coda di lavoro.
 
 Sito ripubblicato dopo i fix (deployment 6182aa97): produzione 401 (login OK).
 Tutte le modifiche restano nel working tree, non committate.
+
+## Parcheggiati dal PO (12/12/2026, giro D38/D39)
+
+### P1 — Auto-affinamento dei filtri dagli scarti (punto B) · PARCHEGGIATO
+- **Idea**: chiudere l'anello «report motivi (`npm run motivi`) → proposta di
+  regola (anche via decision-model) → test di non-regressione sui selezionati
+  attuali → approvazione PO». Oggi il report esiste ma l'affinamento
+  (lettura → regex → test) è tutto manuale: i motivi con categoria restano
+  memoria passiva.
+- **Decisione PO**: «per ora lo ignoriamo, miglioreremo in futuro». Nessuna
+  implementazione; i motivi categorizzati (D29) continuano ad accumularsi e
+  sono già la base dati pronta per questo giro.
+
+### P2 — Notifiche proattive e schedulazione (punto C) · PARCHEGGIATO
+- **Idea**: notifica daily sui delta di prezzo/riaperture e run schedulati,
+  per trasformare il radar da «da consultare» a «ti avvisa lui».
+- **Decisione PO**: non ora. Mitigazione già attiva: la vista **«Oggi
+  prima»** (D39) mette in coda riaperti per ribasso e novità all'apertura
+  del sito, senza infrastruttura di notifica.
+
+### P3 — Punti applicazione 8/9/12 · NON ORA
+- Il PO ha escluso esplicitamente i punti 8, 9 e 12 della lista applicativa
+  del 12/12 («non ora»). Le etichette originali sono nella discussione che
+  ha preceduto il piano D38/D39; da riprendere solo su richiesta.
+
+### Nota operativa D38 — trasporto D1 senza token REST
+- **Evidenza**: import registri e build con CLI wrangler (~4-5 s/chiamata);
+  la build con letture per-portale superava i 35 min, risolta con
+  `loadAllPriceHistoriesD1` (una lettura) + bulk SQL (`core/d1-bulk.mjs`).
+- **Proposta**: per i flussi pesanti ricorrenti (sync, import, run lunghi)
+  valutare `CLOUDFLARE_API_TOKEN` con permesso D1 edit: il trasporto REST
+  elimina il costo di processo della CLI. Non bloccante: tutto funziona già
+  con la CLI. Stato: PROPOSTA.

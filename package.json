@@ -1,51 +1,61 @@
-{
-  "name": "radar-flip",
-  "version": "1.0.0",
-  "private": true,
-  "type": "module",
-  "description": "Radar multi-portale per flip immobiliare (Bologna / Pianoro / San Lazzaro di Savena)",
-  "scripts": {
-    "radar": "node run-all.mjs",
-    "radar:colli": "node colli/scrape.mjs",
-    "chat": "node chat-server.mjs",
-    "radar:resume": "node run-all.mjs --resume",
-    "probe": "node probe-all.mjs",
-    "probe:save": "node core/probe-save.mjs",
-    "probe:verify": "node core/probe-verify.mjs",
-    "build": "node build-site.mjs",
-    "build:cf": "node scripts/build-cf.mjs",
-    "deploy": "node scripts/deploy.mjs",
-    "cf:dev": "node scripts/build-cf.mjs --skip-build && node node_modules/wrangler/bin/wrangler.js pages dev dist-cf",
-    "cf:dev:lan": "node scripts/build-cf.mjs --skip-build && node node_modules/wrangler/bin/wrangler.js pages dev dist-cf --ip 0.0.0.0 --port 8789",
-    "global": "node build-site.mjs",
-    "affitti:vision": "node ai-affitto-vision.mjs",
-    "vision": "node vision-run.mjs",
-    "decision": "node decision-pilot.mjs",
-    "dedup:ai": "node dedup-ai.mjs",
-    "login": "node login-all.mjs",
-    "login:check": "node login-all.mjs --check",
-    "login:required": "node login-all.mjs --required",
-    "crm:migrate": "node node_modules/wrangler/bin/wrangler.js d1 execute radar-crm --remote --file migrations/0001_crm.sql",
-    "crm:migrate:local": "node node_modules/wrangler/bin/wrangler.js d1 execute radar-crm --local --file migrations/0001_crm.sql",
-    "crm:migrate:tags": "node node_modules/wrangler/bin/wrangler.js d1 execute radar-crm --remote --file migrations/0002_crm_note_tags.sql",
-    "crm:migrate:marks": "node node_modules/wrangler/bin/wrangler.js d1 execute radar-crm --remote --file migrations/0003_marks.sql",
-    "crm:migrate:marks:local": "node node_modules/wrangler/bin/wrangler.js d1 execute radar-crm --local --file migrations/0003_marks.sql",
-    "test:marks": "node test-marks.mjs",
-    "test:crm": "node test-crm.mjs",
-    "test:motivi": "node test-motivi-scarto.mjs",
-    "test:sito": "node test-sito-selezione.mjs && node test-sito-visitati.mjs",
-    "motivi": "node scripts/motivi-scarto.mjs"
-  },
-  "dependencies": {
-    "pdf-to-img": "^7.0.2",
-    "playwright": "^1.49.0",
-    "sharp": "^0.35.6"
-  },
-  "devDependencies": {
-    "wrangler": "^4.168.0"
-  },
-  "allowScripts": {
-    "esbuild@0.28.2": true,
-    "workerd@1.20261123.1": true
-  }
+﻿{
+    "name":  "radar-flip",
+    "version":  "1.0.0",
+    "private":  true,
+    "type":  "module",
+    "description":  "Radar multi-portale per flip immobiliare (Bologna / Pianoro / San Lazzaro di Savena)",
+    "scripts":  {
+                    "radar":  "node run-all.mjs",
+                    "radar:colli":  "node colli/scrape.mjs",
+                    "chat":  "node chat-server.mjs",
+                    "radar:resume":  "node run-all.mjs --resume",
+                    "probe":  "node probe-all.mjs",
+                    "probe:save":  "node core/probe-save.mjs",
+                    "probe:verify":  "node core/probe-verify.mjs",
+                    "build":  "node build-site.mjs",
+                    "build:cf":  "node scripts/build-cf.mjs",
+                    "deploy":  "node scripts/deploy.mjs",
+                    "cf:dev":  "node scripts/build-cf.mjs --skip-build \u0026\u0026 node node_modules/wrangler/bin/wrangler.js pages dev dist-cf",
+                    "cf:dev:lan":  "node scripts/build-cf.mjs --skip-build \u0026\u0026 node node_modules/wrangler/bin/wrangler.js pages dev dist-cf --ip 0.0.0.0 --port 8789",
+                    "global":  "node build-site.mjs",
+                    "affitti:vision":  "node ai-affitto-vision.mjs",
+                    "vision":  "node vision-run.mjs",
+                    "decision":  "node decision-pilot.mjs",
+                    "dedup:ai":  "node dedup-ai.mjs",
+                    "login":  "node login-all.mjs",
+                    "login:check":  "node login-all.mjs --check",
+                    "login:required":  "node login-all.mjs --required",
+                    "crm:migrate":  "node node_modules/wrangler/bin/wrangler.js d1 execute radar-crm --remote --file migrations/0001_crm.sql",
+                    "crm:migrate:local":  "node node_modules/wrangler/bin/wrangler.js d1 execute radar-crm --local --file migrations/0001_crm.sql",
+                    "crm:migrate:tags":  "node node_modules/wrangler/bin/wrangler.js d1 execute radar-crm --remote --file migrations/0002_crm_note_tags.sql",
+                    "crm:migrate:marks":  "node node_modules/wrangler/bin/wrangler.js d1 execute radar-crm --remote --file migrations/0003_marks.sql",
+                    "crm:migrate:marks:local":  "node node_modules/wrangler/bin/wrangler.js d1 execute radar-crm --local --file migrations/0003_marks.sql",
+                    "test":  "node scripts/test-all.mjs",
+                    "test:marks":  "node test-marks.mjs",
+                    "test:pipeline":  "node test-pipeline.mjs",
+                    "test:registry":  "node test-registry-store.mjs",
+                    "registri:import":  "node scripts/registri-import.mjs",
+                    "sync:dev":  "node scripts/sync-dev.mjs",
+                    "import:agent-accettati":  "node scripts/import-agent-accettati.mjs",
+                    "test:crm":  "node test-crm.mjs",
+                    "test:motivi":  "node test-motivi-scarto.mjs",
+                    "test:sito":  "node test-sito-selezione.mjs \u0026\u0026 node test-sito-visitati.mjs",
+                    "motivi":  "node scripts/motivi-scarto.mjs",
+                    "dev":  "node scripts/dev.mjs",
+                    "deploy:dev":  "node scripts/deploy.mjs --dev",
+                    "crm:migrate:dev":  "node scripts/d1-migrate.mjs --dev",
+                    "import:agent-scarti":  "node scripts/import-agent-scarti.mjs"
+                },
+    "dependencies":  {
+                         "pdf-to-img":  "^7.0.2",
+                         "playwright":  "^1.49.0",
+                         "sharp":  "^0.35.6"
+                     },
+    "devDependencies":  {
+                            "wrangler":  "^4.168.0"
+                        },
+    "allowScripts":  {
+                         "esbuild@0.28.2":  true,
+                         "workerd@1.20261123.1":  true
+                     }
 }

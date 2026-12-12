@@ -75,6 +75,8 @@ data.mjs
 .wrangler/
 # Secrets locali per wrangler pages dev (mai su git)
 .dev.vars
+# Backup temporaneo del toml di produzione durante npm run dev / deploy:dev (D37)
+wrangler.prod.toml
 immobiliare.it/site/
 
 # File di sistema/editor
@@ -83,3 +85,11 @@ Desktop.ini
 .DS_Store
 
 decision-registro.json
+
+# Artefatti D38: backup legacy dei registri migrati su D1 e build di collaudo
+*.bak-d1
+site-test-d1/
+tmp-dbg-*.mjs
+build-test-d1.log
+registri-import-dev.log
+test-all-run.log

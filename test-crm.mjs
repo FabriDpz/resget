@@ -35,7 +35,7 @@ const test = async (name, fn) => {
 // Un database pulito per ogni test: nessuno stato condiviso, nessun ordine.
 // Si applicano TUTTE le migrazioni, in ordine: il test verifica anche che
 // 0002_crm_note_tags.sql produca le colonne attese.
-const MIGRAZIONI = ['0001_crm.sql', '0002_crm_note_tags.sql'];
+const MIGRAZIONI = ['0001_crm.sql', '0002_crm_note_tags.sql', '0003_marks.sql', '0004_marks_origine.sql', '0005_marks_prezzo_accettato.sql', '0006_pipeline.sql', '0007_registry.sql'];
 function freshDb() {
   const sqlite = new DatabaseSync(':memory:');
   for (const f of MIGRAZIONI) sqlite.exec(readFileSync(new URL(`./migrations/${f}`, import.meta.url), 'utf8'));
@@ -282,6 +282,112 @@ await test('last-write-wins: un retry vecchio non sovrascrive la nota più recen
   assert.equal(same.ok, true);
   const answers = await db.prepare('SELECT COUNT(*) AS n FROM answers').bind().all();
   assert.equal(answers.results[0].n, 1);
+});
+
+// ---------------------------------------------------------------------------
+// D37: ponte valutazione → scarti. Un esito 'scarta' dell'agente diventa uno
+// scarto origine='agente' con la nota come motivo; cambiando idea si rimuove
+// solo quello, mai un eventuale scarto manuale sulla stessa chiave.
+console.log('\nPonte valutazione → scarti (D37)');
+await test("esito 'scarta' crea lo scarto agente con nota come motivo", async () => {
+  const { db } = freshDb();
+  const out = await create(db);
+  const redeemed = await redeemToken(db, out.token);
+  const req = withCookie(redeemed.session);
+  const item = (await agentState(db, req)).items[0];
+  await saveAnswer(db, req, { itemId: item.id, esito: 'scarta', note: 'piano terra, soffitti bassi', tags: ['piano'], rev: 1000 });
+  const marks = await db.prepare("SELECT * FROM marks WHERE kind = 'scarto'").bind().all();
+  assert.equal(marks.results.length, 1);
+  const m = marks.results[0];
+  assert.equal(m.k, 'immobiliare.it:immobiliare-123');
+  assert.equal(m.origine, 'agente');
+  assert.equal(m.motivo, 'piano terra, soffitti bassi');
+  assert.deepEqual(JSON.parse(m.categorie), ['piano']);
+  assert.equal(m.url, 'https://www.immobiliare.it/annunci/123');
+});
+await test("scarta senza nota: motivo esplicito che cita l'agente", async () => {
+  const { db } = freshDb();
+  const out = await create(db);
+  const req = withCookie((await redeemToken(db, out.token)).session);
+  const item = (await agentState(db, req)).items[0];
+  await saveAnswer(db, req, { itemId: item.id, esito: 'scarta', rev: 1 });
+  const m = (await db.prepare("SELECT * FROM marks WHERE kind = 'scarto'").bind().all()).results[0];
+  assert.ok(m.motivo.includes('Marco'), 'il motivo deve citare il destinatario/agente: ' + m.motivo);
+  assert.deepEqual(JSON.parse(m.categorie), ['altro']);
+});
+await test("cambio esito (accetta) rimuove lo scarto agente, non quello manuale", async () => {
+  const { db } = freshDb();
+  const out = await create(db);
+  const req = withCookie((await redeemToken(db, out.token)).session);
+  const item = (await agentState(db, req)).items[0];
+  await saveAnswer(db, req, { itemId: item.id, esito: 'scarta', note: 'no', rev: 1 });
+  // Scarto MANUALE su un'altra chiave dello stesso annuncio: intoccabile.
+  await db.prepare("INSERT INTO marks (kind, k, motivo, categorie, data, url, titolo, origine, updated_at) VALUES ('scarto', 'idealista.it:456', 'mio', '[]', '2026-12-12', '', '', 'manuale', 1)").bind().run();
+  await saveAnswer(db, req, { itemId: item.id, esito: 'accetta', note: 'ripensato', rev: 2 });
+  const marks = (await db.prepare("SELECT k, origine FROM marks WHERE kind = 'scarto'").bind().all()).results;
+  assert.equal(marks.length, 1);
+  assert.equal(marks[0].k, 'idealista.it:456');
+  assert.equal(marks[0].origine, 'manuale');
+});
+await test('scarto manuale sulla stessa chiave: il ponte lo aggiorna ma il ripristino manuale vince', async () => {
+  const { db } = freshDb();
+  const out = await create(db);
+  const req = withCookie((await redeemToken(db, out.token)).session);
+  const item = (await agentState(db, req)).items[0];
+  await db.prepare("INSERT INTO marks (kind, k, motivo, categorie, data, url, titolo, origine, updated_at) VALUES ('scarto', 'immobiliare.it:immobiliare-123', 'scarto mio', '[]', '2026-12-10', '', '', 'manuale', 1)").bind().run();
+  // L'agente scarta: la voce diventa 'agente' (last-write-wins, stessa chiave).
+  await saveAnswer(db, req, { itemId: item.id, esito: 'scarta', note: 'caro', rev: 1 });
+  let m = (await db.prepare("SELECT origine, motivo FROM marks WHERE k = 'immobiliare.it:immobiliare-123'").bind().all()).results[0];
+  assert.equal(m.origine, 'agente');
+  // Ripristino MANUALE (deleteMark senza filtro origine): rimuove tutto.
+  const { deleteMark } = await import('./core/marks-db.mjs');
+  await deleteMark(db, 'scarto', ['immobiliare.it:immobiliare-123']);
+  const left = (await db.prepare("SELECT COUNT(*) AS n FROM marks WHERE kind = 'scarto'").bind().all()).results[0].n;
+  assert.equal(left, 0);
+});
+
+// D38: prezzo congelato nello scarto agente (riapertura al ribasso) e ponte
+// simmetrico 'accetta' → kind 'accettato' (evidenzia, non nasconde).
+console.log('\nPonte accettato e prezzo congelato (D38)');
+await test("scarto agente congela il prezzo dell'item", async () => {
+  const { db } = freshDb();
+  const out = await create(db);
+  const req = withCookie((await redeemToken(db, out.token)).session);
+  const item = (await agentState(db, req)).items[0];
+  await saveAnswer(db, req, { itemId: item.id, esito: 'scarta', note: 'caro', tags: ['prezzo'], rev: 1 });
+  const m = (await db.prepare("SELECT prezzo FROM marks WHERE kind = 'scarto'").bind().all()).results[0];
+  assert.equal(Number(m.prezzo), 289000);
+});
+await test("esito 'accetta' crea il mark accettato con origine agente e prezzo", async () => {
+  const { db } = freshDb();
+  const out = await create(db);
+  const req = withCookie((await redeemToken(db, out.token)).session);
+  const item = (await agentState(db, req)).items[0];
+  await saveAnswer(db, req, { itemId: item.id, esito: 'accetta', note: 'ottimo rapporto zona/prezzo', rev: 1 });
+  const marks = (await db.prepare("SELECT * FROM marks WHERE kind = 'accettato'").bind().all()).results;
+  assert.equal(marks.length, 1);
+  assert.equal(marks[0].k, 'immobiliare.it:immobiliare-123');
+  assert.equal(marks[0].origine, 'agente');
+  assert.equal(marks[0].motivo, 'ottimo rapporto zona/prezzo');
+  assert.equal(Number(marks[0].prezzo), 289000);
+  // Accettare NON scarta.
+  const scarti = (await db.prepare("SELECT COUNT(*) AS n FROM marks WHERE kind = 'scarto'").bind().all()).results[0].n;
+  assert.equal(scarti, 0);
+});
+await test('cambio esito rimuove solo il mark accettato agente, non quello manuale', async () => {
+  const { db } = freshDb();
+  const out = await create(db);
+  const req = withCookie((await redeemToken(db, out.token)).session);
+  const item = (await agentState(db, req)).items[0];
+  await saveAnswer(db, req, { itemId: item.id, esito: 'accetta', rev: 1 });
+  await db.prepare("INSERT INTO marks (kind, k, motivo, categorie, data, url, titolo, origine, updated_at) VALUES ('accettato', 'idealista.it:456', 'mio', '[]', '2026-12-12', '', '', 'manuale', 1)").bind().run();
+  await saveAnswer(db, req, { itemId: item.id, esito: 'scarta', note: 'ripensato', rev: 2 });
+  const acc = (await db.prepare("SELECT k, origine FROM marks WHERE kind = 'accettato'").bind().all()).results;
+  assert.equal(acc.length, 1);
+  assert.equal(acc[0].k, 'idealista.it:456');
+  assert.equal(acc[0].origine, 'manuale');
+  const scarti = (await db.prepare("SELECT k FROM marks WHERE kind = 'scarto'").bind().all()).results;
+  assert.equal(scarti.length, 1);
 });
 
 // ---------------------------------------------------------------------------

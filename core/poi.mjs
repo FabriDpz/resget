@@ -13,7 +13,8 @@ import {
 } from './poi-config.mjs';
 import { applyProfiles } from './filters.mjs';
 import { detectNonResidential } from './filters.mjs';
-import { analyzeFlip, loadPriceHistory, updatePriceHistory } from './flip.mjs';
+import { analyzeFlip } from './flip.mjs';
+import { loadPriceHistoryD1, updatePriceHistoryD1 } from './history-store.mjs';
 import { readJson, withFileLockAsync, writeJsonAtomic } from './json-store.mjs';
 
 const UA = 'PersonalHousingSearch/1.0 (local research script; contact: local user)';
@@ -186,8 +187,8 @@ if (isMain) {
   if (args.includes('--reapply')) {
     for (const ad of ads) Object.assign(ad, applyProfiles(ad));
     const histFile = path.join(path.dirname(RESUME_FILE), 'prezzi-storico.json');
-    updatePriceHistory(ads, histFile);
-    analyzeFlip(ads, { detectNonResidential, storico: loadPriceHistory(histFile) });
+    await updatePriceHistoryD1(ads, histFile);
+    analyzeFlip(ads, { detectNonResidential, storico: await loadPriceHistoryD1(histFile) });
   }
   fs.writeFileSync(RESUME_FILE, JSON.stringify(ads, null, 2));
   log(`Rank POI calcolato per ${withCoords}/${ads.length} annunci (JSON aggiornato).`);

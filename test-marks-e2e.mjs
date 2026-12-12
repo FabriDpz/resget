@@ -52,10 +52,25 @@ await test('op ignota e kind ignoto: 400', async () => {
 });
 await test('delete per URL rimuove anche id diversi', async () => {
   const k = `test${RUN}:2`;
-  await api({ op: 'save', kind: 'visitato', keys: [k], entry: { url: `https://e2e.example/${RUN}` } });
-  await api({ op: 'delete', kind: 'visitato', keys: [`altro${RUN}:9`], url: `https://e2e.example/${RUN}` });
+  // URL confrontabile (D36): ≥2 segmenti di path, non un redirect generico.
+  await api({ op: 'save', kind: 'visitato', keys: [k], entry: { url: `https://e2e.example/annunci/${RUN}` } });
+  await api({ op: 'delete', kind: 'visitato', keys: [`altro${RUN}:9`], url: `https://e2e.example/annunci/${RUN}` });
   const g = await (await api()).json();
   assert(!g.registri.visitato[k], 'voce rimasta');
+});
+
+await test('origine agente preservata; delete con origine non tocca i manuali (D37)', async () => {
+  const kA = `test${RUN}:ag`, kM = `test${RUN}:man`;
+  await api({ op: 'save', kind: 'scarto', keys: [kA], entry: { motivo: 'nota agente', origine: 'agente', url: `https://e2e.example/annunci/${RUN}ag` } });
+  await api({ op: 'save', kind: 'scarto', keys: [kM], entry: { motivo: 'mio', url: `https://e2e.example/annunci/${RUN}man` } });
+  let g = await (await api()).json();
+  assert(g.registri.scarto[kA]?.origine === 'agente', 'origine agente persa');
+  assert(g.registri.scarto[kM]?.origine === 'manuale', 'default manuale errato');
+  await api({ op: 'delete', kind: 'scarto', keys: [kA, kM], origine: 'agente' });
+  g = await (await api()).json();
+  assert(!g.registri.scarto[kA], 'agente rimasto');
+  assert(g.registri.scarto[kM], 'manuale cancellato');
+  await api({ op: 'delete', kind: 'scarto', keys: [kM] });
 });
 
 console.log('Migrazione one-shot dal localStorage (browser)');

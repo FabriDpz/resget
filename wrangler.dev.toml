@@ -1,0 +1,26 @@
+# ---------------------------------------------------------------------------
+# Sviluppo in locale (D37) — NON è un secondo ambiente Pages.
+# `wrangler pages dev` non accetta --env: questo file è la copia "dev" del
+# wrangler.toml, usata SOLO da scripts/dev.mjs che lo scambia temporaneamente
+# con wrangler.toml mentre il server gira (ripristino garantito all'uscita).
+# Differenze rispetto alla produzione:
+#   - D1 = radar-crm-dev con remote = true → il localhost legge/scrive SEMPRE
+#     sul D1 remoto di sviluppo, mai su una copia locale (niente disallineamenti)
+#   - nome progetto radar-flip-dev (irrilevante in dev, evita confusione nei log)
+# Secrets: .dev.vars (CHAT_PASSWORD, AI_API_KEY), come prima.
+# ---------------------------------------------------------------------------
+
+name = "radar-flip-dev"
+pages_build_output_dir = "dist-cf"
+compatibility_date = "2026-11-01"
+
+[vars]
+AI_PROVIDER = "token-plan"
+AI_MODEL = "qwen3.8-flash"
+CHAT_MAX_CALLS_PER_HOUR = "60"
+
+[[d1_databases]]
+binding = "CRM_DB"
+database_name = "radar-crm-dev"
+database_id = "ec919642-0940-4e88-8ff2-8322036c33e7"
+remote = true
