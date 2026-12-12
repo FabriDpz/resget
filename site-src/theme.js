@@ -1,13 +1,15 @@
-/* Tema grafico del radar: 5 palette dal chiaro allo scuro.
-   Caricato PRIMA del CSS nell'<head> per applicare data-theme senza flash.
-   La scelta persiste in localStorage (radar-theme); default = notte (storico).
-   Espone window.RADAR_THEMES per il selettore in app.js e per la pagina login. */
+/* Tema grafico del radar: 6 palette dal chiaro allo scuro (crepuscolo è la
+   via di mezzo). Caricato PRIMA del CSS nell'<head> per applicare data-theme
+   senza flash. La scelta persiste in localStorage (radar-theme); default =
+   notte (storico). Espone window.RADAR_THEMES per il selettore in app.js e per
+   la pagina login. */
 (function () {
   'use strict';
   var THEMES = [
     { id: 'chiaro', label: 'Chiaro', icon: '☀️' },
     { id: 'nebbia', label: 'Nebbia', icon: '🌤️' },
     { id: 'seppia', label: 'Seppia', icon: '📜' },
+    { id: 'crepuscolo', label: 'Crepuscolo', icon: '🌇' },
     { id: 'ardesia', label: 'Ardesia', icon: '🌆' },
     { id: 'notte', label: 'Notte', icon: '🌙' },
   ];

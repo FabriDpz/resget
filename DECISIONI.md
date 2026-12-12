@@ -29,8 +29,8 @@ cambio di policy da un nuovo annuncio.
 | D22 conteggio camere max-per-frase + elenco vani vs tipologia | tutti | vigente | `camereDocumentateNelTesto`, `camereTestoDiscordanti` | `test-text-rules.mjs` |
 | D19 vision: conf ≥0.8 → `camerePlanimetria`; sotto → solo `camereVision` (provvisorio); da sole foto mai definitivo | tutti | vigente | `vision-apply.mjs`, registro `vision-registro.json` | `test-vision-tasks.mjs` |
 | D21 prezzo dal testo: vince verso l'ALTO o card <10k; ribasso forte con card plausibile → scheda tenuta + `prezzoDiscordante`; accessori/spese esclusi; rollback correzioni storiche | tutti | vigente, **supera** la clausola "il testo vince" del 2026-12-08 (sera,5) | `core/text-rules.mjs` `correggiPrezzoDaTesto`, `prezziNelTesto` | `test-text-rules.mjs` (fixture Ducati 160k/garage 15k) |
-| Bilocale convertibile: prova testuale/AI conta per BIG; V3-Zone segmenta su camere ESISTENTI (esito distinto, deliberato) | BIG / flip | vigente (D2 bilocaliRule, D18) | `applyFilters` (convRe); `segmentaAd` in `core/flip-zone.mjs` | `test-catalogo.mjs` |
-| 3 camere: BIG idoneo, SMA/MIC esclusi; V3-Zone >2 camere = fuori segmento (taglio economico ≠ idoneità) | per profilo / flip | vigente, due call site DISTINTI documentati | `applyFilters`; `segmentaAd` | `test-catalogo.mjs`, `test-flip-zone.mjs` |
+| Bilocale convertibile: prova testuale/AI conta per BIG | BIG | vigente (D2 bilocaliRule, D18) | `applyFilters` (convRe) | `test-catalogo.mjs` |
+| 3 camere: BIG idoneo, SMA/MIC esclusi | per profilo | vigente | `applyFilters` | `test-catalogo.mjs` |
 | Regole sul testo 2026-12-08 (sera,5): quota parziale, comune fuori da testo/alias, abitabilità negata (silenzio ≠ negata), C/2-C/3 non residenziali, seminterrato soggetto-prima (09/12), locato ≠ affitto (09/12) | tutti | vigenti, integrano D2 | `core/text-rules.mjs`, `core/filters.mjs`, `core/geo.mjs` | `test-text-rules.mjs`, `test-flip-pool.mjs` |
 | Lead privati da affitto (utente 23/11): idoneità fisica BIG/SMA con tetto ∞, contatto manuale | ramo lead | vigente | `leadAffittoPrivato` | `test-qualita-dati.mjs` |
 | Affitti → acquisto (utente 08/12): privati E agenzie, nessun vincolo BIG/SMA, ledger separato | ramo affitti | vigente | `core/affitto.mjs`, `core/affitto-config.mjs` | `test-affitto.mjs`, `test-ledger.mjs` |
@@ -56,7 +56,7 @@ cambio di policy da un nuovo annuncio.
 | Ledger temporale (19/11): chiave cluster, ribasso solo sulla STESSA fonte, guard anti-crollo, idempotente per giorno | memoria | vigente | `core/ledger.mjs`, `ledger.json` | `test-ledger.mjs` |
 | D7 aste/NPL: sezione separata, fuori da BIG/SMA/dedup/mediane/ledger standard | aste | vigente | `detectAuction`; `build-site.mjs` | `test-qualita-dati.mjs` |
 | D6 mediane GLOBAL sui deduplicati; pool RENO con "no" duri condivisi coi profili (ogni nuova esclusione in ENTRAMBI) | flip | vigente (regola permanente, sezione "Qualità dati") | `core/flip.mjs` `analyzeFlip`/`analyzeReno` | `test-flip-pool.mjs` |
-| D18 V3-Zone AFFIANCA RENO; cap_feed = finestre di scansione, NON tetti dei profili; ≥3 comparabili omogenei sostituiscono la base; superficieMq per exit E lavori (assunzione dichiarata) | flip | vigente | `core/flip-zone.mjs`, `core/flip-zone-config.mjs` | `test-flip-zone.mjs` |
+| ~~D18 V3-Zone AFFIANCA RENO~~ | flip | **RIMOSSA** (D43, 12/12/2026): modello a zone eliminato dal radar e dal sito; resta valida la parte D18 sui profili MIC e sulla precedenza camere | `core/flip-zone.mjs`, `core/flip-zone-config.mjs` (eliminati) | — |
 | D15/D24 Colli: 40 m², ≤40k (target 25k), quota ≥600 m E clima luglio ≥5 °C sotto Savena; ignoti → mai Selezionato, mai esclusione | colli | vigente; separato dal radar storico, NON in run-all | `core/colli-config.mjs`, `core/colli-filters.mjs`, `core/quota-colli.mjs` | `test-colli-filters.mjs` |
 | D23 run Colli bloccato e vuoto → ultimo run utile con data e avviso | colli/build | vigente | `buildColli` in `build-site.mjs` | verifica manuale documentata in D23 |
 | D20 scarti manuali / D26 preferiti: localStorage per chiavi `portale:id`+fonti+URL, sopravvivono al rebuild e al cambio fonte vincente; selezione CSV effimera | sito | vigenti | `core/scarti.mjs` + gemello UMD `core/scarti-core.js` (parità obbligatoria) | `test-scarti.mjs`, `test-sito-selezione.mjs` |
@@ -64,6 +64,7 @@ cambio di policy da un nuovo annuncio.
 | Link origine inattivo (utente 09/12): 'morto' NON esclude, badge ⚠ + telefono; backfill testo dall'origine | aggregatori | vigente | `core/verify-source.mjs`, `core/origini-cache.json` | `test-mitula-fonte.mjs` |
 | Contatto telefonico sempre evidente (utente 09/12): mai inventato, precedenza adapter>JSON-LD>tel:>testo | tutti | vigente | `core/phone.mjs` | `test-qualita-dati.mjs` |
 | D10 chat: LLM interprete, codice esecutore, stessi predicati della vista; D11 date best-effort, firstSeen distinto | sito | vigenti | `core/chat-actions.mjs`, `core/dates.mjs` | `test-chat-core.mjs`, `test-dates.mjs` |
+| D45 lookup per URL nella chat: perimetro **tutti** gli annunci (non solo lista operativa), confronto su `url`/`urlOrigine`/`fonti[].url` con regola D36, nota «fuori lista», zero match → spiegazione deterministica | sito | vigente (estende D10) | `core/chat-actions.mjs` (`lookupByUrl`), `core/chat-core.mjs` | `test-chat.mjs`, `test-chat-core.mjs` |
 | D12 radar solo locale + Pages; **D13 supera la clausola "sito pubblico" di D12**: gate password sull'INTERO sito | deploy | vigente | `core/site-auth.mjs`, `functions/_middleware.js` | `test-site-auth.mjs` |
 | AI budget/cache: vision cloud qwen4-max default (utente 08/12 "il più accurato"); decision-model SOLO ranking additivo, mai veto; cache per state-hash/URL+task+modello | AI | vigenti (voci 08/12 sera 2-4, catena notturna 09/12) | `core/ai.mjs`, `core/decision.mjs`, registri vision/decision | `test-ai.mjs`, `test-ai-vision.mjs`, `test-decision.mjs` |
 
@@ -233,7 +234,7 @@ Architettura:
 - **TRAPPOLA Pages scoperta sul campo**: il gate DEVE stare in `_middleware.js` radice, NON in `functions/index.js`: i moduli index matchano solo il path esatto `/`, i middleware matchano ogni path (`/data.js`, `/app.js`, …). Con index.js gli asset con estensione passavano dritti (200) — bucando il gate. Niente `_routes.json` exclude.
 - **Client (site-src/app.js)**: prompt password rimosso; al 401 messaggio "ricarica la pagina" (il gate serve la pagina di login al reload). Chat e sito condividono lo stesso accesso.
 - Test: **test-site-auth.mjs** (12 unit, WebCrypto/Request globali di Node, inclusa la regola `Secure` solo su https) + smoke end-to-end su `wrangler pages dev` (9: /, /data.js, /api/* bloccati senza cookie; login errata resta fuori; login giusta apre tutto; cookie manomesso → login).
-- **Temi grafici** (utente 25/11 sera): 5 palette dal chiaro allo scuro — **chiaro ☀️ / nebbia 🌤️ / seppia 📜 / ardesia 🌆 / notte 🌙** (default notte = storico). Selettore in topbar (`#f-tema`); `site-src/theme.js` applica `data-theme` su `<html>` prima del CSS (niente flash), scelta in localStorage `radar-theme`. Tutti i colori del CSS passano da variabili (sidebar/badge/chat inclusi). La **pagina di login** (core/site-auth.mjs) ha le stesse 5 palette inline + selettore: legge/scrive lo stesso localStorage (stessa origine), quindi la scelta vale ovunque.
+- **Temi grafici** (utente 25/11 sera): 6 palette dal chiaro allo scuro — **chiaro ☀️ / nebbia 🌤️ / seppia 📜 / crepuscolo 🌇 / ardesia 🌆 / notte 🌙** (default notte = storico; **crepuscolo** aggiunto 12/12 è la via di mezzo tra temi scuri e chiari: fondo grigio-blu medio, testo quasi bianco). Selettore in topbar (`#f-tema`); `site-src/theme.js` applica `data-theme` su `<html>` prima del CSS (niente flash), scelta in localStorage `radar-theme`. Tutti i colori del CSS passano da variabili (sidebar/badge/chat inclusi). La **pagina di login** (core/site-auth.mjs) ha le stesse 6 palette inline + selettore: legge/scrive lo stesso localStorage (stessa origine), quindi la scelta vale ovunque.
 - **Routing per vista** (utente 25/11 sera): ogni vista ha un URL salvabile come preferito — **hash routing** `#/<portale>/<vista>?params` (niente regole server: funziona su Pages dietro il gate, in locale e via file://). Params: `q` (ricerca), `zona`, `stato`, `extra` (esito/semaforo/fascia), `sort=colonna:dir`, `open=<id>` (dettaglio aperto), `cf=<JSON filtro chat>`, `cr=<ids classifica chat>`. Cambio vista → pushState (back/forward tra viste); filtri/ordinamenti → replaceState con debounce 250ms sulla digitazione (history pulita). Hash sconosciuto → dashboard. Implementato in site-src/app.js (stateToHash/applyHash/syncHash/onHashNav); i select dell'URL si applicano dopo il ripopolamento di render(). Verificato nel browser: reload ripristina filtri+ordine+dettaglio, deep-link portale/vista/aste, filtro e classifica chat via URL, KPI dashboard, drawer mobile.
 
 ## Log decisioni operative
@@ -2128,6 +2129,11 @@ di cui 17 BIG + 32 SMA).
 
 ### 2026-12-10 — D18: Profilo MIC + modello V3-Zone dentro RENO (JSON Radar_Flip_Zone_2026-12)
 
+> **Nota (12/12/2026)**: la parte **V3-Zone** di questa decisione è stata **rimossa** (vedi **D43**).
+> Restano vigenti: il profilo **MIC** (0 camere, 130k, 20 m², priorità BIG>SMA>MIC),
+> la rimozione di `MONOLOCALE_MIN_MQ` e le regole sulle **camere** (planimetria >
+> portale > AI provvisoria; discordanti → DA VERIFICARE; mancante ≠ zero).
+
 **Richiesta utente**: aggiungere MIC (monolocali) accanto a BIG/SMA e integrare il JSON
 di zone/tagli/costi/ROI (`Radar_Flip_Zone_2026-12.json`, 48 zone) secondo il prompt
 `Prompt_Radar_MIC_SMA_BIG.txt`. Decisioni utente via form (10/12):
@@ -3406,3 +3412,176 @@ passa, tolleranza ZERO (nessun selezionato attuale può essere toccato).
   colpiti). Zero attivate: il fail-closed ha funzionato come previsto.
 - Test: `test-filters-learned.mjs` 26 ok (validazione, applicazione,
   non-regressione, copertura, transizioni); suite completa 46/46 verdi.
+
+## D42 — Supporter (non «agente immobiliare»), fase «Selezionato», schede espanse in Valutazioni (12/12/2026)
+
+Tre ambiguità emerse usando l'app, risolte su un unico fronte. Chiarimento PO:
+l'approvazione è l'ok a **contattare l'agenzia immobiliare che gestisce
+l'annuncio**; il valutatore non è l'agenzia, quindi cambia nome.
+
+- **Terminologia: «supporter»**. Chi riceve la richiesta di valutazione, apre
+  l'invito e sceglie accetta/scarta è il **supporter** (nel DB: `recipient`
+  di `requests`, campo che resta invariato). L'**agenzia immobiliare** è
+  l'interlocutore commerciale che pubblica l'annuncio: sono due soggetti
+  diversi e il sito ora li nomina sempre in modo distinto (`site-src/app.js`,
+  `core/crm-db.mjs` header, tooltip di `#btn-crm`).
+- **Nuova fase d'ingresso `selezionato`** (migrazione 0009, nessun CHECK lato
+  SQL: la validazione resta `isFase`/`normalizeFase`). Ordine:
+  **Selezionato → Contattato → Appuntamento → Visitato → Offerta → Risposta →
+  Chiuso**. Significato: «Selezionato» = il supporter ha approvato,
+  l'agenzia non è ancora stata chiamata; «Contattato» lo registra l'utente
+  dopo la telefonata. `syncAgentPipeline` scrive `selezionato` (non più
+  `contattato`), con nota esplicita «Contattare l'agenzia che gestisce
+  l'annuncio…». Nuova costante `FASI_AGENTE = ['selezionato','contattato']`
+  in `core/pipeline-db.mjs`: oltre queste fasi la trattativa è dell'utente e
+  un cambio di esito del supporter non la tocca (era la sola 'contattato' in
+  D40/D41).
+- **Coda «Oggi prima»**: nuovo tipo *Da contattare* (classe 2, prima di
+  solleciti e ricontatti; soglie di chiaro/scuro portate a 5/6/7/8) con badge
+  «🤝 DA CONTATTARE» e chip dedicato in *Attività pendenti*. Il badge
+  «🤝 SELEZIONATO» (info) resta per gli approvati **senza** riga pipeline.
+- **Valutazioni espandibili**: nella vista Valutazioni ogni immobile è una
+  scheda `.crm-item-exp` con intestazione compatta (titolo, zona, prezzo,
+  nota, categorie preimpostate) e corpo espandibile che rende la **scheda
+  completa dell'annuncio** riusando `detailBody` — nessuna duplicazione di
+  markup, azioni del dettaglio incluse (`bindDetailActions`). L'annuncio si
+  ritrova per `portale:id`, poi per id, poi tra le fonti, infine per URL
+  confrontabile (`crmAdFor`); se non esiste più, avviso `.crm-exp-missing`.
+  Render **lazy** (solo alla prima apertura), `aria-expanded`, caret ▸/▾,
+  toggle anche con Invio/Spazio; i click sui link del titolo non chiudono.
+- **Correzione dati** (migrazione 0009, una volta sola, idempotente): le righe
+  pipeline `origine='agente'` rimaste in `contattato` tornano a `selezionato`
+  e la nota passa da «Approvato dall'agente X» a «Selezionato dal supporter
+  X …». Dopo la 0009 nessun nuovo accetta scrive 'contattato', quindi
+  riapplicarla è innocuo.
+- **Ripristino dagli Scarti**: gli scarti (manuali e del supporter) si
+  ripristinano con ↩ **Ripristina**; il badge «selezionato/accettato» è un
+  registro indipendente e resta. Nessuna modifica di codice: chiarimento
+  d'uso, ora esplicito anche nel manuale utente.
+- Test: `test-pipeline.mjs` 11 ok (fasi + `FASI_AGENTE` + sync/rimozione),
+  `test-crm.mjs` 37 ok, `test-sito-scarti-agente.mjs` aggiornato; suite pura
+  completa **47/47**.
+
+## D43 — Rimozione del modello V3-ZONE da radar e sito (12/12/2026)
+
+**Richiesta utente**: «Eliminiamo dal radar e site la logica e le sezioni del V3-zone.
+Non mi sembrano di grande utilità». Il modello economico a zone (D18, 10/12/2026) è
+rimosso integralmente; RENO/STALE e i profili BIG/SMA/MIC restano invariati.
+
+- **Moduli eliminati** (`git rm`): `core/flip-zone-config.mjs` (48 zone, parametri,
+  mapping portale→zona, `resolveZona`), `core/flip-zone.mjs` (`segmentaAd`,
+  `calcoloVZone`, `analyzeVZone`, `comparabiliPer`, `topVZone`),
+  `core/flip-zone-hook.mjs` (`attachVZone`), `test-flip-zone.mjs` (28 casi).
+- **Pipeline**: `build-site.mjs` non importa più l'hook, non ricalcola il pool
+  GLOBAL e non espone `payload.vzone`; `core/runner.mjs` non aggancia più
+  `ad.flip.vzone` dopo `analyzeFlip`. Il campo sparisce dai JSON al primo run
+  (i dati già raccolti restano inerti: nessun lettore li consulta).
+- **Catalogo criteri**: voce `vzone` rimossa da `core/criteri.mjs` (il controllo
+  anti-disallineamento di `test-catalogo.mjs` avrebbe fallito altrimenti); le
+  note di `camere-min-max` e `bilocale-convertibile` non citano più il taglio
+  economico di zona. In `test-catalogo.mjs` cadono i due check su `segmentaAd`.
+- **Sito** (`site-src/app.js`, `style.css`): rimosse le viste `vzone` e
+  `vzoneDV`, il gruppo di navigazione «🔍 DA VERIFICARE» (alimentato solo da
+  `D.vzone.daVerificare`), le colonne *Tetto V3* / *Δ offerta/tetto* nella
+  Pipeline e *Tetto V3-Zone* in «Oggi prima», il confronto offerta-vs-tetto nel
+  pannello pipeline (`.pipe-vs`), il blocco V3-ZONE della scheda annuncio, i due
+  KPI della dashboard e il pannello «per criterio non pervenuto» (inclusa la
+  card «Match completi», duplicato dei KPI già presenti sopra). Helper dedicati
+  (`vz`, `vzoneTopCount`, `MANCANZE`, `mancanzeDi`, `mancanzaLabel`) eliminati.
+- **Geocode**: `comuneRisolto`/`_comuneRisolto` in `core/enrich.mjs` erano
+  usati solo da `resolveZona` per sciogliere i confini (Rastignano PI vs BO);
+  l'assegnazione è rimossa. Le coordinate e `geocodeFonte` restano.
+- **Cosa NON cambia**: profilo MIC e regole camere di D18, tetti di prezzo
+  160k/150k/130k (`PROFILES`), RENO/STALE (`core/flip.mjs`), `sottoPrezzoSospetto`
+  (chip «prezzo da verificare»), Colli, pipeline D39/D40/D42, ledger, dedup.
+  La migration `0006_pipeline.sql` è già applicata: lasciata intatta.
+
+## D44 — Selettore dimensione testo: tacche compatte 75% e 90% (12/12/2026)
+
+Il selettore `#f-font` (site-src/font.js) scendeva solo da 100% a 150%: su
+telefono le tabelle larghe restavano faticose da leggere per intero. Aggiunte due
+tacche **sotto** il 100%: **75%** (molto piccolo) e **90%** (piccolo), con i passi
+del 10% da 100 a 150 invariati. `LEVELS = [75, 90, 100, 110, 120, 130, 140, 150]`;
+`DEFAULT = 100` sostituisce il vecchio `MIN` come valore di ripristino.
+
+- **`normalizza`**: un valore fuori scala si aggancia al livello **più vicino**
+  (prima si arrotondava al multiplo di 10 e si tagliava a 100). `null`, `undefined`,
+  stringa vuota o valore non numerico tornano a `100`: `Number(null)` e `Number('')`
+  valgono 0, quindi il vuoto va escluso **prima** della conversione, altrimenti il
+  primo avvio partirebbe dal minimo invece che dalla scala normale.
+- **Etichette**: `75% (molto piccolo)`, `90% (piccolo)`, `100% (normale)`,
+  `120% (grande)`, `150% (molto grande)`. La scala resta uno 'zoom' sul solo testo
+  (variabile `--fs` sul `:root`), non lo zoom del browser: nessun nuovo scroll
+  orizzontale, verificato a 75%.
+- **Test**: `test-font-mobile.mjs` 19/19 (8 opzioni, default 100%, body 10.5px a
+  75% e 12.6px a 90%, `--fs` 0.75, nessuno scroll orizzontale, clamp a 150% per
+  valori manomessi, non numerico → 100%).
+
+## D45 — Chat: azione `lookup` per individuare l'annuncio di un URL (12/12/2026)
+
+**Richiesta utente**: «vorrei che la chat IA funzionasse anche su localhost. Una
+domanda che potrei fare è di individuare un annuncio relativo ad un certo url».
+La ricognizione ha dimostrato che la chat su localhost **già funzionava** (due
+canali: `npm run chat` su 127.0.0.1:8787 e `npm run dev` su 8789, stesso nucleo
+`core/chat-core.mjs`); a fallire era la **domanda**, che tornava `totale: 0`.
+Tre concause, tutte nel nucleo condiviso:
+
+1. nessuna azione né parametro prevedeva un URL → il modello degradava a
+   `{"action":"filter","testo":"37361246"}`;
+2. `matchFilter` con `f.testo` cerca solo titolo/descrizione/zona/indirizzo/
+   agenzia: **mai** `url` né `fonti[].url`;
+3. `chatPool()` limita ai 3 comuni radar escludendo affitti e stati senza
+   margine, quindi un annuncio fuori lista non era comunque raggiungibile.
+
+**Scelte (confermate dal Product Owner)**: azione **nuova e dedicata** `lookup`
+(non un'estensione di `filter`); perimetro **tutti gli annunci** del dataset con
+nota esplicita quando l'annuncio è fuori dalla lista operativa del flip; campi
+confrontati `url`, `urlOrigine` e **`fonti[].url`** (esclusi `fonti[].id` e
+`id_coda`: il match per id resta la via di `compare`/`answer`); **nessuna**
+modalità offline/Ollama dedicata (la chat resta quella configurata).
+
+- **Regola di confronto = D36** (`urlConfrontabile` in `core/scarti.mjs`,
+  riusata senza duplicarla): niente `new URL`, query/hash e slash finale tagliati,
+  path ≥2 segmenti → confrontabile, 1 segmento → solo con ≥6 cifre, redirect di
+  tracciamento → `''`. `urlChiavi()` aggiunge una chiave sola: se l'URL è un
+  redirect, estrae `detailPageUrl|url|u|redirect|redirectUrl|link` con
+  `decodeURIComponent` in `try/catch` — così il link tracker di mitula
+  (`clk.thribee.com/click?…`) risolve lo stesso annuncio.
+- **`urlLookupCandidates(raw)`**: regex `https?://…` sul testo, max 3 URL, dedup.
+  Il modello può mandare l'URL pulito **o** la frase intera dell'utente; nessun
+  URL confrontabile → array vuoto → `clarify` (fail-closed, mai un match a caso).
+- **Prompt**: azione 5 `lookup` con la regola dura «se nel messaggio c'è un link
+  e l'utente chiede a quale annuncio corrisponde, la risposta è SEMPRE `lookup`:
+  non usare `filter` con l'id estratto dall'URL (gli URL delle fonti non sono
+  cercati da `filter`)». `clarify` scala a 6.
+- **Perimetro tutti gli annunci**: `executeAction` esegue il lookup su
+  `data.global.ads` e allega `fuoriListaInfo(a)` → `fuoriLista` +
+  `motivoFuoriLista` (fuori dai comuni radar / affitto, non vendita / stato senza
+  margine di flip). Il client **non** naviga la tabella per un annuncio fuori
+  lista: le liste operative (`rawAds`→`targetAds`→`flipAds`) non lo contengono,
+  quindi apre solo la scheda `chatLookupCard()` con la nota.
+- **`compare`/`answer`**: `resolve(id)` = pool → tutti gli annunci → `fonti[].id`.
+  Serve perché il lookup può consegnare un id fuori pool; gli id inventati
+  restano non risolti e finiscono in `missing`.
+- **Zero match → commento deterministico del server**, non del modello: cita
+  numero annunci, `generatedAt` e i campi confrontati. Il modello non commenta
+  risultati vuoti (`commentOnResult` gira solo con `rows.length > 0`), quindi
+  nessun rischio di annunci inventati.
+- **Contratto HTTP** (identico locale/Worker, 5 campi nuovi): `url`, `matched`
+  `{portale,id,url,tipo:'annuncio'|'fonte',fonti[]}`, `card` (dettaglio reale),
+  `fuoriLista`, `motivoFuoriLista`. `resultContext` propaga `url`/`matched`/nota
+  perché i follow-up («confrontalo con…») usino l'id giusto.
+- **Verifica end-to-end su 8787** con il dataset reale (490 annunci,
+  1257 fonti con URL, 12 senza; 1 solo annuncio con `urlOrigine`; l'id
+  `37361246` **non** è l'id di alcun annuncio → `fonti[].url` è indispensabile):
+  `https://www.idealista.it/immobile/37361246/` → `action=lookup`, `totale=1`,
+  `matched.tipo='fonte'`, `portale='idealista'`, annuncio `134849411`
+  (immobiliare, 157.000 €); link tracker mitula → stesso annuncio via fonte;
+  affitto → `fuoriLista=true` («affitto, non vendita; stato senza margine»);
+  Casalecchio di Reno → `fuoriLista=true` («fuori dai comuni radar»); URL
+  inesistente → `totale=0` con la spiegazione deterministica.
+- **Test**: `test-chat.mjs` 30 casi (+10: candidati URL, match su
+  url/urlOrigine/fonti, perimetro tutti, no-match, `normalizeAction`, `executeAction`
+  con nota fuori lista, `compare`/`answer` su id fuori pool e id di fonte),
+  `test-chat-core.mjs` 13 (+5: turno lookup 200 con `matched`/`card`, fuori
+  lista, zero match, testo senza URL → clarify, `resultContext`). Suite 46/46.

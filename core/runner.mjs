@@ -24,7 +24,6 @@ import { detectNonResidential, detectAffitto, detectAuction } from './filters.mj
 import { correggiPrezzoDaTesto, marcaSottoPrezzo, marcaPrezzoSpesaDaTesto } from './text-rules.mjs';
 import { analyzeFlip } from './flip.mjs';
 import { storicoCached, updateStoricoCached, flushStorico } from './price-cache.mjs';
-import { attachVZone } from './flip-zone-hook.mjs';
 import { normalizeAd, bedroomsFromText } from './schema.mjs';
 import { fillDates } from './dates.mjs';
 import { fillTelefono, pagePhoneData, canReadPageContacts } from './phone.mjs';
@@ -190,7 +189,6 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
   const runFlip = async (ads, { updateHistory = true } = {}) => {
     if (updateHistory) await updateStoricoCached(ads, PRICE_HISTORY_FILE);
     analyzeFlip(ads, { detectNonResidential, storico: await storicoCached(PRICE_HISTORY_FILE) });
-    attachVZone(ads);
   };
 
   if (REAPPLY) {
@@ -650,7 +648,7 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
             log(`[selezione] ${saltati.length} annunci con esclusione certa: geocode/POI saltati (nessun ramo possibile)`);
           }
           await enrichAds(daArricchire, { log, poiCache: NO_POI ? null : POI_CACHE, refreshPoi: REFRESH_POI, skipGeocode: NO_GEOCODE });
-          // Il geocode può aver aggiunto comuneRisolto/coordinate: gli annunci
+          // Il geocode può aver aggiunto coordinate: gli annunci arricchiti si
           // arricchiti si RI-valutano con gli stessi fatti nuovi (la valutazione
           // precedente era pre-enrich). save() finale riprofila comunque tutto.
           for (const ad of daArricchire) profileAd(ad);

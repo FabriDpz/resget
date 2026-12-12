@@ -107,16 +107,16 @@ try {
       found: true,
       daAgente: btn.classList.contains('da-agente'),
       mark: Boolean(btn.querySelector('.agente-mark')),
-      badge: tr.textContent.includes('🤝 agente'),
+      badge: tr.textContent.includes('🤝 supporter'),
       nota: tr.textContent.includes('piano terra, soffitti bassi'),
       title: btn.title,
     };
   }, target.id);
   t('vista Scarti: la riga agente è presente', inScarti.found, JSON.stringify(inScarti));
   t('vista Scarti: bottone marcato da-agente con 🤝', inScarti.daAgente && inScarti.mark, JSON.stringify(inScarti));
-  t('vista Scarti: badge 🤝 agente nella colonna Motivo', inScarti.badge === true, JSON.stringify(inScarti));
+  t('vista Scarti: badge 🤝 supporter nella colonna Motivo', inScarti.badge === true, JSON.stringify(inScarti));
   t('vista Scarti: la nota dell\'agente è il motivo', inScarti.nota === true, JSON.stringify(inScarti));
-  t('tooltip dedicato allo scarto agente', String(inScarti.title || '').includes('agente immobiliare'), String(inScarti.title));
+  t('tooltip dedicato allo scarto del supporter', String(inScarti.title || '').includes('supporter'), String(inScarti.title));
 
   // 3. Dettaglio: badge nell'editor (clic sulla riga, non sui bottoni).
   await page.evaluate((id) => {
@@ -126,7 +126,7 @@ try {
   }, target.id);
   await page.waitForTimeout(600);
   const editorBadge = await page.evaluate(() => Boolean(document.querySelector('.scarto-agente-badge')));
-  t('dettaglio: badge 🤝 agente immobiliare nell\'editor', editorBadge);
+  t('dettaglio: badge 🤝 supporter nell\'editor', editorBadge);
 
   // 4. Ripristino dalla vista Scarti.
   await page.evaluate((id) => {

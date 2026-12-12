@@ -4,7 +4,7 @@
 // 2) valuta() e applyProfiles() producono gli STESSI esiti (parità raccolta/build).
 // 3) reasonCodes mappa ogni motivazione reale del dataset a un ID del catalogo.
 // 4) Casi minimi di accettazione del prompt (confini inclusivi, dati mancanti,
-//    esclusioni per-profilo, 3 camere BIG vs V3-Zone, bilocale convertibile).
+//    esclusioni per-profilo, 3 camere, bilocale convertibile).
 //   node test-catalogo.mjs
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,7 +12,6 @@ import { CRITERI, criterio, POLICY_VERSION } from './core/criteri.mjs';
 import { reasonFor, reasonCodes } from './core/reason-codes.mjs';
 import { valuta, esclusioniCerteCard } from './core/valutatore.mjs';
 import { applyProfiles, applyFilters, PROFILES } from './core/filters.mjs';
-import { segmentaAd } from './core/flip-zone.mjs';
 
 let ok = 0, ko = 0;
 const check = (name, cond, detail = '') => {
@@ -105,15 +104,11 @@ const esiti = (ad) => { const v = valuta({ ...ad }, { stadio: 'build', maxKm: 3,
   const r = esiti(tre);
   check('3 camere: BIG Selezionato', r.BIG === 'Selezionato');
   check('3 camere: SMA e MIC Esclusi', r.SMA === 'Escluso' && r.MIC === 'Escluso');
-  const seg = segmentaAd(tre);
-  check('3 camere: V3-Zone fuori segmento (taglio economico DISTINCTO da idoneità BIG)', seg.segmento === null && /oltre i tre segmenti/.test(seg.motivo));
 }
 {
   const conv = { ...base, superficieMq: 70, locali: 2, camere: 1, prezzo: 150000, descrizione: 'Bilocale con possibilità di ricavare la seconda camera dal soggiorno.' };
   const r = esiti(conv);
   check('bilocale convertibile documentato: BIG Selezionato', r.BIG === 'Selezionato');
-  const seg = segmentaAd(conv);
-  check('bilocale convertibile: V3-Zone segmenta su camere ATTUALI (SMA), esito distinto documentato', seg.segmento === 'SMA' && seg.camere === 1);
   const vago = { ...conv, descrizione: 'Bilocale frazionabile secondo le esigenze.' };
   check('"frazionabile" isolato: comportamento storico preservato (BIG Selezionato, regex vigente)', esiti(vago).BIG === 'Selezionato');
   const noConv = { ...conv, descrizione: 'Bilocale con camera matrimoniale e soggiorno.' };

@@ -40,9 +40,9 @@ const sel = await page.evaluate(() => {
   const s = document.querySelector('#f-font');
   return s ? { n: s.options.length, vals: Array.from(s.options).map((o) => o.value), cur: s.value, label: s.selectedOptions[0].textContent } : null;
 });
-t('#f-font presente e popolato con 6 livelli', !!sel && sel.n === 6, JSON.stringify(sel));
+t('#f-font presente e popolato con 8 livelli', !!sel && sel.n === 8, JSON.stringify(sel));
 t('default 100% (normale)', !!sel && sel.cur === '100' && /100%/.test(sel.label), JSON.stringify(sel && sel.label));
-t('livelli 100→150 a passi di 10', !!sel && sel.vals.join(',') === '100,110,120,130,140,150', sel && sel.vals.join(','));
+t('livelli 75→150 (compatte 75/90 + passi di 10)', !!sel && sel.vals.join(',') === '75,90,100,110,120,130,140,150', sel && sel.vals.join(','));
 
 // --- 2. il testo scala davvero (misura il font computato, non la variabile)
 const misura = () => page.evaluate(() => {
@@ -60,6 +60,20 @@ const misura = () => page.evaluate(() => {
 const base = await misura();
 t('a 100% il body è 14px', Math.abs(base.body - 14) < 0.5, `body=${base.body}`);
 t('--fs a 100% vale 1', base.fsVar === '1', `--fs=${base.fsVar}`);
+
+// Nuove tacche compatte (sotto 100%): il testo si rimpicciolisce davvero e il
+// layout non guadagna scroll orizzontale.
+await page.selectOption('#f-font', '75');
+await page.waitForTimeout(250);
+const piccolo = await misura();
+t('a 75% il body è 10.5px', Math.abs(piccolo.body - 10.5) < 0.5, `body=${piccolo.body}`);
+t('--fs a 75% vale 0.75', piccolo.fsVar === '0.75', `--fs=${piccolo.fsVar}`);
+t('nessuno scroll orizzontale a 75%', piccolo.scrollW <= piccolo.clientW + 2, `scrollW=${piccolo.scrollW} clientW=${piccolo.clientW}`);
+
+await page.selectOption('#f-font', '90');
+await page.waitForTimeout(250);
+const medio = await misura();
+t('a 90% il body è 12.6px', Math.abs(medio.body - 12.6) < 0.5, `body=${medio.body}`);
 
 await page.selectOption('#f-font', '130');
 await page.waitForTimeout(250);

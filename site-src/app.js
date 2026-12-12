@@ -484,7 +484,7 @@
     return `<div class="scarto-editor${entry ? ' scartato' : ''}" data-scarto-editor>
       <div class="scarto-editor-head">
         <span class="scarto-label">Motivo dello scarto</span>
-        ${entry?.origine === 'agente' ? `<span class="badge info scarto-agente-badge" title="Scarto espresso dall'agente immobiliare in una valutazione: la nota è il motivo">🤝 agente immobiliare</span>` : ''}
+        ${entry?.origine === 'agente' ? `<span class="badge info scarto-agente-badge" title="Scarto espresso dal supporter in una valutazione: la nota è il motivo">🤝 supporter</span>` : ''}
         ${entry ? `<span class="scarto-data">🗑 scartato il ${esc(entry.data || '?')}</span>` : ''}
       </div>
       <textarea class="scarto-testo" data-motivo maxlength="2000" rows="3" aria-label="Motivo dello scarto"
@@ -696,7 +696,7 @@
   const isVisitatiView = () => state.view === 'visitati';
 
   // ------------------------------------------------- accettati 🤝 (D38)
-  // Registro SOLA LETTURA creato dall'agente immobiliare (esito «accetta»
+  // Registro SOLA LETTURA creato dal supporter (esito «accetta»
   // delle valutazioni, ponte simmetrico agli scarti agente D37). Evidenzia,
   // NON nasconde: niente cache localStorage, il server è l'unica fonte.
   let accettati = {};
@@ -731,8 +731,6 @@
   // toggle "mostra visitati" li riporta temporaneamente, come per gli scarti.
   const notVisitato = (a) => isVisitatiView() || state.mostraVisitati || !isVisitato(a);
   const notNascosto = (a) => isScartiView() || (notScartato(a) && notVisitato(a));
-  // Conteggi Top V3-ZONE coerenti con scarti e visitati (i counts nel data.js sono lordi).
-  const vzoneTopCount = () => (D.vzone ? [...D.vzone.top.MIC, ...D.vzone.top.SMA, ...D.vzone.top.BIG].filter(notNascosto).length : 0);
   const rawAds = () => {
     const ads = isGlobal() ? (D.global?.ads || []) : (D.portals.find((p) => p.id === state.portal)?.ads || []);
     if (isScartiView()) return (D.global?.ads || []).filter(isScartato);
@@ -748,23 +746,6 @@
   const selSmaAds = () => flipAds().filter((a) => a.esito !== 'Selezionato' && a.esitoSma === 'Selezionato');
   // MIC (10/12/2026): monolocali, priorità BIG > SMA > MIC.
   const selMicAds = () => flipAds().filter((a) => a.esito !== 'Selezionato' && a.esitoSma !== 'Selezionato' && a.esitoMic === 'Selezionato');
-  const vz = (a) => a.flip?.vzone || null;
-  // Criteri "non pervenuti" (10/12): tassonomia per classificare i DA VERIFICARE.
-  // Ordine = priorità di sblocco (dal più numeroso/recuperabile al meno).
-  const MANCANZE = [
-    { id: 'zona', label: 'Zona da risolvere', re: /zona incerta|non mappata|base zona non disponibile|zona di confine/i },
-    { id: 'camere', label: 'Camere da documentare', re: /camere non documentate|segmento da verificare|segmento provvisorio|camere discordanti/i },
-    { id: 'comparabili', label: 'Comparabili mancanti', re: /comparabili insufficienti/i },
-    { id: 'prezzo', label: 'Prezzo da verificare', re: /prezzo (richiesto )?mancante|prezzo sotto mercato|valutazione economica sospesa/i },
-    { id: 'mq', label: 'Superficie mancante', re: /mq mancanti|superficieMq mancante/i },
-    { id: 'pertinenza', label: 'Pertinenza ambigua', re: /pertinenza/i },
-  ];
-  // Ritorna le categorie di mancanza di un annuncio (dai motivi vzone). [] = nessuna.
-  const mancanzeDi = (a) => {
-    const ms = vz(a)?.motivi || [];
-    return MANCANZE.filter((c) => ms.some((m) => c.re.test(m))).map((c) => c.id);
-  };
-  const mancanzaLabel = (id) => MANCANZE.find((c) => c.id === id)?.label || id;
 
   // ------------------------------------------------------------- colonne
   function col(key, label, render, sortVal, numeric) { return { key, label, render, sortVal, numeric }; }
@@ -772,9 +753,9 @@
     return [
       col('id', 'Annuncio', (a) => {
         const l = a.ledger;
-        // D38: approvato dall'agente (registro accettato) — evidenzia, non nasconde.
+        // D38: selezionato dal supporter (registro accettato) — evidenzia, non nasconde.
         const va = isAccettato(a) ? voceAccettato(a)?.entry : null;
-        const accBadge = va ? `<span class="badge verde" title="Approvato dall'agente immobiliare il ${esc(va.data || '?')}${va.motivo ? ' — ' + esc(va.motivo) : ''}">🤝 approvato</span> ` : '';
+        const accBadge = va ? `<span class="badge verde" title="Selezionato dal supporter il ${esc(va.data || '?')}${va.motivo ? ' — ' + esc(va.motivo) : ''}">🤝 selezionato</span> ` : '';
         const flags = accBadge + mortoBadge(a) + (l?.nuovo ? badge('NUOVO', 'verde') + ' ' : '') + (l?.ribassatoOggi ? badge('RIBASSATO', 'giallo') + ' ' : '');
         const obs = l?.giorniOsservati > 0 ? ` title="Visto dal radar dal ${esc(l.firstSeen)} (${l.giorniOsservati} gg)"` : '';
         return `${flags}<a class="id-link" href="${esc(a.urlOrigine || a.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()"${obs || ` title="${esc(a.id)}"`}>${esc(shortId(a.id))}</a>`;
@@ -814,10 +795,10 @@
     const pref = isPreferito(a);
       const vis = isVisitato(a);
     const scart = isScartato(a);
-    // D37: scarto dell'agente immobiliare → 🗑🤝 con tooltip dedicato.
+    // D37/D42: scarto del supporter (valutazione) → 🗑🤝 con tooltip dedicato.
     const daAgente = scart && entryScarto(a)?.origine === 'agente';
     const scartTitle = scart
-      ? (daAgente ? 'Scartato dall\'agente immobiliare in una valutazione (nota come motivo). Clicca per ripristinare.' : 'Ripristina: torna nelle liste operative')
+      ? (daAgente ? 'Scartato dal supporter in una valutazione (nota come motivo). Clicca per ripristinare.' : 'Ripristina: torna nelle liste operative')
       : 'Scarta annuncio (chiede il motivo, esce dalle liste operative)';
     return `<td class="svc"><input type="checkbox" class="row-sel" data-sel="${esc(a.id)}"${sel ? ' checked' : ''} aria-label="Seleziona ${esc(a.id)} per l'export"></td>`
         + `<td class="svc"><button type="button" class="star${pref ? ' on' : ''}" data-pref="${esc(a.id)}" aria-pressed="${pref}" aria-label="${pref ? 'Togli dai preferiti' : 'Segna come preferito'}" title="${pref ? 'Togli dai preferiti' : 'Segna come preferito'}">${pref ? '★' : '☆'}</button></td>`
@@ -869,7 +850,7 @@
         crb.textContent = `📤 Invia in valutazione (${n})`;
         crb.disabled = n === 0;
         crb.title = n
-          ? `Invia al tuo agente i ${n} immobili selezionati e crea il link di valutazione`
+          ? `Invia al tuo supporter i ${n} immobili selezionati e crea il link di valutazione`
           : 'Seleziona almeno un immobile con la checkbox per inviarlo in valutazione';
       }
     const all = $('#sel-all');
@@ -950,11 +931,14 @@
   }
 
   // ------------------------------------------------- pipeline trattative 📋
-  // Scheda fasi per annuncio (contattato→chiuso) su /api/pipeline (D1).
+  // Scheda fasi per annuncio (selezionato→chiuso) su /api/pipeline (D1).
   // Stesso pattern dei marks: coda seriale per le scritture, degradazione
   // graceful offline (niente banner globale: avviso inline nel pannello).
-  const PIPE_FASI = ['contattato', 'appuntamento', 'visitato', 'offerta', 'risposta', 'chiuso'];
-  const PIPE_LABELS = ['Contattato', 'Appuntamento', 'Visitato', 'Offerta', 'Risposta', 'Chiuso'];
+  // D41: 'selezionato' è il passo d'ingresso (supporter ha approvato, l'agenzia
+  // che gestisce l'annuncio non è ancora stata contattata); 'contattato' lo
+  // registra l'utente dopo la telefonata.
+  const PIPE_FASI = ['selezionato', 'contattato', 'appuntamento', 'visitato', 'offerta', 'risposta', 'chiuso'];
+  const PIPE_LABELS = ['Selezionato', 'Contattato', 'Appuntamento', 'Visitato', 'Offerta', 'Risposta', 'Chiuso'];
   const PIPE_ESITI = ['', 'accettata', 'rifiutata', 'trattativa'];
   const pipeLabel = (f) => PIPE_LABELS[PIPE_FASI.indexOf(f)] || f || '';
   const oggiIso = () => new Date().toISOString().slice(0, 10);
@@ -1050,17 +1034,9 @@
   }
 
   // Pannello pipeline nel dettaglio annuncio: timeline fasi + form di salvataggio.
-  function pipeOffertaConfronto(entry, a) {
-    const imp = Number(entry?.offerta?.importo);
-    const tetto = a?.flip?.vzone?.tettoCompleti;
-    if (!Number.isFinite(imp) || imp <= 0 || !(tetto > 0)) return '';
-    const pct = (imp - tetto) / tetto * 100;
-    const sopra = imp > tetto;
-    return `<div class="pipe-vs ${sopra ? 'neg' : 'pos'}">Offerta ${eur(imp)} vs tetto V3 ${eur(tetto)} (${sopra ? 'sopra' : 'sotto'} di ${num(Math.abs(pct), 1)}%)</div>`;
-  }
   function pipeFormHtml(entry) {
     const cur = entry ? PIPE_FASI.indexOf(entry.fase) : -1;
-    const def = entry ? PIPE_FASI[Math.min(cur + 1, PIPE_FASI.length - 1)] : 'contattato';
+    const def = entry ? PIPE_FASI[Math.min(cur + 1, PIPE_FASI.length - 1)] : 'selezionato';
     const off = entry?.offerta || {};
     const mostraOff = def === 'offerta' || off.importo != null;
     // D40: esito visita tipizzato — visibile quando la fase è «visitato».
@@ -1097,7 +1073,6 @@
         return `<div class="pipe-step ${st}"><span class="pipe-dot" aria-hidden="true">${st === 'done' ? '✓' : st === 'current' ? '●' : '○'}</span><span class="pipe-step-label">${esc(PIPE_LABELS[i])}</span>${meta ? `<span class="pipe-step-meta" title="${esc((h && h.note) || '')}">${meta}</span>` : ''}</div>`;
       }).join('') + '</div>';
     }
-    const vs = pipeOffertaConfronto(entry, a);
     const offBadge = entry?.offerta?.importo != null
       ? ` <span class="badge ${entry.offerta.esito === 'accettata' ? 'verde' : entry.offerta.esito === 'rifiutata' ? 'rosso' : 'giallo'}">offerta ${eur(entry.offerta.importo)}${entry.offerta.esito ? ' · ' + esc(entry.offerta.esito) : ''}</span>`
       : '';
@@ -1111,7 +1086,7 @@
     const veBadge = entry?.visitaEsito ? ' ' + visitaEsitoBadge(entry.visitaEsito) : '';
     return `<div class="pipeline-box">
       <div class="pipe-head"><span class="pipe-title">📋 Pipeline trattativa</span>${entry ? `<span class="badge info">${esc(pipeLabel(entry.fase))} · ${esc(entry.data || '')}</span>` : '<span class="motiv">nessuna fase registrata</span>'}${veBadge}${offBadge}</div>
-      ${timeline}${vs}${body}
+      ${timeline}${body}
     </div>`;
   }
   // Listener del pannello pipeline (dettaglio riga espansa e pannello mappa).
@@ -1130,7 +1105,7 @@
     const save = box.querySelector('[data-pipe-save]');
     if (save) save.addEventListener('click', async (ev) => {
       ev.stopPropagation();
-      const fase = selFase ? selFase.value : 'contattato';
+      const fase = selFase ? selFase.value : 'selezionato';
       const v = {
         fase,
         data: box.querySelector('[data-pipe-data]')?.value || oggiIso(),
@@ -1311,20 +1286,25 @@
     if (!e || !e.data) return null;
     if (e.fase === 'appuntamento' && e.data <= oggiIso()) return e.data === oggiIso() ? 'visitaOggi' : 'visitaScaduta';
     const gg = pipeGiorniDa(e.data);
+    // D41: appena il supporter approva, l'azione e' dell'utente: telefonare
+    // all'agenzia che gestisce l'annuncio. Resta in coda finche' la fase non
+    // passa a 'contattato' (o la trattativa non viene rimossa).
+    if (e.fase === 'selezionato') return 'daContattare';
     if (e.fase === 'offerta' && !(e.offerta?.esito) && gg != null && gg >= 3) return 'sollecito';
     if (e.fase === 'contattato' && gg != null && gg >= 7) return 'ricontattare';
     return null;
   }
   const pipePend = (a) => pipePendTipo(a._soloPipeline ? a._pipeEntry : vocePipeline(a));
   // Classi d'urgenza (ordine = priorità): trattative prima dei riapribili.
-  const OGGI_TIPI = ['Visita scaduta', 'Visita oggi', 'Sollecito offerta', 'Da ricontattare', 'Riapribile', 'Ribassato', 'Nuovo', 'Approvato'];
-  const oggiClasseBase = (a) => scartoRiapribile(a) ? 4 : a.ledger?.ribassatoOggi ? 5 : a.ledger?.nuovo ? 6 : 7;
+  const OGGI_TIPI = ['Visita scaduta', 'Visita oggi', 'Da contattare', 'Sollecito offerta', 'Da ricontattare', 'Riapribile', 'Ribassato', 'Nuovo', 'Selezionato'];
+  const oggiClasseBase = (a) => scartoRiapribile(a) ? 5 : a.ledger?.ribassatoOggi ? 6 : a.ledger?.nuovo ? 7 : 8;
   const oggiClasse = (a) => {
     const t = pipePend(a);
     if (t === 'visitaScaduta') return 0;
     if (t === 'visitaOggi') return 1;
-    if (t === 'sollecito') return 2;
-    if (t === 'ricontattare') return 3;
+    if (t === 'daContattare') return 2;
+    if (t === 'sollecito') return 3;
+    if (t === 'ricontattare') return 4;
     return oggiClasseBase(a);
   };
   const oggiTipo = (a) => OGGI_TIPI[oggiClasse(a)];
@@ -1333,22 +1313,25 @@
     // Badge combinati: la riga pipeline che è ANCHE ribassata/nuova/riapribile
     // compare una volta sola, con entrambe le etichette.
     let extra = '';
-    if (c <= 3) {
+    if (c <= 4) {
       if (scartoRiapribile(a)) extra = ' ' + badge('↩ RIAPRIBILE', 'giallo');
       else if (a.ledger?.ribassatoOggi) extra = ' ' + badge('▼ RIBASSATO', 'giallo');
       else if (a.ledger?.nuovo) extra = ' ' + badge('NUOVO', 'verde');
     }
     if (c === 0) return badge('⏰ VISITA SCADUTA', 'rosso') + extra;
     if (c === 1) return badge('📅 VISITA OGGI', 'rosso') + extra;
-    if (c === 2) return badge('📨 SOLLECITO OFFERTA', 'giallo') + extra;
-    if (c === 3) return badge('📞 DA RICONTATTARE', 'giallo') + extra;
-    if (c === 4) return badge('↩ RIAPRIBILE', 'giallo');
-    if (c === 5) {
+    if (c === 2) return badge('🤝 DA CONTATTARE', 'giallo') + extra;
+    if (c === 3) return badge('📨 SOLLECITO OFFERTA', 'giallo') + extra;
+    if (c === 4) return badge('📞 DA RICONTATTARE', 'giallo') + extra;
+    if (c === 5) return badge('↩ RIAPRIBILE', 'giallo');
+    if (c === 6) {
       const d = a.ledger?.deltaOggi;
       return badge('▼ RIBASSATO' + (d && d.pct != null ? ' ' + num(d.pct, 1) + '%' : ''), 'giallo');
     }
-    if (c === 6) return badge('NUOVO', 'verde');
-    return badge('🤝 APPROVATO', 'info');
+    if (c === 7) return badge('NUOVO', 'verde');
+    // D42: «Selezionato» = approvato dal supporter ma non ancora in pipeline
+    // (nessuna fase scelta a mano); il passo «da contattare» è la classe 2.
+    return badge('🤝 SELEZIONATO', 'info');
   }
   // Ordinamento composito: classe d'urgenza, poi pct delta più negativa,
   // poi probabilità decision più alta, poi prezzo più basso.
@@ -1367,7 +1350,7 @@
   // vengono prima; il sort composito storico resta per le classi 4-7.
   const oggiSortValD40 = (a) => {
     const c = oggiClasse(a);
-    if (c <= 3) {
+    if (c <= 4) {
       const e = a._soloPipeline ? a._pipeEntry : vocePipeline(a);
       const gg = pipeGiorniDa(e?.data);
       return c * 1e15 + Math.max(0, 9999 - (gg ?? 0)) * 1e9;
@@ -1411,6 +1394,9 @@
     let html = '<div class="oggi-pend-head">📌 Attività pendenti</div><div class="oggi-pend-chips">'
       + chip('Visite oggi', n('Visita oggi'), 'Visita oggi', 'rosso')
       + chip('Visite scadute', n('Visita scaduta'), 'Visita scaduta', 'rosso')
+      // D41: selezionati dal supporter e non ancora contattati — è l'azione
+      // dell'utente (telefonare all'agenzia che gestisce l'annuncio).
+      + chip('Da contattare', n('Da contattare'), 'Da contattare', 'giallo')
       + chip('Offerte in attesa (≥3gg)', n('Sollecito offerta'), 'Sollecito offerta', 'giallo')
       + chip('Contatti da fare (≥7gg)', n('Da ricontattare'), 'Da ricontattare', 'giallo')
       // Riapribili: conteggio sul pool COMPLETO — una riga che è anche trattativa
@@ -1421,7 +1407,7 @@
     // vista Valutazioni (crmList). Se non disponibile la voce si omette.
     if (Array.isArray(crmList)) {
       const attivi = crmList.filter((r) => !r.closedAt && !r.revokedAt && Number(r.expiresAt) > Date.now()).length;
-      html += `<button type="button" class="oggi-pend-chip" data-pend-view="valutazioni" title="Richieste di valutazione inviate all'agente, attive e non concluse (apre la vista Valutazioni)"><span class="oggi-pend-n info">${attivi}</span> Inviti agente attivi</button>`;
+      html += `<button type="button" class="oggi-pend-chip" data-pend-view="valutazioni" title="Richieste di valutazione inviate al supporter, attive e non concluse (apre la vista Valutazioni)"><span class="oggi-pend-n info">${attivi}</span> Inviti supporter attivi</button>`;
     }
     if (state.extra) html += '<button type="button" class="oggi-pend-chip oggi-pend-clear" data-pend-tipo="" title="Togli il filtro">✕ tutti</button>';
     html += '</div>';
@@ -1497,86 +1483,6 @@
         col('motivazioneMic', 'Motivazione', (a) => esc(a.motivazioneMic), (a) => a.motivazioneMic),
       ],
     },
-    vzone: {
-      title: 'FLIP V3-ZONE — tetti d\'offerta per zona (MIC/SMA/BIG)',
-      rows: () => {
-        if (isGlobal() && D.vzone) {
-          return [...D.vzone.top.MIC, ...D.vzone.top.SMA, ...D.vzone.top.BIG].filter(notNascosto);
-        }
-        return targetAds().filter((a) => vz(a)?.stato === 'valutato' && (vz(a).fascia === 'A' || vz(a).fascia === 'B'));
-      },
-      sortKey: 'vzroi', sortDir: -1,
-      extra: { label: 'Segmento', get: (a) => vz(a)?.segmento, options: ['MIC', 'SMA', 'BIG'] },
-      cols: () => [
-        col('vzseg', 'Segmento', (a) => {
-          const v = vz(a); if (!v) return '';
-          return badge(v.segmento + (v.provvisorio ? ' ?' : ''), v.fascia === 'A' ? 'verde' : 'giallo')
-            + ` <span class="badge info" title="Camere: ${v.camere ?? '?'} — fonte: ${esc(v.fonteCamere || '')}">fascia ${v.fascia}</span>`;
-        }, (a) => vz(a)?.segmento),
-        col('vzzona', 'Microzona', (a) => {
-          const v = vz(a); if (!v) return '';
-          return esc(v.zonaNome || '') + (v.zonaIncerta ? ' ' + badge('?', 'giallo') : '')
-            + ` <span class="badge ${v.affidabilita === 'media' ? 'info' : 'giallo'}" title="Affidabilità base di zona: ${v.affidabilita} — fonte ARV: ${esc(v.fonteArv || '')}">${esc(v.affidabilita || '')}</span>`;
-        }, (a) => vz(a)?.zonaNome),
-        ...(isGlobal() ? [fonteCol()] : []),
-        col('id', 'Annuncio', (a) => {
-          const l = a.ledger;
-          const flags = (l?.nuovo ? badge('NUOVO', 'verde') + ' ' : '') + (l?.ribassatoOggi ? badge('RIBASSATO', 'giallo') + ' ' : '');
-          return `${flags}<a class="id-link" href="${esc(a.urlOrigine || a.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="${esc(a.id)}">${esc(shortId(a.id))}</a>`;
-        }, (a) => a.id),
-        col('titolo', 'Titolo', (a) => esc(a.titolo), (a) => a.titolo),
-        col('mq', 'm²', (a) => num(a.superficieMq), (a) => a.superficieMq, true),
-        col('cantina', 'Cantina', (a) => esc(a.cantina || '—'), (a) => a.cantina || ''),
-        col('prezzo', 'Richiesto', (a) => eur(a.prezzo), (a) => a.prezzo, true),
-        col('vzexit', 'Rivendita', (a) => eur(vz(a)?.exitStimato), (a) => vz(a)?.exitStimato, true),
-        col('vztc', 'Tetto completi', (a) => eur(vz(a)?.tettoCompleti), (a) => vz(a)?.tettoCompleti, true),
-        col('vztp', 'Tetto parziali', (a) => eur(vz(a)?.tettoParziali), (a) => vz(a)?.tettoParziali, true),
-        col('vzscen', 'Scenario', (a) => {
-          const v = vz(a); if (!v) return '';
-          return badge(v.scenario, v.scenarioMotivato ? 'info' : 'giallo') + (v.scenarioMotivato ? '' : ' <span title="Stato incerto: completi per prudenza">(assunto)</span>');
-        }, (a) => vz(a)?.scenario),
-        col('vzsconto', 'Sconto nec.', (a) => {
-          const v = vz(a); if (!v || v.scontoNecessario == null) return '';
-          return v.scontoNecessario <= 0 ? badge('0%', 'verde') : num(v.scontoNecessario, 1) + '%';
-        }, (a) => vz(a)?.scontoNecessario, true),
-        col('vzutile', 'Utile', (a) => eur(vz(a)?.utile), (a) => vz(a)?.utile, true),
-        col('vzroi', 'ROI lordo', (a) => vz(a)?.roi == null ? '' : num(vz(a).roi, 1) + '%', (a) => vz(a)?.roi, true),
-        col('vzstress', 'Stress ROI', (a) => vz(a)?.stress?.roi == null ? '' : `<span title="${esc(vz(a).stress.nota)}">${num(vz(a).stress.roi, 1)}%</span>`, (a) => vz(a)?.stress?.roi, true),
-        col('vzcomp', 'Comparabili', (a) => {
-          const v = vz(a); if (!v) return '';
-          const n = v.comparabili?.length || 0;
-          const tip = (v.comparabili || []).map((c) => `${c.portale}:${c.id} — ${eur(c.prezzo)}, ${c.mq ?? '?'} m², ${c.stato} (${c.tipoPrezzo})`).join('\n');
-          return `<span class="badge ${n >= 3 ? 'verde' : 'giallo'}" title="${esc(tip || 'nessuno')}">${n}/3</span>`;
-        }, (a) => vz(a)?.comparabili?.length || 0, true),
-      ],
-    },
-    vzoneDV: {
-      title: 'V3-ZONE DA VERIFICARE — classificati per criterio non pervenuto',
-      rows: () => {
-        if (isGlobal() && D.vzone) return D.vzone.daVerificare.filter(notNascosto);
-        return targetAds().filter((a) => vz(a)?.stato === 'da_verificare');
-      },
-      sortKey: 'mancanze', sortDir: 1,
-      // Filtro per CRITERIO mancante (un annuncio con più mancanze compare in
-      // ciascuna categoria scelta: la classificazione è per criterio, non per
-      // bucket esclusivo).
-      extra: { label: 'Criterio non pervenuto', get: (a) => mancanzaLabel(mancanzeDi(a)[0] || ''), options: MANCANZE.map((c) => c.label), multi: (a, sel) => mancanzeDi(a).some((id) => mancanzaLabel(id) === sel) },
-      cols: () => [
-        col('mancanze', 'Criteri non pervenuti', (a) => {
-          const ids = mancanzeDi(a);
-          if (!ids.length) return badge('altro', 'giallo');
-          return ids.map((id) => `<span class="badge giallo" style="margin-right:3px">${esc(mancanzaLabel(id))}</span>`).join('');
-        }, (a) => mancanzeDi(a).length ? mancanzaLabel(mancanzeDi(a)[0]) : 'zz'),
-        col('vzseg', 'Segmento', (a) => badge((vz(a)?.segmento || '?') + (vz(a)?.provvisorio ? ' (provvisorio)' : ''), 'info'), (a) => vz(a)?.segmento),
-        ...(isGlobal() ? [fonteCol()] : []),
-        ...baseCols(),
-        col('vztetti', 'Tetti (pre-screening)', (a) => {
-          const v = vz(a); if (!v || v.tettoCompleti == null) return '—';
-          return `<span title="Solo pre-screening: nessun punteggio definitivo finché i dati mancano">C ${eur(v.tettoCompleti)} · P ${eur(v.tettoParziali)}</span>`;
-        }, (a) => vz(a)?.tettoCompleti, true),
-        col('vzmotivi', 'Dettaglio', (a) => esc((vz(a)?.motivi || []).join('; ')), (a) => (vz(a)?.motivi || []).join('; ')),
-      ],
-    },
     sma: {
       title: 'SMA — ≤150k, 1 camera',
       rows: () => flipAds().filter((a) => a.esito !== 'Selezionato'),
@@ -1638,7 +1544,7 @@
       ],
     },
     scarti: {
-      title: 'Scarti — annunci nascosti (manuali 🗑 e dell\'agente 🤝, ripristinabili)',
+      title: 'Scarti — annunci nascosti (manuali 🗑 e del supporter 🤝, ripristinabili)',
       rows: () => (D.global?.ads || []).filter(isScartato),
       sortKey: 'scartoData', sortDir: -1,
       cols: () => [
@@ -1648,13 +1554,13 @@
         }, (a) => (entryScarto(a) || {}).data || ''),
         // Badge delle categorie accanto al motivo; il testo resta nel title per
         // non alzare le righe (la colonna può arrivare a 2000 caratteri).
-        // D37: badge 🤝 agente quando lo scarto arriva da una valutazione.
+        // D37/D42: badge 🤝 supporter quando lo scarto arriva da una valutazione.
         col('scartoMotivo', 'Motivo', (a) => {
           const s = entryScarto(a) || {};
           // Discoverability (punto 7): per gli scarti agente un «↩ Riattiva»
           // esplicito accanto al badge 🤝 (stesso handler del 🗑 di riga).
           const agente = s.origine === 'agente'
-            ? `<span class="badge info" title="Scarto dell'agente immobiliare: la nota della valutazione è il motivo">🤝 agente</span> <button type="button" class="btn-ripristina btn-riattiva" data-ripristina="${esc(a.id)}" title="Riattiva l'annuncio: torna nelle liste operative">↩ Riattiva</button> `
+            ? `<span class="badge info" title="Scarto del supporter: la nota della valutazione è il motivo">🤝 supporter</span> <button type="button" class="btn-ripristina btn-riattiva" data-ripristina="${esc(a.id)}" title="Riattiva l'annuncio: torna nelle liste operative">↩ Riattiva</button> `
             : '';
           const cats = (s.categorie || []).map((id) => `<span class="badge info">${esc(RM.categoriaLabel(id))}</span>`).join(' ');
           const testo = String(s.motivo || '').trim();
@@ -1751,27 +1657,13 @@
             if (o.importo == null) return '';
             return eur(o.importo) + (o.esito ? ' ' + badge(o.esito, o.esito === 'accettata' ? 'verde' : o.esito === 'rifiutata' ? 'rosso' : 'giallo') : '');
           }, (a) => pe(a).offerta?.importo, true),
-          col('pipeTetto', 'Tetto V3', (a) => a._soloPipeline ? '' : eur(vz(a)?.tettoCompleti), (a) => a._soloPipeline ? null : vz(a)?.tettoCompleti, true),
-          col('pipeDelta', 'Δ offerta/tetto', (a) => {
-            if (a._soloPipeline) return '';
-            const imp = Number(pe(a).offerta?.importo);
-            const t = vz(a)?.tettoCompleti;
-            if (!Number.isFinite(imp) || !(t > 0)) return '';
-            const pct = (imp - t) / t * 100;
-            return `<span class="${pct > 0 ? 'neg' : 'pos'}">${pct > 0 ? '+' : ''}${num(pct, 1)}%</span>`;
-          }, (a) => {
-            if (a._soloPipeline) return null;
-            const imp = Number(pe(a).offerta?.importo);
-            const t = vz(a)?.tettoCompleti;
-            return Number.isFinite(imp) && t > 0 ? (imp - t) / t * 100 : null;
-          }, true),
           col('pipeAgg', 'Aggiornato', (a) => { const t = Number(pe(a).updatedAt); return t > 0 ? esc(new Date(t).toISOString().slice(0, 10)) : ''; }, (a) => Number(pe(a).updatedAt) || 0, true),
           col('pipeDel', '', (a) => `<button type="button" class="btn-pipe-del" data-pipe-del="${esc(a.id)}" title="Rimuove la pipeline (storico incluso)">↩ rimuovi</button>`, () => ''),
         ];
       },
     },
     // Vista Valutazioni: elenco dei lotti inviati all'agente (D1, non data.js).
-    valutazioni: { title: 'Valutazioni — esiti dell\'agente', custom: true },
+    valutazioni: { title: 'Valutazioni — esiti del supporter', custom: true },
     // Vista Admin: contenitore dedicato creato in JS (come valutazioni), così
     // applyHash accetta #/global/admin senza toccare index.html.
     admin: { title: 'Admin — cruscotto, backup, sync e impostazioni', custom: true },
@@ -1790,7 +1682,7 @@
     // Gli scarti riapribili (prezzo sceso ≥10% sotto il prezzo congelato nello
     // scarto) bypassano notNascosto: è l'unico caso in cui un nascosto rientra.
     oggi: {
-      title: 'Oggi prima — trattative pendenti, riapribili, ribassati, nuovi e approvati dall\'agente',
+      title: 'Oggi prima — trattative pendenti, riaperte, ribassate, nuove e selezionate dal supporter',
       rows: () => {
         const pool = isGlobal() ? (D.global?.ads || []) : (D.portals.find((p) => p.id === state.portal)?.ads || []);
         const base = pool.filter((a) => !isAffitto(a) && (pipePend(a) || scartoRiapribile(a) || (notNascosto(a) && (a.ledger?.nuovo || a.ledger?.ribassatoOggi || isAccettato(a)))));
@@ -1836,12 +1728,6 @@
           if (!e) return '';
           return badge(pipeLabel(e.fase), 'info') + (e.data ? ` <span class="motiv">${esc(e.data)}</span>` : '') + (e.visitaEsito ? ' ' + visitaEsitoBadge(e.visitaEsito) : '');
         }, (a) => { const e = a._soloPipeline ? a._pipeEntry : vocePipeline(a); return e ? PIPE_FASI.indexOf(e.fase) : null; }, true),
-        col('oggiTetto', 'Tetto V3-Zone', (a) => {
-          const t = vz(a)?.tettoCompleti;
-          if (t == null) return '';
-          const sc = a.prezzo > 0 ? (a.prezzo - t) / t * 100 : null;
-          return eur(t) + (sc != null ? ` <span class="badge ${sc > 0 ? 'giallo' : 'verde'}" title="Prezzo richiesto ${sc > 0 ? 'sopra' : 'sotto'} il tetto completi">richiesto ${sc > 0 ? '+' : ''}${num(sc, 1)}%</span>` : '');
-        }, (a) => vz(a)?.tettoCompleti, true),
       ],
     },
     novita: {
@@ -1983,7 +1869,7 @@
     ];
   }
   const isColliView = () => String(state.view).startsWith('colli');
-  const VIEW_LABELS = { dashboard: 'Dashboard', mappa: 'Mappa', oggi: 'Oggi prima', novita: 'Novità', big: 'BIG', sma: 'SMA', mic: 'MIC', vzone: 'FLIP V3-ZONE', vzoneDV: 'Tutti i DA VERIFICARE', reno: 'FLIP RENO', stale: 'FLIP STALE', lead: 'Lead privati', affitto: 'Affitti → acquisto', tutti: 'Tutti', multi: 'Multi-portale', preferiti: 'Preferiti', visitati: 'Visitati', pipeline: 'Pipeline', scarti: 'Scarti', valutazioni: 'Valutazioni', admin: 'Admin', colliSel: 'Selezionati', colliQuasi: 'Quasi idonei', colliTutti: 'Tutti' };
+  const VIEW_LABELS = { dashboard: 'Dashboard', mappa: 'Mappa', oggi: 'Oggi prima', novita: 'Novità', big: 'BIG', sma: 'SMA', mic: 'MIC', reno: 'FLIP RENO', stale: 'FLIP STALE', lead: 'Lead privati', affitto: 'Affitti → acquisto', tutti: 'Tutti', multi: 'Multi-portale', preferiti: 'Preferiti', visitati: 'Visitati', pipeline: 'Pipeline', scarti: 'Scarti', valutazioni: 'Valutazioni', admin: 'Admin', colliSel: 'Selezionati', colliQuasi: 'Quasi idonei', colliTutti: 'Tutti' };
 
   // ------------------------------------------------------------- sidebar
   function navButton(portalId, viewId, label, count) {
@@ -2026,11 +1912,11 @@
     // Sezione GLOBAL (deduplicata).
     const g = D.global || { ads: [] };
     const saved = state.portal; state.portal = 'global';
-    const gc = { mappa: VIEWS.mappa.rows().length, big: VIEWS.big.rows().length, sma: VIEWS.sma.rows().length, mic: VIEWS.mic.rows().length, vzone: VIEWS.vzone.rows().length, vzoneDV: VIEWS.vzoneDV.rows().length, reno: VIEWS.reno.rows().length, stale: VIEWS.stale.rows().length, lead: VIEWS.lead.rows().length, affitto: VIEWS.affitto.rows().length, tutti: VIEWS.tutti.rows().length, multi: VIEWS.multi.rows().length, oggi: VIEWS.oggi.rows().length };
+    const gc = { mappa: VIEWS.mappa.rows().length, big: VIEWS.big.rows().length, sma: VIEWS.sma.rows().length, mic: VIEWS.mic.rows().length, reno: VIEWS.reno.rows().length, stale: VIEWS.stale.rows().length, lead: VIEWS.lead.rows().length, affitto: VIEWS.affitto.rows().length, tutti: VIEWS.tutti.rows().length, multi: VIEWS.multi.rows().length, oggi: VIEWS.oggi.rows().length };
     state.portal = saved;
     const novitaCount = D.novita ? (D.novita.nuovi + D.novita.ribassati.length) : null;
     let globalBody = '';
-    for (const id of ['dashboard', 'mappa', 'oggi', 'novita', 'big', 'sma', 'mic', 'vzone', 'reno', 'stale', 'lead', 'affitto', 'multi', 'tutti']) {
+    for (const id of ['dashboard', 'mappa', 'oggi', 'novita', 'big', 'sma', 'mic', 'reno', 'stale', 'lead', 'affitto', 'multi', 'tutti']) {
       const count = id === 'dashboard' ? '' : id === 'novita' ? (novitaCount ?? '') : gc[id];
       globalBody += navButton('global', id, VIEW_LABELS[id], count);
     }
@@ -2045,33 +1931,17 @@
         globalBody += navButton('global', 'valutazioni', '📤 ' + VIEW_LABELS.valutazioni, '');
     // Admin (D38/D39): cruscotto run, backup D1, stato sync e impostazioni globali.
     globalBody += navButton('global', 'admin', '⚙️ Admin', '');
-    const globalActive = state.portal === 'global' && state.view !== 'vzoneDV';
+    const globalActive = state.portal === 'global';
     html += navGroup('global', 'global-portal', '🌐 GLOBAL', 'dedup', globalBody, { activeHere: globalActive });
-
-    // Sezione speciale DA VERIFICARE (10/12): i candidati che matchano i criteri
-    // noti ma hanno uno o più dati non pervenuti, navigabili PER CRITERIO.
-    // data-extra preseleziona il filtro della vista vzoneDV al click.
-    {
-      const dv = (D.vzone?.daVerificare || []).filter(notNascosto);
-      const counts = MANCANZE.map((c) => ({ ...c, n: dv.filter((a) => mancanzeDi(a).includes(c.id)).length }))
-        .filter((c) => c.n > 0).sort((a, b) => b.n - a.n);
-      let dvBody = navButton('global', 'vzoneDV', VIEW_LABELS.vzoneDV, dv.length);
-      for (const c of counts) {
-        const active = state.portal === 'global' && state.view === 'vzoneDV' && state.extra === c.label;
-        dvBody += `<button class="nav-item${active ? ' active' : ''}" data-portal="global" data-view="vzoneDV" data-extra="${esc(c.label)}">${esc(c.label)}<span class="n">${c.n}</span></button>`;
-      }
-      const dvActive = state.portal === 'global' && state.view === 'vzoneDV';
-      html += navGroup('dv', 'dv-portal', '🔍 DA VERIFICARE', String(dv.length), dvBody, { activeHere: dvActive });
-    }
 
     // Portali attivi.
     for (const p of D.portals) {
       if (!p.active) continue;
       const sv = state.portal; state.portal = p.id;
-      const c = { mappa: VIEWS.mappa.rows().length, big: VIEWS.big.rows().length, sma: VIEWS.sma.rows().length, mic: VIEWS.mic.rows().length, vzone: VIEWS.vzone.rows().length, vzoneDV: VIEWS.vzoneDV.rows().length, reno: VIEWS.reno.rows().length, stale: VIEWS.stale.rows().length, lead: VIEWS.lead.rows().length, affitto: VIEWS.affitto.rows().length, tutti: VIEWS.tutti.rows().length, oggi: VIEWS.oggi.rows().length };
+      const c = { mappa: VIEWS.mappa.rows().length, big: VIEWS.big.rows().length, sma: VIEWS.sma.rows().length, mic: VIEWS.mic.rows().length, reno: VIEWS.reno.rows().length, stale: VIEWS.stale.rows().length, lead: VIEWS.lead.rows().length, affitto: VIEWS.affitto.rows().length, tutti: VIEWS.tutti.rows().length, oggi: VIEWS.oggi.rows().length };
       state.portal = sv;
       let body = '';
-      for (const id of ['dashboard', 'mappa', 'oggi', 'novita', 'big', 'sma', 'mic', 'vzone', 'vzoneDV', 'reno', 'stale', ...(c.lead ? ['lead'] : []), ...(c.affitto ? ['affitto'] : []), 'tutti']) {
+      for (const id of ['dashboard', 'mappa', 'oggi', 'novita', 'big', 'sma', 'mic', 'reno', 'stale', ...(c.lead ? ['lead'] : []), ...(c.affitto ? ['affitto'] : []), 'tutti']) {
         const count = id === 'dashboard' ? '' : id === 'novita' ? VIEWS.novita.rows().length : c[id];
         body += navButton(p.id, id, VIEW_LABELS[id], count);
       }
@@ -2147,8 +2017,8 @@
       state.sortKey = null; state.expanded = null;
       state.chatFilter = null; state.chatRank = null;
       // BIG/SMA/MIC dalla navigazione: mostra subito i Selezionati (i "tutti"
-      // restano a un clic dal filtro Esito in alto). Le voci DA VERIFICARE
-      // passano il criterio mancante in data-extra.
+      // restano a un clic dal filtro Esito in alto). data-extra, se presente,
+      // preseleziona il valore del filtro della vista.
       state.extra = b.dataset.extra || ((state.view === 'big' || state.view === 'sma' || state.view === 'mic') ? 'Selezionato' : '');
       $('#q').value = '';
       closeNav();
@@ -2285,36 +2155,6 @@
     } else if (r) {
       flipHtml = `<h4>FLIP RENO — non candidato</h4><div class="motiv" style="margin-bottom:10px">${esc(r.motivoPool)}</div>`;
     }
-    // V3-ZONE (10/12/2026): tetti d'offerta del modello di zona, affiancati
-    // alla vecchia stima netta RENO (decisione utente: affiancare).
-    let vzoneHtml = '';
-    const v = a.flip?.vzone;
-    if (v && v.stato !== 'fuori') {
-      const row = (l, val, cls) => `<div><span>${l}</span><span class="${cls || ''}">${val}</span></div>`;
-      if (v.stato === 'da_verificare') {
-        vzoneHtml = `<h4>V3-ZONE — ${badge('DA VERIFICARE', 'giallo')} ${v.segmento ? esc(v.segmento) + (v.provvisorio ? ' (provvisorio)' : '') : 'segmento n/d'}</h4>
-        <div class="motiv" style="margin-bottom:10px">${esc((v.motivi || []).join('; '))}</div>`;
-      } else {
-        const comps = (v.comparabili || []).map((c) =>
-          `<div><span><a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.portale)}:${esc(shortId(c.id))}</a> · ${num(c.mq)} m² · ${esc(c.stato)}</span><span>${eur(c.prezzo)} (${esc(c.tipoPrezzo)})</span></div>`).join('');
-        vzoneHtml = `<h4>V3-ZONE — ${badge(v.segmento, v.fascia === 'A' ? 'verde' : v.fascia === 'B' ? 'giallo' : 'rosso')} ${esc(v.zonaNome || '')} · ROI lordo ${num(v.roi, 1)}% · fascia ${esc(v.fascia)}</h4>
-        <div class="cost-table">
-          ${row(`Camere: ${num(v.camere)} (${esc(v.fonteCamere)})${v.zonaIncerta ? ' — zona incerta' : ''}`, `base ${num(v.baseMqEff)} €/m² — ${esc(v.fonteArv)}`)}
-          ${row('Rivendita stimata (exit)', eur(v.exitStimato))}
-          ${row(`Tetto offerta — completi (lavori ${eur(v.lavoriCompleti)})`, eur(v.tettoCompleti), v.scenario === 'completi' ? 'tot' : '')}
-          ${row(`Tetto offerta — parziali (lavori ${eur(v.lavoriParziali)})`, eur(v.tettoParziali), v.scenario === 'parziali' ? 'tot' : '')}
-          ${row(`Scenario ${esc(v.scenario)}${v.scenarioMotivato ? '' : ' (assunto: stato incerto)'}`, esc(v.assunzioneMqLavori || ''))}
-          ${row('Prezzo richiesto', eur(v.prezzo))}
-          ${row('Sconto necessario per il tetto', v.scontoNecessario != null ? num(v.scontoNecessario, 1) + '%' : '—', v.scontoNecessario > 6 ? 'neg' : 'pos')}
-          ${row('Utile ante imposte al richiesto', eur(v.utile), 'tot ' + (v.utile >= 0 ? 'pos' : 'neg'))}
-          ${row('Costo totale (acquisto 8% + fissi + lavori)', eur(v.costoTotale))}
-          ${v.stress ? row(`Stress (${esc(v.stress.nota)})`, `utile ${eur(v.stress.utile)} · ROI ${num(v.stress.roi, 1)}%`, v.stress.roi >= 0 ? '' : 'neg') : ''}
-          ${v.tettoNegativo ? row('⚠ Tetto negativo', 'l\'operazione non raggiunge l\'obiettivo', 'neg') : ''}
-        </div>
-        ${comps ? `<div class="motiv" style="margin:6px 0">Comparabili omogenei (${(v.comparabili || []).length}/3):</div><div class="cost-table">${comps}</div>` : '<div class="motiv" style="margin:6px 0">Comparabili insufficienti: stima di zona non confermata</div>'}
-        ${(v.motivi || []).length ? `<div class="motiv" style="margin-bottom:10px">${esc(v.motivi.join('; '))}</div>` : ''}`;
-      }
-    }
     const s = a.flip?.stale;
     let staleHtml = '';
     if (s) {
@@ -2415,11 +2255,11 @@
         <span class="motiv">${visOn ? 'escluso dalle liste operative — ' + esc((voceVisitato(a) || {}).data || '') : 'già visto di persona: esce dai giochi finché non lo rimetti in gioco'}</span>
       </div>`;
 
-      // D38: approvato dall'agente (registro accettato) — box informativo,
+      // D38: selezionato dal supporter (registro accettato) — box informativo,
       // accanto a preferito/visitato. Non nasconde e non chiede azioni.
       const accEntry = isAccettato(a) ? voceAccettato(a)?.entry : null;
       const accHtml = accEntry
-        ? `<div class="accettato-box">🤝 Approvato dall'agente immobiliare — ${esc(accEntry.data || '?')}${accEntry.motivo ? ' · ' + esc(accEntry.motivo) : ''}</div>`
+        ? `<div class="accettato-box">🤝 Selezionato dal supporter — ${esc(accEntry.data || '?')}${accEntry.motivo ? ' · ' + esc(accEntry.motivo) : ''} · <span class="motiv">contatta l'agenzia che gestisce l'annuncio, poi porta la fase a «Contattato»</span></div>`
         : '';
       // Pipeline trattativa: DOPO visitato, PRIMA dello scarto.
       const pipeHtml = pipelineHtml(a);
@@ -2437,7 +2277,7 @@
         ${fontiHtml}
         ${poiHtml}
         ${motiv.length ? `<div class="motiv" style="margin-bottom:10px">${motiv.join('<br>')}</div>` : ''}
-        ${colliHtml}${opportunitaHtml}${vzoneHtml}${flipHtml}${staleHtml}${ledgerHtml}
+        ${colliHtml}${opportunitaHtml}${flipHtml}${staleHtml}${ledgerHtml}
         <h4>Descrizione</h4><div class="desc">${esc(a.descrizione || 'n/d')}</div>
         ${a.urlOrigine ? `<a href="${esc(a.urlOrigine)}" target="_blank" rel="noopener">Apri l'annuncio ORIGINALE (contatto diretto) ↗</a> · ` : ''}
         <a href="${esc(a.url)}" target="_blank" rel="noopener">Apri l'annuncio su ${esc(portalName(a.portale))} ↗</a>
@@ -2911,33 +2751,6 @@
       </div>`;
     }
 
-    // Pannello "criteri non pervenuti" (10/12): i DA VERIFICARE classificati
-    // per ciò che manca, con conteggi cliccabili che aprono la vista filtrata.
-    // Un annuncio può avere più mancanze: i conteggi si sovrappongono (somma > totale).
-    let mancBlock = '';
-    if (isGlobal() && D.vzone) {
-      const dv = (D.vzone.daVerificare || []).filter(notNascosto);
-      const counts = MANCANZE.map((c) => ({ ...c, n: dv.filter((a) => mancanzeDi(a).includes(c.id)).length }))
-        .filter((c) => c.n > 0).sort((a, b) => b.n - a.n);
-      const altro = dv.filter((a) => !mancanzeDi(a).length).length;
-      const rows = counts.map((c) =>
-        `<div class="mini-row" data-view="vzoneDV" data-extra="${esc(c.label)}"><span class="t">${esc(c.label)}</span><span class="v">${c.n}</span></div>`).join('')
-        + (altro ? `<div class="mini-row" data-view="vzoneDV"><span class="t">Altro / motivo non classificato</span><span class="v">${altro}</span></div>` : '');
-      mancBlock = `
-      <div class="dash-grid" style="margin-bottom:14px">
-        <div class="card"><h3>DA VERIFICARE — per criterio non pervenuto (${dv.length})</h3>
-          <div class="motiv" style="margin-bottom:6px">Clicca un criterio per aprire l'elenco filtrato. Un annuncio con più mancanze compare in ogni categoria pertinente.</div>
-          ${rows || '<div class="motiv">Nessun dato mancante</div>'}
-        </div>
-        <div class="card"><h3>Match completi — dove guardare</h3>
-          <div class="mini-row" data-view="vzone"><span class="t">V3-ZONE: valutati con ROI ok / trattativa</span><span class="v">${vzoneTopCount()}</span></div>
-          <div class="mini-row" data-view="big" data-extra="Selezionato"><span class="t">Selezionati BIG (tutti i criteri ok)</span><span class="v">${selBig.length}</span></div>
-          <div class="mini-row" data-view="sma" data-extra="Selezionato"><span class="t">Selezionati SMA</span><span class="v">${selSma.length}</span></div>
-          <div class="mini-row" data-view="mic" data-extra="Selezionato"><span class="t">Selezionati MIC</span><span class="v">${selMic.length}</span></div>
-        </div>
-      </div>`;
-    }
-
     // Sintesi operativa (target + migliori FLIP) in cima alla dashboard: è
     // quello che si guarda per primo, sopra i numeri di copertura globale.
     const focusBlock = `
@@ -2947,8 +2760,6 @@
         ${kpi(selBig.length, 'Selezionati BIG', 'big')}
         ${kpi(selSma.length, 'Selezionati SMA', 'sma')}
         ${kpi(selMic.length, 'Selezionati MIC', 'mic')}
-        ${isGlobal() && D.vzone ? kpi(vzoneTopCount(), 'V3-ZONE Top (ROI ok / trattativa)', 'vzone') : ''}
-        ${isGlobal() && D.vzone ? kpi((D.vzone.daVerificare || []).filter(notNascosto).length, 'V3 DA VERIFICARE', 'vzoneDV') : ''}
         ${kpi(reno.length, 'Candidati FLIP RENO', 'reno')}
         ${kpi(reno.filter((a) => a.flip.reno.semaforo !== 'rosso').length, 'RENO verdi/gialli', 'reno')}
         ${kpi(stale.filter((a) => a.flip.stale.score >= 60).length, 'STALE negoziabilità alta', 'stale')}
@@ -2967,7 +2778,6 @@
     // La mappa non è più nella dashboard: vive solo nella vista "mappa".
     $('#dashboard').innerHTML = `
       ${focusBlock}
-      ${mancBlock}
       ${globalBlock}`;
     $('#dashboard').querySelectorAll('[data-view]').forEach((el) => el.addEventListener('click', () => {
       state.view = el.dataset.view;
@@ -3268,16 +3078,16 @@
     const sortKey = state.chatRank ? null : (state.sortKey || v.sortKey);
     const sortDir = state.sortKey ? state.sortDir : (v.sortDir || 1);
     const chatNote = state.chatFilter ? ' · 💬 filtro chat attivo (cambia vista per azzerarlo)' : '';
-    const scartiNote = !isScartiView() && scartiCount() ? ` · 🗑 ${scartiCount()} scarti nascosti (manuali + agente)${state.mostraScarti ? ' (visibili: toggle attivo)' : ''}` : '';
+    const scartiNote = !isScartiView() && scartiCount() ? ` · 🗑 ${scartiCount()} scarti nascosti (manuali + supporter)${state.mostraScarti ? ' (visibili: toggle attivo)' : ''}` : '';
     const visitatiNote = !isVisitatiView() && visitatiCount() ? ` · 🏠 ${visitatiCount()} visitati nascosti${state.mostraVisitati ? ' (visibili: toggle attivo)' : ''}` : '';
     $('#count').textContent = `${rows.length} annunci${rows.length !== ads.length ? ` (filtrati da ${ads.length})` : ''}${chatNote}${scartiNote}${visitatiNote} — clic su una riga per il dettaglio, clic sulle intestazioni per ordinare`
       + (state.view === 'lead' ? ' · 💬 Affitti da privato in scope BIG/SMA: verificare CASO PER CASO chi pubblica (badge Privato), poi contattare MANUALMENTE dal portale per chiedere interesse alla vendita. Il canone non è un prezzo di vendita.' : '')
       + (state.view === 'affitto' ? ' · 🏚 Affitti datati o sotto mercato (privati E agenzie): score da keyword testo, canone vs mediana zona, permanenza/ribassi e foto AI. Contatto MANUALMENTE dal portale per chiedere se il proprietario vende. Il canone non è un prezzo di vendita.' : '')
-      + (state.view === 'scarti' ? ' · 🗑 Annunci scartati: manuali (tu) e 🤝 dell\'agente immobiliare (valutazioni, nota come motivo). Registro sul server, valido su tutti i dispositivi. 🗑 Ripristina li rimette nelle liste.' : '')
+      + (state.view === 'scarti' ? ' · 🗑 Annunci scartati: manuali (tu) e 🤝 del supporter (valutazioni, nota come motivo). Registro sul server, valido su tutti i dispositivi. ↩ Ripristina li rimette nelle liste.' : '')
       + (isVisitatiView() ? ' · 🏠 Immobili già visti di persona: escono dalle liste operative (registro sul server, valido su tutti i dispositivi). ↩ Rimetti in gioco li riporta nei giochi; da lì 🏠 li rimarca.' : '')
       + (isPreferitiView() ? ' · ★ Annunci marcati come preferiti: registro sul server, valido su tutti i dispositivi. Clic sulla stella per toglierli.' : '')
-      + (state.view === 'oggi' ? ' · 🎯 Coda di sola lettura per urgenza: trattative pendenti (visite oggi/scadute, solleciti offerta ≥3gg, contatti da fare ≥7gg), poi riapribili (prezzo sceso ≥10% sotto lo scarto), ribassati oggi, nuovi, approvati dall\'agente. Per agire usa 🗑/🏠 o il dettaglio.' : '')
-      + (state.view === 'pipeline' ? ' · 📋 Trattative registrate (contattato → chiuso). Le fasi si salvano dal dettaglio dell\'annuncio; «fuori radar» = annuncio sparito dai dati, resta solo la pipeline. 📅 Calendario esporta gli appuntamenti da oggi in poi in .ics.' : '');
+      + (state.view === 'oggi' ? ' · 🎯 Coda di sola lettura per urgenza: trattative pendenti (visite oggi/scadute, solleciti offerta ≥3gg, contatti da fare ≥7gg), poi riapribili (prezzo sceso ≥10% sotto lo scarto), ribassati oggi, nuovi, selezionati dal supporter. Per agire usa 🗑/🏠 o il dettaglio.' : '')
+      + (state.view === 'pipeline' ? ' · 📋 Trattative registrate (selezionato → chiuso). Le fasi si salvano dal dettaglio dell\'annuncio; «fuori radar» = annuncio sparito dai dati, resta solo la pipeline. 📅 Calendario esporta gli appuntamenti da oggi in poi in .ics.' : '');
     // Toggle "mostra scarti" e "mostra visitati": visibili solo se il registro
     // corrispondente non è vuoto e non siamo nella vista dedicata.
     const lblS = $('#lbl-scarti');
@@ -3558,11 +3368,11 @@
     const addable = missing.length ? Math.min(missing.length, CRM_MAX_ITEMS - n) : 0;
     const full = n >= CRM_MAX_ITEMS;
     body.innerHTML = `
-      <p class="motiv" style="margin:0 0 12px">L'elenco è congelato adesso: aggiornamenti del radar non cambieranno ciò che l'agente vede.
-      Puoi togliere una riga prima di creare il link.</p>
+      <p class="motiv" style="margin:0 0 12px">L'elenco è congelato adesso: aggiornamenti del radar non cambieranno ciò che il supporter vede.
+      Il supporter valuta e approva; l'agenzia immobiliare che gestisce l'annuncio la contatti tu. Puoi togliere una riga prima di creare il link.</p>
       <label class="crm-label" for="crm-title">Titolo della richiesta</label>
       <input id="crm-title" type="text" maxlength="200" value="${esc(CRM.draft || '')}" placeholder="Es. Valutazione trilocali Bologna">
-      <label class="crm-label" for="crm-recipient">Nome dell'agente (facoltativo)</label>
+      <label class="crm-label" for="crm-recipient">Nome del supporter (facoltativo)</label>
       <input id="crm-recipient" type="text" maxlength="120" value="${esc(CRM.keepRecipient || '')}" placeholder="Es. Marco">
       <div class="crm-bulk">
         <button type="button" class="crm-ghost" id="crm-add-all"${addable ? '' : ' disabled'}
@@ -3794,14 +3604,26 @@
     const st = crmState({ closedAt: req.closed_at, revokedAt: req.revoked_at, expiresAt: req.expires_at, redeemedAt: d.redeemedAt });
     const by = (e) => d.items.filter((i) => i.esito === e);
     const manc = d.items.filter((i) => !i.esito);
-    const riga = (it, tag) => `<div class="crm-item">
-          <div class="crm-item-main">
-            <div class="crm-row-t"><a class="id-link" href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.title)}</a></div>
-            <div class="crm-row-m">${esc(it.zone || '')}${it.price ? ` · ${eur(it.price)}` : ''}${it.sqm ? ` · ${num(it.sqm)} m²` : ''}${it.rooms != null ? ` · ${num(it.rooms)} cam.` : ''}</div>
-            ${it.note ? `<div class="crm-note">📝 ${esc(it.note)}</div>` : ''}
-      </div>
-          <div class="crm-item-side">${tag}</div>
+    // D42: ogni immobile è una scheda espandibile. L'intestazione resta compatta
+    // (titolo, meta, nota e categorie della valutazione); il click apre la scheda
+    // COMPLETA dell'annuncio, la stessa delle altre viste (detailBody), così si
+    // legge descrizione, foto, prezzo e pipeline senza saltare al portale.
+    const riga = (it, tag) => {
+      const cats = (it.tags || []).map((c) => `<span class="badge info" title="Motivo preimpostato scelto in valutazione">${esc(RM.categoriaLabel(c))}</span>`).join(' ');
+      return `<div class="crm-item crm-item-exp" data-crm-item="${esc(it.id)}">
+          <div class="crm-item-head" role="button" tabindex="0" aria-expanded="false" title="Apri/chiudi la scheda completa dell'annuncio">
+            <span class="crm-exp" aria-hidden="true">▸</span>
+            <div class="crm-item-main">
+              <div class="crm-row-t">${esc(it.title)}</div>
+              <div class="crm-row-m">${esc(it.zone || '')}${it.price ? ` · ${eur(it.price)}` : ''}${it.sqm ? ` · ${num(it.sqm)} m²` : ''}${it.rooms != null ? ` · ${num(it.rooms)} cam.` : ''}</div>
+              ${it.note ? `<div class="crm-note">📝 ${esc(it.note)}</div>` : ''}
+              ${cats ? `<div class="crm-tags">${cats}</div>` : ''}
+            </div>
+            <div class="crm-item-side">${tag}</div>
+          </div>
+          <div class="crm-item-body hidden"></div>
     </div>`;
+    };
     box.innerHTML = `<div class="crm-detail-inner">
       <div class="crm-head-inline" style="margin-top:16px">
         <h3 style="margin:0">${esc(req.title || 'Richiesta')}</h3>
@@ -3825,8 +3647,61 @@
     </div>`;
     $('#crm-d-reissue')?.addEventListener('click', () => crmAdminAction('reissue', id));
     $('#crm-d-revoke')?.addEventListener('click', () => {
-      if (!window.confirm("Revocare l'accesso dell'agente? Le risposte già salvate restano.")) return;
+      if (!window.confirm('Revocare l\'accesso del supporter? Le risposte già salvate restano.')) return;
       crmAdminAction('revoke', id);
+    });
+    bindCrmItemExpand(box, d.items);
+  }
+
+  // D42: espansione delle schede immobile nella vista Valutazioni. Il corpo è
+  // detailBody dell'annuncio (come riga espansa e pannello mappa): nessuna
+  // duplicazione di markup. L'annuncio si cerca per portale:id nei dati caricati
+  // (una fonte può non sposare l'id principale: si prova anche per URL).
+  const crmAdFor = (it) => {
+    const id = String(it.adId ?? '');
+    const pool = [...(D.global?.ads || []), ...(D.colli?.ads || [])];
+    const perId = pool.find((a) => String(a.id) === id && (!it.portal || !a.portale || a.portale === it.portal))
+      || pool.find((a) => String(a.id) === id)
+      || pool.find((a) => (a.fonti || []).some((f) => String(f.id) === id));
+    if (perId) return perId;
+    const u = SC.urlConfrontabile(it.url);
+    if (!u) return null;
+    return pool.find((a) => [a.url, a.urlOrigine, ...(a.fonti || []).map((f) => f.url)]
+      .some((x) => x && SC.urlConfrontabile(x) === u)) || null;
+  };
+  function bindCrmItemExpand(root, items) {
+    const byId = new Map((items || []).map((it) => [String(it.id), it]));
+    root.querySelectorAll('[data-crm-item]').forEach((card) => {
+      const head = card.querySelector('.crm-item-head');
+      const body = card.querySelector('.crm-item-body');
+      if (!head || !body) return;
+      const it = byId.get(card.dataset.crmItem);
+      const toggle = () => {
+        const open = body.classList.contains('hidden');
+        if (open && !body.dataset.renderizzato) {
+          const a = it ? crmAdFor(it) : null;
+          body.innerHTML = a
+            ? detailBody(a)
+            : `<div class="crm-exp-missing">Annuncio non più presente nei dati caricati (fonte sparita o id cambiato).
+                Apri la scheda originale sul portale per i dettagli completi.</div>`;
+          if (a) bindDetailActions(body, a);
+          body.dataset.renderizzato = '1';
+        }
+        body.classList.toggle('hidden', !open);
+        head.setAttribute('aria-expanded', String(open));
+        card.classList.toggle('expanded', open);
+        const caret = head.querySelector('.crm-exp');
+        if (caret) caret.textContent = open ? '▾' : '▸';
+      };
+      head.addEventListener('click', (ev) => {
+        // Il titolo è un link quando presente: non deve aprire/chiudere la scheda.
+        if (ev.target.closest('a')) return;
+        ev.stopPropagation();
+        toggle();
+      });
+      head.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); toggle(); }
+      });
     });
   }
 
@@ -4396,7 +4271,7 @@
     render();
   });
 
-  // Selettore tema (5 palette chiaro→scuro, persistite da theme.js).
+  // Selettore tema (6 palette chiaro→scuro, persistite da theme.js).
   const temaSel = $('#f-tema');
   if (window.RADAR_THEMES && temaSel) {
     temaSel.innerHTML = window.RADAR_THEMES.list
@@ -4524,6 +4399,14 @@
 
   // Applica l'azione del server anche alla tabella (oltre che in chat).
   function applyChatAction(res) {
+    if (res.action === 'lookup') {
+      // D45 — il lookup risolve UN annuncio, anche fuori lista operativa: in
+      // quel caso la tabella del flip non può contenerlo (comune/affitto/stato),
+      // quindi non si naviga: la scheda in chat riporta i dati reali del dataset.
+      if (res.fuoriLista || !res.rows?.length) return;
+      openAdInTable(res.rows[0].id);
+      return;
+    }
     if (res.action === 'filter' && res.filtro) {
       state.portal = 'global';
       state.view = 'tutti';
@@ -4546,7 +4429,44 @@
     }
   }
 
+  // Scheda del lookup per URL (D45): link risolto + fonte del match + nota se
+  // l'annuncio è fuori dalla lista operativa del flip.
+  function chatLookupCard(res) {
+    const r = res.rows[0];
+    const m = res.matched || {};
+    const div = document.createElement('div');
+    div.className = 'chat-card';
+    const badges = [];
+    if (m.tipo === 'fonte' && m.portale) badges.push(badge(`fonte ${m.portale}`, 'info'));
+    if (res.fuoriLista) badges.push(badge('fuori lista', 'giallo'));
+    const link = m.url && /^https?:\/\//i.test(m.url)
+      ? ` · <a href="${esc(m.url)}" target="_blank" rel="noopener noreferrer">apri la fonte</a>`
+      : '';
+    div.innerHTML = `<div class="t"><span>${esc(r.zona || r.comune)} — ${esc(shortId(r.id))}</span><span class="p">${eur(r.prezzo)}</span></div>
+      <div class="d">${num(r.mq)} m² · ${r.camere != null ? num(r.camere) + ' camere · ' : ''}${esc(r.stato || 'stato n/d')}${r.pmq != null ? ' · ' + num(r.pmq) + ' €/m²' : ''}</div>
+      <div class="d">Trovato tramite ${esc(m.tipo === 'fonte' ? 'una fonte' : "l'URL principale")}${m.id ? ` ${esc(shortId(m.id))}` : ''}${link}</div>
+      ${badges.length ? `<div class="m">${badges.join(' ')}</div>` : ''}
+      ${res.fuoriLista ? `<div class="m motiv">${esc(res.motivoFuoriLista || 'fuori dalla lista operativa')}</div>` : ''}`;
+    div.title = res.fuoriLista ? 'Annuncio fuori dalla lista operativa del flip' : 'Apri il dettaglio nella tabella';
+    div.addEventListener('click', (e) => {
+      if (e.target.closest('a')) return; // il link alla fonte si apre in una nuova scheda
+      if (!res.fuoriLista) openAdInTable(r.id);
+    });
+    return div;
+  }
+
   function renderChatResult(res) {
+    if (res.action === 'lookup') {
+      if (res.commento) chatMsg('bot', res.commento);
+      if (res.rows?.length) {
+        const wrap = document.createElement('div');
+        wrap.className = 'chat-cards';
+        wrap.appendChild(chatLookupCard(res));
+        $('#chat-log').appendChild(wrap);
+      }
+      $('#chat-log').scrollTop = $('#chat-log').scrollHeight;
+      return;
+    }
     const label = res.action === 'filter' ? 'Filtro' : res.action === 'rank' ? `Classifica (${res.criterio})` : res.action === 'compare' ? 'Confronto' : 'Annunci';
     if (res.action !== 'clarify' && res.action !== 'answer') {
       const btn = document.createElement('button');
@@ -4614,8 +4534,14 @@
       } else {
         renderChatResult(res);
         chat.history.push({ role: 'assistant', content: res.commento || '' });
-        chat.lastResult = { action: res.action, filtro: res.filtro, criterio: res.criterio, totale: res.totale, rows: (res.rows || []).slice(0, 12) };
-        if (res.action === 'filter' || (res.action === 'rank' && res.rows?.length)) applyChatAction(res);
+        chat.lastResult = {
+          action: res.action, filtro: res.filtro, criterio: res.criterio, totale: res.totale,
+          rows: (res.rows || []).slice(0, 12),
+          // D45 — contesto del lookup per i follow-up ("confrontalo con…").
+          url: res.url || null, matched: res.matched || null,
+          fuoriLista: res.fuoriLista || false, motivoFuoriLista: res.motivoFuoriLista || '',
+        };
+        if (res.action === 'filter' || res.action === 'lookup' || (res.action === 'rank' && res.rows?.length)) applyChatAction(res);
         saveChat();
       }
     } catch (e) {
@@ -4720,7 +4646,7 @@
     if (chat.status.enabled) {
       $('#chat-model').textContent = `${chat.status.provider} · ${chat.status.model}`;
       if (!chat.history.length) {
-        chatMsg('bot', 'Ciao! Cerca tra i candidati del radar in linguaggio naturale: filtri, classifiche, confronti e domande sugli annunci. I risultati si applicano anche alla tabella.');
+        chatMsg('bot', 'Ciao! Cerca tra i candidati del radar in linguaggio naturale: filtri, classifiche, confronti e domande sugli annunci. Puoi anche incollare il link di un annuncio per individuarlo nel dataset. I risultati si applicano anche alla tabella.');
       } else {
         for (const m of chat.history) chatMsg(m.role === 'user' ? 'user' : 'bot', m.content);
       }

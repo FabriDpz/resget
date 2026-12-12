@@ -2,20 +2,26 @@
 // Pipeline operativa post-selezione su D1 (D39, migration 0006).
 // Una riga per chiave `portale:id` (come i marks: il client salva una riga
 // per chiave del cluster dedup). Fasi in ordine, note per fase nello storico
-// append-only, offerta con importo/data/esito per il confronto col tetto
-// V3-Zone. Modulo dbLike-compatibile: gira nel Worker (binding) e negli
-// script Node (core/d1-api.mjs).
+// append-only, offerta con importo/data/esito. Modulo dbLike-compatibile: gira
+// nel Worker (binding) e negli script Node (core/d1-api.mjs).
 // ---------------------------------------------------------------------------
 
 import { scartoKey, urlConfrontabile } from './scarti.mjs';
 
-export const FASI = ['contattato', 'appuntamento', 'visitato', 'offerta', 'risposta', 'chiuso'];
+// D42: 'selezionato' è la fase d'ingresso. «Selezionato» = il supporter ha
+// approvato l'annuncio e l'utente deve contattare l'agenzia che lo gestisce;
+// solo dopo la chiamata la trattativa passa a 'contattato'. Nata come fase
+// 'contattato' implicita (D40), ora esplicita per non confondere i due momenti.
+export const FASI = ['selezionato', 'contattato', 'appuntamento', 'visitato', 'offerta', 'risposta', 'chiuso'];
 export const OFFERTA_ESITI = ['', 'accettata', 'rifiutata', 'trattativa'];
 // D40: esito tipizzato della scheda visita (fase 'visitato').
 export const VISITA_ESITI = ['', 'interessato', 'da_rivedere', 'scartare'];
-// D40: chi ha aperto la riga. 'agente' = accetta della valutazione (solo
-// 'contattato', rimovibile al cambio esito); 'manuale' = salvata dal sito.
+// D40: chi ha aperto la riga. 'agente' = accetta della valutazione (fasi
+// FASI_AGENTE, rimovibile al cambio esito); 'manuale' = salvata dal sito.
 export const ORIGINI = ['manuale', 'agente'];
+// Fasi in cui la riga appartiene ancora al supporter: oltre, la trattativa è
+// lavorata dall'utente e un cambio di esito della valutazione non la tocca.
+export const FASI_AGENTE = ['selezionato', 'contattato'];
 export const NOTA_MAX = 2000;
 const MAX_KEYS_PER_WRITE = 50;
 

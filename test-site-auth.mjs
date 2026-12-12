@@ -128,9 +128,9 @@ await ok('pagina login: errore escapato, niente XSS', () => {
   assert.match(html, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
 });
 
-await ok('pagina login: 5 temi dal chiaro allo scuro, default notte', () => {
+await ok('pagina login: 6 temi dal chiaro allo scuro, default notte', () => {
   const html = loginPageHtml();
-  for (const id of ['chiaro', 'nebbia', 'seppia', 'ardesia', 'notte']) {
+  for (const id of ['chiaro', 'nebbia', 'seppia', 'crepuscolo', 'ardesia', 'notte']) {
     assert.ok(html.includes(`data-theme="${id}"`), `palette ${id} presente`);
     assert.ok(html.includes(`<option value="${id}">`), `opzione ${id} presente`);
   }

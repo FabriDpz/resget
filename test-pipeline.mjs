@@ -8,7 +8,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
 import { dbLike } from './core/crm-db.mjs';
-import { FASI, OFFERTA_ESITI, isFase, normalizeFase, listPipeline, saveFase, saveOffertaEsito, deletePipeline } from './core/pipeline-db.mjs';
+import { FASI, FASI_AGENTE, OFFERTA_ESITI, isFase, normalizeFase, listPipeline, saveFase, saveOffertaEsito, deletePipeline } from './core/pipeline-db.mjs';
 
 let passed = 0;
 const test = async (name, fn) => {
@@ -31,7 +31,10 @@ function freshDb() {
 
 console.log('Validazione');
 await test('fasi ed esiti: elenco chiuso', () => {
-  if (FASI.join(',') !== 'contattato,appuntamento,visitato,offerta,risposta,chiuso') throw new Error('fasi inattese');
+  if (FASI.join(',') !== 'selezionato,contattato,appuntamento,visitato,offerta,risposta,chiuso') throw new Error('fasi inattese');
+  // D42: il passo d'ingresso è 'selezionato' (supporter ha approvato, l'agenzia
+  // che gestisce l'annuncio non è ancora stata contattata).
+  if (FASI_AGENTE.join(',') !== 'selezionato,contattato') throw new Error('FASI_AGENTE inattese');
   if (!FASI.every(isFase) || isFase('boh') || isFase('')) throw new Error('isFase errata');
   if (!OFFERTA_ESITI.includes('trattativa') || OFFERTA_ESITI.includes('forse')) throw new Error('esiti inattesi');
 });
@@ -118,20 +121,23 @@ await test('visitaEsito validato, conservato tra le fasi', async () => {
   const m = normalizeFase('p:2', { fase: 'visitato', visitaEsito: 'boh' });
   if (m.visitaEsito !== '') throw new Error('esito ignoto non normalizzato a vuoto');
 });
-await test('syncAgentPipeline apre contattato-agente; non sovrascrive; removeAgentPipeline selettiva', async () => {
+await test('syncAgentPipeline apre selezionato-agente; non sovrascrive; removeAgentPipeline selettiva', async () => {
   const { syncAgentPipeline, removeAgentPipeline } = await import('./core/crm-db.mjs');
   const { db } = freshDb();
   const item = { portal: 'subito', ad_id: '9', url: 'https://x.it/9', title: 'Trilocale' };
   const req = { recipient: 'Francesco' };
   await syncAgentPipeline(db, item, { note: 'bel piano' }, req);
   let p = (await listPipeline(db))['subito:9'];
-  if (!p || p.fase !== 'contattato' || p.origine !== 'agente') throw new Error('riga agente non creata');
-  if (!p.note.includes('Francesco')) throw new Error('agente non citato nella nota');
+  // D42: l'approvazione del supporter apre 'selezionato' (da contattare), non
+  // 'contattato': il contatto con l'agenzia lo registra l'utente.
+  if (!p || p.fase !== 'selezionato' || p.origine !== 'agente') throw new Error('riga agente non creata');
+  if (!p.note.includes('Francesco')) throw new Error('supporter non citato nella nota');
+  if (!/Contattare l'agenzia/.test(p.note)) throw new Error('nota senza l\'azione da fare');
   // Idempotente: una seconda chiamata non duplica lo storico.
   await syncAgentPipeline(db, item, { note: 'bel piano' }, req);
   p = (await listPipeline(db))['subito:9'];
   if (p.storico.length !== 1) throw new Error('storico duplicato');
-  // Rimozione selettiva: contattato-agente sì.
+  // Rimozione selettiva: selezionato-agente sì.
   await removeAgentPipeline(db, ['subito:9']);
   if ((await listPipeline(db))['subito:9']) throw new Error('riga agente non rimossa');
   // Una trattativa avanzata dall'utente NON si rimuove.

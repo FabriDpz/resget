@@ -4,10 +4,13 @@
 // Ruoli distinti, mai intercambiabili:
 //   ADMIN  → crea/elenca/revoca/riemette richieste. Gira SEMPRE dietro il gate
 //            password esistente (functions/_middleware.js), mai toccato qui.
-//   AGENTE → legge e scrive solo gli immobili della propria richiesta, con una
-//            sessione dedicata (cookie radar_agent, solo hash in tabella).
+//   SUPPORTER → legge e scrive solo gli immobili della propria richiesta, con
+//            una sessione dedicata (cookie radar_agent, solo hash in tabella).
+//            È la persona (o l'AI) che valuta e approva — da non confondere con
+//            l'agenzia immobiliare che gestisce l'annuncio: quella la contatta
+//            l'utente, passando la fase a «contattato».
 //
-// Ogni scrittura dell'agente ripete i controlli lato server: appartenenza
+// Ogni scrittura del supporter ripete i controlli lato server: appartenenza
 // dell'immobile alla richiesta, scadenza, revoca, stato. Nessuna fiducia nel
 // client. Le risposte sono last-write-wins con `rev` (un retry vecchio non
 // sovrascrive una nota più recente, un retry identico è innocuo).
@@ -17,7 +20,7 @@ import { INVITE_TTL_MS, newToken, sha256Hex, readCookie, sameHash, AGENT_COOKIE,
   canAgentWrite, answerShouldApply, tally, snapshotItems } from './crm.mjs';
 import { normalizzaCategorie } from './motivi-scarto.mjs';
 import { saveMark, deleteMark } from './marks-db.mjs';
-import { saveFase } from './pipeline-db.mjs';
+import { saveFase, FASI_AGENTE } from './pipeline-db.mjs';
 
 const SESSION_TTL_MS = INVITE_TTL_MS; // la sessione agente vive quanto l'invito
 const now = () => Date.now();
@@ -377,10 +380,10 @@ export function agentScartoKeys(item) {
 
 export function agentScartoEntry(item, answer, request, nowMs = now()) {
   const nota = String(answer?.note || '').trim();
-  const chi = String(request?.recipient || '').trim() || 'agente';
+  const chi = String(request?.recipient || '').trim() || 'supporter';
   const cats = normalizzaCategorie(parseTags(answer?.note_tags));
   return {
-    motivo: nota || `Scartato dall'agente ${chi} (valutazione senza nota)`,
+    motivo: nota || `Scartato dal supporter ${chi} (valutazione senza nota)`,
     categorie: cats.length ? cats : ['altro'],
     data: new Date(Number(answer?.updated_at) || nowMs).toISOString().slice(0, 10),
     url: item.url || '',
@@ -406,17 +409,17 @@ export async function syncAgentScarto(db, item, answer, request, nowMs = now()) 
 // ---------------------------------------------------------------------------
 // D38 — Ponte simmetrico per l'esito 'accetta': marks kind 'accettato' con
 // origine 'agente'. NON nasconde l'annuncio (come i preferiti): evidenzia nel
-// sito gli annunci approvati dall'agente. Cambio esito → rimozione della sola
-// riga agente. Il prezzo congelato dell'item viaggia nell'entry.
+// sito gli annunci selezionati dal supporter. Cambio esito → rimozione della
+// sola riga agente. Il prezzo congelato dell'item viaggia nell'entry.
 // ---------------------------------------------------------------------------
 export async function syncAgentAccettato(db, item, answer, request, nowMs = now()) {
   const keys = agentScartoKeys(item);
   if (!keys.length) return;
   if (answer?.esito === 'accetta') {
-    const chi = String(request?.recipient || '').trim() || 'agente';
+    const chi = String(request?.recipient || '').trim() || 'supporter';
     const nota = String(answer?.note || '').trim();
     const entry = {
-      motivo: nota || `Approvato dall'agente ${chi}`,
+      motivo: nota || `Selezionato dal supporter ${chi}`,
       categorie: normalizzaCategorie(parseTags(answer?.note_tags)),
       data: new Date(Number(answer?.updated_at) || nowMs).toISOString().slice(0, 10),
       url: item.url || '',
@@ -425,9 +428,10 @@ export async function syncAgentAccettato(db, item, answer, request, nowMs = now(
     };
     if (Number.isFinite(Number(item.price)) && Number(item.price) > 0) entry.prezzo = Number(item.price);
     await saveMark(db, 'accettato', keys, entry, nowMs);
-    // D40: l'accetta è l'ok a contattare l'agenzia → apre la trattativa in
-    // pipeline, fase 'contattato'. Solo se non esiste già una riga: una
-    // trattativa in corso (anche solo riaperta dall'utente) non si tocca.
+    // D41: l'accetta è l'ok del supporter → l'annuncio entra in pipeline come
+    // 'selezionato' (da contattare), NON come 'contattato': il contatto con
+    // l'agenzia che gestisce l'annuncio lo registra l'utente. Solo se non
+    // esiste già una riga: una trattativa in corso non si tocca.
     await syncAgentPipeline(db, item, answer, request, nowMs);
   } else {
     await deleteMark(db, 'accettato', keys, '', 'agente');
@@ -435,32 +439,37 @@ export async function syncAgentAccettato(db, item, answer, request, nowMs = now(
   }
 }
 
-// D40 — Apre la pipeline 'contattato' per l'item accettato, origine 'agente'.
-// Idempotente: se una riga esiste già (manuale o agente) non fa nulla.
+// D41 — Apre la pipeline 'selezionato' per l'item accettato, origine 'agente'.
+// «Selezionato» ≠ «contattato»: il supporter ha approvato, l'agenzia che
+// gestisce l'annuncio non è ancora stata chiamata. Idempotente: se una riga
+// esiste già (manuale o agente) non fa nulla.
 export async function syncAgentPipeline(db, item, answer, request, nowMs = now()) {
   const keys = agentScartoKeys(item);
   if (!keys.length) return;
-  const chi = String(request?.recipient || '').trim() || 'agente';
+  const chi = String(request?.recipient || '').trim() || 'supporter';
   const nota = String(answer?.note || '').trim();
   for (const k of keys) {
     const prev = row(await db.prepare('SELECT k FROM pipeline WHERE k = ?').bind(k).all());
     if (prev) continue;
     await saveFase(db, [k], {
-      fase: 'contattato',
+      fase: 'selezionato',
       data: new Date(nowMs).toISOString().slice(0, 10),
-      note: `Approvato dall'agente ${chi}${nota ? ` — ${nota}` : ''}. Contattare per fissare la visita.`,
+      note: `Selezionato dal supporter ${chi}${nota ? ` — ${nota}` : ''}. Contattare l'agenzia che gestisce l'annuncio per fissare la visita.`,
       url: item.url || '', titolo: item.title || '', origine: 'agente',
     }, nowMs);
   }
 }
 
-// D40 — Cambio esito dell'agente: rimuove SOLO le righe pipeline ancora
-// 'contattato' E di origine 'agente'. Una trattativa lavorata dall'utente
-// (fase avanzata o salvataggio manuale) resta, sempre.
+// D41 — Cambio esito dell'agente: rimuove SOLO le righe pipeline ancora in
+// una fase dell'agente ('selezionato' o 'contattato') E di origine 'agente'.
+// Una trattativa lavorata dall'utente (fase avanzata, appuntamento, offerta o
+// salvataggio manuale) resta, sempre.
 export async function removeAgentPipeline(db, keys) {
   if (!keys.length) return;
   const ph = keys.map(() => '?').join(',');
-  await db.prepare(`DELETE FROM pipeline WHERE k IN (${ph}) AND origine = 'agente' AND fase = 'contattato'`).bind(...keys).run();
+  const fph = FASI_AGENTE.map(() => '?').join(',');
+  await db.prepare(`DELETE FROM pipeline WHERE k IN (${ph}) AND origine = 'agente' AND fase IN (${fph})`)
+    .bind(...keys, ...FASI_AGENTE).run();
 }
 
 // Conclusione: blocca le modifiche. Solo con ogni immobile valutato.

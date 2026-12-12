@@ -48,8 +48,8 @@ for (const a of answers) {
   console.log(`  ${scrivibili.join(', ')} ← "${entry.motivo.slice(0, 60)}" (${entry.data})`);
   if (!dry) {
     await saveMark(db, 'accettato', scrivibili, entry, Number(a.updated_at) || Date.now());
-    // D40: apre anche la pipeline 'contattato' (idempotente: salta le righe
-    // già esistenti, qualsiasi origine/fase).
+    // D40/D42: apre anche la pipeline 'selezionato' (idempotente: salta le
+    // righe già esistenti, qualsiasi origine/fase).
     await syncAgentPipeline(db, a, a, requests[a.request_id] || {}, Number(a.updated_at) || Date.now());
   }
   scritte += scrivibili.length;

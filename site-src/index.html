@@ -14,9 +14,8 @@
   <aside class="sidebar">
     <div class="brand">🏠 Radar<span>analisi immobiliare multi-portale</span></div>
     <nav id="portal-nav"></nav>
-    <div class="sidebar-footer">
+    <div class="sidebar-footer" title="Margini e punteggi sono stime indicative (parametri in flip-config.mjs), non perizie.">
       <div id="meta"></div>
-      <div class="disclaimer">Margini e punteggi sono <strong>stime indicative</strong> (parametri in flip-config.mjs), non perizie.</div>
     </div>
   </aside>
   <div id="nav-backdrop" class="nav-backdrop"></div>
@@ -25,6 +24,7 @@
       <div class="title-row">
         <button id="nav-toggle" class="nav-toggle" type="button" aria-label="Apri il menu di navigazione" aria-expanded="false">☰</button>
         <h1 id="view-title">Dashboard</h1>
+        <button id="map-exit" type="button" class="mapview-btn hidden" title="Torna alla dashboard (Esc)">✕ Esci dalla mappa</button>
       </div>
       <div class="controls">
         <input type="search" id="q" placeholder="Cerca (zona, titolo, ID, agenzia…)">
@@ -33,7 +33,7 @@
         <select id="f-extra" class="hidden"></select>
         <button id="btn-csv" type="button" title="Esporta la vista corrente (righe filtrate e ordinate) in CSV">⬇ CSV</button>
         <button id="btn-open-ads" type="button" title="Apre gli annunci originali (sui portali) delle righe selezionate in nuove schede; senza selezione, della vista corrente. Chrome può chiedere di consentire i popup per questo sito.">🔗 Apri annunci</button>
-        <button id="btn-crm" type="button" disabled title="Invia gli immobili selezionati al tuo agente per una valutazione">📤 Invia in valutazione (0)</button>
+        <button id="btn-crm" type="button" disabled title="Invia gli immobili selezionati al tuo supporter per una valutazione">📤 Invia in valutazione (0)</button>
         <div id="sel-bar" class="sel-bar hidden" title="Righe selezionate con la checkbox: la selezione resta passando tra le viste (SMA + MIC insieme); CSV e invio usano tutte le selezionate">
           <span id="sel-count">0 selez.</span>
           <button id="btn-sel-clear" type="button" title="Azzera la selezione">✕</button>

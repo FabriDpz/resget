@@ -373,14 +373,15 @@ await test("esito 'accetta' crea il mark accettato con origine agente e prezzo",
   // Accettare NON scarta.
   const scarti = (await db.prepare("SELECT COUNT(*) AS n FROM marks WHERE kind = 'scarto'").bind().all()).results[0].n;
   assert.equal(scarti, 0);
-  // D40: l'accetta apre la pipeline 'contattato' origine agente.
+  // D42: l'accetta apre la pipeline 'selezionato' (supporter ha approvato, la
+  // telefonata all'agenzia che gestisce l'annuncio la fa l'utente).
   const pipe = (await db.prepare('SELECT * FROM pipeline').bind().all()).results;
   assert.equal(pipe.length, 1);
-  assert.equal(pipe[0].fase, 'contattato');
+  assert.equal(pipe[0].fase, 'selezionato');
   assert.equal(pipe[0].origine, 'agente');
-  assert.match(pipe[0].note, /Contattare per fissare la visita/);
+  assert.match(pipe[0].note, /Contattare l'agenzia/);
 });
-await test("D40: cambio esito rimuove la pipeline agente solo se ancora 'contattato'", async () => {
+await test("D42: cambio esito rimuove la pipeline agente solo se ancora 'selezionato'/'contattato'", async () => {
   const { db } = freshDb();
   const out = await create(db);
   const req = withCookie((await redeemToken(db, out.token)).session);
@@ -395,7 +396,7 @@ await test("D40: cambio esito rimuove la pipeline agente solo se ancora 'contatt
   assert.equal(pipe[0].fase, 'appuntamento');
   assert.equal(pipe[0].origine, 'manuale');
 });
-await test("D40: cambio esito rimuove la pipeline agente ancora in 'contattato'", async () => {
+await test("D42: cambio esito rimuove la pipeline agente ancora in 'selezionato'", async () => {
   const { db } = freshDb();
   const out = await create(db);
   const req = withCookie((await redeemToken(db, out.token)).session);

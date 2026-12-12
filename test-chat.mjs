@@ -5,6 +5,7 @@
 import assert from 'node:assert';
 import {
   normalizeAction, executeAction, chatPool, datasetSummary, matchFilter, compactRow,
+  lookupByUrl, urlLookupCandidates, fuoriListaInfo, CHAT_ACTIONS,
 } from './core/chat-actions.mjs';
 import { aiChat, chatUrl } from './core/ai.mjs';
 
@@ -30,11 +31,16 @@ const data = {
   generatedAt: '2026-11-24T00:00:00Z',
   global: {
     ads: [
-      ad(),
+      ad({
+        // URL confrontabili (D36) + fonte multi-portale: servono ai test del lookup.
+        url: 'https://www.subito.it/annunci/111222333/',
+        urlOrigine: 'https://www.wikicasa.it/immobili/444555666/',
+        fonti: [{ portale: 'idealista', id: '37361246', url: 'https://www.idealista.it/immobile/37361246/' }],
+      }),
       ad({ id: 'x2', comune: 'San Lazzaro di Savena', zona: 'San Lazzaro di Savena / Borgatella', prezzo: 129000, superficieMq: 75, prezzoMq: 1720, camere: 2, flip: { reno: { candidato: true, roi: 31, margineNetto: 40000, maxOffer: 118000, semaforo: 'verde' }, stale: { score: 40, fascia: 'Medio', prezzoTarget: 116000, giorniOnline: 90, ribassi: 0 } } }),
       ad({ id: 'x3', prezzo: 160000, stato: 'ottimo / ristrutturato', esito: 'Selezionato', flip: { reno: { candidato: false, motivoPool: 'stato senza margine' }, stale: { score: 10, fascia: 'Basso' } } }),
       ad({ id: 'x4', motivazione: 'Affitto, non vendita', prezzo: 600 }),
-      ad({ id: 'x5', comune: 'Imola', zona: 'Imola / Centro' }),
+      ad({ id: 'x5', comune: 'Imola', zona: 'Imola / Centro', url: 'https://www.immobiliare.it/annunci/999888777/' }),
       ad({ id: 'x6', prezzo: 99000, superficieMq: 45, prezzoMq: 2200, camere: null, camereAI: 1, ascensore: '', flip: { reno: { candidato: true, roi: 12, margineNetto: 9000, maxOffer: 90000, semaforo: 'giallo' }, stale: { score: 62, fascia: 'Alto', prezzoTarget: 81000, giorniOnline: 300, ribassi: 2 } } }),
     ],
   },
@@ -140,6 +146,119 @@ await ok('matchFilter: AND tra criteri, campo mancante non passa il filtro', () 
   const a = ad({ distanzaKm: null });
   assert.equal(matchFilter(a, { distanzaMaxKm: 3 }), false);
   assert.equal(matchFilter(ad(), { zona: 'centro', prezzoMax: 120000 }), true);
+});
+
+// ------------------------------------------------ lookup per URL (D45)
+await ok('urlLookupCandidates: URL puro, URL dentro una frase, tracker con redirect', () => {
+  assert.deepEqual(urlLookupCandidates('https://www.idealista.it/immobile/37361246/'),
+    ['https://www.idealista.it/immobile/37361246']);
+  assert.deepEqual(urlLookupCandidates('individua l\'annuncio relativo a questo url: https://www.subito.it/annunci/111222333/?utm_source=x'),
+    ['https://www.subito.it/annunci/111222333']);
+  // Redirect di tracciamento: il path generico non è confrontabile (D36),
+  // ma l'URL reale trasportato in detailPageUrl lo è.
+  const tr = 'https://clk.thribee.com/click?detailPageUrl=https%3A%2F%2Fwww.wikicasa.it%2Fimmobili%2F444555666%2F';
+  assert.deepEqual(urlLookupCandidates(tr), ['https://www.wikicasa.it/immobili/444555666']);
+  // Nessun URL → array vuoto (fail-closed).
+  assert.deepEqual(urlLookupCandidates('cerca un bilocale a bologna'), []);
+  assert.deepEqual(urlLookupCandidates(''), []);
+});
+
+await ok('lookupByUrl: match su url principale, urlOrigine e fonti[].url', () => {
+  const a = lookupByUrl('https://www.subito.it/annunci/111222333/', data);
+  assert.equal(a.ok, true);
+  assert.equal(a.totale, 1);
+  assert.equal(a.hits[0].ad.id, 'x1');
+  assert.equal(a.hits[0].matched.tipo, 'annuncio');
+
+  const b = lookupByUrl('https://www.wikicasa.it/immobili/444555666/', data);
+  assert.equal(b.totale, 1);
+  assert.equal(b.hits[0].matched.tipo, 'annuncio');
+
+  // Link di un portale secondario: l'annuncio non ha quell'URL come principale.
+  const c = lookupByUrl('https://www.idealista.it/immobile/37361246/', data);
+  assert.equal(c.totale, 1);
+  assert.equal(c.hits[0].ad.id, 'x1');
+  assert.equal(c.hits[0].matched.tipo, 'fonte');
+  assert.equal(c.hits[0].matched.portale, 'idealista');
+  assert.equal(c.hits[0].matched.id, '37361246');
+});
+
+await ok('lookupByUrl: perimetro tutti gli annunci (anche fuori lista operativa)', () => {
+  // x5 è a Imola: fuori dal pool flip, ma il lookup lo trova comunque.
+  const r = lookupByUrl('https://www.immobiliare.it/annunci/999888777/', data);
+  assert.equal(r.totale, 1);
+  assert.equal(r.hits[0].ad.id, 'x5');
+  assert.equal(fuoriListaInfo(r.hits[0].ad).fuoriLista, true);
+  // x1 è nel pool: nessuna nota.
+  assert.deepEqual(fuoriListaInfo(chatPool(data).find((x) => x.id === 'x1')), { fuoriLista: false, motivoFuoriLista: '' });
+});
+
+await ok('lookupByUrl: senza match → ok, zero hit; senza URL → ok:false', () => {
+  const r = lookupByUrl('https://www.portale-inesistente.it/annuncio/12345678/', data);
+  assert.equal(r.ok, true);
+  assert.equal(r.totale, 0);
+  assert.deepEqual(r.hits, []);
+  assert.equal(lookupByUrl('nessun link qui', data).ok, false);
+});
+
+await ok('normalizeAction: lookup accetta url/link/testo, vuoto → clarify', () => {
+  assert.deepEqual(normalizeAction({ action: 'lookup', url: ' https://x.y/a/b/ ' }), { action: 'lookup', url: 'https://x.y/a/b/' });
+  assert.equal(normalizeAction({ action: 'lookup', link: 'https://x.y/a/b/' }).url, 'https://x.y/a/b/');
+  assert.equal(normalizeAction({ action: 'lookup', testo: 'che annuncio è https://x.y/a/b/ ?' }).url, 'che annuncio è https://x.y/a/b/ ?');
+  assert.equal(normalizeAction({ action: 'lookup' }).action, 'clarify');
+  assert.equal(normalizeAction({ action: 'lookup', url: '   ' }).action, 'clarify');
+  assert.ok(CHAT_ACTIONS.includes('lookup'));
+});
+
+await ok('executeAction lookup: card reale, matched, nota fuori lista', () => {
+  const res = executeAction(normalizeAction({ action: 'lookup', url: 'https://www.immobiliare.it/annunci/999888777/' }), data);
+  assert.equal(res.action, 'lookup');
+  assert.equal(res.totale, 1);
+  assert.equal(res.rows.length, 1);
+  assert.equal(res.card.id, 'x5');
+  assert.equal(res.matched.tipo, 'annuncio');
+  assert.equal(res.fuoriLista, true);
+  assert.match(res.motivoFuoriLista, /fuori dai comuni radar \(Imola\)/);
+  assert.match(res.commento, /fuori dalla lista operativa/);
+});
+
+await ok('executeAction lookup: annuncio in lista → nessuna nota, commento vuoto', () => {
+  const res = executeAction(normalizeAction({ action: 'lookup', url: 'https://www.idealista.it/immobile/37361246/' }), data);
+  assert.equal(res.action, 'lookup');
+  assert.equal(res.card.id, 'x1');
+  assert.equal(res.fuoriLista, false);
+  assert.equal(res.motivoFuoriLista, '');
+  assert.equal(res.commento, '');
+});
+
+await ok('executeAction lookup: nessun match → totale 0 + spiegazione deterministica', () => {
+  const res = executeAction(normalizeAction({ action: 'lookup', url: 'https://altro.it/ann/123456/' }), data);
+  assert.equal(res.action, 'lookup');
+  assert.equal(res.totale, 0);
+  assert.deepEqual(res.rows, []);
+  assert.match(res.commento, /Nessun annuncio del dataset \(6 annunci, 2026-11-24T00:00:00Z\)/);
+  assert.match(res.commento, /URL di tutte le fonti/);
+});
+
+await ok('executeAction lookup: URL non confrontabile → clarify', () => {
+  const res = executeAction(normalizeAction({ action: 'lookup', url: 'non è un link' }), data);
+  assert.equal(res.action, 'clarify');
+  assert.match(res.domanda, /indirizzo completo/);
+});
+
+await ok('compare/answer: risolvono anche id fuori pool e id di fonte', () => {
+  // x5 è fuori dal pool (Imola) ma resta confrontabile.
+  const c = executeAction(normalizeAction({ action: 'compare', ids: ['x1', 'x5'] }), data);
+  assert.deepEqual(c.ids, ['x1', 'x5']);
+  assert.deepEqual(c.missing, []);
+  // id di una fonte → annuncio genitore.
+  const a = executeAction(normalizeAction({ action: 'answer', ids: ['37361246'] }), data);
+  assert.equal(a.action, 'answer');
+  assert.deepEqual(a.ids, ['x1']);
+  // id inventato → segnalato, non eseguito.
+  const m = executeAction(normalizeAction({ action: 'compare', ids: ['x1', 'inesistente'] }), data);
+  assert.deepEqual(m.missing, ['inesistente']);
+  assert.deepEqual(m.ids, ['x1']);
 });
 
 // ------------------------------------------------ aiChat (fetch mockato)

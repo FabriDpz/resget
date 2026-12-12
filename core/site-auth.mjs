@@ -78,7 +78,7 @@ export async function hasValidSiteCookie(request, secret, now = Date.now()) {
 const escHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export function loginPageHtml(error = '') {
-  // Stesse 5 palette del sito (site-src/theme.js), in versione ridotta: la
+  // Stesse 6 palette del sito (site-src/theme.js), in versione ridotta: la
   // scelta radar-theme in localStorage vale anche qui (stessa origine).
   return `<!doctype html>
 <html lang="it" data-theme="notte">
@@ -96,6 +96,10 @@ export function loginPageHtml(error = '') {
     --bg: #1e242e; --panel: #262e3a; --line: #3a4553; --ink: #e6eaf1;
     --muted: #9aa7b8; --input-line: #4a5a6e; --accent: #60a5fa;
     --accent-hover: #4b93ef; --on-accent: #0b1220; --err: #f87171; }
+  :root[data-theme="crepuscolo"] { color-scheme: dark;
+    --bg: #3d4757; --panel: #47525f; --line: #5a6675; --ink: #f1f4f8;
+    --muted: #c2ccd8; --input-line: #64717f; --accent: #85b8ff;
+    --accent-hover: #74a9f5; --on-accent: #131c2b; --err: #ff9a9a; }
   :root[data-theme="seppia"] { color-scheme: light;
     --bg: #eee5d3; --panel: #f8f2e5; --line: #d8cbb2; --ink: #40372a;
     --muted: #857761; --input-line: #c3b394; --accent: #a16207;
@@ -131,7 +135,7 @@ export function loginPageHtml(error = '') {
 </style>
 <script>
   (function () {
-    var ids = ['chiaro', 'nebbia', 'seppia', 'ardesia', 'notte'];
+    var ids = ['chiaro', 'nebbia', 'seppia', 'crepuscolo', 'ardesia', 'notte'];
     var saved = 'notte';
     try { var s = localStorage.getItem('radar-theme'); if (ids.indexOf(s) >= 0) saved = s; } catch (e) {}
     document.documentElement.setAttribute('data-theme', saved);
@@ -153,6 +157,7 @@ export function loginPageHtml(error = '') {
       <option value="chiaro">☀️ Chiaro</option>
       <option value="nebbia">🌤️ Nebbia</option>
       <option value="seppia">📜 Seppia</option>
+      <option value="crepuscolo">🌇 Crepuscolo</option>
       <option value="ardesia">🌆 Ardesia</option>
       <option value="notte">🌙 Notte</option>
     </select>

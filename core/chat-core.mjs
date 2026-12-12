@@ -23,10 +23,13 @@ Azioni possibili (rispondi SOLO con un oggetto JSON {"action": ..., ...}):
    Confronto tra 2-4 annunci. Usa gli id REALI: quelli citati dall'utente (anche abbreviati: completali con l'id intero dei risultati) o quelli dei risultati precedenti. Il server verifica che esistano.
 4. {"action":"answer","ids":["id1"],"domanda":"la domanda dell'utente"}
    Domanda su annunci specifici (anche 1, id come sopra). Senza ids se la domanda è generale sul dataset/metodo.
-5. {"action":"clarify","domanda":"..."}
+5. {"action":"lookup","url":"https://..."}
+   Individua l'annuncio a cui appartiene un LINK. Usa lookup OGNI VOLTA che l'utente incolla un URL o chiede "a quale annuncio corrisponde questo link", "che annuncio è questo", "trova l'annuncio di questa pagina": metti in url il link così com'è (anche dentro una frase). Il server confronta l'URL con quello dell'annuncio, l'URL di origine e gli URL di TUTTE le fonti (un annuncio è spesso pubblicato su più portali), quindi funziona anche con un link di Idealista/Wikicasa/Bakeca che non è l'URL principale. Cerca su tutti gli annunci del dataset, anche fuori lista operativa: non serve che l'annuncio sia un candidato flip.
+6. {"action":"clarify","domanda":"..."}
    Richiesta ambigua o fuori tema (cerca immobili, non altro): chiedi un chiarimento breve.
 
 Regole:
+- Se nel messaggio c'è un link (http:// o https://) e l'utente vuole sapere a quale annuncio corrisponde, la risposta è SEMPRE lookup con quel link: non usare filter con l'id o col testo estratto dall'URL (non funziona: gli URL delle fonti non sono cercati da filter).
 - Follow-up ("e solo con ascensore?", "escludi quelli oltre 2 km"): riparti dal filtro dell'ultima azione e modifica solo ciò che l'utente cambia.
 - Richiesta nuova e autonoma (es. "i 5 migliori per ROI" senza riferimenti alla ricerca prima): NON trascinare i vecchi filtri, parti da zero.
 - Prezzi in euro interi (130k = 130000). "Trilocale" ≈ 2 camere da letto: usa camereMin:2. "Bilocale" ≈ 1 camera.
@@ -40,16 +43,26 @@ export function resultContext(result) {
   if (!result) return '';
   if (result.action === 'clarify') return '';
   const rows = (result.rows || []).slice(0, 12).map((r) => ({ id: r.id, zona: r.zona, prezzo: r.prezzo, mq: r.mq, camere: r.camere, stato: r.stato, roi: r.roi, staleScore: r.staleScore }));
-  return `Ultima azione eseguita: ${JSON.stringify({ action: result.action, filtro: result.filtro, criterio: result.criterio, totale: result.totale })}\nRighe risultato (id REALI da usare per compare/answer): ${JSON.stringify(rows)}`;
+  // D45 — lookup: oltre alle righe, il contesto riporta la fonte risolta e la
+  // nota "fuori lista operativa", così i follow-up usano l'id reale giusto.
+  const lookupCtx = result.action === 'lookup'
+    ? { url: result.url, matched: result.matched, fuoriLista: result.fuoriLista, motivoFuoriLista: result.motivoFuoriLista }
+    : null;
+  return `Ultima azione eseguita: ${JSON.stringify({ action: result.action, filtro: result.filtro, criterio: result.criterio, totale: result.totale, ...(lookupCtx || {}) })}\nRighe risultato (id REALI da usare per compare/answer): ${JSON.stringify(rows)}`;
 }
 
 // Commento del modello sui soli risultati (seconda chiamata, breve).
 export async function commentOnResult(userText, action, result, cfg, aiChat) {
   const dataLite = result.cards
     ? result.cards
-    : (result.rows || []).slice(0, 10);
-  const sys = `Sei l'assistente del Radar Immobiliare. Commenta in italiano, 2-4 frasi, i risultati REALI qui sotto rispetto alla richiesta dell'utente. Non inventare dati non presenti. Margini e punteggi sono stime indicative. Rispondi con JSON {"commento":"..."}${action.action === 'answer' ? '. Se la domanda richiede dati assenti, dillo chiaramente' : ''}.`;
-  const user = `Richiesta: ${userText}\nAzione: ${JSON.stringify({ action: action.action, filtro: action.filtro, criterio: action.criterio, totale: result.totale })}\nDati: ${JSON.stringify(dataLite)}`;
+    : result.card
+      ? [result.card]
+      : (result.rows || []).slice(0, 10);
+  const lookupHint = action.action === 'lookup'
+    ? `. È un lookup per URL: di' quale annuncio è stato individuato e attraverso quale fonte è avvenuto il match (${result.matched?.tipo === 'fonte' ? `fonte ${result.matched?.portale || 'n/d'} id ${result.matched?.id || 'n/d'}` : 'URL principale dell\'annuncio'})${result.fuoriLista ? `, e segnala chiaramente che è FUORI dalla lista operativa del flip (${result.motivoFuoriLista})` : ''}. Riporta il link risolto solo se presente nei dati.`
+    : '';
+  const sys = `Sei l'assistente del Radar Immobiliare. Commenta in italiano, 2-4 frasi, i risultati REALI qui sotto rispetto alla richiesta dell'utente. Non inventare dati non presenti. Margini e punteggi sono stime indicative. Rispondi con JSON {"commento":"..."}${action.action === 'answer' ? '. Se la domanda richiede dati assenti, dillo chiaramente' : ''}${lookupHint}`;
+  const user = `Richiesta: ${userText}\nAzione: ${JSON.stringify({ action: action.action, filtro: action.filtro, criterio: action.criterio, url: action.url, totale: result.totale })}\nDati: ${JSON.stringify(dataLite)}`;
   const r = await aiChat(cfg, [{ role: 'system', content: sys }, { role: 'user', content: user }], { maxTokens: 350, timeoutMs: 45000 });
   return r.ok ? String(r.data.commento || '').slice(0, 800) : '';
 }
@@ -101,13 +114,16 @@ export async function handleChatCore({ cfg, data, body, aiChat, budgetOk, pushCa
     commento = await commentOnResult(String(last.content).slice(0, 500), action, result, cfg, aiChat);
   }
   if (result.action === 'clarify') commento = result.domanda;
+  // D45 — lookup senza match: la spiegazione deterministica (cosa è stato
+  // confrontato e perché non ha trovato nulla) vince sul testo generico.
+  if (!commento && result.action === 'lookup' && result.commento) commento = result.commento;
   if (!commento && result.action !== 'clarify') {
     commento = result.totale
       ? `${result.totale} annunci trovati${result.rows.length < result.totale ? `, mostro i primi ${result.rows.length}` : ''}.`
       : 'Nessun annuncio corrisponde ai criteri: prova ad allargare la ricerca.';
   }
 
-  log(`chat: ${action.action}${action.criterio ? '/' + action.criterio : ''} → ${result.totale ?? 0} risultati`);
+  log(`chat: ${action.action}${action.criterio ? '/' + action.criterio : ''}${action.url ? ' url' : ''} → ${result.totale ?? 0} risultati`);
   return {
     status: 200,
     json: {
@@ -120,6 +136,12 @@ export async function handleChatCore({ cfg, data, body, aiChat, budgetOk, pushCa
       commento,
       provider: cfg.provider,
       model: cfg.model,
+      // D45 — campi del lookup per URL (null per le altre azioni).
+      url: result.url || null,
+      matched: result.matched || null,
+      card: result.card || null,
+      fuoriLista: Boolean(result.fuoriLista),
+      motivoFuoriLista: result.motivoFuoriLista || '',
     },
   };
 }

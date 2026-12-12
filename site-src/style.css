@@ -41,6 +41,26 @@
   --nav-hover: #2c3644; --nav-hover-ink: #fff; --global-ink: #7dd3fc;
   --brand-ink: #fff; --on-accent: #0b1220; --backdrop: rgba(10,16,28,.5);
 }
+/* Crepuscolo: via di mezzo tra i temi scuri e i temi chiari — fondo grigio-blu
+   medio (non nero, non bianco), testo quasi bianco, accent leggibile su entrambi. */
+:root[data-theme="crepuscolo"] {
+  color-scheme: dark;
+  --bg: #3d4757; --panel: #47525f; --ink: #f1f4f8; --muted: #c2ccd8;
+  --line: #5a6675; --accent: #85b8ff; --accent-soft: #526076;
+  --verde: #4ade80; --verde-bg: #2a4a37;
+  --giallo: #fbbf24; --giallo-bg: #4a3f1c;
+  --rosso: #ff9a9a; --rosso-bg: #4d2a31;
+  --sidebar: #343d4c; --sidebar-ink: #d7dee8;
+  --thumb: #64717f;
+  --thead-bg: #4a5563; --thead-hover: #556170;
+  --detail-bg: #414b59; --tot-bg: #4a5563;
+  --desc-ink: #d3dbe5;
+  --img-bg: #f1f5f9;
+  --err-line: #8a4a53;
+  --nav-thumb: #64717f; --soon-bg: #556170; --nav-line: #46505f;
+  --nav-hover: #4d5a6b; --nav-hover-ink: #fff; --global-ink: #8fd4f7;
+  --brand-ink: #fff; --on-accent: #131c2b; --backdrop: rgba(24,30,40,.45);
+}
 :root[data-theme="seppia"] {
   color-scheme: light;
   --bg: #eee5d3; --panel: #f8f2e5; --ink: #40372a; --muted: #857761;
@@ -132,10 +152,6 @@ body { margin: 0; font: calc(14px * var(--fs, 1))/1.45 "Segoe UI", system-ui, sa
 /* Fronte Colli (D10): gruppo separato nella sidebar, stili propri. */
 .colli-portal .portal-name { color: var(--global-ink); }
 .colli-portal { border-bottom: 1px solid var(--nav-line); padding-bottom: 6px; margin-bottom: 10px; }
-/* DA VERIFICARE (10/12): sezione per criterio non pervenuto. */
-.dv-portal .portal-name { color: #b8860b; }
-.dv-portal { border-bottom: 1px solid var(--nav-line); padding-bottom: 6px; margin-bottom: 10px; }
-.dv-portal .nav-item { font-size: calc(12.5px * var(--fs, 1)); }
 .portal-meta { padding: 0 10px 5px; font-size: calc(10.5px * var(--fs, 1)); line-height: 1.35; color: var(--muted); }
 #info-section { padding: 4px 0; }
 #info-section .card h3 { font-size: calc(16px * var(--fs, 1)); }
@@ -502,7 +518,7 @@ tr.row.is-selected > td { background: var(--accent-soft); }
   line-height: 1; cursor: pointer; opacity: .45; }
 .scarta-btn:hover { opacity: 1; transform: scale(1.15); filter: drop-shadow(0 0 5px var(--rosso-bg)); }
 .scarta-btn.on { opacity: 1; filter: drop-shadow(0 0 5px var(--rosso-bg)); }
-/* D37: scarto dell'agente immobiliare — 🤝 piccolo accanto al 🗑. */
+/* D37: scarto deciso dal supporter — 🤝 piccolo accanto al 🗑. */
 .scarta-btn .agente-mark { font-size: .72em; vertical-align: super; margin-left: 1px; }
 .scarto-agente-badge { margin-left: 8px; }
 .sel-label { display: inline-flex; align-items: center; gap: 5px; font-size: calc(12px * var(--fs, 1)); color: var(--ink); cursor: pointer; }
@@ -581,10 +597,6 @@ tr.row.is-selected > td { background: var(--accent-soft); }
 .pipe-step-meta { color: var(--muted); font-size: calc(11.5px * var(--fs, 1));
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 .pipe-step.current .pipe-step-meta { color: var(--ink); font-weight: 400; }
-/* Confronto offerta vs tetto V3: stesse classi pos/neg delle cost-table. */
-.pipe-vs { margin: 4px 0 8px; font-size: calc(12.5px * var(--fs, 1)); }
-.pipe-vs.pos { color: var(--verde); }
-.pipe-vs.neg { color: var(--rosso); }
 .pipeline-box .pos { color: var(--verde); }
 .pipeline-box .neg { color: var(--rosso); }
 #tbl td .pos { color: var(--verde); }
@@ -660,6 +672,18 @@ tr.row.is-selected > td { background: var(--accent-soft); }
 .crm-req-side { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
 .crm-progress { font-size: calc(12px * var(--fs, 1)); font-weight: 600; color: var(--muted); }
 .crm-detail-inner { border-top: 1px solid var(--line); margin-top: 8px; }
+/* D42: scheda immobile espandibile — intestazione compatta, corpo con il
+   dettaglio completo dell'annuncio (detailBody), stesso markup della tabella. */
+.crm-item-exp { display: block; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
+.crm-item-exp + .crm-item-exp { margin-top: 8px; }
+.crm-item-head { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; cursor: pointer; }
+.crm-item-head:hover { background: var(--accent-soft); border-radius: 10px; }
+.crm-item-head:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 10px; }
+.crm-item-exp .crm-exp { flex: 0 0 auto; color: var(--muted); font-size: calc(11px * var(--fs, 1)); line-height: 1.7; }
+.crm-item-exp.expanded > .crm-item-head { border-bottom: 1px solid var(--line); }
+.crm-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.crm-item-body { padding: 10px 10px 12px; }
+.crm-exp-missing { color: var(--muted); font-size: calc(12.5px * var(--fs, 1)); padding: 8px 0; }
 .crm-tag { display: inline-block; padding: 2px 8px; border-radius: 9px; font-size: calc(11px * var(--fs, 1)); font-weight: 600; }
 .crm-tag.accetta { background: var(--verde-bg); color: var(--verde); }
 .crm-tag.scarta { background: var(--rosso-bg); color: var(--rosso); }

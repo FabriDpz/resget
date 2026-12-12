@@ -3,10 +3,12 @@
 // Il modello traduce la richiesta in un'azione JSON; qui l'azione viene
 // VALIDATA ed ESEGUITA sui dati reali (site/data.js). Il modello non inventa
 // mai prezzi/ID: vede solo il riepilogo del dataset e le righe risultato.
-// Azioni: filter | rank | compare | answer | clarify.
+// Azioni: filter | rank | compare | answer | lookup | clarify.
 // ---------------------------------------------------------------------------
 
-export const CHAT_ACTIONS = ['filter', 'rank', 'compare', 'answer', 'clarify'];
+import { urlConfrontabile } from './scarti.mjs';
+
+export const CHAT_ACTIONS = ['filter', 'rank', 'compare', 'answer', 'lookup', 'clarify'];
 export const RANK_CRITERI = ['roi', 'stale', 'pmq', 'prezzo', 'poi', 'margine'];
 const ALLOWED_COMUNI = ['bologna', 'pianoro', 'san lazzaro di savena'];
 
@@ -23,6 +25,23 @@ const inTarget = (a) => ALLOWED_COMUNI.includes(String(a.comune || '').trim().to
 
 export function chatPool(data) {
   return (data?.global?.ads || []).filter((a) => inTarget(a) && !isAffitto(a) && !statoFlipInutile(a));
+}
+
+// D45 — Nota "fuori lista operativa": il lookup per URL cerca su TUTTI gli
+// annunci (non solo sul pool flip), quindi il risultato va etichettato quando
+// l'annuncio non appartiene alla lista operativa del flip. Stringa vuota =
+// l'annuncio è in lista.
+function motivoFuoriLista(a) {
+  const motivi = [];
+  if (!inTarget(a)) motivi.push(`fuori dai comuni radar (${String(a.comune || 'comune n/d').trim()})`);
+  if (isAffitto(a)) motivi.push('affitto, non vendita');
+  if (statoFlipInutile(a)) motivi.push(`stato senza margine di flip (${String(a.stato || '').trim()})`);
+  return motivi.join('; ');
+}
+
+export function fuoriListaInfo(a) {
+  const motivo = motivoFuoriLista(a);
+  return { fuoriLista: Boolean(motivo), motivoFuoriLista: motivo };
 }
 
 const pmqNum = (a) => {
@@ -94,6 +113,61 @@ export function detailCard(a, maxDesc = 900) {
   };
 }
 
+// ---------------------------------------------------------------------------
+// D45 — lookup per URL: "individua l'annuncio relativo a questo link".
+// Cerca su TUTTI gli annunci (non solo sul pool flip, che è la lista operativa)
+// confrontando url, urlOrigine e fonti[].url con la regola D36 di
+// core/scarti.mjs (urlConfrontabile), che ignora query/hash/slash finale e
+// scarta i redirect di tracciamento dal path generico.
+// ---------------------------------------------------------------------------
+
+// Forme confrontabili di un singolo URL: quella diretta più, se è un redirect
+// di tracciamento, l'URL reale trasportato in un parametro (es. il
+// detailPageUrl= di clk.thribee.com). Serve perché la stessa annuncio può
+// arrivare all'utente come link diretto o come redirect del portale.
+function urlChiavi(u) {
+  const out = [];
+  const s = String(u || '');
+  if (!s) return out;
+  const add = (x) => { const c = urlConfrontabile(x); if (c && !out.includes(c)) out.push(c); };
+  add(s);
+  const m = /[?&](?:detailPageUrl|url|u|redirect|redirectUrl|link)=([^&#]+)/i.exec(s);
+  if (m) {
+    try { add(decodeURIComponent(m[1])); } catch { /* codifica non valida: resta l'URL così com'è */ }
+  }
+  return out;
+}
+
+// Candidati confrontabili estratti dal testo/URL della richiesta. Il modello
+// può mandare l'URL pulito o la frase intera dell'utente: si prendono i primi
+// 3 http(s) URL trovati. Array vuoto = niente di confrontabile (fail-closed).
+export function urlLookupCandidates(raw) {
+  const found = String(raw || '').match(/https?:\/\/[^\s"'<>)\]]+/gi) || [];
+  const out = [];
+  for (const u of found.slice(0, 3)) for (const c of urlChiavi(u)) if (!out.includes(c)) out.push(c);
+  return out;
+}
+
+// Risoluzione URL → annunci. Ritorna {ok, target, hits, totale}: ogni hit è
+// {ad, matched:{portale, id, url, tipo}} con tipo 'annuncio' | 'fonte'.
+export function lookupByUrl(urlText, data, { maxHits = 5 } = {}) {
+  const target = urlLookupCandidates(urlText);
+  if (!target.length) return { ok: false, target, hits: [], totale: 0 };
+  const hits = [];
+  for (const a of (data?.global?.ads || [])) {
+    const campi = [
+      { url: a.url, portale: a.portale || '', id: a.id != null ? String(a.id) : '', tipo: 'annuncio' },
+      { url: a.urlOrigine, portale: a.portale || '', id: a.id != null ? String(a.id) : '', tipo: 'annuncio' },
+      ...(Array.isArray(a.fonti) ? a.fonti : []).map((f) => ({
+        url: f?.url, portale: f?.portale || '', id: f?.id != null ? String(f.id) : '', tipo: 'fonte',
+      })),
+    ];
+    const matched = campi.find((c) => c.url && urlChiavi(c.url).some((k) => target.includes(k)));
+    if (matched) hits.push({ ad: a, matched });
+  }
+  return { ok: true, target, hits: hits.slice(0, maxHits), totale: hits.length };
+}
+
 const numOrNull = (v) => {
   const n = typeof v === 'string' ? Number(v.replace(',', '.')) : v;
   return typeof n === 'number' && isFinite(n) ? n : null;
@@ -106,6 +180,14 @@ export function normalizeAction(raw) {
   const act = String(raw.action || '').toLowerCase();
   if (!CHAT_ACTIONS.includes(act)) return { action: 'clarify', domanda: 'Richiesta non riconosciuta: prova con una ricerca, una classifica o un confronto tra annunci.' };
   if (act === 'clarify') return { action: 'clarify', domanda: String(raw.domanda || 'Puoi essere più specifico?').slice(0, 300) };
+  // D45 — lookup per URL: il modello mette il link in `url` (o, se sbaglia,
+  // nel campo testo). Qui NON si interpreta l'URL: la risoluzione deterministica
+  // è in lookupByUrl, che è fail-closed (niente URL confrontabile → clarify).
+  if (act === 'lookup') {
+    const url = String(raw.url ?? raw.link ?? raw.testo ?? '').trim().slice(0, 1200);
+    if (!url) return { action: 'clarify', domanda: 'Quale link devo cercare? Incolla l\'URL completo dell\'annuncio.' };
+    return { action: 'lookup', url };
+  }
   if (act === 'compare' || act === 'answer') {
     const ids = Array.isArray(raw.ids) ? raw.ids.map(String).slice(0, 4) : [];
     if (act === 'compare' && ids.length < 2) return { action: 'clarify', domanda: 'Quali annunci vuoi confrontare? Indicami almeno due ID (o chiedimi prima una ricerca).' };
@@ -176,10 +258,58 @@ export function executeAction(action, data, { maxRows = 20 } = {}) {
   const pool = chatPool(data);
   if (action.action === 'clarify') return { action: 'clarify', domanda: action.domanda, rows: [], totale: 0 };
 
+  // D45 — lookup per URL: perimetro = TUTTI gli annunci (anche fuori comune,
+  // affitti e stati senza margine), con nota esplicita se l'annuncio trovato
+  // non appartiene alla lista operativa del flip.
+  if (action.action === 'lookup') {
+    const r = lookupByUrl(action.url, data, { maxHits: maxRows });
+    if (!r.ok) {
+      return {
+        action: 'clarify',
+        domanda: 'Non riesco a confrontare questo link (nessun URL valido nei dati): incolla l\'indirizzo completo della pagina dell\'annuncio.',
+        rows: [], totale: 0,
+      };
+    }
+    if (!r.hits.length) {
+      return {
+        action: 'lookup', url: action.url, target: r.target, rows: [], totale: 0,
+        commento: `Nessun annuncio del dataset (${(data?.global?.ads || []).length} annunci, ${(data?.generatedAt || 'n/d')}) corrisponde a questo link. Ho confrontato URL dell'annuncio, URL di origine e URL di tutte le fonti (deduplicati multi-portale). Se l'annuncio è più vecchio del dataset, rigenera il sito con «node build-site.mjs» dopo un run di raccolta.`,
+      };
+    }
+    const primo = r.hits[0];
+    const card = detailCard(primo.ad);
+    const info = fuoriListaInfo(primo.ad);
+    return {
+      action: 'lookup',
+      url: action.url,
+      target: r.target,
+      totale: r.totale,
+      rows: r.hits.map((h) => compactRow(h.ad)),
+      card,
+      matched: {
+        portale: primo.matched.portale,
+        id: primo.matched.id,
+        url: String(primo.matched.url || '').slice(0, 400),
+        tipo: primo.matched.tipo,
+        fonti: r.hits.length > 1 ? r.hits.map((h) => ({ id: String(h.ad.id), portale: h.matched.portale })) : [],
+      },
+      ...info,
+      commento: info.fuoriLista
+        ? `Trovato, ma fuori dalla lista operativa del flip: ${info.motivoFuoriLista}. È comunque nei dati radar, ecco la scheda reale.`
+        : '',
+    };
+  }
+
   if (action.action === 'compare' || action.action === 'answer') {
+    // Il lookup (D45) può restituire un annuncio fuori dalla lista operativa:
+    // i suoi id restano usabili per compare/answer, con ripiego su tutti gli
+    // annunci. Gli id inventati continuano a non risolvere (fail-closed).
+    const tutti = data?.global?.ads || [];
     const byId = new Map(pool.map((a) => [String(a.id), a]));
-    const found = action.ids.map((id) => byId.get(id)).filter(Boolean);
-    const missing = action.ids.filter((id) => !byId.has(id));
+    const byIdTutti = new Map(tutti.map((a) => [String(a.id), a]));
+    const resolve = (id) => byId.get(id) || byIdTutti.get(id) || tutti.find((a) => (a.fonti || []).some((f) => String(f.id) === id));
+    const found = action.ids.map(resolve).filter(Boolean);
+    const missing = action.ids.filter((id) => !byId.has(id) && !byIdTutti.has(id) && !(tutti.some((a) => (a.fonti || []).some((f) => String(f.id) === id))));
     if (!found.length) {
       return { action: 'clarify', domanda: 'Non trovo quegli annunci tra i candidati: chiedimi una ricerca per individuarli.', rows: [], totale: 0 };
     }
