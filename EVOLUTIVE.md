@@ -257,15 +257,15 @@ Tutte le modifiche restano nel working tree, non committate.
 
 ## Parcheggiati dal PO (12/12/2026, giro D38/D39)
 
-### P1 — Auto-affinamento dei filtri dagli scarti (punto B) · PARCHEGGIATO
+### P1 — Auto-affinamento dei filtri dagli scarti (punto B) · FATTA (D41, 12/12/2026)
 - **Idea**: chiudere l'anello «report motivi (`npm run motivi`) → proposta di
   regola (anche via decision-model) → test di non-regressione sui selezionati
-  attuali → approvazione PO». Oggi il report esiste ma l'affinamento
-  (lettura → regex → test) è tutto manuale: i motivi con categoria restano
-  memoria passiva.
-- **Decisione PO**: «per ora lo ignoriamo, miglioreremo in futuro». Nessuna
-  implementazione; i motivi categorizzati (D29) continuano ad accumularsi e
-  sono già la base dati pronta per questo giro.
+  attuali → approvazione PO».
+- **Esito**: implementato in D41 con attivazione AUTOMATICA se la
+  non-regressione è ZERO (scelta PO confermata via form): ciclo
+  `scripts/filtri-affina.mjs` ad ogni run, regole additive revocabili
+  dall'Admin (`filters_learned`), quarantena per ogni dubbio. Il report
+  `npm run motivi` resta come lettura umana del corpus.
 
 ### P2 — Notifiche proattive e schedulazione (punto C) · PARCHEGGIATO
 - **Idea**: notifica daily sui delta di prezzo/riaperture e run schedulati,
@@ -274,16 +274,18 @@ Tutte le modifiche restano nel working tree, non committate.
   prima»** (D39) mette in coda riaperti per ribasso e novità all'apertura
   del sito, senza infrastruttura di notifica.
 
-### P3 — Punti applicazione 8/9/12 · NON ORA
-- Il PO ha escluso esplicitamente i punti 8, 9 e 12 della lista applicativa
-  del 12/12 («non ora»). Le etichette originali sono nella discussione che
-  ha preceduto il piano D38/D39; da riprendere solo su richiesta.
+### P3 — Punti applicazione 8/9/12 · PARZIALMENTE SUPERATA (D40)
+- Il PO aveva escluso i punti 8, 9 e 12 della lista applicativa del 12/12
+  (primo giro). Nel secondo giro (D40) i punti 8 (scheda visita con esito
+  tipizzato) e 9 (export calendario .ics) sono stati richiesti e implementati.
+  Resta parcheggiato solo il 12; etichette originali nella discussione che
+  ha preceduto il piano D38/D39.
 
-### Nota operativa D38 — trasporto D1 senza token REST
+### Nota operativa D38 — trasporto D1 senza token REST · RISOLTA (D40)
 - **Evidenza**: import registri e build con CLI wrangler (~4-5 s/chiamata);
   la build con letture per-portale superava i 35 min, risolta con
   `loadAllPriceHistoriesD1` (una lettura) + bulk SQL (`core/d1-bulk.mjs`).
-- **Proposta**: per i flussi pesanti ricorrenti (sync, import, run lunghi)
-  valutare `CLOUDFLARE_API_TOKEN` con permesso D1 edit: il trasporto REST
-  elimina il costo di processo della CLI. Non bloccante: tutto funziona già
-  con la CLI. Stato: PROPOSTA.
+- **Esito (D40)**: `core/d1-api.mjs` supporta un `.env` nella root
+  (gitignored) con `CLOUDFLARE_API_TOKEN` (permesso Account/D1/Edit, creato
+  dal PO dal dashboard Cloudflare). Con REST ~100 ms/chiamata invece di
+  ~4-5 s. Senza `.env` il fallback CLI resta identico.

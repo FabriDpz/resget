@@ -19,4 +19,12 @@ export const SETTINGS_DEFAULTS = {
   snapshotRetention: 7,
   // Salto dei dettagli già scartati/visitati (interruttore generale del ponte).
   skipMarcatiAttivo: true,
+  // D40: tentativi massimi per dettaglio fallito (1 iniziale + ritenti inline
+  // + passaggi --retry-failed orchestrati da run-all). Oltre: abbandonato.
+  retryMaxTentativi: 3,
+  // D40: probe leggero del listing prima di ritentare un portale il cui
+  // cooldown è scaduto (evita di bruciare il run su un blocco ancora attivo).
+  probePreCooldown: true,
+  // D41: budget chiamate decision-model per l'auto-affinamento dei filtri.
+  affinaMaxCalls: 5,
 };

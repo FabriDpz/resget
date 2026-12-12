@@ -17,6 +17,7 @@ import { loadAllPriceHistoriesD1 } from './core/history-store.mjs';
 import { attachVZone, topVZone } from './core/flip-zone-hook.mjs';
 import { detectNonResidential, applyProfiles, detectAuction, detectAffitto, leadAffittoPrivato } from './core/filters.mjs';
 import { valuta } from './core/valutatore.mjs';
+import { loadLearnedRules } from './core/filters-learned-load.mjs';
 import { MIN_POI_RANK } from './core/poi-config.mjs';
 // detectAuction: anche il backfill telefono salta le aste (il numero nel testo
 // è spesso del servizio consulenza, non dell'inserzionista — regola 09/12).
@@ -170,6 +171,8 @@ const allAds = [];
 // senza scrivere — l'import one-shot è di scripts/registri-import.mjs.
 const storiciPrezzi = await loadAllPriceHistoriesD1();
 const prezziDaLegacy = !Object.keys(storiciPrezzi).length;
+// D41: regole imparate attive, una lettura per build (fail-open → []).
+const regoleImparate = await loadLearnedRules({ log: console.log });
 console.log(`[prezzi D1] ${Object.keys(storiciPrezzi).length} portali con storico${prezziDaLegacy ? ' — store vuoto: fallback legacy JSON in sola lettura (esegui npm run registri:import)' : ''}`);
 for (const p of ACTIVE) {
   const f = latestJson(p.dir);
@@ -232,7 +235,7 @@ for (const p of ACTIVE) {
     // Stesso valutatore del runner (core/valutatore.mjs): la policy è unica,
     // la build non contiene soglie indipendenti. Stadio 'build': registri
     // AI/vision già applicati sopra, dati cached completi.
-    const v = valuta(a, { stadio: 'build', maxKm: MAX_KM, minPoi: MIN_POI });
+    const v = valuta(a, { stadio: 'build', maxKm: MAX_KM, minPoi: MIN_POI, regoleImparate });
     delete a.motivazioneFiltro;
     const next = {
       convertibile: v.convertibile, centroVicino: v.centroVicino, distanzaKm: v.distanzaKm,

@@ -73,9 +73,9 @@ export function esclusioniCerteCard(ad) {
 // valuta(fatti, { stadio, maxKm, minPoi, minBedrooms }) → esiti per profilo.
 // Puro: nessuna I/O. applyProfiles resta l'API storica (stessi campi, stessi
 // valori); valuta aggiunge reasonCodes per profilo, fattiRichiesti e versione.
-export function valuta(ad, { stadio = 'build', maxKm = 3, minPoi, minBedrooms = 2 } = {}) {
+export function valuta(ad, { stadio = 'build', maxKm = 3, minPoi, minBedrooms = 2, regoleImparate = null } = {}) {
   if (!STADI.includes(stadio)) throw new Error(`stadio ignoto: ${stadio}`);
-  const opts = { maxKm, ...(minPoi != null ? { minPoi } : {}), minBedrooms };
+  const opts = { maxKm, ...(minPoi != null ? { minPoi } : {}), minBedrooms, regoleImparate };
   const big = applyFilters(ad, { ...PROFILES.big, minCamere: minBedrooms }, opts);
   const sma = applyFilters(ad, PROFILES.sma, opts);
   const mic = applyFilters(ad, PROFILES.mic, opts);

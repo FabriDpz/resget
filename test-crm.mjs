@@ -35,7 +35,7 @@ const test = async (name, fn) => {
 // Un database pulito per ogni test: nessuno stato condiviso, nessun ordine.
 // Si applicano TUTTE le migrazioni, in ordine: il test verifica anche che
 // 0002_crm_note_tags.sql produca le colonne attese.
-const MIGRAZIONI = ['0001_crm.sql', '0002_crm_note_tags.sql', '0003_marks.sql', '0004_marks_origine.sql', '0005_marks_prezzo_accettato.sql', '0006_pipeline.sql', '0007_registry.sql'];
+const MIGRAZIONI = ['0001_crm.sql', '0002_crm_note_tags.sql', '0003_marks.sql', '0004_marks_origine.sql', '0005_marks_prezzo_accettato.sql', '0006_pipeline.sql', '0007_registry.sql', '0008_pipeline_origine_visita.sql'];
 function freshDb() {
   const sqlite = new DatabaseSync(':memory:');
   for (const f of MIGRAZIONI) sqlite.exec(readFileSync(new URL(`./migrations/${f}`, import.meta.url), 'utf8'));
@@ -373,6 +373,39 @@ await test("esito 'accetta' crea il mark accettato con origine agente e prezzo",
   // Accettare NON scarta.
   const scarti = (await db.prepare("SELECT COUNT(*) AS n FROM marks WHERE kind = 'scarto'").bind().all()).results[0].n;
   assert.equal(scarti, 0);
+  // D40: l'accetta apre la pipeline 'contattato' origine agente.
+  const pipe = (await db.prepare('SELECT * FROM pipeline').bind().all()).results;
+  assert.equal(pipe.length, 1);
+  assert.equal(pipe[0].fase, 'contattato');
+  assert.equal(pipe[0].origine, 'agente');
+  assert.match(pipe[0].note, /Contattare per fissare la visita/);
+});
+await test("D40: cambio esito rimuove la pipeline agente solo se ancora 'contattato'", async () => {
+  const { db } = freshDb();
+  const out = await create(db);
+  const req = withCookie((await redeemToken(db, out.token)).session);
+  const item = (await agentState(db, req)).items[0];
+  await saveAnswer(db, req, { itemId: item.id, esito: 'accetta', rev: 1 });
+  // L'utente fa avanzare la trattativa: da qui l'agente non la tocca più.
+  const { saveFase } = await import('./core/pipeline-db.mjs');
+  await saveFase(db, ['immobiliare.it:immobiliare-123'], { fase: 'appuntamento', data: '2026-12-14' });
+  await saveAnswer(db, req, { itemId: item.id, esito: 'scarta', note: 'ripensato', rev: 2 });
+  const pipe = (await db.prepare('SELECT * FROM pipeline').bind().all()).results;
+  assert.equal(pipe.length, 1);
+  assert.equal(pipe[0].fase, 'appuntamento');
+  assert.equal(pipe[0].origine, 'manuale');
+});
+await test("D40: cambio esito rimuove la pipeline agente ancora in 'contattato'", async () => {
+  const { db } = freshDb();
+  const out = await create(db);
+  const req = withCookie((await redeemToken(db, out.token)).session);
+  const item = (await agentState(db, req)).items[0];
+  await saveAnswer(db, req, { itemId: item.id, esito: 'accetta', rev: 1 });
+  // esito null CONSERVA il salvato (semantica per campo): il ripensamento
+  // dell'agente passa da 'scarta'.
+  await saveAnswer(db, req, { itemId: item.id, esito: 'scarta', note: 'ripensato', rev: 2 });
+  const pipe = (await db.prepare('SELECT * FROM pipeline').bind().all()).results;
+  assert.equal(pipe.length, 0);
 });
 await test('cambio esito rimuove solo il mark accettato agente, non quello manuale', async () => {
   const { db } = freshDb();

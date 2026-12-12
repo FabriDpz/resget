@@ -8,6 +8,7 @@ import { MIN_POI_RANK } from './poi-config.mjs';
 import { detectQuotaParziale, detectAbitabilitaNegata, comuneFuoriDaTesto } from './text-rules.mjs';
 import { camereTestoDiscordanti, cameraNonSeparataDaTesto } from './schema.mjs';
 import { reasonCodes } from './reason-codes.mjs';
+import { learnedReasons } from './filters-learned.mjs';
 
 // Uso non residenziale (uffici/studi A10, laboratori C3, magazzini C2…).
 // SOLO frasi che parlano dell'immobile: contatti d'agenzia e vani accessori esclusi.
@@ -471,8 +472,12 @@ export const PROFILES = {
   mic: { label: 'MIC', maxPrezzo: 130000, minCamere: 0, maxCamere: 0, minLocali: 1, minSuperficie: 20, bilocaliRule: false, monolocaleIsCamera: false },
 };
 
-export function applyFilters(ad, profile, { maxKm = 3, minPoi = MIN_POI_RANK, ignoreAffitto = false } = {}) {
+export function applyFilters(ad, profile, { maxKm = 3, minPoi = MIN_POI_RANK, ignoreAffitto = false, regoleImparate = null } = {}) {
   const reasons = [];
+  // D41 — regole imparate dai motivi di scarto: esclusioni ADDITIVE, solo se
+  // passate dal chiamante (runner/build le caricano una volta per processo).
+  // Store vuoto/assente = comportamento identico a prima (fail-open).
+  for (const r of learnedReasons(ad, regoleImparate)) reasons.push(r);
   const comune = String(ad.comune || '').trim().toLowerCase();
   if (comune && !ALLOWED_COMUNI.includes(comune)) reasons.push(`Comune non ammesso: ${ad.comune}`);
   // Provincia estera/extra-BO dichiarata nel titolo "(RG)", "(FE)"…: gli
@@ -738,9 +743,9 @@ export function applyFilters(ad, profile, { maxKm = 3, minPoi = MIN_POI_RANK, ig
 
 // Triplo esito: BIG (esito/motivazione/convertibile) + SMA (esitoSma/
 // motivazioneSma) + MIC (esitoMic/motivazioneMic, monolocali — 10/12/2026).
-export function applyProfiles(ad, { maxKm = 3, minPoi = MIN_POI_RANK, minBedrooms = 2 } = {}) {
+export function applyProfiles(ad, { maxKm = 3, minPoi = MIN_POI_RANK, minBedrooms = 2, regoleImparate = null } = {}) {
   delete ad.motivazioneFiltro;
-  const opts = { maxKm, minPoi };
+  const opts = { maxKm, minPoi, regoleImparate };
   const big = applyFilters(ad, { ...PROFILES.big, minCamere: minBedrooms }, opts);
   const sma = applyFilters(ad, PROFILES.sma, opts);
   const mic = applyFilters(ad, PROFILES.mic, opts);

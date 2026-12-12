@@ -94,9 +94,101 @@
   const saveScarti = () => { try { localStorage.setItem(CACHE_LS.scarto, JSON.stringify(scarti)); } catch { /* quota */ } };
 
   // Stato della sincronizzazione: banner discreto quando un'azione non è
-  // arrivata al server. L'azione resta nella cache locale (visibile finché non
-  // si ricarica), ma il server è la fonte di verità: «Riprova» rilegge e riallinea.
+  // arrivata al server. L'azione resta nella cache locale E nell'outbox
+  // persistente (D40): «Riprova» forza il replay e riallinea dal server.
   const MARKS = { loaded: false, failed: false, queue: Promise.resolve() };
+
+  // ------------------------------------------------- outbox offline (D40)
+  // FIFO persistente su localStorage: le scritture marks/pipeline fallite
+  // (rete assente, worker spento) NON si perdono più. Replay all'evento
+  // 'online', al «Riprova» del banner e all'avvio dopo il load dei registri.
+  // Su file:// non si usa (nessuna fetch possibile) e le letture (GET) non
+  // entrano mai. Le code seriali marks/pipe restano l'unico binario di
+  // scrittura: il replay si accoda lì, niente corse.
+  const OUTBOX_LS = 'radar-outbox';
+  const PIPE_CACHE_LS = 'radar-pipeline-cache';
+  function outboxRead() {
+    try {
+      const arr = JSON.parse(localStorage.getItem(OUTBOX_LS));
+      return Array.isArray(arr) ? arr.filter((x) => x && (x.api === 'marks' || x.api === 'pipeline') && x.op) : [];
+    } catch { return []; }
+  }
+  function outboxWrite(items) {
+    try { localStorage.setItem(OUTBOX_LS, JSON.stringify(items)); } catch { /* quota/storage negato */ }
+    marksBanner();
+  }
+  const outboxCount = () => outboxRead().length;
+  // Firma di dedup: stessa api+op+keys → l'ultima vince (una entry per chiavi).
+  function outboxSig(api, op) {
+    const keys = Array.isArray(op?.keys) ? [...op.keys].sort().join('|') : '';
+    return `${api}::${op?.op || ''}::${op?.kind || ''}::${keys}`;
+  }
+  function outboxEnqueue(api, op) {
+    if (location.protocol === 'file:') return; // file://: comportamento storico invariato
+    const items = outboxRead();
+    const sig = outboxSig(api, op);
+    const i = items.findIndex((x) => outboxSig(x.api, x.op) === sig);
+    const item = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, api, op, ts: Date.now() };
+    if (i >= 0) items[i] = item; else items.push(item); // FIFO: la sovrascrittura tiene la posizione
+    outboxWrite(items);
+  }
+  function pipePost(op) { return pipeFetch('', { method: 'POST', body: JSON.stringify(op) }); }
+  // Replay FIFO: si ferma al primo fallimento (riproverà al prossimo trigger).
+  // Gira dentro MARKS.queue: pipePush si accoda a sua volta, quindi l'ordine
+  // delle scritture resta seriale anche tra le due API.
+  async function outboxReplay() {
+    if (location.protocol === 'file:') return;
+    for (const item of outboxRead()) {
+      // La POST pipeline si accoda a PIPE.queue: niente corse con pipePush.
+      const res = item.api === 'pipeline'
+        ? await (PIPE.queue = PIPE.queue.then(() => pipePost(item.op)))
+        : await marksFetch('', { method: 'POST', body: JSON.stringify(item.op) });
+      // Una pipeline inviata con successo aggiorna anche la cache locale.
+      if (res.ok && item.api === 'pipeline' && Array.isArray(item.op.keys)) {
+        if (item.op.op === 'save') {
+          const prevE = PIPE.byKey[item.op.keys.find((k) => PIPE.byKey[k])] || {};
+          const v = item.op.v || {};
+          for (const k of item.op.keys) PIPE.byKey[k] = { ...prevE, ...v, updatedAt: Date.now() };
+        } else if (item.op.op === 'delete') {
+          for (const k of item.op.keys) delete PIPE.byKey[k];
+        }
+        pipeCacheSave();
+      }
+      if (!res.ok) {
+        // 404/405 = server solo statico: l'endpoint non esiste qui, l'operazione
+        // non potrà mai partire → si scarta (niente coda eterna su Live Server).
+        if (res.status === 404 || res.status === 405) outboxWrite(outboxRead().filter((x) => x.id !== item.id));
+        break; // rete assente: si ferma, riproverà al prossimo trigger
+      }
+      outboxWrite(outboxRead().filter((x) => x.id !== item.id));
+    }
+    marksBanner();
+  }
+  let outboxBusy = false;
+  function outboxRetry() {
+    if (location.protocol === 'file:') return MARKS.queue; // file://: outbox non usata
+    if (outboxBusy) return MARKS.queue; // niente replay sovrapposti
+    outboxBusy = true;
+    MARKS.queue = MARKS.queue.then(async () => {
+      try {
+        await outboxReplay();
+        // Riallineamento come marksRetry: dopo il replay il server è la fonte.
+        const res = await marksFetch('');
+        if (res.ok && res.body?.registri) {
+          applyRegistri(res.body.registri);
+          MARKS.failed = false;
+        } else {
+          MARKS.failed = res.status !== 404 && res.status !== 405;
+        }
+        marksBanner();
+        render();
+        await loadPipeline();
+      } finally { outboxBusy = false; }
+    });
+    return MARKS.queue;
+  }
+  window.addEventListener('online', () => outboxRetry());
+
   function marksBanner() {
     let el = $('#marks-sync');
     if (!el) {
@@ -105,9 +197,16 @@
       el.className = 'marks-sync hidden';
       document.body.appendChild(el);
     }
-    el.classList.toggle('hidden', !MARKS.failed);
-    if (MARKS.failed) el.innerHTML = '⚠ Azioni non sincronizzate col server (cache locale attiva). <button type="button" id="marks-retry">Riprova</button>';
-    $('#marks-retry')?.addEventListener('click', () => marksRetry());
+    const nOut = outboxCount();
+    const show = MARKS.failed || PIPE.failed || nOut > 0;
+    el.classList.toggle('hidden', !show);
+    if (show) {
+      el.innerHTML = (nOut
+        ? `⚠ ${nOut} azion${nOut === 1 ? 'e' : 'i'} in coda offline — si inviano al ritorno della rete.`
+        : '⚠ Azioni non sincronizzate col server (cache locale attiva).')
+        + ' <button type="button" id="marks-retry">Riprova</button>';
+    }
+    $('#marks-retry')?.addEventListener('click', () => outboxRetry());
   }
   async function marksFetch(path, opts = {}) {
     // file:// = sito statico senza API: niente fetch (errore console evitato).
@@ -124,20 +223,23 @@
     } catch { return { ok: false, status: 0, body: null }; }
   }
   // Le scritture viaggiano in coda: niente corse tra toggle ravvicinati.
+  // D40: se la POST fallisce l'operazione entra nell'outbox persistente.
   function marksPush(op) {
     MARKS.queue = MARKS.queue.then(async () => {
       const res = await marksFetch('', { method: 'POST', body: JSON.stringify(op) });
+      // 404/405 = server solo statico: niente outbox (ambiente noto, non guasto).
+      if (!res.ok && res.status !== 404 && res.status !== 405) outboxEnqueue('marks', op);
       MARKS.failed = !res.ok;
       marksBanner();
       return res;
     });
     return MARKS.queue;
   }
-  // Riprova: rilegge dal server e riallinea la cache. Le azioni perse NON si
-  // reinventano dal client (il server è la fonte di verità): se una scrittura
-  // era fallita, il banner invita a ripeterla dopo il ripristino.
+  // Riprova: prima il replay dell'outbox (le azioni in coda non si perdono),
+  // poi rilegge dal server e riallinea la cache (fonte di verità).
   function marksRetry() {
     MARKS.queue = MARKS.queue.then(async () => {
+      await outboxReplay();
       const res = await marksFetch('');
       if (res.ok && res.body?.registri) {
         applyRegistri(res.body.registri);
@@ -194,6 +296,8 @@
     MARKS.failed = false;
     marksBanner();
     render();
+    // D40: registri caricati → replay delle azioni rimaste in coda offline.
+    outboxRetry();
   }
   const isScartato = (a) => SC.isScartato(a, scarti);
   // Voce del registro che copre l'annuncio: chiavi portale:id (+ fonti), poi
@@ -567,7 +671,12 @@
       // Se la pipeline non è caricata si salta (verrà ricaricata al prossimo avvio).
       // In rimozione (on=false) la pipeline NON si tocca: lo storico resta.
       if (PIPE.loaded && !PIPE.failed) {
-        pipePush({ op: 'save', keys, v: { fase: 'visitato', data: entry.data, note: '', url: a.url || '', titolo: a.titolo || '' } });
+        // D40: aggiorna anche la cache locale della pipeline (stato ottimistico).
+        const pv = { fase: 'visitato', data: entry.data, note: '', url: a.url || '', titolo: a.titolo || '' };
+        const prevPe = vocePipeline(a);
+        for (const k of keys) PIPE.byKey[k] = { ...(prevPe || {}), ...pv, offerta: prevPe?.offerta || { importo: null, data: '', esito: '' }, storico: prevPe?.storico || [], visitaEsito: prevPe?.visitaEsito || '', updatedAt: Date.now() };
+        pipeCacheSave();
+        pipePush({ op: 'save', keys, v: pv });
       }
     } else {
       for (const k of keys) delete visitati[k];
@@ -849,7 +958,13 @@
   const PIPE_ESITI = ['', 'accettata', 'rifiutata', 'trattativa'];
   const pipeLabel = (f) => PIPE_LABELS[PIPE_FASI.indexOf(f)] || f || '';
   const oggiIso = () => new Date().toISOString().slice(0, 10);
-  let PIPE = { loaded: false, failed: false, fasi: PIPE_FASI.slice(), byKey: {}, queue: Promise.resolve() };
+  let PIPE = { loaded: false, failed: false, fromCache: false, fasi: PIPE_FASI.slice(), byKey: {}, queue: Promise.resolve() };
+  // Esiti visita tipizzati (D40): campo visitaEsito dell'entry pipeline.
+  const VISITA_ESITI = ['', 'interessato', 'da_rivedere', 'scartare'];
+  const VISITA_ESITO_LABELS = { interessato: 'Interessato', da_rivedere: 'Da rivedere', scartare: 'Scartare' };
+  const visitaEsitoBadge = (x) => x
+    ? badge(VISITA_ESITO_LABELS[x] || x, x === 'interessato' ? 'verde' : x === 'scartare' ? 'rosso' : 'giallo')
+    : '';
   async function pipeFetch(path, opts = {}) {
     // Su file:// (sito aperto con doppio clic) non c'è API: degrada senza
     // nemmeno tentare la fetch (scheme "file" non supportato → errore console).
@@ -865,12 +980,28 @@
       return { ok: r.ok, status: r.status, body };
     } catch { return { ok: false, status: 0, body: null }; }
   }
+  // Cache locale di sola lettura (D40): ultimo stato noto della pipeline, così
+  // offline la vista mostra le trattative invece di svuotarsi. Aggiornata a
+  // ogni load riuscito e a ogni scrittura ottimistica; mai fonte di verità.
+  function pipeCacheSave() {
+    try { localStorage.setItem(PIPE_CACHE_LS, JSON.stringify(PIPE.byKey)); } catch { /* quota */ }
+  }
+  function pipeCacheLoad() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(PIPE_CACHE_LS));
+      if (raw && typeof raw === 'object' && !Array.isArray(raw)) return raw;
+    } catch { /* cache assente/corrotta */ }
+    return null;
+  }
   // Scritture in coda (come marksPush): niente corse tra salvataggi ravvicinati.
+  // D40: POST fallita → outbox persistente (replay al ritorno della rete).
   function pipePush(op) {
     PIPE.queue = PIPE.queue.then(async () => {
       const res = await pipeFetch('', { method: 'POST', body: JSON.stringify(op) });
-      // 404/405 = server solo statico (ambiente noto, come per i marks).
+      // 404/405 = server solo statico (ambiente noto, come per i marks):
+      // niente outbox (non c'è nessuna API che potrà mai riceverla).
       PIPE.failed = !res.ok && res.status !== 404 && res.status !== 405;
+      if (!res.ok && res.status !== 404 && res.status !== 405) { outboxEnqueue('pipeline', op); pipeCacheSave(); }
       return res;
     });
     return PIPE.queue;
@@ -882,9 +1013,17 @@
       PIPE.byKey = res.body.pipeline || {};
       if (Array.isArray(res.body.fasi) && res.body.fasi.length) PIPE.fasi = res.body.fasi;
       PIPE.failed = false;
+      PIPE.fromCache = false;
+      pipeCacheSave();
     } else {
       PIPE.failed = res.status !== 404 && res.status !== 405;
+      // Offline (o worker spento): ultimo stato noto dalla cache locale.
+      if (res.status !== 404 && res.status !== 405) {
+        const cache = pipeCacheLoad();
+        if (cache) { PIPE.byKey = cache; PIPE.fromCache = true; }
+      }
     }
+    marksBanner(); // il banner copre anche la pipeline (coda offline D40)
     render(); // idempotente: aggiorna vista pipeline e dettagli aperti
   }
   // Entry pipeline dell'annuncio: prima chiave presente (come voceVisitato).
@@ -898,6 +1037,7 @@
     const u = SC.urlConfrontabile(a?.url);
     if (u) for (const [k, e] of Object.entries(PIPE.byKey)) if (e && SC.urlConfrontabile(e.url) === u) keys.add(k);
     for (const k of keys) delete PIPE.byKey[k];
+    pipeCacheSave(); // la cache locale segue anche le rimozioni ottimistiche
   }
   // Rimozione con conferma: usata dal pannello dettaglio e dalla vista Pipeline.
   function pipeRimuovi(a) {
@@ -923,9 +1063,12 @@
     const def = entry ? PIPE_FASI[Math.min(cur + 1, PIPE_FASI.length - 1)] : 'contattato';
     const off = entry?.offerta || {};
     const mostraOff = def === 'offerta' || off.importo != null;
+    // D40: esito visita tipizzato — visibile quando la fase è «visitato».
+    const ve = VISITA_ESITI.includes(entry?.visitaEsito) ? entry.visitaEsito : '';
     return `<div class="pipe-form">
       <label>Fase <select data-pipe-fase>${PIPE_FASI.map((f, i) => `<option value="${f}"${f === def ? ' selected' : ''}>${esc(PIPE_LABELS[i])}</option>`).join('')}</select></label>
       <label>Data <input type="date" data-pipe-data value="${esc(oggiIso())}"></label>
+      <label class="pipe-visita-esito${def === 'visitato' ? '' : ' hidden'}" data-pipe-visbox>Esito visita <select data-pipe-visita-esito>${VISITA_ESITI.map((x) => `<option value="${x}"${x === ve ? ' selected' : ''}>${x ? esc(VISITA_ESITO_LABELS[x]) : '— non indicato —'}</option>`).join('')}</select></label>
       <label class="pipe-note-label">Note <textarea data-pipe-note maxlength="2000" rows="2" placeholder="Es. chiamato l'agenzia, appuntamento fissato…"></textarea></label>
       <div class="pipe-offerta${mostraOff ? '' : ' hidden'}" data-pipe-offbox>
         <label>Offerta € <input type="number" min="0" step="1000" data-pipe-off-importo value="${off.importo != null ? esc(off.importo) : ''}"></label>
@@ -934,6 +1077,7 @@
       </div>
       <div class="pipe-actions">
         <button type="button" class="btn-pipe-save" data-pipe-save>💾 Salva fase</button>
+        ${entry?.fase === 'appuntamento' && entry.data ? '<button type="button" class="btn-pipe-ics" data-pipe-ics title="Esporta questo appuntamento in un file .ics (calendario)">📅 Calendario</button>' : ''}
         ${entry ? '<button type="button" class="btn-pipe-del" data-pipe-del>🗑 Rimuovi pipeline</button>' : ''}
         <span class="motiv pipe-err hidden" data-pipe-err></span>
       </div>
@@ -957,11 +1101,16 @@
     const offBadge = entry?.offerta?.importo != null
       ? ` <span class="badge ${entry.offerta.esito === 'accettata' ? 'verde' : entry.offerta.esito === 'rifiutata' ? 'rosso' : 'giallo'}">offerta ${eur(entry.offerta.importo)}${entry.offerta.esito ? ' · ' + esc(entry.offerta.esito) : ''}</span>`
       : '';
-    const body = (!PIPE.loaded || PIPE.failed)
+    // Offline con cache (D40): ultimo stato noto, scrivibile (outbox in coda).
+    const offlineNote = PIPE.failed
+      ? `<div class="motiv pipe-offline">⚠ Offline: ultimo stato noto${PIPE.fromCache ? ' dalla cache locale' : ''}. Le modifiche si salvano in coda e si inviano al ritorno della rete.</div>`
+      : '';
+    const body = (!PIPE.loaded || (PIPE.failed && !PIPE.fromCache && !entry))
       ? '<div class="motiv pipe-offline">Pipeline non disponibile offline: le fasi si possono registrare quando il server è raggiungibile.</div>'
-      : pipeFormHtml(entry);
+      : offlineNote + pipeFormHtml(entry);
+    const veBadge = entry?.visitaEsito ? ' ' + visitaEsitoBadge(entry.visitaEsito) : '';
     return `<div class="pipeline-box">
-      <div class="pipe-head"><span class="pipe-title">📋 Pipeline trattativa</span>${entry ? `<span class="badge info">${esc(pipeLabel(entry.fase))} · ${esc(entry.data || '')}</span>` : '<span class="motiv">nessuna fase registrata</span>'}${offBadge}</div>
+      <div class="pipe-head"><span class="pipe-title">📋 Pipeline trattativa</span>${entry ? `<span class="badge info">${esc(pipeLabel(entry.fase))} · ${esc(entry.data || '')}</span>` : '<span class="motiv">nessuna fase registrata</span>'}${veBadge}${offBadge}</div>
       ${timeline}${vs}${body}
     </div>`;
   }
@@ -972,9 +1121,11 @@
     if (!box) return;
     const selFase = box.querySelector('[data-pipe-fase]');
     const offBox = box.querySelector('[data-pipe-offbox]');
-    // Cambio fase: mostra/nasconde i campi offerta senza re-render completo.
+    const visBox = box.querySelector('[data-pipe-visbox]');
+    // Cambio fase: mostra/nasconde offerta ed esito visita senza re-render.
     if (selFase && offBox) selFase.addEventListener('change', () => {
       offBox.classList.toggle('hidden', selFase.value !== 'offerta');
+      if (visBox) visBox.classList.toggle('hidden', selFase.value !== 'visitato');
     });
     const save = box.querySelector('[data-pipe-save]');
     if (save) save.addEventListener('click', async (ev) => {
@@ -995,6 +1146,11 @@
       if ((imp != null && Number.isFinite(imp)) || offEsito) {
         v.offerta = { importo: imp != null && Number.isFinite(imp) ? imp : null, data: offData, esito: offEsito };
       }
+      // D40: esito visita tipizzato — viaggia solo con fase 'visitato'.
+      if (fase === 'visitato') {
+        const ve = box.querySelector('[data-pipe-visita-esito]')?.value || '';
+        v.visitaEsito = VISITA_ESITI.includes(ve) ? ve : '';
+      }
       const prev = vocePipeline(a);
       const keys = SC.chiaviAd(a);
       // Aggiornamento ottimistico locale su tutte le chiavi (replica server).
@@ -1002,28 +1158,136 @@
         ...(prev || {}),
         fase: v.fase, data: v.data, note: v.note,
         url: a.url || '', titolo: a.titolo || '',
+        visitaEsito: fase === 'visitato' ? v.visitaEsito : (prev?.visitaEsito || ''),
         offerta: v.offerta || prev?.offerta || { importo: null, data: '', esito: '' },
         storico: prev?.storico || [],
         updatedAt: new Date().toISOString(),
       };
       for (const k of keys) PIPE.byKey[k] = { ...entry };
+      pipeCacheSave();
       save.disabled = true;
       const res = await pipePush({ op: 'save', keys, v });
       if (!res.ok) {
-        // Errore: rollback locale e avviso inline nel pannello (niente banner).
-        for (const k of keys) { if (prev) PIPE.byKey[k] = prev; else delete PIPE.byKey[k]; }
         const err = box.querySelector('[data-pipe-err]');
+        // D40: con l'outbox attiva la scrittura NON è persa: niente rollback,
+        // lo stato ottimistico resta e il banner mostra la coda. Su file:// e
+        // server solo statico (404/405) resta il comportamento storico.
+        const inCoda = location.protocol !== 'file:' && res.status !== 404 && res.status !== 405;
+        if (!inCoda) {
+          for (const k of keys) { if (prev) PIPE.byKey[k] = prev; else delete PIPE.byKey[k]; }
+        }
         if (err) {
           err.classList.remove('hidden');
-          err.textContent = res.status === 0 ? '⚠ Salvataggio non riuscito: server non raggiungibile.' : `⚠ Salvataggio non riuscito: ${res.body?.error || 'errore ' + res.status}`;
+          err.textContent = inCoda
+            ? '⚠ Salvataggio in coda offline: si invia al ritorno della rete.'
+            : (res.status === 0 ? '⚠ Salvataggio non riuscito: server non raggiungibile.' : `⚠ Salvataggio non riuscito: ${res.body?.error || 'errore ' + res.status}`);
         }
         save.disabled = false;
         return;
+      }
+      // D40: visita con esito 'scartare' → proposta di scarto, MAI automatica.
+      if (fase === 'visitato' && v.visitaEsito === 'scartare' && !isScartato(a)) {
+        if (confirm('Scartare questo annuncio? Motivo: visita negativa')) {
+          scartaAd(a, 'Visita negativa: ' + (v.note || ''), ['altro']);
+        }
       }
       render();
     });
     const del = box.querySelector('[data-pipe-del]');
     if (del) del.addEventListener('click', (ev) => { ev.stopPropagation(); pipeRimuovi(a); });
+    // D40: export .ics del singolo appuntamento (fase appuntamento con data).
+    const ics = box.querySelector('[data-pipe-ics]');
+    if (ics) ics.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const e = vocePipeline(a);
+      if (!e || e.fase !== 'appuntamento' || !e.data) return;
+      icsScarica([pipeIcsEvent(a, e)], `radar-visite-${oggiIso()}.ics`);
+    });
+  }
+
+  // ------------------------------------------------- export .ics (D40)
+  // Gemello client di core/ics.mjs — duplicazione CONSAPEVOLE come per
+  // scarti-core: il sito carica i core come <script> UMD copiati da
+  // build-site.mjs, che qui non si può toccare; il modulo ESM resta per i test
+  // Node (test-ics.mjs). Se cambi la logica, allinea entrambi.
+  function icsEscapeClient(value) {
+    return String(value ?? '')
+      .replace(/\\/g, '\\\\')
+      .replace(/;/g, '\\;')
+      .replace(/,/g, '\\,')
+      .replace(/\r\n|\r|\n/g, '\\n');
+  }
+  function foldIcsLineClient(line) {
+    const bytes = (s) => new TextEncoder().encode(s).length;
+    if (bytes(line) <= 75) return line;
+    const out = [];
+    let cur = '';
+    let curBytes = 0;
+    let limit = 75;
+    for (const ch of line) {
+      const b = bytes(ch);
+      if (curBytes + b > limit) { out.push(cur); cur = ''; curBytes = 0; limit = 74; }
+      cur += ch;
+      curBytes += b;
+    }
+    if (cur) out.push(cur);
+    return out.join('\r\n ');
+  }
+  function buildIcsClient(events) {
+    const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+    const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//radar-flip//radar//IT', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
+    for (const ev of Array.isArray(events) ? events : []) {
+      if (!ev || !ev.uid) continue;
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ev.date || ''));
+      if (!m) continue;
+      lines.push('BEGIN:VEVENT');
+      lines.push(`UID:${icsEscapeClient(ev.uid)}@radar-flip`);
+      lines.push(`DTSTAMP:${stamp}`);
+      lines.push(`DTSTART;VALUE=DATE:${m[1]}${m[2]}${m[3]}`);
+      lines.push(`SUMMARY:${icsEscapeClient(ev.title || '')}`);
+      if (ev.description) lines.push(`DESCRIPTION:${icsEscapeClient(ev.description)}`);
+      if (ev.url) lines.push(`URL:${icsEscapeClient(ev.url)}`);
+      if (ev.location) lines.push(`LOCATION:${icsEscapeClient(ev.location)}`);
+      lines.push('END:VEVENT');
+    }
+    lines.push('END:VCALENDAR');
+    return lines.map(foldIcsLineClient).join('\r\n') + '\r\n';
+  }
+  // Evento calendario da una entry pipeline in fase appuntamento.
+  function pipeIcsEvent(a, e) {
+    return {
+      uid: String(a.id),
+      date: e.data,
+      title: `Visita: ${a.titolo || a.id}`,
+      description: [e.note || '', a.prezzo > 0 ? `Prezzo richiesto: ${eur(a.prezzo)}` : '', a.agenzia ? `Agenzia: ${a.agenzia}` : ''].filter(Boolean).join('\n'),
+      url: a.url || e.url || '',
+      location: [a.indirizzo, subzona(a.zona) || a.zona, a.comune].filter(Boolean).join(', '),
+    };
+  }
+  // Download via Blob (il modulo core resta puro: niente DOM lì).
+  function icsScarica(events, nome) {
+    const blob = new Blob([buildIcsClient(events)], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = nome;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  }
+  // Tutti gli appuntamenti futuri/odierni della pipeline (vista Pipeline).
+  function pipeAppuntamentiFuturi() {
+    const oggi = oggiIso();
+    const out = [];
+    const visti = new Set();
+    for (const a of VIEWS.pipeline.rows()) {
+      const e = a._soloPipeline ? a._pipeEntry : vocePipeline(a);
+      if (!e || e.fase !== 'appuntamento' || !e.data || e.data < oggi || visti.has(e)) continue;
+      visti.add(e);
+      out.push(pipeIcsEvent(a, e));
+    }
+    return out;
   }
 
   // ------------------------------------------------- vista «Oggi prima» 🎯
@@ -1034,19 +1298,58 @@
     const s = entryScarto(a);
     return Boolean(s && (s.categorie || []).includes('prezzo') && s.prezzo > 0 && a.prezzo != null && a.prezzo <= s.prezzo * 0.9);
   };
-  const oggiClasse = (a) => scartoRiapribile(a) ? 0 : a.ledger?.ribassatoOggi ? 1 : a.ledger?.nuovo ? 2 : 3;
-  const OGGI_TIPI = ['Riapribile', 'Ribassato', 'Nuovo', 'Approvato'];
+  // D40: trattative pendenti dalla pipeline. Giorni dalla data fase (ISO,
+  // differenza in giorni solari UTC: niente sorprese di fuso/ora legale).
+  const pipeGiorniDa = (data) => {
+    const t = Date.parse(String(data || '') + 'T00:00:00Z');
+    const o = Date.parse(oggiIso() + 'T00:00:00Z');
+    return Number.isFinite(t) && Number.isFinite(o) ? Math.round((o - t) / 86400000) : null;
+  };
+  // Tipo pipeline pendente dell'annuncio (null = nessuna urgenza di trattativa):
+  // visita scaduta/oggi > sollecito offerta (≥3gg) > da ricontattare (≥7gg).
+  function pipePendTipo(e) {
+    if (!e || !e.data) return null;
+    if (e.fase === 'appuntamento' && e.data <= oggiIso()) return e.data === oggiIso() ? 'visitaOggi' : 'visitaScaduta';
+    const gg = pipeGiorniDa(e.data);
+    if (e.fase === 'offerta' && !(e.offerta?.esito) && gg != null && gg >= 3) return 'sollecito';
+    if (e.fase === 'contattato' && gg != null && gg >= 7) return 'ricontattare';
+    return null;
+  }
+  const pipePend = (a) => pipePendTipo(a._soloPipeline ? a._pipeEntry : vocePipeline(a));
+  // Classi d'urgenza (ordine = priorità): trattative prima dei riapribili.
+  const OGGI_TIPI = ['Visita scaduta', 'Visita oggi', 'Sollecito offerta', 'Da ricontattare', 'Riapribile', 'Ribassato', 'Nuovo', 'Approvato'];
+  const oggiClasseBase = (a) => scartoRiapribile(a) ? 4 : a.ledger?.ribassatoOggi ? 5 : a.ledger?.nuovo ? 6 : 7;
+  const oggiClasse = (a) => {
+    const t = pipePend(a);
+    if (t === 'visitaScaduta') return 0;
+    if (t === 'visitaOggi') return 1;
+    if (t === 'sollecito') return 2;
+    if (t === 'ricontattare') return 3;
+    return oggiClasseBase(a);
+  };
   const oggiTipo = (a) => OGGI_TIPI[oggiClasse(a)];
-  const oggiPrioBadge = (a) => {
+  function oggiPrioBadge(a) {
     const c = oggiClasse(a);
-    if (c === 0) return badge('↩ RIAPRIBILE', 'giallo');
-    if (c === 1) {
+    // Badge combinati: la riga pipeline che è ANCHE ribassata/nuova/riapribile
+    // compare una volta sola, con entrambe le etichette.
+    let extra = '';
+    if (c <= 3) {
+      if (scartoRiapribile(a)) extra = ' ' + badge('↩ RIAPRIBILE', 'giallo');
+      else if (a.ledger?.ribassatoOggi) extra = ' ' + badge('▼ RIBASSATO', 'giallo');
+      else if (a.ledger?.nuovo) extra = ' ' + badge('NUOVO', 'verde');
+    }
+    if (c === 0) return badge('⏰ VISITA SCADUTA', 'rosso') + extra;
+    if (c === 1) return badge('📅 VISITA OGGI', 'rosso') + extra;
+    if (c === 2) return badge('📨 SOLLECITO OFFERTA', 'giallo') + extra;
+    if (c === 3) return badge('📞 DA RICONTATTARE', 'giallo') + extra;
+    if (c === 4) return badge('↩ RIAPRIBILE', 'giallo');
+    if (c === 5) {
       const d = a.ledger?.deltaOggi;
       return badge('▼ RIBASSATO' + (d && d.pct != null ? ' ' + num(d.pct, 1) + '%' : ''), 'giallo');
     }
-    if (c === 2) return badge('NUOVO', 'verde');
+    if (c === 6) return badge('NUOVO', 'verde');
     return badge('🤝 APPROVATO', 'info');
-  };
+  }
   // Ordinamento composito: classe d'urgenza, poi pct delta più negativa,
   // poi probabilità decision più alta, poi prezzo più basso.
   function oggiScore(a) {
@@ -1060,11 +1363,104 @@
     const [c, pct, np, pr] = oggiScore(a);
     return c * 1e15 + (Math.max(-100, Math.min(100, pct)) + 100) * 1e12 + (np + 1) * 1e9 + Math.min(pr, 1e8);
   };
+  // D40: dentro la stessa classe pipeline le date più vecchie (più urgenti)
+  // vengono prima; il sort composito storico resta per le classi 4-7.
+  const oggiSortValD40 = (a) => {
+    const c = oggiClasse(a);
+    if (c <= 3) {
+      const e = a._soloPipeline ? a._pipeEntry : vocePipeline(a);
+      const gg = pipeGiorniDa(e?.data);
+      return c * 1e15 + Math.max(0, 9999 - (gg ?? 0)) * 1e9;
+    }
+    return oggiSortVal(a);
+  };
   const oggiDeltaCell = (a) => {
     const d = a.ledger?.deltaOggi;
     if (!d || d.da == null || d.a == null) return '';
     return `${eur(d.da)} → ${eur(d.a)}${d.pct != null ? ` <span class="badge giallo">${num(d.pct, 1)}%</span>` : ''}`;
   };
+
+  // ------------------------------- D40: pannello «Attività pendenti» (Oggi)
+  // Blocco HTML dedicato sopra la tabella della vista Oggi (index.html non si
+  // tocca: sezione creata in JS, come crm-section/admin-section). Conteggi
+  // cliccabili → filtro Tipo della vista (state.extra). Si aggiorna a ogni
+  // render della vista oggi. Inviti agente: conteggio SOLO se la vista
+  // Valutazioni ha già caricato l'elenco (crmList) — nessuna nuova API.
+  function ensureOggiPendSection() {
+    let sec = $('#oggi-pend');
+    if (!sec) {
+      sec = document.createElement('section');
+      sec.id = 'oggi-pend';
+      sec.className = 'hidden';
+      const wrap = $('#table-wrap');
+      if (wrap && wrap.parentNode) wrap.parentNode.insertBefore(sec, wrap);
+      else document.querySelector('.main').appendChild(sec);
+    }
+    return sec;
+  }
+  // Pool del fronte corrente per la vista Oggi (senza filtri di vista).
+  const oggiPool = () => (isGlobal() ? (D.global?.ads || []) : (D.portals.find((p) => p.id === state.portal)?.ads || [])).filter((a) => !isAffitto(a));
+  function renderOggiPendPanel() {
+    const sec = ensureOggiPendSection();
+    const on = state.view === 'oggi';
+    sec.classList.toggle('hidden', !on);
+    if (!on) { sec.innerHTML = ''; return; }
+    const rows = VIEWS.oggi.rows();
+    const n = (tipo) => rows.filter((a) => oggiTipo(a) === tipo).length;
+    const chip = (label, count, tipo, cls) => `<button type="button" class="oggi-pend-chip${state.extra === tipo ? ' active' : ''}" data-pend-tipo="${esc(tipo)}" title="Filtra la coda su: ${esc(label)}"><span class="oggi-pend-n ${cls}">${count}</span> ${esc(label)}</button>`;
+    let html = '<div class="oggi-pend-head">📌 Attività pendenti</div><div class="oggi-pend-chips">'
+      + chip('Visite oggi', n('Visita oggi'), 'Visita oggi', 'rosso')
+      + chip('Visite scadute', n('Visita scaduta'), 'Visita scaduta', 'rosso')
+      + chip('Offerte in attesa (≥3gg)', n('Sollecito offerta'), 'Sollecito offerta', 'giallo')
+      + chip('Contatti da fare (≥7gg)', n('Da ricontattare'), 'Da ricontattare', 'giallo')
+      // Riapribili: conteggio sul pool COMPLETO — una riga che è anche trattativa
+      // pendente compare una volta sola in coda (priorità più alta) ma qui il
+      // riapribile non deve sparire dal conteggio.
+      + chip('Riapribili per ribasso', oggiPool().filter(scartoRiapribile).length, 'Riapribile', 'giallo');
+    // Inviti agente attivi non conclusi: solo dallo stato già caricato dalla
+    // vista Valutazioni (crmList). Se non disponibile la voce si omette.
+    if (Array.isArray(crmList)) {
+      const attivi = crmList.filter((r) => !r.closedAt && !r.revokedAt && Number(r.expiresAt) > Date.now()).length;
+      html += `<button type="button" class="oggi-pend-chip" data-pend-view="valutazioni" title="Richieste di valutazione inviate all'agente, attive e non concluse (apre la vista Valutazioni)"><span class="oggi-pend-n info">${attivi}</span> Inviti agente attivi</button>`;
+    }
+    if (state.extra) html += '<button type="button" class="oggi-pend-chip oggi-pend-clear" data-pend-tipo="" title="Togli il filtro">✕ tutti</button>';
+    html += '</div>';
+    sec.innerHTML = html;
+    sec.querySelectorAll('[data-pend-tipo]').forEach((b) => b.addEventListener('click', () => {
+      state.extra = b.dataset.pendTipo || '';
+      render();
+    }));
+    sec.querySelectorAll('[data-pend-view]').forEach((b) => b.addEventListener('click', () => {
+      state.view = b.dataset.pendView;
+      state.sortKey = null; state.expanded = null; state.extra = '';
+      render();
+    }));
+  }
+  // Toolbar della vista Pipeline: export .ics di TUTTI gli appuntamenti ≥ oggi.
+  function ensurePipeToolsSection() {
+    let sec = $('#pipe-tools');
+    if (!sec) {
+      sec = document.createElement('section');
+      sec.id = 'pipe-tools';
+      sec.className = 'hidden';
+      const wrap = $('#table-wrap');
+      if (wrap && wrap.parentNode) wrap.parentNode.insertBefore(sec, wrap);
+      else document.querySelector('.main').appendChild(sec);
+    }
+    return sec;
+  }
+  function renderPipeToolbar() {
+    const sec = ensurePipeToolsSection();
+    const on = state.view === 'pipeline';
+    sec.classList.toggle('hidden', !on);
+    if (!on) { sec.innerHTML = ''; return; }
+    const evs = pipeAppuntamentiFuturi();
+    sec.innerHTML = `<button type="button" class="btn-pipe-ics" id="pipe-ics-all"${evs.length ? '' : ' disabled'} title="Esporta in .ics tutti gli appuntamenti con data da oggi in poi">📅 Calendario (${evs.length} appuntament${evs.length === 1 ? 'o' : 'i'})</button>`;
+    $('#pipe-ics-all')?.addEventListener('click', () => {
+      const eventi = pipeAppuntamentiFuturi();
+      if (eventi.length) icsScarica(eventi, `radar-visite-${oggiIso()}.ics`);
+    });
+  }
 
   // ------------------------------------------------------------- viste
   const VIEWS = {
@@ -1343,7 +1739,7 @@
             ? `<a class="id-link" href="${esc(a.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="${esc(a.id)}">${esc(shortId(a.id))}</a>${a._soloPipeline ? ' <span class="badge giallo" title="Annuncio non più presente nei dati del radar: resta solo la pipeline">fuori radar</span>' : ''}`
             : esc(shortId(a.id)), (a) => String(a.id)),
           col('titolo', 'Titolo', (a) => esc(a.titolo || ''), (a) => a.titolo || ''),
-          col('pipeFase', 'Fase', (a) => badge(pipeLabel(pe(a).fase), 'info'), (a) => PIPE_FASI.indexOf(pe(a).fase)),
+          col('pipeFase', 'Fase', (a) => badge(pipeLabel(pe(a).fase), 'info') + (pe(a).visitaEsito ? ' ' + visitaEsitoBadge(pe(a).visitaEsito) : ''), (a) => PIPE_FASI.indexOf(pe(a).fase)),
           col('pipeData', 'Data fase', (a) => esc(pe(a).data || ''), (a) => pe(a).data || ''),
           col('pipeNote', 'Note', (a) => {
             const t = String(pe(a).note || '');
@@ -1394,18 +1790,52 @@
     // Gli scarti riapribili (prezzo sceso ≥10% sotto il prezzo congelato nello
     // scarto) bypassano notNascosto: è l'unico caso in cui un nascosto rientra.
     oggi: {
-      title: 'Oggi prima — riapribili, ribassati, nuovi e approvati dall\'agente',
+      title: 'Oggi prima — trattative pendenti, riapribili, ribassati, nuovi e approvati dall\'agente',
       rows: () => {
         const pool = isGlobal() ? (D.global?.ads || []) : (D.portals.find((p) => p.id === state.portal)?.ads || []);
-        return pool.filter((a) => !isAffitto(a) && (scartoRiapribile(a) || (notNascosto(a) && (a.ledger?.nuovo || a.ledger?.ribassatoOggi || isAccettato(a)))));
+        const base = pool.filter((a) => !isAffitto(a) && (pipePend(a) || scartoRiapribile(a) || (notNascosto(a) && (a.ledger?.nuovo || a.ledger?.ribassatoOggi || isAccettato(a)))));
+        // D40: trattative pendenti il cui annuncio è sparito dai dati entrano
+        // come righe sintetiche (stesso meccanismo della vista Pipeline).
+        // Le pipeline GLOBAL sono un registro unico: si mostrano solo sul
+        // fronte global, mai sui portali/colli (niente duplicati tra fronti).
+        if (!isGlobal()) return base;
+        const usati = new Set();
+        for (const a of pool) for (const k of SC.chiaviAd(a)) if (PIPE.byKey[k]) usati.add(k);
+        const orfane = [];
+        const visti = new Set();
+        for (const [k, e] of Object.entries(PIPE.byKey)) {
+          if (usati.has(k) || visti.has(e) || !e || !pipePendTipo(e)) continue;
+          visti.add(e);
+          const i = k.indexOf(':');
+          orfane.push({
+            id: k,
+            titolo: e.titolo || '',
+            url: e.url || '',
+            portale: i > 0 ? k.slice(0, i) : k,
+            prezzo: null,
+            _soloPipeline: true,
+            _pipeKey: k,
+            _pipeEntry: e,
+          });
+        }
+        return [...base, ...orfane];
       },
       sortKey: 'oggi', sortDir: 1,
       extra: { label: 'Tipo', get: (a) => oggiTipo(a), options: OGGI_TIPI },
       cols: () => [
-        col('oggi', 'Priorità', (a) => oggiPrioBadge(a), oggiSortVal, true),
+        col('oggi', 'Priorità', (a) => oggiPrioBadge(a), oggiSortValD40, true),
         col('oggiDelta', 'Δ prezzo oggi', oggiDeltaCell, (a) => { const p = Number(a.ledger?.deltaOggi?.pct); return Number.isFinite(p) ? p : null; }, true),
         ...(isGlobal() ? [fonteCol()] : []),
-        ...baseCols(),
+        // Righe sintetiche (annuncio fuori radar): niente flip/ledger, le
+        // colonne base si svuotano da sole ma il link e la fase restano utili.
+        ...baseCols().map((c) => c.key === 'id' ? col('id', 'Annuncio', (a) => a._soloPipeline
+          ? `${a.url ? `<a class="id-link" href="${esc(a.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="${esc(a.id)}">${esc(shortId(a.id))}</a>` : esc(shortId(a.id))} <span class="badge giallo" title="Annuncio non più presente nei dati del radar: resta solo la trattativa">fuori radar</span>`
+          : c.render(a), c.sortVal) : c),
+        col('oggiFase', 'Trattativa', (a) => {
+          const e = a._soloPipeline ? a._pipeEntry : vocePipeline(a);
+          if (!e) return '';
+          return badge(pipeLabel(e.fase), 'info') + (e.data ? ` <span class="motiv">${esc(e.data)}</span>` : '') + (e.visitaEsito ? ' ' + visitaEsitoBadge(e.visitaEsito) : '');
+        }, (a) => { const e = a._soloPipeline ? a._pipeEntry : vocePipeline(a); return e ? PIPE_FASI.indexOf(e.fase) : null; }, true),
         col('oggiTetto', 'Tetto V3-Zone', (a) => {
           const t = vz(a)?.tettoCompleti;
           if (t == null) return '';
@@ -2783,6 +3213,10 @@
       const adminSec = ensureAdminSection();
       adminSec.classList.toggle('hidden', state.view !== 'admin');
       if (state.view !== 'admin') stopAdminSyncPoll();
+      // D40: pannello attività pendenti (Oggi) + toolbar calendario (Pipeline).
+      // Prima dei return delle viste custom: vanno spenti su OGNI altra vista.
+      renderOggiPendPanel();
+      renderPipeToolbar();
       if (state.view === 'valutazioni') { renderValutazioni(); return; }
       if (state.view === 'admin') { renderAdmin(); return; }
     const infoSec = $('#info-section');
@@ -2842,8 +3276,8 @@
       + (state.view === 'scarti' ? ' · 🗑 Annunci scartati: manuali (tu) e 🤝 dell\'agente immobiliare (valutazioni, nota come motivo). Registro sul server, valido su tutti i dispositivi. 🗑 Ripristina li rimette nelle liste.' : '')
       + (isVisitatiView() ? ' · 🏠 Immobili già visti di persona: escono dalle liste operative (registro sul server, valido su tutti i dispositivi). ↩ Rimetti in gioco li riporta nei giochi; da lì 🏠 li rimarca.' : '')
       + (isPreferitiView() ? ' · ★ Annunci marcati come preferiti: registro sul server, valido su tutti i dispositivi. Clic sulla stella per toglierli.' : '')
-      + (state.view === 'oggi' ? ' · 🎯 Coda di sola lettura per urgenza: riapribili (prezzo sceso ≥10% sotto lo scarto), ribassati oggi, nuovi, approvati dall\'agente. Per agire usa 🗑/🏠 o il dettaglio.' : '')
-      + (state.view === 'pipeline' ? ' · 📋 Trattative registrate (contattato → chiuso). Le fasi si salvano dal dettaglio dell\'annuncio; «fuori radar» = annuncio sparito dai dati, resta solo la pipeline.' : '');
+      + (state.view === 'oggi' ? ' · 🎯 Coda di sola lettura per urgenza: trattative pendenti (visite oggi/scadute, solleciti offerta ≥3gg, contatti da fare ≥7gg), poi riapribili (prezzo sceso ≥10% sotto lo scarto), ribassati oggi, nuovi, approvati dall\'agente. Per agire usa 🗑/🏠 o il dettaglio.' : '')
+      + (state.view === 'pipeline' ? ' · 📋 Trattative registrate (contattato → chiuso). Le fasi si salvano dal dettaglio dell\'annuncio; «fuori radar» = annuncio sparito dai dati, resta solo la pipeline. 📅 Calendario esporta gli appuntamenti da oggi in poi in .ics.' : '');
     // Toggle "mostra scarti" e "mostra visitati": visibili solo se il registro
     // corrispondente non è vuoto e non siamo nella vista dedicata.
     const lblS = $('#lbl-scarti');
@@ -3483,17 +3917,79 @@
         <p class="motiv">⚠ Prima di copiare parte uno snapshot automatico di dev. I dati di dev vengono <b>SOSTITUITI</b> da quelli di prod.</p>
         <div id="adm-sync"><p class="motiv">Caricamento…</p></div></div>
       <div class="card adm-card"><h3>⚙️ Impostazioni globali</h3>
-        <div id="adm-settings"><p class="motiv">Caricamento…</p></div></div>`;
+        <div id="adm-settings"><p class="motiv">Caricamento…</p></div></div>
+      <div class="card adm-card"><div class="crm-head-inline"><h3 style="margin:0">🧠 Regole imparate (D41)</h3>
+        <button type="button" class="crm-ghost" id="adm-fl-refresh">↻ Aggiorna</button></div>
+        <p class="motiv">Esclusioni aggiuntive imparate dai tuoi motivi di scarto: il ciclo le attiva solo se non toccano nessun selezionato (non-regressione zero). Le regole in quarantena si attivano a mano; la revoca ha effetto dal run/build successivo.</p>
+        <div id="adm-filters-learned"><p class="motiv">Caricamento…</p></div></div>`;
     $('#adm-cru-refresh')?.addEventListener('click', () => loadAdmCruscotto(true));
     $('#adm-snapshot')?.addEventListener('click', admSnapshot);
     $('#adm-bundle')?.addEventListener('click', admBundle);
     $('#adm-copy-cmd')?.addEventListener('click', admCopyCmd);
     $('#adm-sync-refresh')?.addEventListener('click', () => loadAdmSync());
+    $('#adm-fl-refresh')?.addEventListener('click', () => loadAdmFiltersLearned(true));
     // Cruscotto e impostazioni: cache in closure, fetch solo al primo ingresso
     // (o col refresh manuale). Lo stato sync si rilegge a ogni ingresso.
     if (ADM.cruscotto) renderAdmCruscotto(); else loadAdmCruscotto();
     if (ADM.settings) renderAdmSettings(); else loadAdmSettings();
     loadAdmSync();
+    loadAdmFiltersLearned();
+  }
+
+  // ------------------------------------------------- regole imparate (D41)
+  async function loadAdmFiltersLearned(force) {
+    const box = $('#adm-filters-learned');
+    if (!box) return;
+    if (force) box.innerHTML = '<p class="motiv">Caricamento…</p>';
+    const res = await admFetch('?view=filters-learned');
+    if (state.view !== 'admin') return;
+    if (!res.ok) {
+      const b = $('#adm-filters-learned');
+      if (b) b.innerHTML = `<p class="motiv">${esc(admErrText(res))}</p>`;
+      return;
+    }
+    renderAdmFiltersLearned(res.body.regole || []);
+  }
+
+  function renderAdmFiltersLearned(regole) {
+    const box = $('#adm-filters-learned');
+    if (!box) return;
+    if (!regole.length) {
+      box.innerHTML = '<p class="motiv">Nessuna regola imparata: il ciclo (npm run radar, fase affinamento) le propone quando i motivi di scarto sono abbastanza ricchi e ricorrenti.</p>';
+      return;
+    }
+    const statoBadge = (s) => s === 'attiva' ? badge('attiva', 'verde') : s === 'quarantena' ? badge('quarantena', 'giallo') : badge('revocata', 'rosso');
+    let html = `<div class="table-scroll"><table class="adm-table"><thead><tr>
+      <th>Regola</th><th>Categoria</th><th>Stato</th><th>Evidenze</th><th>Proposta</th><th>Azioni</th>
+      </tr></thead><tbody>`;
+    for (const r of regole) {
+      const azioni = [];
+      if (r.stato !== 'revocata') azioni.push(`<button type="button" class="crm-ghost" data-fl-act="revoca" data-fl-id="${esc(r.id)}">✕ Revoca</button>`);
+      if (r.stato === 'quarantena') azioni.push(`<button type="button" class="crm-ghost" data-fl-act="attiva" data-fl-id="${esc(r.id)}" title="Attivazione manuale: la non-regressione automatica non era passata, valuta le evidenze">▶ Attiva</button>`);
+      if (r.stato === 'revocata') azioni.push(`<button type="button" class="crm-ghost" data-fl-act="attiva" data-fl-id="${esc(r.id)}">↩ Riattiva</button>`);
+      html += `<tr>
+        <td><code>/${esc(r.pattern)}/i</code> <span class="motiv">su ${esc(r.campo || 'testo')}</span>${r.nota ? `<div class="motiv">${esc(r.nota)}</div>` : ''}</td>
+        <td>${esc(r.categoria || '')}</td>
+        <td>${statoBadge(r.stato)}${r.attivataIl ? `<div class="motiv">dal ${esc(r.attivataIl)}</div>` : ''}</td>
+        <td title="${esc((r.evidenze || []).join('\n'))}">${esc(num((r.evidenze || []).length))} scarti</td>
+        <td>${esc(r.propostaIl || '')}<div class="motiv">${esc(r.motore || '')}</div></td>
+        <td>${azioni.join(' ')}</td></tr>`;
+    }
+    html += '</tbody></table></div><p class="motiv" id="adm-fl-msg"></p>';
+    box.innerHTML = html;
+    box.querySelectorAll('[data-fl-act]').forEach((b) => b.addEventListener('click', async () => {
+      const msg = $('#adm-fl-msg');
+      if (b.dataset.flAct === 'attiva' && !confirm('Attivare questa regola? Colpirà gli annunci che matchano la regex dal prossimo build/run.')) return;
+      if (b.dataset.flAct === 'revoca' && !confirm('Revocare questa regola? Non verrà più applicata dal prossimo build/run.')) return;
+      b.disabled = true;
+      const res = await admFetch({ op: 'filters-learned', id: b.dataset.flId, azione: b.dataset.flAct });
+      if (!res.ok) {
+        if (msg) msg.textContent = '⚠ ' + admErrText(res);
+        b.disabled = false;
+        return;
+      }
+      loadAdmFiltersLearned(true);
+    }));
   }
 
   // ------------------------------------------------------------ cruscotto run

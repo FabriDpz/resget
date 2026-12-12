@@ -97,6 +97,7 @@ La struttura `<portale>/` è un modello comune, non uniforme: alcune fonti diffe
 | [scripts/import-agent-accettati.mjs](scripts/import-agent-accettati.mjs) | Backfill one-shot (D38): esiti `accetta` dell'agente → marks `kind='accettato'` con prezzo. `--dev`, `--dry`. |
 | [scripts/registri-import.mjs](scripts/registri-import.mjs) | Import one-shot (D38) dei JSON legacy nei registri D1 dev (vision/decision/dedup/cache/ledger/prezzi…) via bulk SQL idempotente. `--dry` per il solo conteggio. |
 | [scripts/sync-dev.mjs](scripts/sync-dev.mjs) | Copia marks/pipeline/registry/blobs dal D1 prod al dev («Aggiorna dev da prod», D39); avanzamento in `sync_jobs`, visibile dalla sezione Admin. |
+| [scripts/filtri-affina.mjs](scripts/filtri-affina.mjs) | Auto-affinamento filtri (D41): motivi affinabili → cluster per categoria → regex proposte dal modello → copertura ≥3 + non-regressione ZERO → attivazione automatica o quarantena. `--dry-run`, `--list`, `--max-calls N`. Fase di run-all dopo dedup-AI (`--no-affina` per saltare). |
 | [scripts/test-all.mjs](scripts/test-all.mjs) | `npm test`: tutte le suite unit in serie; esclusi i test che richiedono un server vivo (`test-sito-*`, `*-e2e`, `test-font-mobile`). |
 | [functions/](functions/) | Pages Functions: `api/chat.js`, `api/marks.js` (D33), `api/pipeline.js` (D39), `api/admin/index.js` (D39: cruscotto/dump/snapshot/sync/settings), `api/admin-local/bundle.js` (zip del bundle via `env.ASSETS` + manifest `__bundle-manifest.json` scritto dal build), `api/_middleware.js` (gate password, fail-closed). Sito intero protetto da Cloudflare Access (D12). |
 | [test-chat-core.mjs](test-chat-core.mjs) | Test del nucleo chat condiviso locale/cloud con LLM mockato: contratto fail-closed (503/400/429/502, azioni sconosciute → clarify). |
@@ -124,7 +125,7 @@ La struttura `<portale>/` è un modello comune, non uniforme: alcune fonti diffe
 | [dedup.mjs](core/dedup.mjs) | Raggruppa gli annunci dello stesso immobile usando origini e somiglianze; sceglie la fonte preferita conservando i collegamenti alle altre. Oltre a foto/testo copiato applica R1 (indirizzo+civico), R2 (copia di testo su coordinate) e R3 (assorbimento delle card "cieche" degli aggregatori, D25). Accetta `verifiedPairs` dal giudice AI (solo fusioni confermate). |
 | [dedup-ai.mjs](core/dedup-ai.mjs) | Selezione delle coppie ambigue (base fisica, nessun veto, prova di legame positiva) e giudice `noul` "stesso_immobile" via decision-model con fallback chat. Fusione solo con probabilità ≥0.8 (D5). |
 | [ledger.mjs](core/ledger.mjs) | Mantiene identità dei gruppi tra esecuzioni, prime e ultime osservazioni, prezzi, ribassi, sparizioni, riapparizioni e ripubblicazioni. |
-| [d1-api.mjs](core/d1-api.mjs) | Trasporto D1 via CLI wrangler (D38): SELECT paginate (`selectPaginata`, page size per store), scritture a batch su file SQL. Senza token REST ogni chiamata costa ~4-5 s: le letture vanno fatte una volta per processo. |
+| [d1-api.mjs](core/d1-api.mjs) | Trasporto D1 (D38): REST con `CLOUDFLARE_API_TOKEN` (D40: anche da `.env` nella root, gitignored), altrimenti CLI wrangler con SELECT paginate (`selectPaginata`) e scritture a batch su file SQL. Senza token ogni chiamata costa ~4-5 s: le letture vanno fatte una volta per processo. |
 | [d1-bulk.mjs](core/d1-bulk.mjs) | Scritture massive (D38): fino a 500 statement / 4 MB per file SQL, upsert idempotenti; usata dall'import dei registri. |
 | [registry-store.mjs](core/registry-store.mjs) | KV su tabella `registry` (store, chiave → JSON): load/set/flush differito a batch; chunk 48 KB. Sostituisce i JSON di stato locali dei registri macchina. |
 | [ledger-store.mjs](core/ledger-store.mjs) | Ledger su tabella `blobs` (chunk ~512 KB con seq): `loadLedgerD1`/`saveLedgerD1` per build e run. |
@@ -132,7 +133,10 @@ La struttura `<portale>/` è un modello comune, non uniforme: alcune fonti diffe
 | [price-cache.mjs](core/price-cache.mjs) | Cache in-process dello storico prezzi nel runner: flush ogni 15 save + flush finale (finally/REAPPLY/VERIFY). |
 | [marks-snapshot.mjs](core/marks-snapshot.mjs) | Ponte marks → raccolta (D38): snapshot via API fail-open, `decisioneCard` = scarica/skip/riapri; riapertura scarti-per-prezzo con ribasso ≥ soglia (default 10%). |
 | [marks-db.mjs](core/marks-db.mjs) | Registro marks su D1: kind scarto/visitato/selezionato/accettato, `origine` manuale/agente, `prezzo` congelato allo scarto. |
-| [pipeline-db.mjs](core/pipeline-db.mjs) | Pipeline post-selezione (D39): fasi contattato→appuntamento→visitato→offerta→risposta→chiuso, storico append-only con note, campi offerta dedicati. |
+| [pipeline-db.mjs](core/pipeline-db.mjs) | Pipeline post-selezione (D39): fasi contattato→appuntamento→visitato→offerta→risposta→chiuso, storico append-only con note, campi offerta dedicati. D40: `origine` (manuale/agente — l'accetta dell'agente apre da solo la fase contattato) e `visitaEsito` tipizzato (interessato/da_rivedere/scartare). |
+| [filters-learned.mjs](core/filters-learned.mjs) | Regole imparate dai motivi di scarto (D41, puro): validazione regex, non-regressione ZERO sui selezionati, copertura ≥3 scarti verificata, stati attiva/quarantena/revocata. |
+| [filters-learned-load.mjs](core/filters-learned-load.mjs) | Caricamento una-tantum delle regole attive da D1 dev per runner/build (D41, fail-open → []). |
+| [ics.mjs](core/ics.mjs) | Export calendario .ics (D40, puro): VEVENT giorno intero RFC 5545, escaping e folding a 75 ottetti UTF-8. Gemello client inline in app.js. |
 | [admin-db.mjs](core/admin-db.mjs) | Sezione Admin (D39): cruscotto (run, conteggi, marks per kind, pipeline per fase), dump SQL/JSON, snapshot con retention, stato sync. |
 | [settings.mjs](core/settings.mjs) | Settings globali su store `settings` (D38): soglia riapertura, budget vision/decision, portali disabilitati, retention snapshot, interruttore skipMarcati. Lettura fail-open coi default nel codice. |
 | [zip.mjs](core/zip.mjs) | ZIP metodo STORE con CRC32 (Node e Worker): bundle di `dist-cf/` per il download dalla sezione Admin in locale. |
@@ -178,13 +182,13 @@ Il contratto tipico di un adattatore comprende `id`, `name`, `collectListings(pa
 | Percorso | Contenuto e utilizzo |
 | --- | --- |
 | [site-src/index.html](site-src/index.html) | Struttura della dashboard globale. |
-| [site-src/app.js](site-src/app.js) | Legge `window.RADAR_DATA`: navigazione GLOBAL/per-portale, dashboard, viste BIG/SMA, RENO/STALE, novità, lead privati, dettagli ed esportazione CSV. Da D26 selezione riga-per-riga ed export selettivo, preferiti a stella. Da D33/D37 marks su D1 (scarti/visitati, badge 🤝 agente). Da D38/D39: vista **«Oggi prima»** (coda giornaliera: riaperti per ribasso, novità, pipeline), registro **accettati**, vista **Pipeline** (fasi + righe orfane) con pannello nel dettaglio, «Riattiva» sugli scarti d'agente, sezione **Admin** (`#/admin`: cruscotto, dump SQL/JSON, snapshot, bundle zip, sync prod→dev, settings). Su `file://` le fetch API sono disattivate (sito statico puro). |
+| [site-src/app.js](site-src/app.js) | Legge `window.RADAR_DATA`: navigazione GLOBAL/per-portale, dashboard, viste BIG/SMA, RENO/STALE, novità, lead privati, dettagli ed esportazione CSV. Da D26 selezione riga-per-riga ed export selettivo, preferiti a stella. Da D33/D37 marks su D1 (scarti/visitati, badge 🤝 agente). Da D38/D39: vista **«Oggi prima»**, registro **accettati**, vista **Pipeline** con pannello nel dettaglio, «Riattiva» sugli scarti d'agente, sezione **Admin** (`#/admin`). D40: Oggi con trattative pendenti (visite oggi/scadute, solleciti offerta, ricontatti) + pannello «Attività pendenti»; **outbox offline** (`radar-outbox`, replay al ritorno della rete) + cache pipeline; esito visita tipizzato con proposta di scarto; export **.ics** degli appuntamenti; Admin con card «Regole imparate» (D41: revoca/attiva). Su `file://` le fetch API sono disattivate (sito statico puro). |
 | [site-src/style.css](site-src/style.css) | Aspetto e adattamento dell'interfaccia alle diverse dimensioni dello schermo. |
 | `site/data.js` | Dati incorporati dal build; permette di aprire la dashboard da file locale. |
 | `<portale>/output/annunci-*.json` | Fotografie dei dati raccolti: il build legge il file più recente per nome. |
 | `<portale>/output/prezzi-storico.json` | Storico prezzi legacy per fonte (D38: vive su D1, il file resta come backup `.bak-d1`). |
 | `<portale>/output/falliti-*.json`, `run-summary-*.json` | Coda dei dettagli falliti e riepilogo dell'esecuzione. |
-| D1 `radar-crm-dev` — tabella `registry` | **Registri macchina (D38)**: store `vision`, `decision`, `dedup_ai`, `ai_cache`, `residui`, `lead_verifiche`, `affitti_vision`, `prezzi_storico`, `settings`, `run_reports`. Sostituiscono i JSON locali omonimi (conservati come `*.bak-d1`, fallback in sola lettura se lo store è vuoto). |
+| D1 `radar-crm-dev` — tabella `registry` | **Registri macchina (D38)**: store `vision`, `decision`, `dedup_ai`, `ai_cache`, `residui`, `lead_verifiche`, `affitti_vision`, `prezzi_storico`, `settings`, `run_reports`, `filters_learned` (D41: regole imparate dai motivi di scarto). Sostituiscono i JSON locali omonimi (conservati come `*.bak-d1`, fallback in sola lettura se lo store è vuoto). |
 | D1 `radar-crm-dev` — tabella `blobs` | Ledger globale e ledger affitti (chunk ~512 KB). Sostituiscono `ledger.json` / `ledger-affitti.json`. |
 | D1 `radar-crm` (prod) — tabelle `marks`, `pipeline`, CRM | Giudizi umani: scarti/visitati/selezionati/**accettati** (con `origine` e `prezzo`), pipeline post-selezione con storico, valutazioni agente. Il dev ha le stesse tabelle, sincronizzabili da Admin. |
 | `media/<portale>/<id>/` | Archivio permanente di foto e PDF scaricati, con `manifest.json`; cache per URL e pulizia protetta (vedi `core/media.mjs`). |
@@ -243,7 +247,7 @@ Da eseguire nella radice del repository:
 | `npm run deploy:dev` / `npm run deploy` | Pubblicazione su sviluppo (`radar-flip-dev`) / produzione (`radar-flip`). |
 | `npm run registri:import` | Import idempotente dei JSON legacy nei registri D1 dev (già eseguito; `--dry` per verificare). |
 | `npm run sync:dev` | Copia lo stato umano da prod a dev (equivalente CLI del pulsante Admin). |
-| `node scripts/d1-migrate.mjs [--dev]` | Applica le migrazioni 0001–0007 al D1 indicato. |
+| `node scripts/d1-migrate.mjs [--dev]` | Applica le migrazioni 0001–0008 al D1 indicato (0008: pipeline `origine`/`visita_esito`, D40). |
 
 ## Verifiche esistenti e percorsi di modifica
 

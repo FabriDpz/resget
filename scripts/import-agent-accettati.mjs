@@ -11,7 +11,7 @@
 // Mai sovrascrivere una riga 'manuale' della stessa chiave/kind.
 // ---------------------------------------------------------------------------
 import { d1Client } from '../core/d1-api.mjs';
-import { agentScartoKeys } from '../core/crm-db.mjs';
+import { agentScartoKeys, syncAgentPipeline } from '../core/crm-db.mjs';
 import { saveMark } from '../core/marks-db.mjs';
 import { parseTags } from '../core/crm-db.mjs';
 
@@ -46,7 +46,12 @@ for (const a of answers) {
   });
   if (!scrivibili.length) continue;
   console.log(`  ${scrivibili.join(', ')} ← "${entry.motivo.slice(0, 60)}" (${entry.data})`);
-  if (!dry) await saveMark(db, 'accettato', scrivibili, entry, Number(a.updated_at) || Date.now());
+  if (!dry) {
+    await saveMark(db, 'accettato', scrivibili, entry, Number(a.updated_at) || Date.now());
+    // D40: apre anche la pipeline 'contattato' (idempotente: salta le righe
+    // già esistenti, qualsiasi origine/fase).
+    await syncAgentPipeline(db, a, a, requests[a.request_id] || {}, Number(a.updated_at) || Date.now());
+  }
   scritte += scrivibili.length;
 }
 console.log(`\n${answers.length} risposte 'accetta', ${scritte} chiavi ${dry ? 'da scrivere [DRY RUN]' : 'scritte'}, ${saltate} saltate (manuali). DB: ${env}`);

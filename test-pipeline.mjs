@@ -25,6 +25,7 @@ const test = async (name, fn) => {
 function freshDb() {
   const sqlite = new DatabaseSync(':memory:');
   sqlite.exec(readFileSync(new URL('./migrations/0006_pipeline.sql', import.meta.url), 'utf8'));
+  sqlite.exec(readFileSync(new URL('./migrations/0008_pipeline_origine_visita.sql', import.meta.url), 'utf8'));
   return { sqlite, db: dbLike(sqlite) };
 }
 
@@ -95,6 +96,49 @@ await test('deletePipeline rimuove tutte le chiavi del cluster', async () => {
   await deletePipeline(db, ['p:1', 'q:2']);
   const p = await listPipeline(db);
   if (Object.keys(p).length) throw new Error('righe residue');
+});
+
+console.log('D40 — origine agente ed esito visita');
+await test('origine default manuale; agente preservata solo sulla riga nuova', async () => {
+  const { db } = freshDb();
+  await saveFase(db, ['p:1'], { fase: 'contattato', origine: 'agente' });
+  let p = (await listPipeline(db))['p:1'];
+  if (p.origine !== 'agente') throw new Error('origine agente persa');
+  // Un salvataggio manuale promuove la riga: l'agente non può più rimuoverla.
+  await saveFase(db, ['p:1'], { fase: 'appuntamento' });
+  p = (await listPipeline(db))['p:1'];
+  if (p.origine !== 'manuale') throw new Error('promozione a manuale mancata');
+});
+await test('visitaEsito validato, conservato tra le fasi', async () => {
+  const { db } = freshDb();
+  await saveFase(db, ['p:1'], { fase: 'visitato', visitaEsito: 'interessato' });
+  await saveFase(db, ['p:1'], { fase: 'offerta', offerta: { importo: 100000 } });
+  const p = (await listPipeline(db))['p:1'];
+  if (p.visitaEsito !== 'interessato') throw new Error('esito visita perso al cambio fase');
+  const m = normalizeFase('p:2', { fase: 'visitato', visitaEsito: 'boh' });
+  if (m.visitaEsito !== '') throw new Error('esito ignoto non normalizzato a vuoto');
+});
+await test('syncAgentPipeline apre contattato-agente; non sovrascrive; removeAgentPipeline selettiva', async () => {
+  const { syncAgentPipeline, removeAgentPipeline } = await import('./core/crm-db.mjs');
+  const { db } = freshDb();
+  const item = { portal: 'subito', ad_id: '9', url: 'https://x.it/9', title: 'Trilocale' };
+  const req = { recipient: 'Francesco' };
+  await syncAgentPipeline(db, item, { note: 'bel piano' }, req);
+  let p = (await listPipeline(db))['subito:9'];
+  if (!p || p.fase !== 'contattato' || p.origine !== 'agente') throw new Error('riga agente non creata');
+  if (!p.note.includes('Francesco')) throw new Error('agente non citato nella nota');
+  // Idempotente: una seconda chiamata non duplica lo storico.
+  await syncAgentPipeline(db, item, { note: 'bel piano' }, req);
+  p = (await listPipeline(db))['subito:9'];
+  if (p.storico.length !== 1) throw new Error('storico duplicato');
+  // Rimozione selettiva: contattato-agente sì.
+  await removeAgentPipeline(db, ['subito:9']);
+  if ((await listPipeline(db))['subito:9']) throw new Error('riga agente non rimossa');
+  // Una trattativa avanzata dall'utente NON si rimuove.
+  await syncAgentPipeline(db, item, {}, req);
+  await saveFase(db, ['subito:9'], { fase: 'appuntamento' });
+  await removeAgentPipeline(db, ['subito:9']);
+  if (!(await listPipeline(db))['subito:9']) throw new Error('trattativa utente rimossa!');
 });
 
 console.log(`\n${passed} test OK${process.exitCode ? ' (con FAIL)' : ''}`);

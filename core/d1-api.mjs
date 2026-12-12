@@ -32,6 +32,26 @@ export const D1_IDS = {
 };
 export const D1_NAMES = { prod: 'radar-crm', dev: 'radar-crm-dev' };
 
+// D40 — Loader .env minimale (nessuna dipendenza): al primo import, se
+// CLOUDFLARE_API_TOKEN non è già in ambiente, legge <root>/.env (gitignored)
+// in formato KEY=VALUE, righe #commento ignorate, valori tra virgolette
+// sfilate. Le variabili già presenti in ambiente vincono sempre. Il token
+// non viene mai loggato. Con REST le letture sono ~50x più veloci del CLI.
+function loadDotEnv() {
+  if (process.env.CLOUDFLARE_API_TOKEN) return;
+  try {
+    const txt = fs.readFileSync(path.join(ROOT, '.env'), 'utf8');
+    for (const line of txt.split(/\r?\n/)) {
+      const m = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/.exec(line);
+      if (!m || line.trim().startsWith('#')) continue;
+      let v = m[2].trim();
+      if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) v = v.slice(1, -1);
+      if (!(m[1] in process.env)) process.env[m[1]] = v;
+    }
+  } catch { /* .env assente: fallback wrangler CLI, comportamento invariato */ }
+}
+loadDotEnv();
+
 export function resolveEnv(env) {
   const e = String(env || 'dev');
   if (!D1_IDS[e]) throw new Error(`ambiente D1 ignoto: ${e} (prod | dev)`);

@@ -11,6 +11,11 @@ import { scartoKey, urlConfrontabile } from './scarti.mjs';
 
 export const FASI = ['contattato', 'appuntamento', 'visitato', 'offerta', 'risposta', 'chiuso'];
 export const OFFERTA_ESITI = ['', 'accettata', 'rifiutata', 'trattativa'];
+// D40: esito tipizzato della scheda visita (fase 'visitato').
+export const VISITA_ESITI = ['', 'interessato', 'da_rivedere', 'scartare'];
+// D40: chi ha aperto la riga. 'agente' = accetta della valutazione (solo
+// 'contattato', rimovibile al cambio esito); 'manuale' = salvata dal sito.
+export const ORIGINI = ['manuale', 'agente'];
 export const NOTA_MAX = 2000;
 const MAX_KEYS_PER_WRITE = 50;
 
@@ -31,7 +36,11 @@ export function normalizeFase(k, v = {}, nowMs = now()) {
   if (!isFase(fase)) throw new Error(`fase non valida: ${fase}`);
   const data = /^\d{4}-\d{2}-\d{2}$/.test(String(v.data || '')) ? String(v.data) : isoDay(nowMs);
   const note = String(v.note || '').slice(0, NOTA_MAX);
-  const out = { k: key, fase, data, note, url: urlConfrontabile(v.url || ''), titolo: String(v.titolo || '').slice(0, 300), updated_at: nowMs };
+  const out = {
+    k: key, fase, data, note, url: urlConfrontabile(v.url || ''), titolo: String(v.titolo || '').slice(0, 300), updated_at: nowMs,
+    origine: ORIGINI.includes(String(v.origine || '')) ? String(v.origine) : 'manuale',
+    visitaEsito: VISITA_ESITI.includes(String(v.visitaEsito || '')) ? String(v.visitaEsito || '') : '',
+  };
   if (v.offerta && typeof v.offerta === 'object') {
     const imp = Number(v.offerta.importo);
     out.offerta = {
@@ -51,6 +60,7 @@ const toEntry = (r) => ({
   },
   storico: JSON.parse(r.storico || '[]'),
   url: r.url, titolo: r.titolo, updatedAt: Number(r.updated_at),
+  origine: r.origine || 'manuale', visitaEsito: r.visita_esito || '',
 });
 
 // Tutte le righe: { 'portale:id': entry }.
@@ -84,15 +94,21 @@ export async function saveFase(db, keys, v, nowMs = now()) {
       importo: prev?.offerta_importo != null ? Number(prev.offerta_importo) : null,
       data: prev?.offerta_data || '', esito: prev?.offerta_esito || '',
     };
+    // L'origine 'agente' si conserva finché la riga resta sua: un salvataggio
+    // manuale la promuove a 'manuale' (l'agente non può più rimuoverla).
+    const origine = prev ? 'manuale' : m.origine;
+    // L'esito visita si conserva tra le fasi; si aggiorna solo se passato.
+    const visitaEsito = m.visitaEsito || (prev?.visita_esito || '');
     stmts.push(db.prepare(
-      `INSERT INTO pipeline (k, fase, data, note, offerta_importo, offerta_data, offerta_esito, storico, url, titolo, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO pipeline (k, fase, data, note, offerta_importo, offerta_data, offerta_esito, storico, url, titolo, updated_at, origine, visita_esito)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(k) DO UPDATE SET
          fase = excluded.fase, data = excluded.data, note = excluded.note,
          offerta_importo = excluded.offerta_importo, offerta_data = excluded.offerta_data,
          offerta_esito = excluded.offerta_esito, storico = excluded.storico,
-         url = excluded.url, titolo = excluded.titolo, updated_at = excluded.updated_at`
-    ).bind(m.k, m.fase, m.data, m.note, off.importo, off.data, off.esito, JSON.stringify(storico), m.url, m.titolo, m.updated_at));
+         url = excluded.url, titolo = excluded.titolo, updated_at = excluded.updated_at,
+         origine = excluded.origine, visita_esito = excluded.visita_esito`
+    ).bind(m.k, m.fase, m.data, m.note, off.importo, off.data, off.esito, JSON.stringify(storico), m.url, m.titolo, m.updated_at, origine, visitaEsito));
   }
   await db.batch(stmts);
   return keys;

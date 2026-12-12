@@ -70,7 +70,7 @@ export function chatUrl(cfg) {
 
 // Una chiamata AI con output JSON vincolato. Ritorna {ok, data, error, usage}.
 // Mai throw verso il chiamante: un errore AI non deve fermare la raccolta.
-export async function aiJson(cfg, system, user, { log = () => {}, timeoutMs = 90000 } = {}) {
+export async function aiJson(cfg, system, user, { log = () => {}, timeoutMs = 90000, maxTokens = null } = {}) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
@@ -80,7 +80,10 @@ export async function aiJson(cfg, system, user, { log = () => {}, timeoutMs = 90
       model: cfg.model,
       messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
       temperature: 0,
-      max_tokens: 220,
+      // 220 basta all'estrazione locale non-thinking; i modelli cloud
+      // "thinking" consumano il budget nel reasoning (D41: proposte regex
+      // troncate a 220) → il chiamante può alzarlo.
+      max_tokens: maxTokens ?? 220,
       response_format: { type: 'json_object' },
     };
     // Modelli locali "thinking" (qwen3.5): senza questo il budget token finisce

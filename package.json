@@ -41,6 +41,8 @@
                     "test:motivi":  "node test-motivi-scarto.mjs",
                     "test:sito":  "node test-sito-selezione.mjs \u0026\u0026 node test-sito-visitati.mjs",
                     "motivi":  "node scripts/motivi-scarto.mjs",
+                    "filtri:affina":  "node scripts/filtri-affina.mjs",
+                    "test:filters-learned":  "node test-filters-learned.mjs",
                     "dev":  "node scripts/dev.mjs",
                     "deploy:dev":  "node scripts/deploy.mjs --dev",
                     "crm:migrate:dev":  "node scripts/d1-migrate.mjs --dev",

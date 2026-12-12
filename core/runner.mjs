@@ -36,6 +36,7 @@ import { UNUSABLE_URL, trovitOwnPhotos } from './media-normalize.mjs';
 import { acquireRunLock } from './run-lock.mjs';
 import { fetchMarksSnapshot, marksIndex, decisioneCard, matchMarcato } from './marks-snapshot.mjs';
 import { loadSettings } from './settings.mjs';
+import { loadLearnedRules } from './filters-learned-load.mjs';
 import { d1Client } from './d1-api.mjs';
 import { deleteMark } from './marks-db.mjs';
 
@@ -128,18 +129,19 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
   const MARKS_ENV = getOpt('--marks-env', 'prod');
   const NO_MARKS_SKIP = hasFlag('--no-marks-skip') || COLLI;
   let marksIdx = null;
-  let marksSettings = { riaperturaRibassoPct: 10, skipMarcatiAttivo: true };
+  let marksSettings = { riaperturaRibassoPct: 10, skipMarcatiAttivo: true, retryMaxTentativi: 3 };
   let skipMarcati = 0;
   const riaperti = [];
+  // D40: le settings servono anche al retry falliti (tetto tentativi), quindi
+  // si caricano SEMPRE (fail-open coi default), non solo col ponte attivo.
+  try { marksSettings = await loadSettings('dev'); } catch { /* default */ }
+  // D41: regole imparate attive (una lettura per processo, fail-open → []).
+  const regoleImparate = await loadLearnedRules({ log });
   if (!NO_MARKS_SKIP && !REAPPLY) {
-    const [snap, settings] = await Promise.all([
-      fetchMarksSnapshot(MARKS_ENV),
-      loadSettings('dev'),
-    ]);
-    marksSettings = settings;
-    if (snap && settings.skipMarcatiAttivo) {
+    const snap = await fetchMarksSnapshot(MARKS_ENV);
+    if (snap && marksSettings.skipMarcatiAttivo) {
       marksIdx = marksIndex(snap);
-      log(`[marks] snapshot ${MARKS_ENV}: ${Object.keys(snap.scarto || {}).length} scarti, ${Object.keys(snap.visitato || {}).length} visitati — skip dettagli attivo (riapertura ribasso ≥${settings.riaperturaRibassoPct}%)`);
+      log(`[marks] snapshot ${MARKS_ENV}: ${Object.keys(snap.scarto || {}).length} scarti, ${Object.keys(snap.visitato || {}).length} visitati — skip dettagli attivo (riapertura ribasso ≥${marksSettings.riaperturaRibassoPct}%)`);
     }
   }
 
@@ -162,7 +164,7 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
       // fattiRichiesti per stadio. La build usa la stessa funzione sui dati
       // cached: raccolta e rebuild condividono la policy, niente soglie locali.
       const stadio = ad.poi ? 'enrich' : 'dettaglio';
-      const v = valuta(ad, { stadio, maxKm, minPoi });
+      const v = valuta(ad, { stadio, maxKm, minPoi, regoleImparate });
       delete ad.motivazioneFiltro; // campo transitorio di applyFilters (parity con applyProfiles)
       Object.assign(ad, {
         convertibile: v.convertibile, centroVicino: v.centroVicino, distanzaKm: v.distanzaKm,
@@ -466,13 +468,25 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
   if (RETRY_FAILED) {
     const files = fs.readdirSync(OUTPUT_DIR).filter((f) => /^falliti-.*\.json$/.test(f)).sort();
     const lastFailed = files.length ? path.join(OUTPUT_DIR, files[files.length - 1]) : null;
-    retryCards = lastFailed ? JSON.parse(fs.readFileSync(lastFailed, 'utf8')) : [];
+    const tutte = lastFailed ? JSON.parse(fs.readFileSync(lastFailed, 'utf8')) : [];
+    // D40: tetto tentativi (settings, default 3). Le card abbandonate non si
+    // riprovano più di default; restano nella coda per il bilancio del run.
+    const maxTent = Math.max(2, Number(marksSettings.retryMaxTentativi) || 3);
+    retryCards = tutte.filter((c) => !c.abbandonato && (Number(c.tentativi) || 2) < maxTent);
+    // Carry-over: le card a fine tentativi restano nella coda scritta dal
+    // finally (bilancio del run), senza essere riprovate.
+    for (const c of tutte) {
+      if (!retryCards.includes(c)) failed.push({ ...c, abbandonato: true });
+    }
     if (!retryCards.length) {
-      log('Nessuna coda falliti: niente da riprovare.');
+      log(tutte.length ? `Coda falliti: ${tutte.length} card tutte a fine tentativi (max ${maxTent}): niente da riprovare.` : 'Nessuna coda falliti: niente da riprovare.');
+      // La coda carried-over va comunque persistita (bilancio) e il lock rilasciato.
+      try { fs.writeFileSync(failedPath, JSON.stringify(failed, null, 2)); } catch { /* non bloccante */ }
       try { await context.close(); } catch { /* già chiuso */ }
+      lock.release();
       return;
     }
-    log(`Retry falliti: ${retryCards.length} annunci da ${path.basename(lastFailed)}`);
+    log(`Retry falliti: ${retryCards.length} annunci da ${path.basename(lastFailed)} (tentativi < ${maxTent})`);
     if (!RESUME_FILE) log('Nota: senza --resume <json> il nuovo file conterrà solo gli annunci riprovati.');
   }
 
@@ -602,8 +616,16 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
             recordBlock(adapter.id, e2.message);
             break;
           }
-          failed.push({ ...card, error: String(e2.message).slice(0, 200), failedAt: new Date().toISOString() });
-          log(`  ✖ fallito due volte: in coda falliti (${failed.length})`);
+          // D40: contatore tentativi persistito nella coda. Primo giro
+          // (card senza campo) = 2: iniziale + ritento inline. Ogni passaggio
+          // --retry-failed consuma 1 (il ritento inline è cortesia interna).
+          const tent = card.tentativi != null ? Number(card.tentativi) + 1 : 2;
+          const maxTent = Math.max(2, Number(marksSettings.retryMaxTentativi) || 3);
+          const abbandonato = tent >= maxTent;
+          failed.push({ ...card, tentativi: tent, ...(abbandonato ? { abbandonato: true } : {}), error: String(e2.message).slice(0, 200), failedAt: new Date().toISOString() });
+          log(abbandonato
+            ? `  ✖ fallito ${tent} volte: ABBANDONATO (max ${maxTent}), resta in coda per il bilancio`
+            : `  ✖ fallito due volte: in coda falliti (${failed.length})`);
         }
       }
       if (i < targets.length) await humanPause(5000, 10000);

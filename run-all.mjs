@@ -24,7 +24,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
-import { inCooldown } from './core/health.mjs';
+import { inCooldown, loadHealth, recordBlock } from './core/health.mjs';
 import { TETTO_D4, MAX_ADS_DEROGA } from './core/runner.mjs';
 import { loadSettings } from './core/settings.mjs';
 import { d1Client } from './core/d1-api.mjs';
@@ -81,9 +81,12 @@ if (hasFlag('--help') || hasFlag('-h')) {
   --max-km N --min-poi N   soglie dei filtri inoltrate agli scraper
   --no-verify --no-geocode --no-poi --refresh-poi   inoltrati agli scraper
   --retry-failed --redetail --force                 inoltrati agli scraper
+  --no-retry           salta il retry automatico dei falliti a fine raccolta (D40)
+  --no-probe           salta il probe leggero pre-run sui portali con cooldown scaduto (D40)
   --no-vision          salta la fase vision a fine run
   --vision-provider ollama|--vision-max-minutes N   budget della fase vision
   --no-decision        salta le fasi decision-model e dedup-AI a fine run
+  --no-affina          salta l'auto-affinamento dei filtri dai motivi di scarto (D41)
   --dedup-ai-max N     budget coppie della fase dedup-AI (default 20)`);
   process.exit(0);
 }
@@ -227,6 +230,18 @@ async function runDedupAiPhase() {
   log(ok ? '✔ Fase dedup-AI completata.' : '⚠ Fase dedup-AI non riuscita (auth/trasporto?). Il resto del radar resta valido.');
 }
 
+// Fase auto-affinamento filtri (D41): motivi di scarto → regex proposte dal
+// modello → non-regressione ZERO → attivazione automatica. Budget piccolo
+// (settings.affinaMaxCalls, default 5 chiamate). Fail-open: senza auth/motivi
+// esce pulito. Gira DOPO decision così i motivi sono quelli consolidati.
+async function runAffinaPhase(settings) {
+  if (hasFlag('--no-affina')) { log('Fase affinamento filtri saltata (--no-affina).'); return; }
+  const max = String(settings.affinaMaxCalls ?? 5);
+  log(`Fase affinamento filtri (budget ${max} chiamate AI)…`);
+  const ok = await runScript(path.join('scripts', 'filtri-affina.mjs'), ['--max-calls', max]);
+  log(ok ? '✔ Fase affinamento completata.' : '⚠ Fase affinamento non riuscita (auth/trasporto?). Il resto del radar resta valido.');
+}
+
 async function main() {
   // Settings globali (D38, sezione Admin): fail-open sui default se D1 tace.
   const settings = await loadSettings('dev');
@@ -261,6 +276,34 @@ async function main() {
         }
       }
     }
+    // D40 — Probe pre-cooldown: un portale il cui cooldown è appena scaduto
+    // (o che ha blocchi recenti) riceve prima UN probe di 1 pagina di listing.
+    // Se blocca ancora, il cooldown si rinnova e la raccolta non parte (niente
+    // 40 pagine sprecate su un portale ancora ostile). Errore non-blocco =
+    // inconcludente → si procede (fail-open). --no-probe o settings per saltare.
+    if (settings.probePreCooldown !== false && !hasFlag('--no-probe') && !hasFlag('--force')) {
+      const health = loadHealth();
+      const { probeListingOnly } = await import('./core/probe-verify.mjs');
+      for (const p of [...targets]) {
+        const rec = health.portals[p];
+        if (!rec || !rec.lastBlockAt) continue;
+        // Solo se il blocco è recente (≤48h): un portale sano da settimane non
+        // paga un probe extra ad ogni run.
+        if (Date.now() - new Date(rec.lastBlockAt).getTime() > 48 * 3600000) continue;
+        log(`🔎 ${p}: probe pre-run (1 pagina listing, ultimo blocco ${rec.lastBlockAt.slice(0, 16)})…`);
+        const pr = await probeListingOnly(p, { headless: hasFlag('--headless') });
+        if (pr.blocked) {
+          recordBlock(p, `${pr.reason} (probe pre-run)`);
+          skipped.push({ portal: p, reason: `probe pre-run: ${pr.reason}`, probePreRun: true });
+          targets = targets.filter((x) => x !== p);
+          log(`⛔ ${p}: ancora bloccato (${pr.reason}) — cooldown rinnovato, run saltato`);
+        } else if (pr.inconcludente) {
+          log(`❓ ${p}: probe inconcludente (${pr.inconcludente}) — procedo comunque`);
+        } else {
+          log(`✓ ${p}: probe OK, raccolta autorizzata`);
+        }
+      }
+    }
     const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
     const logDir = path.join(ROOT, 'logs', `run-${stamp}`);
     fs.mkdirSync(logDir, { recursive: true });
@@ -282,6 +325,66 @@ async function main() {
     if (blockedPortals.length) log(`Portali bloccati (cooldown 24h): ${blockedPortals.map((r) => r.portal).join(', ')}`);
     if (failed.length) log(`Portali con errori: ${failed.map((r) => r.portal).join(', ')} (vedi log in ${path.relative(ROOT, logDir)})`);
 
+    // D40 — Retry falliti orchestrato: i portali con coda non vuota e card
+    // sotto il tetto tentativi (settings.retryMaxTentativi, default 3) vengono
+    // riprovati automaticamente con --retry-failed --resume, in serie (ritmo
+    // D4: un portale alla volta). Oltre il tetto la card è 'abbandonato' nel
+    // JSON e nel report: mai ritentata di default. --no-retry per saltare.
+    const retryMax = Math.max(2, Number(settings.retryMaxTentativi) || 3);
+    const retryInfo = [];
+    if (!hasFlag('--no-retry') && !hasFlag('--retry-failed')) {
+      for (const r of results) {
+        if (r.blocked || shuttingDown) continue;
+        const dir = path.join(ROOT, r.portal, 'output');
+        let coda = [];
+        try {
+          const ff = fs.readdirSync(dir).filter((f) => /^falliti-.*\.json$/.test(f)).sort();
+          if (ff.length) coda = JSON.parse(fs.readFileSync(path.join(dir, ff[ff.length - 1]), 'utf8'));
+        } catch { continue; }
+        const riprovabili = coda.filter((c) => !c.abbandonato && (Number(c.tentativi) || 2) < retryMax);
+        if (!riprovabili.length) continue;
+        const resume = latestJson(r.portal);
+        log(`↻ ${r.portal}: retry falliti (${riprovabili.length} card, tetto ${retryMax} tentativi)…`);
+        const rr = await new Promise((resolve) => {
+          const args = [path.join(ROOT, r.portal, 'scrape.mjs'), '--retry-failed'];
+          if (resume) args.push('--resume', resume);
+          if (hasFlag('--headless')) args.push('--headless');
+          const out = fs.createWriteStream(path.join(logDir, `${r.portal.replace(/[^\w.-]/g, '_')}.retry.log`), { flags: 'a' });
+          const child = spawn(process.execPath, args, { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
+          children.add(child);
+          child.stdout.pipe(out); child.stderr.pipe(out);
+          child.on('close', (code) => { children.delete(child); out.end(); resolve(code); });
+        });
+        let dopo = [];
+        try {
+          const ff = fs.readdirSync(dir).filter((f) => /^falliti-.*\.json$/.test(f)).sort();
+          if (ff.length) dopo = JSON.parse(fs.readFileSync(path.join(dir, ff[ff.length - 1]), 'utf8'));
+        } catch { /* coda non rileggibile */ }
+        const idsDopo = new Set(dopo.map((c) => c.id));
+        const recuperati = riprovabili.filter((c) => !idsDopo.has(c.id)).length;
+        const abbandonati = dopo.filter((c) => c.abbandonato).length;
+        log(`↻ ${r.portal}: retry exit ${rr} — ${recuperati} recuperati, ${dopo.length} in coda (${abbandonati} abbandonati)`);
+        retryInfo.push({ portal: r.portal, riprovati: riprovabili.length, recuperati, inCoda: dopo.length, abbandonati, exit: rr });
+        // Il summary del portale va riallineato alla coda post-retry.
+        try {
+          const sf = fs.readdirSync(dir).filter((f) => /^run-summary-.*\.json$/.test(f)).sort();
+          if (sf.length) {
+            const p = path.join(dir, sf[sf.length - 1]);
+            const s = JSON.parse(fs.readFileSync(p, 'utf8'));
+            s.failed = dopo.length;
+            s.retryOrchestrato = { riprovati: riprovabili.length, recuperati, abbandonati };
+            fs.writeFileSync(p, JSON.stringify(s, null, 2));
+            if (r.summary) {
+              r.summary.failed = dopo.length;
+              // Il retry gira con --resume sul JSON del run principale: i suoi
+              // conteggi includono i recuperati e sostituiscono quelli del run.
+              if (s.retryFailed) { r.summary.ads = s.ads; r.summary.big = s.big; r.summary.sma = s.sma; }
+            }
+          }
+        } catch { /* summary non aggiornabile: non blocca */ }
+      }
+    }
+
     // Report sintetico del run (miglioria D): leggibile da utente e agente.
     try {
       const report = {
@@ -297,6 +400,7 @@ async function main() {
           ...(r.summary ? { ads: r.summary.ads, newAds: r.summary.newAds, big: r.summary.big, sma: r.summary.sma, failed: r.summary.failed, durationMin: r.summary.durationMin, blockReason: r.summary.blocked } : {}),
         })),
         skippedCooldown: skipped,
+        ...(retryInfo.length ? { retryFalliti: retryInfo } : {}),
       };
       reportFile = path.join(logDir, 'report.json');
       fs.writeFileSync(reportFile, JSON.stringify(report, null, 2));
@@ -343,6 +447,29 @@ async function main() {
       await s.flush();
       log('Report caricato su D1 (cruscotto Admin).');
     } catch (e) { log(`Upload report su D1 non riuscito: ${String(e.message).slice(0, 120)}`); }
+
+    // D40 — Snapshot automatico di D1 dev a fine run (idempotente per giorno,
+    // retention da settings, default 7). Fail-open: uno snapshot fallito non
+    // ferma il radar; l'esito finisce nel report per il cruscotto Admin.
+    try {
+      const { snapshot } = await import('./core/admin-db.mjs');
+      const snap = await snapshot(d1Client('dev'), Number(settings.snapshotRetention) || 7);
+      log(`Snapshot D1 dev: ${snap.tabelle.length} elementi (${snap.suffisso}), ${snap.rimossi.length} scaduti rimossi.`);
+      const report = JSON.parse(fs.readFileSync(reportFile, 'utf8'));
+      report.snapshot = { ok: true, suffisso: snap.suffisso, elementi: snap.tabelle.length, rimossi: snap.rimossi.length };
+      fs.writeFileSync(reportFile, JSON.stringify(report, null, 2));
+      const s = kvStore(d1Client('dev'), 'run_reports');
+      await s.load();
+      s.set(path.basename(path.dirname(reportFile)), report);
+      await s.flush();
+    } catch (e) {
+      log(`Snapshot automatico non riuscito: ${String(e.message).slice(0, 120)} (il run resta valido)`);
+      try {
+        const report = JSON.parse(fs.readFileSync(reportFile, 'utf8'));
+        report.snapshot = { ok: false, errore: String(e.message).slice(0, 200) };
+        fs.writeFileSync(reportFile, JSON.stringify(report, null, 2));
+      } catch { /* report non aggiornabile */ }
+    }
   }
 
   const valid = await runScript('validate-site.mjs');
@@ -354,8 +481,9 @@ async function main() {
     await runVisionPhase(settings);
     await runDecisionPhase(settings);
     await runDedupAiPhase();
-    if (!hasFlag('--no-vision') || !hasFlag('--no-decision')) {
-      log('Rigenero il sito con gli esiti vision/decision…');
+    await runAffinaPhase(settings);
+    if (!hasFlag('--no-vision') || !hasFlag('--no-decision') || !hasFlag('--no-affina')) {
+      log('Rigenero il sito con gli esiti vision/decision/regole imparate…');
       await runScript('build-site.mjs');
       await runScript('validate-site.mjs');
     }

@@ -8,8 +8,10 @@
 //        ?view=dump-json         → dump JSON completo (download)
 //        ?view=settings          → impostazioni globali correnti
 //        ?view=sync              → ultimi job di sync prod→dev (sync_jobs)
+//        ?view=filters-learned   → regole imparate dai motivi di scarto (D41)
 //   POST { op:'snapshot' }       → snapshot D1 con retention
 //        { op:'settings', patch } → salva impostazioni (solo chiavi note)
+//        { op:'filters-learned', id, azione } → revoca|attiva|quarantena (D41)
 //
 // Il sync prod→dev si avvia dalla macchina locale (scripts/sync-dev.mjs):
 // il Worker non può leggere l'altro database. Qui si legge solo lo stato.
@@ -17,6 +19,7 @@
 
 import { jsonResponse, readJson } from '../../../core/crm.mjs';
 import { cruscotto, dumpSql, dumpJson, snapshot } from '../../../core/admin-db.mjs';
+import { transizione } from '../../../core/filters-learned.mjs';
 // Modulo puro: settings.mjs importa il trasporto CLI wrangler (d1-api),
 // che nel Worker esploderebbe a top level (fileURLToPath di import.meta.url).
 import { SETTINGS_DEFAULTS } from '../../../core/settings-defaults.mjs';
@@ -44,6 +47,13 @@ export async function onRequestGet({ request, env }) {
     if (view === 'sync') {
       const rows = (await db.prepare('SELECT * FROM sync_jobs ORDER BY started_at DESC LIMIT 5').bind().all()).results || [];
       return jsonResponse({ ok: true, jobs: rows });
+    }
+    if (view === 'filters-learned') {
+      // D41: registro delle regole imparate dai motivi di scarto.
+      const rows = (await db.prepare("SELECT k, v, updated_at FROM registry WHERE store = 'filters_learned' ORDER BY k").bind().all()).results || [];
+      const regole = [];
+      for (const r of rows) { try { regole.push({ ...JSON.parse(r.v), updatedAt: Number(r.updated_at) }); } catch { /* riga corrotta */ } }
+      return jsonResponse({ ok: true, regole });
     }
     return jsonResponse({ error: `view ignota: ${view}` }, 400);
   } catch (err) {
@@ -79,7 +89,25 @@ export async function onRequestPost({ request, env }) {
       if (stmts.length) await db.batch(stmts);
       return jsonResponse({ ok: true });
     }
-    return jsonResponse({ error: 'op non valida: snapshot | settings.' }, 400);
+    if (body.op === 'filters-learned') {
+      // D41: revoca / attiva / quarantena di una regola imparata. La regola
+      // deve esistere; l'attivazione manuale dalla quarantena è una scelta
+      // consapevole del PO (la non-regressione automatica resta del ciclo).
+      const id = String(body.id || '');
+      const azione = String(body.azione || '');
+      if (!id) return jsonResponse({ error: 'id mancante' }, 400);
+      const row = (await db.prepare("SELECT v FROM registry WHERE store = 'filters_learned' AND k = ?").bind(id).all()).results?.[0];
+      if (!row) return jsonResponse({ error: `regola non trovata: ${id}` }, 404);
+      let rule;
+      try { rule = JSON.parse(row.v); } catch { return jsonResponse({ error: 'regola corrotta a registro' }, 500); }
+      const next = transizione(rule, azione);
+      await db.prepare(
+        `INSERT INTO registry (store, k, v, updated_at) VALUES ('filters_learned', ?, ?, ?)
+         ON CONFLICT(store, k) DO UPDATE SET v = excluded.v, updated_at = excluded.updated_at`
+      ).bind(id, JSON.stringify(next), Date.now()).run();
+      return jsonResponse({ ok: true, regola: next });
+    }
+    return jsonResponse({ error: 'op non valida: snapshot | settings | filters-learned.' }, 400);
   } catch (err) {
     return jsonResponse({ error: String(err.message || 'Operazione non riuscita.') }, 400);
   }

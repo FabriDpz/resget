@@ -184,6 +184,27 @@ async function liveProbe(id, checks, { headless, url, withDetail }) {
   }
 }
 
+// D40 — Probe leggero pre-cooldown: 1 sola pagina di listing col profilo del
+// portale, nessuna verifica di selettori. Serve a run-all per non svegliare
+// con la raccolta completa un portale che blocca ancora. Ritorna
+// { blocked, reason, inconcludente }: un errore non-blocco (timeout, adapter
+// assente) è inconcludente → il chiamante decide (fail-open sul run).
+export async function probeListingOnly(id, { headless = false, url = null } = {}) {
+  let checks = {};
+  try {
+    const mod = await import(pathToFileURL(path.join(ROOT, id, 'adapter.mjs')).href);
+    checks = (mod.default || {}).probeChecks || {};
+  } catch { return { blocked: false, reason: null, inconcludente: 'adapter non caricabile' }; }
+  const target = url || checks.listingUrl;
+  if (!target) return { blocked: false, reason: null, inconcludente: 'nessuna listingUrl nell\'adapter' };
+  try {
+    const res = await liveProbe(id, checks, { headless, url: target, withDetail: false });
+    return { blocked: !!res.blocked, reason: res.reason || null, inconcludente: null };
+  } catch (e) {
+    return { blocked: false, reason: null, inconcludente: String(e.message).slice(0, 200) };
+  }
+}
+
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   if (!args.id || (!args.fromArchive && !args.live)) {

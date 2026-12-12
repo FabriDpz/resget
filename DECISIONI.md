@@ -3181,6 +3181,14 @@ file: sono prodotti del run, non stato condiviso.
   (`core/d1-api.mjs`): una chiamata ~4-5 s. Le SELECT via `--file` non
   restituiscono righe in modo affidabile → **`selectPaginata`**
   (LIMIT/OFFSET; page size per store: blobs 1, registry 60, altre 200).
+- **D40 — Token REST via `.env`**: `core/d1-api.mjs` carica al primo import
+  un `.env` nella root (gitignored) in formato `KEY=VALUE`; le variabili già
+  in ambiente vincono. Per crearlo: Cloudflare Dashboard → My Profile →
+  API Tokens → *Create Token* → permesso **Account / D1 / Edit** (account
+  del progetto) → copiare il token in `.env` come
+  `CLOUDFLARE_API_TOKEN=…`. Con REST ogni chiamata è ~100 ms invece di
+  ~4-5 s: build, import e sync diventano ~50× più veloci. Il token non è
+  mai loggato né committato; senza `.env` il fallback CLI resta identico.
 - Scritture massive: **`core/d1-bulk.mjs`** (fino a 500 stmt / 4 MB per file
   SQL, una chiamata wrangler). Upsert idempotenti → retry del blocco innocuo.
 - Lo storico prezzi si legge **una volta per processo**:
@@ -3312,3 +3320,89 @@ da archivio. **44/44 suite verdi** al collaudo; `test-font-mobile` 15/15
   fallivano in modo fuorviante (index.html al posto del JSON) — ucciso,
   lezioni: verificare sempre CHI ascolta sulla porta prima di diagnosticare
   il routing.
+
+## D40 — Operatività sul campo: accetta→pipeline, offline, retry orchestrato (12/12/2026)
+
+Decisioni PO (secondo giro di gap post-D39): A1+app-6 l'approvazione
+dell'agente È l'ok a contattare l'agenzia → deve aprire da sola la trattativa;
+A2 (scheduler) e A3 (rev ottimistico) esplicitamente fuori scope; A4 outbox
+offline, A5 REST D1, A6 snapshot automatico, app-1 retry ≥3, app-2 probe
+pre-cooldown, app-3 Oggi con pendenti, app-8 esito visita, app-9 .ics:
+implementare. app-5 coperto dal pannello pendenti (niente promemoria inviti).
+
+- **accetta→pipeline**: migration `0008_pipeline_origine_visita.sql`
+  (`origine` default 'manuale', `visita_esito` default ''). `saveAnswer` con
+  esito 'accetta' → `syncAgentPipeline` apre la fase 'contattato' con
+  origine 'agente' SOLO se la chiave non ha già una riga (una trattativa in
+  corso non si sovrascrive mai). Ripensamento dell'agente (esito 'scarta')
+  → `removeAgentPipeline` cancella SOLO righe origine='agente' AND
+  fase='contattato'. Salvataggio manuale promuove sempre origine='manuale'
+  (l'agente non può più rimuoverla). `visitaEsito` ∈ {'', interessato,
+  da_rivedere, scartare}, conservato tra le fasi. Backfill:
+  `import-agent-accettati.mjs` esteso (7 chiavi prod, 8 dev).
+- **Retry falliti ≥3 orchestrato**: la coda `falliti-*.json` porta
+  `tentativi` per card (primo giro fallito = 2: iniziale + ritento inline;
+  ogni passaggio `--retry-failed` consuma 1). `run-all` a fine raccolta
+  lancia in serie `scrape.mjs --retry-failed --resume <ultimo json>` per i
+  portali con card sotto il tetto (`settings.retryMaxTentativi`, default 3).
+  A tetto raggiunto: `abbandonato:true`, resta in coda per il bilancio,
+  mai ritentata di default. BlockedError mai contato (D4). `--no-retry`.
+  Contatori `retryFalliti` nel report; il summary del retry (che gira con
+  --resume) riallinea ads/big/sma del run principale.
+- **Probe pre-cooldown**: un portale con blocco recente (≤48h) riceve prima
+  UN probe di 1 pagina di listing (`probeListingOnly` in probe-verify.mjs,
+  profilo del portale). 403/challenge → cooldown rinnovato, run saltato
+  (niente 40 pagine bruciate); errore non-blocco → inconcludente, si procede
+  (fail-open). `settings.probePreCooldown`, `--no-probe`.
+- **Snapshot automatico**: a fine run-all, dopo l'upload del report,
+  `snapshot(D1 dev, settings.snapshotRetention)` fail-open; esito nel
+  report (`snapshot:{ok,suffisso,elementi,rimossi}`).
+- **REST D1 via .env**: `core/d1-api.mjs` carica al primo import un `.env`
+  nella root (gitignored); variabili d'ambiente già presenti vincono.
+  Token creato dal PO (Dashboard → API Tokens → Account/D1/Edit); senza
+  `.env` il fallback CLI wrangler resta identico.
+- **UI (worker fusion-standard, judge in main)**: Oggi prima con trattative
+  pendenti (VISITA OGGI/SCADUTA, SOLLECITO OFFERTA ≥3gg, DA RICONTATTARE
+  ≥7gg; badge combinati, righe orfane fuori radar); pannello «Attività
+  pendenti» con chip-filtro; outbox offline `radar-outbox` (FIFO, dedup per
+  api+op+keys, replay su online/Riprova/avvio, 404/405 esclusi) + cache
+  pipeline `radar-pipeline-cache` (ultimo stato noto, scrivibile offline);
+  esito visita tipizzato nel pannello pipeline con proposta di scarto
+  confermata su 'scartare'; export .ics (`core/ics.mjs` puro + gemello
+  client, RFC 5545, folding a 75 ottetti) del singolo appuntamento e di
+  tutti gli appuntamenti futuri dalla vista Pipeline.
+
+## D41 — Auto-affinamento dei filtri dai motivi di scarto (12/12/2026)
+
+Il punto B (report motivi → regola) diventa un ciclo chiuso, ad ogni run.
+Scelta PO confermata via form: attivazione AUTOMATICA se la non-regressione
+passa, tolleranza ZERO (nessun selezionato attuale può essere toccato).
+
+- **Strato additivo, mai modifiche al codice**: le regole deterministiche
+  (D28) restano sovrane. `core/filters-learned.mjs` (puro): regex ≤200
+  char, flag 'i', campo testo|titolo, stati attiva|quarantena|revocata,
+  id stabile `rl-<fnv1a(pattern|campo)>` (una riproposta non duplica).
+  Validazione statica: compilabile, no quantificatori annidati (ReDoS).
+- **Ciclo** (`scripts/filtri-affina.mjs`, fase di run-all dopo dedup-AI,
+  budget `settings.affinaMaxCalls` default 5): motivi affinabili (marks
+  scarto prod + answers agente, logica D28) → cluster per categoria con
+  ≥3 scarti NUOVI nel corpus → `aiJson` (token-plan, max_tokens 2048,
+  timeout 3 min: i modelli thinking troncano a 220) propone ≤2 regex →
+  copertura VERIFICATA sui testi reali ≥3 → NON-REGRESSIONE ZERO su tutti
+  i Selezionati BIG/SMA/MIC degli ultimi JSON → passa: 'attiva'; anche una
+  sola vittima: 'quarantena' (attivabile a mano dall'Admin). Registro su
+  D1 dev store `filters_learned`; bilancio in `run_reports/affina-ultimo`.
+  `--dry-run` (non scrive), `--list`, `--max-calls N`. `--no-affina` in run-all.
+- **Applicazione**: `applyFilters`/`applyProfiles`/`valuta` accettano
+  `{regoleImparate}` opzionale; runner e build le caricano UNA volta per
+  processo (`core/filters-learned-load.mjs`, fail-open: store vuoto o D1
+  muto = comportamento identico a pre-D41). Esclusione tracciabile:
+  «Regola imparata #id (categoria): /pattern/».
+- **Admin**: card «Regole imparate» (pattern, categoria, stato, evidenze,
+  nota) con revoca/attiva-da-quarantena/riattiva; API
+  `GET ?view=filters-learned`, `POST {op:'filters-learned', id, azione}`.
+- **Primo ciclo reale (12/12)**: 38 motivi, 9 affinabili, 2 cluster, 3
+  proposte → 2 scartate per copertura <3, 1 in quarantena (23 selezionati
+  colpiti). Zero attivate: il fail-closed ha funzionato come previsto.
+- Test: `test-filters-learned.mjs` 26 ok (validazione, applicazione,
+  non-regressione, copertura, transizioni); suite completa 46/46 verdi.

@@ -17,6 +17,7 @@ import { INVITE_TTL_MS, newToken, sha256Hex, readCookie, sameHash, AGENT_COOKIE,
   canAgentWrite, answerShouldApply, tally, snapshotItems } from './crm.mjs';
 import { normalizzaCategorie } from './motivi-scarto.mjs';
 import { saveMark, deleteMark } from './marks-db.mjs';
+import { saveFase } from './pipeline-db.mjs';
 
 const SESSION_TTL_MS = INVITE_TTL_MS; // la sessione agente vive quanto l'invito
 const now = () => Date.now();
@@ -424,9 +425,42 @@ export async function syncAgentAccettato(db, item, answer, request, nowMs = now(
     };
     if (Number.isFinite(Number(item.price)) && Number(item.price) > 0) entry.prezzo = Number(item.price);
     await saveMark(db, 'accettato', keys, entry, nowMs);
+    // D40: l'accetta è l'ok a contattare l'agenzia → apre la trattativa in
+    // pipeline, fase 'contattato'. Solo se non esiste già una riga: una
+    // trattativa in corso (anche solo riaperta dall'utente) non si tocca.
+    await syncAgentPipeline(db, item, answer, request, nowMs);
   } else {
     await deleteMark(db, 'accettato', keys, '', 'agente');
+    await removeAgentPipeline(db, keys);
   }
+}
+
+// D40 — Apre la pipeline 'contattato' per l'item accettato, origine 'agente'.
+// Idempotente: se una riga esiste già (manuale o agente) non fa nulla.
+export async function syncAgentPipeline(db, item, answer, request, nowMs = now()) {
+  const keys = agentScartoKeys(item);
+  if (!keys.length) return;
+  const chi = String(request?.recipient || '').trim() || 'agente';
+  const nota = String(answer?.note || '').trim();
+  for (const k of keys) {
+    const prev = row(await db.prepare('SELECT k FROM pipeline WHERE k = ?').bind(k).all());
+    if (prev) continue;
+    await saveFase(db, [k], {
+      fase: 'contattato',
+      data: new Date(nowMs).toISOString().slice(0, 10),
+      note: `Approvato dall'agente ${chi}${nota ? ` — ${nota}` : ''}. Contattare per fissare la visita.`,
+      url: item.url || '', titolo: item.title || '', origine: 'agente',
+    }, nowMs);
+  }
+}
+
+// D40 — Cambio esito dell'agente: rimuove SOLO le righe pipeline ancora
+// 'contattato' E di origine 'agente'. Una trattativa lavorata dall'utente
+// (fase avanzata o salvataggio manuale) resta, sempre.
+export async function removeAgentPipeline(db, keys) {
+  if (!keys.length) return;
+  const ph = keys.map(() => '?').join(',');
+  await db.prepare(`DELETE FROM pipeline WHERE k IN (${ph}) AND origine = 'agente' AND fase = 'contattato'`).bind(...keys).run();
 }
 
 // Conclusione: blocca le modifiche. Solo con ogni immobile valutato.
