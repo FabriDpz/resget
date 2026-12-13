@@ -1273,9 +1273,9 @@
     const ve = VISITA_ESITI.includes(entry?.visitaEsito) ? entry.visitaEsito : '';
     return `<div class="pipe-form">
       <label>Fase <select data-pipe-fase>${PIPE_FASI.map((f, i) => `<option value="${f}"${f === def ? ' selected' : ''}>${esc(PIPE_LABELS[i])}</option>`).join('')}</select></label>
-      <label>Data <input type="date" data-pipe-data value="${esc(oggiIso())}"></label>
+      <label>Data <input type="date" data-pipe-data value="${esc(entry?.data || oggiIso())}"></label>
       <label class="pipe-visita-esito${def === 'visitato' ? '' : ' hidden'}" data-pipe-visbox>Esito visita <select data-pipe-visita-esito>${VISITA_ESITI.map((x) => `<option value="${x}"${x === ve ? ' selected' : ''}>${x ? esc(VISITA_ESITO_LABELS[x]) : '— non indicato —'}</option>`).join('')}</select></label>
-      <label class="pipe-note-label">Note <textarea data-pipe-note maxlength="2000" rows="2" placeholder="Es. chiamato l'agenzia, appuntamento fissato…"></textarea></label>
+      <label class="pipe-note-label">Note <textarea data-pipe-note maxlength="2000" rows="2" placeholder="Es. chiamato l'agenzia, appuntamento fissato…">${esc(entry?.note || '')}</textarea></label>
       <div class="pipe-offerta${mostraOff ? '' : ' hidden'}" data-pipe-offbox>
         <label>Offerta € <input type="number" min="0" step="1000" data-pipe-off-importo value="${off.importo != null ? esc(off.importo) : ''}"></label>
         <label>Data offerta <input type="date" data-pipe-off-data value="${esc(off.data || '')}"></label>
@@ -4095,7 +4095,7 @@
   // impostazioni globali. Tutte le API stanno dietro il gate password (cookie
   // same-origin); offline o su server solo statico ogni blocco degrada con un
   // messaggio inline, senza eccezioni che rompono render().
-  const ADM = { cruscotto: null, syncJobs: null, settings: null, defaults: null, syncTimer: null, settingsBusy: false };
+  const ADM = { cruscotto: null, syncJobs: null, settings: null, defaults: null, syncTimer: null, settingsBusy: false, accesso: null };
 
   const admFetch = (qsOrOpts, opts = {}) => {
     if (location.protocol === 'file:') return Promise.resolve({ status: 0, ok: false, body: null, netError: true });
@@ -4107,13 +4107,18 @@
     }).then(async (r) => {
       let body = null;
       try { body = await r.json(); } catch { body = null; }
-      return { status: r.status, ok: r.ok, body };
+      // D53: il gate admin rifiuta con 401/403 e dice CHI ha provato, così il
+      // client spiega il motivo invece di mostrare un errore generico.
+      return { status: r.status, ok: r.ok, body, operatore: r.headers.get('X-Radar-Operatore') };
     }).catch(() => ({ status: 0, ok: false, body: null, netError: true }));
   };
 
   function admErrText(res) {
     if (res.netError || res.status === 404 || res.status === 405) return 'Admin non disponibile offline (o server solo statico: usa il worker, npm run dev).';
     if (res.status === 401) return 'Ricarica la pagina e inserisci la password.';
+    if (res.status === 403) {
+      return res.body?.error || `Accesso admin non consentito per «${res.operatore || 'operatore sconosciuto'}»: ricarica la pagina e scegli l\'operatore abilitato al login.`;
+    }
     return res.body?.error || `Errore HTTP ${res.status}.`;
   }
 
@@ -4151,6 +4156,7 @@
     sec.innerHTML = `
       <div class="card adm-card"><div class="crm-head-inline"><h3 style="margin:0">📊 Cruscotto run</h3>
         <button type="button" class="crm-ghost" id="adm-cru-refresh">↻ Aggiorna</button></div>
+        <p class="motiv" id="adm-accesso">Verifica dei diritti…</p>
         <div id="adm-cruscotto"><p class="motiv">Caricamento…</p></div></div>
       <div class="card adm-card"><h3>💾 Backup e download</h3>
         <div class="crm-actions" style="margin-top:0">
@@ -4180,6 +4186,29 @@
     $('#adm-copy-cmd')?.addEventListener('click', admCopyCmd);
     $('#adm-sync-refresh')?.addEventListener('click', () => loadAdmSync());
     $('#adm-fl-refresh')?.addEventListener('click', () => loadAdmFiltersLearned(true));
+    // D53: prima si chiede al server CHI è l'operatore e se l'admin è ammesso.
+    // Un operatore non abilitato vede il motivo e nessun bottone (che darebbe
+    // comunque 403), invece di una sezione piena di errori.
+    admLoadAccess();
+  }
+
+  // Diritti dell'operatore corrente: ?view=accesso non tocca D1, quindi
+  // risponde anche senza binding. Su 403/401 la sezione si ferma qui.
+  async function admLoadAccess() {
+    const res = await admFetch('?view=accesso');
+    if (state.view !== 'admin') return;
+    const sec = $('#admin-section');
+    if (!res.ok) {
+      if (sec) sec.innerHTML = `<div class="card adm-card"><h3>🔐 Accesso admin</h3>
+        <p class="motiv">${esc(admErrText(res))}</p></div>`;
+      return;
+    }
+    ADM.accesso = res.body || null;
+    const who = $('#adm-accesso');
+    if (who) {
+      const ammessi = (ADM.accesso.ammessi || []).join(', ') || 'nessuno';
+      who.innerHTML = `Operatore: <b>${esc(ADM.accesso.operatore || 'sconosciuto')}</b> · ammessi all'admin: ${esc(ammessi)}${ADM.accesso.secondoFattore ? ' · secondo fattore (ADMIN_PASSWORD) attivo' : ''}`;
+    }
     // Cruscotto e impostazioni: cache in closure, fetch solo al primo ingresso
     // (o col refresh manuale). Lo stato sync si rilegge a ogni ingresso.
     if (ADM.cruscotto) renderAdmCruscotto(); else loadAdmCruscotto();
@@ -4458,6 +4487,11 @@
     portaliDisabilitati: 'Portali disabilitati (id separati da virgola)',
     snapshotRetention: 'Retention snapshot (giorni)',
     skipMarcatiAttivo: 'Salta dettagli già scartati/visitati',
+    resaZeroRunSoglia: 'Quarantena: run a zero annunci prima di scattare',
+    quarantenaAttiva: 'Quarantena resa zero attiva',
+    quarantenaOre: 'Durata quarantena (ore)',
+    workerTimeoutMinuti: 'Watchdog: timeout per portale (minuti, 0 = mai)',
+    workerRespawnMax: 'Watchdog: re-spawn massimi dopo un timeout',
   };
   // Normalizza per il confronto «chiave cambiata»: array ordinati come stringa.
   const admNorm = (v) => Array.isArray(v) ? JSON.stringify([...v].sort()) : JSON.stringify(v ?? null);

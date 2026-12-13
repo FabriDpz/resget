@@ -27,7 +27,7 @@ const test = async (name, fn) => {
   }
 };
 
-const MIGRAZIONI = ['0001_crm.sql', '0002_crm_note_tags.sql', '0003_marks.sql', '0004_marks_origine.sql', '0005_marks_prezzo_accettato.sql', '0006_pipeline.sql', '0007_registry.sql'];
+const MIGRAZIONI = ['0001_crm.sql', '0002_crm_note_tags.sql', '0003_marks.sql', '0004_marks_origine.sql', '0005_marks_prezzo_accettato.sql', '0006_pipeline.sql', '0007_registry.sql', '0011_operatore.sql'];
 function freshDb() {
   const sqlite = new DatabaseSync(':memory:');
   for (const f of MIGRAZIONI) sqlite.exec(readFileSync(new URL(`./migrations/${f}`, import.meta.url), 'utf8'));
@@ -149,6 +149,62 @@ await test('migrateMarks con registri vuoti/assenti è innocua', async () => {
   const res = await migrateMarks(db, {});
   if (res.imported !== 0) throw new Error('import fantasma');
   if (Object.keys(res.registri.scarto).length) throw new Error('registri sporchi');
+});
+
+console.log('Identità operatore (chi — migration 0011)');
+await test('normalizeMark: chi normalizzato, assente/sporco → sconosciuto', () => {
+  if (normalizeMark('scarto', 'p:1', { ...ENTRY, chi: 'collaboratore' }).chi !== 'collaboratore') throw new Error('chi perso');
+  if (normalizeMark('scarto', 'p:1', ENTRY).chi !== 'sconosciuto') throw new Error('default chi errato');
+  if (normalizeMark('scarto', 'p:1', { ...ENTRY, chi: 'x'.repeat(90) }).chi.length !== 32) throw new Error('chi non troncato a 32');
+  if (normalizeMark('scarto', 'p:1', { ...ENTRY, chi: '<script>' }).chi !== 'sconosciuto') throw new Error('chi sporco accettato');
+});
+await test('saveMark persiste chi; upsert aggiorna l\'autore', async () => {
+  const { db } = freshDb();
+  await saveMark(db, 'scarto', ['p:1', 'q:2'], { ...ENTRY, chi: 'proprietario' });
+  let reg = await listMarks(db);
+  if (reg.scarto['p:1'].chi !== 'proprietario' || reg.scarto['q:2'].chi !== 'proprietario') throw new Error('chi non scritto su tutte le chiavi');
+  await saveMark(db, 'scarto', ['p:1'], { ...ENTRY, chi: 'ospite' });
+  reg = await listMarks(db);
+  if (reg.scarto['p:1'].chi !== 'ospite') throw new Error('chi non aggiornato in upsert');
+  // Voce senza chi (scritture di servizio) → sconosciuto, non vuoto.
+  await saveMark(db, 'visitato', ['p:9'], ENTRY);
+  if ((await listMarks(db)).visitato['p:9'].chi !== 'sconosciuto') throw new Error('chi default non esposto');
+});
+await test('migrateMarks conserva il chi di ogni voce importata', async () => {
+  const { db } = freshDb();
+  const res = await migrateMarks(db, { scarto: { 'p:1': { ...ENTRY, chi: 'collaboratore' }, 'p:2': ENTRY } });
+  if (res.imported !== 2) throw new Error('imported=' + res.imported);
+  if (res.registri.scarto['p:1'].chi !== 'collaboratore') throw new Error('chi perso in migrazione');
+  if (res.registri.scarto['p:2'].chi !== 'sconosciuto') throw new Error('chi default perso in migrazione');
+});
+
+console.log('API /api/marks: chi derivato dal cookie, mai dal body');
+await test('save con cookie collaboratore → chi=collaboratore; chi nel body ignorato', async () => {
+  const { makeSiteCookie } = await import('./core/site-auth.mjs');
+  const { db } = freshDb();
+  const { onRequestPost } = await import('./functions/api/marks.js');
+  const call = async (cookie, body) => onRequestPost({
+    request: new Request('https://radar.example/api/marks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(cookie ? { Cookie: cookie } : {}) },
+      body: JSON.stringify(body),
+    }),
+    env: { CHAT_PASSWORD: 'pw-api', CRM_DB: db },
+  });
+  const cookie = (await makeSiteCookie('pw-api', Date.now(), null, 'collaboratore')).split(';')[0];
+  let res = await call(cookie, { op: 'save', kind: 'scarto', keys: ['p:1'], entry: { ...ENTRY, chi: 'proprietario' } });
+  let json = await res.json();
+  if (!json.ok) throw new Error('save rifiutato: ' + json.error);
+  if (json.chi !== 'collaboratore') throw new Error('chi dal body accettato: ' + json.chi);
+  if ((await listMarks(db)).scarto['p:1'].chi !== 'collaboratore') throw new Error('chi non persistito dal cookie');
+  // Client legacy senza cookie (X-Chat-Auth passa il gate del sito): identità ignota.
+  res = await call('', { op: 'save', kind: 'preferito', keys: ['p:2'], entry: ENTRY });
+  json = await res.json();
+  if (json.chi !== 'sconosciuto') throw new Error('senza cookie atteso sconosciuto, got ' + json.chi);
+  // migrate impone l'operatore della richiesta a tutte le voci importate.
+  res = await call(cookie, { op: 'migrate', registri: { visitato: { 'p:3': { ...ENTRY, chi: 'proprietario' } } } });
+  json = await res.json();
+  if (json.registri.visitato['p:3'].chi !== 'collaboratore') throw new Error('migrate non impone chi');
 });
 
 console.log(`\n${passed} verifiche superate.`);

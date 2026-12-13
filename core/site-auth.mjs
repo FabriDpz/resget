@@ -8,11 +8,67 @@
 // (scadenza 30 giorni) → reload. Le /api/* rispondono 401 JSON, mai HTML.
 // Fail-closed (D2): secret mancante = sito chiuso (503), non aperto.
 // WebCrypto only: gira nel runtime Worker, nessuna dipendenza Node.
+//
+// IDENTITÀ OPERATORE (decisione PO 13/12): la password è condivisa, quindi da
+// sola non dice CHI scrive. Al login si sceglie un'etichetta di ruolo
+// (OPERATORI) che finisce DENTRO la firma del cookie: il server la legge senza
+// doversi fidare del client e la persiste come `chi` su marks e pipeline.
+//   formato nuovo  radar_site=<exp>.<operatore>.<sig>   sig = HMAC(exp.operatore)
+//   formato vecchio radar_site=<exp>.<sig>              sig = HMAC(exp)
+// Il vecchio formato resta valido (cookie già emessi: nessuno deve rifare il
+// login) e vale come operatore di default. L'etichetta è firmata, quindi non è
+// modificabile dal browser: cambiare operatore richiede un nuovo login.
 // ---------------------------------------------------------------------------
 
 export const SITE_COOKIE = 'radar_site';
 const MAX_AGE_S = 30 * 24 * 3600; // 30 giorni
 const encoder = new TextEncoder();
+
+// ---------------------------------------------------------------------------
+// Etichette operatore. Ruoli NEUTRI (non nomi propri): valgono anche se in
+// famiglia cambia chi usa il sito e non rivelano dati personali nei log/D1.
+//   proprietario   → chi possiede/gestisce il radar: UNICO abilitato all'admin
+//   collaboratore  → aiuta sulla pipeline (marks, fasi), niente admin
+//   ospite         → sola lettura operativa: può marcare, non tocca l'admin
+// L'ordine conta: OPERATORI[0] è il default (anche nel <select> del login).
+// ---------------------------------------------------------------------------
+export const OPERATORI = ['proprietario', 'collaboratore', 'ospite'];
+export const OPERATORI_LABEL = {
+  proprietario: '🔑 Proprietario',
+  collaboratore: '🤝 Collaboratore',
+  ospite: '👁️ Ospite',
+};
+export const OPERATORE_DEFAULT = OPERATORI[0];
+// Chi scrive senza identità nota (cookie vecchio illeggibile, client legacy con
+// X-Chat-Auth, operatore fuori whitelist): mai privilegi, mai admin.
+export const OPERATORE_SCONOSCIUTO = 'sconosciuto';
+// Whitelist admin di default: solo il proprietario. Estendibile via env
+// ADMIN_OPERATORI (CSV) senza ridistribuire il codice.
+export const OPERATORI_ADMIN_DEFAULT = ['proprietario'];
+// Etichetta persistita in D1 (colonna `chi`) quando l'autore non è noto.
+export const CHI_DEFAULT = OPERATORE_SCONOSCIUTO;
+export const CHI_MAX = 32;
+
+export const isOperatore = (v) => OPERATORI.includes(String(v || ''));
+
+// Normalizza l'etichetta scelta al login. Whitelist stretta: ciò che non è in
+// OPERATORI diventa 'sconosciuto' (fail-closed), così un valore assurdo non può
+// né finire nel cookie né dare privilegi. Deve restare cookie-safe: niente '.',
+// spazi, ';' o caratteri di controllo (romperebbero il formato e l'header).
+export function normalizeOperatore(v) {
+  const s = String(v ?? '').trim().toLowerCase();
+  if (!s) return OPERATORE_DEFAULT; // assente = client legacy: default
+  return isOperatore(s) ? s : OPERATORE_SCONOSCIUTO;
+}
+
+// Etichetta per la colonna `chi` (whitelist LARGA: l'operatore è già deciso dal
+// cookie, qui serve solo una stringa leggibile e sicura da salvare). Rifiuta
+// ciò che non è testo breve e pulito → default, mai un errore.
+const CHI_RE = /^[\p{L}\p{N}][\p{L}\p{N} _.'-]{0,31}$/u;
+export function normalizzaChi(v) {
+  const s = String(v ?? '').trim().replace(/\s+/g, ' ').slice(0, CHI_MAX);
+  return CHI_RE.test(s) ? s : CHI_DEFAULT;
+}
 
 async function hmacKey(secret) {
   return crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
@@ -43,11 +99,18 @@ const secureFlag = (request) => {
   try { return new URL(request.url).protocol === 'https:' ? '; Secure' : ''; } catch { return '; Secure'; }
 };
 
-export async function makeSiteCookie(secret, now = Date.now(), request = null) {
+// Firma HMAC-SHA256 del payload del cookie (`exp` oppure `exp.operatore`).
+const signPayload = async (secret, payload) =>
+  toHex(await crypto.subtle.sign('HMAC', await hmacKey(secret), encoder.encode(String(payload))));
+
+export async function makeSiteCookie(secret, now = Date.now(), request = null, operatore = OPERATORE_DEFAULT) {
   const exp = now + MAX_AGE_S * 1000;
-  const sig = toHex(await crypto.subtle.sign('HMAC', await hmacKey(secret), encoder.encode(String(exp))));
+  // L'etichetta entra nel payload firmato: non è alterabile senza il secret.
+  const op = normalizeOperatore(operatore);
+  const payload = `${exp}.${op}`;
+  const sig = await signPayload(secret, payload);
   const secure = request ? secureFlag(request) : '; Secure';
-  return `${SITE_COOKIE}=${exp}.${sig}; Path=/; HttpOnly${secure}; SameSite=Lax; Max-Age=${MAX_AGE_S}`;
+  return `${SITE_COOKIE}=${payload}.${sig}; Path=/; HttpOnly${secure}; SameSite=Lax; Max-Age=${MAX_AGE_S}`;
 }
 
 export function clearSiteCookie(request = null) {
@@ -56,7 +119,7 @@ export function clearSiteCookie(request = null) {
 }
 
 export function readSiteCookie(request) {
-  const header = request.headers.get('Cookie') || '';
+  const header = request?.headers?.get('Cookie') || '';
   for (const part of header.split(';')) {
     const eq = part.indexOf('=');
     if (eq > 0 && part.slice(0, eq).trim() === SITE_COOKIE) return part.slice(eq + 1).trim();
@@ -64,20 +127,141 @@ export function readSiteCookie(request) {
   return '';
 }
 
-export async function hasValidSiteCookie(request, secret, now = Date.now()) {
-  if (!secret) return false;
+// Verifica il cookie e ne ricava { exp, operatore }. Ritorna null se la firma
+// non torna, se è scaduto o se il secret manca (fail-closed). Accetta anche il
+// formato legacy a 2 segmenti (nessuna etichetta → operatore di default).
+export async function verifySiteCookie(request, secret, now = Date.now()) {
+  if (!secret) return null;
   const raw = readSiteCookie(request);
+  const parts = raw.split('.');
+  // 2 = legacy exp.sig · 3 = nuovo exp.operatore.sig — ogni altra forma è scarto.
+  if (parts.length !== 2 && parts.length !== 3) return null;
+  const exp = Number(parts[0]);
+  if (!Number.isFinite(exp) || exp <= now) return null;
+  const legacy = parts.length === 2;
+  // Niente decodeURIComponent: l'etichetta è whitelist ASCII già cookie-safe,
+  // e una sequenza '%' malformata farebbe lanciare decode invece di chiudere.
+  const operatore = legacy ? OPERATORE_DEFAULT : normalizeOperatore(parts[1]);
+  const payload = legacy ? parts[0] : `${parts[0]}.${parts[1]}`;
+  const sig = await signPayload(secret, payload);
+  if (!timingSafeEqual(parts[parts.length - 1], sig)) return null;
+  return { exp, operatore, legacy };
+}
+
+export async function hasValidSiteCookie(request, secret, now = Date.now()) {
+  return (await verifySiteCookie(request, secret, now)) !== null;
+}
+
+// Etichetta operatore della richiesta: dal cookie valido, altrimenti
+// 'sconosciuto' (client legacy X-Chat-Auth, cookie assente/manomesso).
+// Mai un valore privilegiato di default: l'admin controlla la whitelist.
+export async function operatorFromRequest(request, secret, now = Date.now()) {
+  const v = await verifySiteCookie(request, secret, now);
+  return v ? v.operatore : OPERATORE_SCONOSCIUTO;
+}
+
+// ---------------------------------------------------------------------------
+// GATE ADMIN — più stretto del gate del sito (decisione PO 13/12).
+// Tre livelli, tutti fail-closed:
+//  1. cookie di sito valido (come prima): senza identità non si è nessuno;
+//  2. operatore nella whitelist admin — default SOLO 'proprietario', quindi
+//     collaboratore/ospite e il client legacy X-Chat-Auth ('sconosciuto')
+//     prendono 403 anche se hanno la password giusta;
+//  3. secondo fattore opzionale: se env.ADMIN_PASSWORD è configurato serve
+//     anche quello, come header X-Admin-Auth (client/script) oppure come
+//     cookie dedicato radar_admin firmato con ADMIN_PASSWORD (browser: lo
+//     emette POST /__login quando il form porta il campo admin_password).
+//     Cookie dedicato e non riuso di CHAT_PASSWORD: sono secret distinti e la
+//     firma del cookie admin non deve poter aprire nient'altro.
+// Se ADMIN_PASSWORD NON è configurato valgono solo 1+2: il comportamento resta
+// quello attuale, ristretto per operatore.
+// ---------------------------------------------------------------------------
+export const ADMIN_COOKIE = 'radar_admin';
+export const ADMIN_HEADER = 'X-Admin-Auth';
+
+// Whitelist admin effettiva: env.ADMIN_OPERATORI (CSV) se valorizzato e
+// contenente solo etichette note, altrimenti il default. Valori ignoti si
+// scartano: una env sporca non può allargare i privilegi.
+export function operatoriAdmin(env = {}) {
+  const raw = String(env?.ADMIN_OPERATORI || '').trim();
+  if (!raw) return OPERATORI_ADMIN_DEFAULT;
+  const list = raw.split(',').map((s) => s.trim().toLowerCase()).filter(isOperatore);
+  return list.length ? [...new Set(list)] : OPERATORI_ADMIN_DEFAULT;
+}
+
+export async function makeAdminCookie(adminPassword, now = Date.now(), request = null) {
+  const exp = now + MAX_AGE_S * 1000;
+  const sig = await signPayload(adminPassword, String(exp));
+  const secure = request ? secureFlag(request) : '; Secure';
+  return `${ADMIN_COOKIE}=${exp}.${sig}; Path=/; HttpOnly${secure}; SameSite=Lax; Max-Age=${MAX_AGE_S}`;
+}
+
+export function clearAdminCookie(request = null) {
+  const secure = request ? secureFlag(request) : '; Secure';
+  return `${ADMIN_COOKIE}=; Path=/; HttpOnly${secure}; SameSite=Lax; Max-Age=0`;
+}
+
+const readCookieNamed = (request, name) => {
+  const header = request?.headers?.get('Cookie') || '';
+  for (const part of header.split(';')) {
+    const eq = part.indexOf('=');
+    if (eq > 0 && part.slice(0, eq).trim() === name) return part.slice(eq + 1).trim();
+  }
+  return '';
+};
+
+export async function hasValidAdminCookie(request, adminPassword, now = Date.now()) {
+  if (!adminPassword) return false; // secondo fattore non configurato: mai valido
+  const raw = readCookieNamed(request, ADMIN_COOKIE);
   const dot = raw.indexOf('.');
   if (dot <= 0) return false;
   const exp = Number(raw.slice(0, dot));
   if (!Number.isFinite(exp) || exp <= now) return false;
-  const sig = toHex(await crypto.subtle.sign('HMAC', await hmacKey(secret), encoder.encode(String(exp))));
-  return timingSafeEqual(raw.slice(dot + 1), sig);
+  return timingSafeEqual(raw.slice(dot + 1), await signPayload(adminPassword, String(exp)));
+}
+
+// Esito del gate admin: { ok, operatore, status?, error? }.
+export async function adminAccess(request, env = {}, now = Date.now()) {
+  const sito = await verifySiteCookie(request, env.CHAT_PASSWORD, now);
+  if (!sito) {
+    // Solo header legacy e niente cookie: l'identità non c'è → non è admin.
+    const legacy = passwordMatches(request.headers.get('X-Chat-Auth') || '', env.CHAT_PASSWORD);
+    return legacy
+      ? { ok: false, operatore: OPERATORE_SCONOSCIUTO, status: 403, error: `Operatore ${OPERATORE_SCONOSCIUTO}: accesso admin riservato a ${operatoriAdmin(env).join(', ')}. Fai login dal sito scegliendo la tua etichetta.` }
+      : { ok: false, operatore: OPERATORE_SCONOSCIUTO, status: 401, error: 'Accesso al sito richiesto: ricarica la pagina e inserisci la password.' };
+  }
+  const ammessi = operatoriAdmin(env);
+  if (!ammessi.includes(sito.operatore)) {
+    return {
+      ok: false, operatore: sito.operatore, status: 403,
+      error: `Operatore "${sito.operatore}" non abilitato all'admin (ammessi: ${ammessi.join(', ')}).`,
+    };
+  }
+  if (env.ADMIN_PASSWORD) {
+    const headerOk = passwordMatches(request.headers.get(ADMIN_HEADER) || '', env.ADMIN_PASSWORD);
+    const cookieOk = await hasValidAdminCookie(request, env.ADMIN_PASSWORD, now);
+    if (!headerOk && !cookieOk) {
+      return {
+        ok: false, operatore: sito.operatore, status: 403,
+        error: 'Password admin richiesta: esci e rientra inserendola nel form di accesso (o invia l\'header X-Admin-Auth).',
+      };
+    }
+  }
+  return { ok: true, operatore: sito.operatore };
+}
+
+export function adminDenied(res) {
+  return jsonError(res.error, res.status || 403, { 'X-Radar-Operatore': res.operatore || OPERATORE_SCONOSCIUTO });
 }
 
 const escHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-export function loginPageHtml(error = '') {
+// Opzioni del <select> operatore: la prima è il default (OPERATORI[0]).
+const operatoreOptionsHtml = () => OPERATORI
+  .map((op) => `<option value="${escHtml(op)}">${escHtml(OPERATORI_LABEL[op] || op)}</option>`)
+  .join('\n      ');
+
+export function loginPageHtml(error = '', { admin = false } = {}) {
   // Stesse 6 palette del sito (site-src/theme.js), in versione ridotta: la
   // scelta radar-theme in localStorage vale anche qui (stessa origine).
   return `<!doctype html>
@@ -130,8 +314,10 @@ export function loginPageHtml(error = '') {
            background: var(--accent); color: var(--on-accent); }
   button:hover { background: var(--accent-hover); }
   .err { margin: 12px 0 0; font-size: 13px; color: var(--err); }
+  .op-row { margin-top: 14px; }
   .theme-row { margin-top: 16px; }
   .theme-row select { font-size: 13px; padding: 6px 10px; }
+  .hint { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
 </style>
 <script>
   (function () {
@@ -148,6 +334,18 @@ export function loginPageHtml(error = '') {
   <p class="sub">Sito privato: inserisci la password per accedere.</p>
   <label for="pw">Password</label>
   <input id="pw" name="password" type="password" autocomplete="current-password" autofocus required>
+  <div class="op-row">
+    <label for="operatore">Chi sta entrando</label>
+    <select id="operatore" name="operatore">
+      ${operatoreOptionsHtml()}
+    </select>
+    <p class="hint">L'etichetta resta nel cookie firmato e firma le tue azioni (scarti, fasi).</p>
+  </div>
+  ${admin ? `
+  <div class="op-row">
+    <label for="adminpw">Password admin <span class="hint">(solo per la sezione Admin — opzionale)</span></label>
+    <input id="adminpw" name="admin_password" type="password" autocomplete="off">
+  </div>` : ''}
   <input type="hidden" id="next" name="next" value="">
   <button type="submit">Entra</button>
   ${error ? `<p class="err">${escHtml(error)}</p>` : ''}
@@ -179,8 +377,8 @@ export function loginPageHtml(error = '') {
 </html>`;
 }
 
-export function loginPageResponse(error = '', status = 401, extraHeaders = {}) {
-  return new Response(loginPageHtml(error), {
+export function loginPageResponse(error = '', status = 401, extraHeaders = {}, opts = {}) {
+  return new Response(loginPageHtml(error, opts), {
     status,
     headers: {
       'Content-Type': 'text/html; charset=utf-8',

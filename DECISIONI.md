@@ -4157,3 +4157,178 @@ restano in `core/reason-codes.mjs`, il client legge solo gli ID già emessi.
 selezionati) + badge «Esclusi auto». Se un giorno i tre numeri non tornano,
 il test `test-sito-selezione.mjs` (§14) lo dice subito invece di lasciarlo
 scoprire a occhio nella sidebar.
+
+
+## D52 — Supervisione del run: quarantena da resa zero, battito, watchdog (13/12/2026)
+
+**Contesto.** L'audit a 3 vie sul radar (11-13/12) ha mostrato che la raccolta
+era *non sorvegliata*: `run-all.mjs` lanciava 8 worker e aspettava
+`child.on('close')` senza limiti. Tre conseguenze osservate nei log reali:
+
+1. **kapitalre** (run 11/12 e 10/12): processo ucciso dall'esterno sul primo
+   dettaglio, `exit 4294967295`, `finally` mai eseguito, lock residuo. La E16
+   ipotizzava un OOM ma dichiarava l'ipotesi **indimostrabile**: nessuna misura
+   di memoria esisteva.
+2. **12 portali su 32** hanno prodotto 0 annunci con **exit 0**: nel report
+   erano indistinguibili da un successo. Un portale con selettori cambiati o
+   target esaurito poteva restare invisibile per settimane.
+3. `portal-health.json` copriva **9 portali su 33**: `recordSuccess` usciva
+   subito se la chiave non esisteva, quindi i portali mai bloccati non
+   registravano né successi né rese zero.
+
+**Decisione 1 — La resa zero è uno stato, non un successo.** Tre run
+consecutivi a 0 annunci (`resaZeroRunSoglia`, default 3) mettono il portale in
+**quarantena** 24h (`quarantineUntil` + `quarantineReason` in
+`portal-health.json`). La quarantena è **distinta dal cooldown**: il cooldown è
+la risposta D4 a un blocco anti-bot, la quarantena è la risposta a un portale
+che risponde ma non produce. Entrambe fanno uscire con **exit 3** (portale
+saltato, non errore) ed entrambe sono ignorate da `--force`. Un blocco
+registrato azzera `zeroStreak`: un portale bloccato non è un portale che "non
+produce".
+
+**Whitelist `minCards: 0`.** Gli adapter la cui listing vuota è **legittima**
+(`probeChecks.minCards === 0`, es. remax Bologna nel target) non vanno in
+quarantena: la loro resa zero è un dato, non un guasto. Verifica sul run 11/12:
+11 dei 12 portali a resa zero sono in whitelist, quindi **la quarantena
+scatterà di rado**. Per questo il segnale operativo principale resta la riga
+esplicita `⚠ resa zero` nel report e nel blocco `totals`, presente per TUTTI i
+portali a 0 annunci, whitelist inclusa.
+
+**Decisione 2 — Il worker deve poter essere osservato mentre lavora.** Ogni
+scraper scrive `<portale>/output/.run.heartbeat.json` ogni 15 s (scrittura
+atomica tmp+rename) con `{pid, at, rssMB, heapMB, uptimeMin, fase, ads, failed,
+scartati, blocked}`. La `fase` è quella reale del run: `avvio`, `listing`,
+`dettagli N/M`, `arricchimento`, `verify`, `salvataggio`, `redetail`. Il battito
+serve a tre consumatori: il watchdog (stall), il post-mortem (ultimo stato
+noto) e il lock (secondo testimone di vita oltre al PID).
+
+**Decisione 3 — Timeout, stall e UN solo re-spawn.** Il watchdog di
+`run-all.mjs` controlla ogni worker ogni 15 s e lo termina se: (a) supera
+`workerTimeoutMinuti` (default 45, `0` disattiva) oppure (b) il battito è fermo
+da più di 20 minuti (**stall** — distingue un worker *appeso* da uno *lento*
+senza aspettare il timeout complessivo). Terminazione SIGINT, poi SIGKILL dopo
+5 s. Su interruzione del watchdog o uscita anomala non di blocco: **1 solo
+re-spawn** (`workerRespawnMax`, default 1, mai un loop) con `--resume` sul JSON
+parziale, così recupera invece di ricominciare. Nessun dato perso: il runner
+chiama `save()` dopo ogni dettaglio.
+
+**Decisione 4 — Post-mortem sempre, anche quando il processo non può scrivere.**
+Su kill del watchdog o uscita anomala, `run-all.mjs` scrive
+`logs/run-<stamp>/<portale>.postmortem.json` con: motivo (`timeout`/`stall`/
+`exit-anomalo`/`spawn`), ultimo battito (fase, annunci, RSS, heap, PID), età del
+battito, exit code e signal, tail del log (40 righe), memoria di sistema
+(totale/libera), i file scritti durante il run, e se ci sarà un respawn. Un
+battito senza campo `ended` dimostra che il processo è morto brutalmente.
+**La E16 diventa così verificabile**: al prossimo kapitalre il post-mortem dirà
+se il RSS era vicino alla memoria libera di sistema.
+
+**Decisione 5 — Il lock non si fida solo del PID.** Un processo ucciso
+brutalmente può vedere il proprio PID riusato dal sistema: il check `pidAlive`
+da solo bloccherebbe il portale per sempre. `LOCK_MAX_AGE_MS` (6h, ben oltre
+ogni run reale col tetto D4) rende residuo un lock più vecchio, sovrascrivendolo
+anche a PID vivo. `startedAt` assente o corrotto → `false`: decide solo il PID
+(comportamento storico conservato).
+
+**Decisione 6 — Il report sopravvive alla build.** L'upload del report su D1
+(`run_reports`, dev come da D38) avveniva DOPO `build-site.mjs`, che su errore fa
+`process.exit(1)`: un run con raccolta buona e build fallita non lasciava traccia
+sul cruscotto. Ora `uploadReportD1` è richiamato **anche prima** della build
+(idempotente sulla chiave `run-<stamp>`, l'ultima scrittura vince). Lo snapshot
+automatico di D1 a fine run è esteso da solo-dev a **dev+prod**, fail-open per
+env, con esito per-env nel report.
+
+**Policy D4 invariata.** La quarantena non è una tecnica di aggiramento e non
+modifica i volumi personali: è un gate di *salto* del portale, come il cooldown.
+Il watchdog non ritenta su blocco (`blocked` non è `recuperabile`): un 403 resta
+fail-closed, cooldown 24h fisso. Il re-spawn limitato serve solo a worker
+appesi o morti per cause locali, mai a insistere su un portale ostile.
+
+**Test.** Decisioni pure separate dal side-effect e collaudate:
+`core/watchdog.mjs` `decideWorkerAction`/`readLogTail`/`filesDopo`/
+`buildPostMortem` (34 test, incl. integrazione che uccide un processo reale che
+ignora SIGINT), `core/heartbeat.mjs` (26 test, incl. regressione TDZ
+sull'ordine delle righe nel runner), `core/health.mjs` quarantena/resa zero (21
+test), `core/run-lock.mjs` aging (16 test).
+
+
+## D53 — Identità dell'operatore e gate separato per l'admin (13/12/2026)
+
+**Contesto.** Tutto il sito stava dietro UNA sola password (`CHAT_PASSWORD`) e
+ogni scrittura era anonima: `marks` e `pipeline` non dicevano **chi** aveva
+scartato un annuncio, segnato una visita o cambiato fase. Due conseguenze
+osservate:
+
+1. con più persone sul radar (proprietario + collaboratore) era impossibile
+   distinguere i giudizi, e quindi impossibile usare il funnel come segnale di
+   auto-affinamento (D41) senza mescolare mani diverse;
+2. la sezione **Admin** — dump SQL dell'intero D1, snapshot, impostazioni
+   globali — era accessibile a chiunque conoscesse la password del sito: un
+   collaboratore poteva scaricare tutto il database o cambiare le soglie del
+   radar.
+
+**Decisione 1 — L'operatore si sceglie al login e viaggia nel cookie firmato.**
+Il cookie passa da 2 a **3 segmenti**: `radar_site=<exp>.<operatore>.<sig>` con
+`sig = HMAC-SHA256(exp + '.' + operatore)`. L'etichetta è dentro la firma,
+quindi non è modificabile dal client: cambiare `proprietario` in `collaboratore`
+invalida la firma. Le etichette sono una **whitelist chiusa**
+(`OPERATORI = ['proprietario','collaboratore','ospite']`, default
+`proprietario`); qualunque valore fuori lista diventa `sconosciuto`.
+
+**Compatibilità: nessun re-login forzato.** `verifySiteCookie` accetta anche il
+vecchio formato a 2 segmenti e lo interpreta come operatore di default
+(`legacy: true`). Un cookie esistente continua a funzionare fino a scadenza.
+
+**Decisione 2 — `chi` è scritto dal server, mai accettato dal client.**
+`functions/api/marks.js` e `functions/api/pipeline.js` ricavano l'operatore dal
+cookie con `operatorFromRequest(request, env.CHAT_PASSWORD)` e lo iniettano
+nella entry **prima** di `saveMark`/`saveFase`, sovrascrivendo l'eventuale `chi`
+inviato dal client. La colonna è nullable
+(`migrations/0011_operatore.sql`): le righe storiche restano `NULL` e il lettore
+le espone come `sconosciuto`, quindi nessuna riscrittura del passato.
+In `saveFase` il `chi` precedente si **conserva** quando il nuovo passaggio
+arriva senza identità riconoscibile (stesso pattern già usato per `offerta` e
+`visitaEsito`): un aggiornamento automatico non cancella l'autore umano.
+
+**Decisione 3 — L'admin ha un gate proprio, più stretto, su tre livelli
+fail-closed.**
+
+| Livello | Regola | Esito se manca |
+|---|---|---|
+| 1 | cookie di sito valido | `401` |
+| 2 | operatore nella whitelist admin (`ADMIN_OPERATORI`, default solo `proprietario`) | `403` **anche con la password giusta** |
+| 3 | se `env.ADMIN_PASSWORD` è configurato: header `X-Admin-Auth` (script/CLI) **oppure** cookie dedicato firmato `radar_admin` | `403` |
+
+Il secondo fattore usa un **cookie dedicato firmato con `ADMIN_PASSWORD`**, non
+il riuso di `CHAT_PASSWORD`: sono secret distinti e la firma del cookie admin
+non deve poter aprire nient'altro. Se `ADMIN_PASSWORD` non è configurato valgono
+solo i livelli 1+2 — comportamento attuale, ristretto per operatore. Ogni
+rifiuto è JSON con header `X-Radar-Operatore` per il debug del client. Il gate
+copre GET e POST in testa, quindi tutte le viste (cruscotto, dump-sql,
+dump-json, settings, sync, filters-learned, snapshot).
+
+**Decisione 4 — Il client scopre i propri diritti invece di provarli.**
+Vista nuova `GET /api/admin?view=accesso`: risponde **senza toccare D1** con
+`{operatore, ammessi, secondoFattore}`. Serve a nascondere la sezione invece di
+mostrare bottoni che danno 403, e funziona anche senza binding (debug).
+
+**Ordine di deploy (vincolante).** `0011_operatore.sql` va applicato **prima**
+di pubblicare le Functions: gli INSERT elencano `chi` tra le colonne, quindi
+senza la migrazione ogni scrittura di marks/pipeline darebbe errore.
+
+**Cosa resta aperto.** `core/crm-db.mjs` (`syncAgentScarto`/`syncAgentAccettato`
+/`syncAgentPipeline`) non passa `chi`: le scritture dell'agente finiscono a
+`sconosciuto`. È corretto (l'agente non ha il cookie di sito), ma se si vorrà
+distinguere il supporter umano che ha guidato l'agente servirà una riga lì.
+`functions/api/admin-local/bundle.js` (download del bundle zip) **non** è sotto
+`functions/api/admin/`, quindi resta dietro il solo gate del sito: restringerlo
+è una decisione separata.
+
+**Test.** `test-site-auth.mjs` 11 → **27** (roundtrip del nuovo formato per tutte
+le etichette, legacy a 2 segmenti accettato, etichetta manomessa → firma
+invalida, normalizzazione, select nel login, gate admin 401/403,
+`ADMIN_PASSWORD` via header e via cookie, `/api/admin` GET+POST bloccati per
+`ospite`, `view=accesso`); `test-marks.mjs` 14 → **18** e `test-pipeline.mjs`
+14 → **18** (`chi` persistito/default/conservato, più le API con cookie finto).
+Le liste MIGRAZIONI dei test db includono `0011_operatore.sql` (e
+`test-pipeline.mjs` carica anche `0003_marks.sql`, perché la 0011 altera
+`marks`).

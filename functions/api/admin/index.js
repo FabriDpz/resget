@@ -1,7 +1,12 @@
 // ---------------------------------------------------------------------------
 // /api/admin — sezione Admin (D38/D39). Dietro il gate password esistente
-// (functions/_middleware.js + api/_middleware.js): nessun ruolo extra, il
-// sito è mono-amministratore (D13).
+// (functions/_middleware.js + api/_middleware.js) PIÙ un gate più stretto
+// (decisione PO 13/12): la password è condivisa, quindi da sola non basta per
+// le operazioni che toccano dati e impostazioni di tutti. Qui serve
+// l'etichetta operatore del cookie firmato nella whitelist admin (default:
+// solo 'proprietario') e, se env.ADMIN_PASSWORD è configurato, anche quel
+// secondo fattore (header X-Admin-Auth o cookie radar_admin del login).
+// Chi non passa prende 403 JSON con l'operatore nell'header X-Radar-Operatore.
 //
 //   GET  ?view=cruscotto         → storico run + conteggi (default)
 //        ?view=dump-sql          → dump SQL completo (download)
@@ -9,6 +14,7 @@
 //        ?view=settings          → impostazioni globali correnti
 //        ?view=sync              → ultimi job di sync prod→dev (sync_jobs)
 //        ?view=filters-learned   → regole imparate dai motivi di scarto (D41)
+//        ?view=accesso           → chi sono e cosa posso fare (per il client)
 //   POST { op:'snapshot' }       → snapshot D1 con retention
 //        { op:'settings', patch } → salva impostazioni (solo chiavi note)
 //        { op:'filters-learned', id, azione } → revoca|attiva|quarantena (D41)
@@ -23,6 +29,14 @@ import { transizione } from '../../../core/filters-learned.mjs';
 // Modulo puro: settings.mjs importa il trasporto CLI wrangler (d1-api),
 // che nel Worker esploderebbe a top level (fileURLToPath di import.meta.url).
 import { SETTINGS_DEFAULTS } from '../../../core/settings-defaults.mjs';
+import { adminAccess, adminDenied, operatoriAdmin } from '../../../core/site-auth.mjs';
+
+// Gate unico per GET e POST: ritorna l'accesso ammesso ({ ok:true, operatore })
+// oppure la risposta di rifiuto già pronta (401/403 JSON).
+const gate = async (request, env) => {
+  const acc = await adminAccess(request, env);
+  return acc.ok ? acc : { ok: false, res: adminDenied(acc) };
+};
 
 const download = (body, filename, type) => new Response(body, {
   status: 200,
@@ -30,12 +44,20 @@ const download = (body, filename, type) => new Response(body, {
 });
 
 export async function onRequestGet({ request, env }) {
+  const g = await gate(request, env);
+  if (!g.ok) return g.res;
+  const view = new URL(request.url).searchParams.get('view') || 'cruscotto';
+  // Vista di servizio: dice al client chi è e se l'admin è ammesso, così la
+  // sezione può nascondersi da sola invece di mostrare bottoni che danno 403.
+  // Non tocca D1, quindi risponde anche senza binding (utile per il debug).
+  if (view === 'accesso') {
+    return jsonResponse({ ok: true, operatore: g.operatore, ammessi: operatoriAdmin(env), secondoFattore: Boolean(env.ADMIN_PASSWORD) });
+  }
   const db = env.CRM_DB;
   if (!db) return jsonResponse({ error: 'DB non configurato: binding CRM_DB mancante.' }, 503);
-  const view = new URL(request.url).searchParams.get('view') || 'cruscotto';
   const giorno = new Date().toISOString().slice(0, 10);
   try {
-    if (view === 'cruscotto') return jsonResponse({ ok: true, ...(await cruscotto(db)) });
+    if (view === 'cruscotto') return jsonResponse({ ok: true, operatore: g.operatore, ...(await cruscotto(db)) });
     if (view === 'dump-sql') return download(await dumpSql(db), `radar-d1-${giorno}.sql`, 'application/sql');
     if (view === 'dump-json') return download(JSON.stringify(await dumpJson(db)), `radar-d1-${giorno}.json`, 'application/json');
     if (view === 'settings') {
@@ -62,6 +84,8 @@ export async function onRequestGet({ request, env }) {
 }
 
 export async function onRequestPost({ request, env }) {
+  const g = await gate(request, env);
+  if (!g.ok) return g.res;
   const db = env.CRM_DB;
   if (!db) return jsonResponse({ error: 'DB non configurato: binding CRM_DB mancante.' }, 503);
   let body;

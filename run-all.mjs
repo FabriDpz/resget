@@ -22,9 +22,14 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawn } from 'node:child_process';
-import { inCooldown, loadHealth, recordBlock } from './core/health.mjs';
+import { inCooldown, inQuarantine, loadHealth, recordBlock } from './core/health.mjs';
+import { HEARTBEAT_FILE, readHeartbeat } from './core/heartbeat.mjs';
+import {
+  WATCHDOG_CHECK_INTERVAL_MS, decideWorkerAction, readLogTail, filesDopo,
+  buildPostMortem, writePostMortem, systemMemoryMB, terminateChild,
+} from './core/watchdog.mjs';
 import { TETTO_D4, MAX_ADS_DEROGA } from './core/runner.mjs';
 import { loadSettings } from './core/settings.mjs';
 import { d1Client } from './core/d1-api.mjs';
@@ -83,6 +88,7 @@ if (hasFlag('--help') || hasFlag('-h')) {
   --retry-failed --redetail --force                 inoltrati agli scraper
   --no-retry           salta il retry automatico dei falliti a fine raccolta (D40)
   --no-probe           salta il probe leggero pre-run sui portali con cooldown scaduto (D40)
+  --force              ignora cooldown E quarantena da resa zero (E17)
   --no-vision          salta la fase vision a fine run
   --vision-provider ollama|--vision-max-minutes N   budget della fase vision
   --no-decision        salta le fasi decision-model e dedup-AI a fine run
@@ -103,14 +109,16 @@ function latestJson(portal) {
   return files.length ? path.join(dir, files[files.length - 1].f) : null;
 }
 
+// Resume forzato dal watchdog per il respawn: riparte dal JSON parziale del
+// tentativo interrotto invece di rifare la listing da zero.
+const RESUME_FILE_OVERRIDE = new Map();
+
 function portalArgs(portal) {
   const args = [path.join(ROOT, portal, 'scrape.mjs')];
   for (const f of PASSTHROUGH) if (hasFlag(f)) args.push(f);
   for (const o of PASS_OPTS) if (argv.includes(o)) args.push(o, getOpt(o, ''));
-  if (RESUME) {
-    const prev = latestJson(portal);
-    if (prev) args.push('--resume', prev);
-  }
+  const resumeFile = RESUME_FILE_OVERRIDE.get(portal) || (RESUME ? latestJson(portal) : null);
+  if (resumeFile) args.push('--resume', resumeFile);
   return args;
 }
 
@@ -123,19 +131,73 @@ process.on('SIGINT', () => {
   for (const c of children) { try { c.kill('SIGINT'); } catch { /* già uscito */ } }
 });
 
-function runPortal(portal, logDir) {
-  return new Promise((resolve) => {
-    const logFile = path.join(logDir, `${portal.replace(/[^\w.-]/g, '_')}.log`);
+function runPortal(portal, logDir, opts = {}) {
+  const timeoutMs = Number.isFinite(opts.timeoutMs) ? opts.timeoutMs : 45 * 60000;
+  const respawnMax = Number.isFinite(opts.respawnMax) ? Math.max(0, opts.respawnMax) : 1;
+  const stallMaxAgeMs = Number.isFinite(opts.stallMaxAgeMs) ? opts.stallMaxAgeMs : null;
+
+  // Un singolo tentativo: spawn + sorveglianza (timeout/stall) + lettura esito.
+  const attempt = (tentativo) => new Promise((resolve) => {
+    const suffix = tentativo > 0 ? `.respawn${tentativo}` : '';
+    const logFile = path.join(logDir, `${portal.replace(/[^\w.-]/g, '_')}${suffix}.log`);
     const out = fs.createWriteStream(logFile, { flags: 'a' });
     const started = Date.now();
-    log(`▶ ${portal} (log: ${path.relative(ROOT, logFile)})`);
-    const child = spawn(process.execPath, portalArgs(portal), { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
+    const hbFile = path.join(ROOT, portal, 'output', HEARTBEAT_FILE);
+    log(`▶ ${portal}${tentativo > 0 ? ` (respawn #${tentativo})` : ''} (log: ${path.relative(ROOT, logFile)})`);
+    const args = portalArgs(portal);
+    const child = spawn(process.execPath, args, { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
     children.add(child);
     child.stdout.pipe(out); child.stderr.pipe(out);
-    child.on('close', (code) => {
+
+    let watchdog = null;
+    let settled = false;
+    let tick = null;
+    const spawnError = { message: null };
+
+    // Il battito di un run PRECEDENTE può essere rimasto su disco (worker ucciso
+    // brutalmente: `stop()` non ha eseguito). Senza questa pulizia il watchdog
+    // leggerebbe un file vecchio e ucciderebbe un worker sano dopo 20 min.
+    try { fs.rmSync(hbFile, { force: true }); } catch { /* best effort */ }
+    // Battito valido solo se appartiene a QUESTO child (pid) o è nato dopo.
+    const hbVivo = () => {
+      const hb = readHeartbeat(hbFile);
+      if (!hb) return null;
+      if (hb.pid != null && hb.pid !== child.pid) return null;
+      const t0 = Date.parse(hb.at || '');
+      return Number.isFinite(t0) && t0 < started - 5000 ? null : hb;
+    };
+
+    // `error` mancava: uno spawn fallito (node mancante, path errato) lasciava
+    // la promise appesa per sempre e lo slot del pool occupato.
+    child.on('error', (e) => { spawnError.message = String(e && e.message || e); });
+
+    if (!shuttingDown && (timeoutMs > 0 || stallMaxAgeMs)) {
+      tick = setInterval(() => {
+        if (settled || shuttingDown) return;
+        const d = decideWorkerAction({
+          elapsedMs: Date.now() - started,
+          timeoutMs,
+          hb: hbVivo(),
+          stallMaxAgeMs: stallMaxAgeMs || undefined,
+        });
+        if (d.action === 'kill') {
+          clearInterval(tick); tick = null;
+          watchdog = d;
+          log(`⏱ ${portal}: ${d.reason} — ${d.detail}. Termino il worker.`);
+          terminateChild(child, { log });
+        }
+      }, WATCHDOG_CHECK_INTERVAL_MS);
+      if (typeof tick.unref === 'function') tick.unref();
+    }
+
+    child.on('close', (code, signal) => {
+      if (settled) return;
+      settled = true;
+      if (tick) { clearInterval(tick); tick = null; }
       children.delete(child);
       out.end();
-      const mins = ((Date.now() - started) / 60000).toFixed(1);
+      const elapsedMs = Date.now() - started;
+      const mins = (elapsedMs / 60000).toFixed(1);
       const json = latestJson(portal);
       let counts = '';
       if (json) {
@@ -157,17 +219,69 @@ function runPortal(portal, logDir) {
           if (new Date(s.startedAt).getTime() >= started - 5000) summary = s;
         }
       } catch { /* summary assente */ }
-      const ok = code === 0;
+      const ok = code === 0 && !watchdog && !spawnError.message;
       const blockedRun = code === 3 || (summary && summary.blocked);
       // exit 4 = lock per-portale: un altro scraper dello stesso portale è vivo.
       const busyRun = code === 4;
       const icon = busyRun ? '⏭' : blockedRun ? '⛔' : ok ? '✔' : '✖';
       if (busyRun) log(`⏭ ${portal}: già in esecuzione altrove (lock), saltato.`);
       const extra = summary && summary.failed ? `, ${summary.failed} falliti in coda` : '';
-      log(`${icon} ${portal} (${mins} min, exit ${code})${counts}${extra}${blockedRun ? ' — BLOCCATO, cooldown 24h' : ''}`);
-      resolve({ portal, ok, code, logFile, summary, blocked: !!blockedRun });
+      const wNote = watchdog ? ` — ${watchdog.reason.toUpperCase()}: ${watchdog.detail}` : '';
+      const eNote = spawnError.message ? ` — spawn fallito: ${spawnError.message}` : '';
+      log(`${icon} ${portal} (${mins} min, exit ${code}${signal ? `, ${signal}` : ''})${counts}${extra}${wNote}${eNote}${blockedRun && !watchdog ? ' — BLOCCATO, cooldown 24h' : ''}`);
+
+      // Post-mortem: scritto quando il tentativo è stato interrotto dal
+      // watchdog o è morto senza exit 0/3/4. È la prova dell'ultimo stato
+      // (fase, annunci, RSS, memoria di sistema) che prima non esisteva.
+      let postmortemFile = null;
+      if (watchdog || (!ok && !blockedRun && !busyRun)) {
+        const hb = hbVivo();
+        const pm = buildPostMortem({
+          portal,
+          reason: watchdog ? watchdog.reason : (spawnError.message ? 'spawn' : 'exit-anomalo'),
+          detail: watchdog ? watchdog.detail : (spawnError.message || `exit ${code}${signal ? ` (signal ${signal})` : ''}`),
+          elapsedMs, code, signal, hb,
+          logTail: readLogTail(logFile),
+          files: filesDopo(path.join(ROOT, portal, 'output'), started - 5000),
+          respawn: tentativo < respawnMax,
+          timeoutMs,
+          ...systemMemoryMB(),
+        });
+        postmortemFile = writePostMortem(logDir, portal, pm);
+        log(`🩺 ${portal}: post-mortem → ${path.relative(ROOT, postmortemFile)} (fase ${hb && hb.fase ? hb.fase : '?'}, ${hb && hb.ads != null ? hb.ads : '?'} annunci, RSS ${hb && hb.rssMB != null ? `${hb.rssMB} MB` : '?'}${hb && hb.ended ? '' : ', battito NON chiuso → processo terminato brutalmente'})`);
+      }
+      resolve({
+        portal, ok, code, signal: signal || null, logFile, summary,
+        blocked: !!blockedRun && !watchdog, busy: busyRun,
+        watchdog: watchdog ? { reason: watchdog.reason, detail: watchdog.detail } : null,
+        spawnError: spawnError.message, postmortem: postmortemFile,
+        durationMs: elapsedMs, attempt: tentativo,
+        lastHeartbeat: hbVivo(),
+      });
     });
   });
+
+  return (async () => {
+    let r = await attempt(0);
+    // Re-spawn limitato: solo su interruzione del watchdog (timeout/stall) o su
+    // uscita anomala NON di blocco. Un respawn riparte con --resume sul JSON
+    // parziale se esiste (il runner salva dopo ogni dettaglio), quindi recupera
+    // invece di ricominciare da zero.
+    let t = 0;
+    const recuperabile = (x) => (x.watchdog || (x.spawnError && !x.busy)) || (!x.ok && !x.blocked && !x.busy && x.code !== 0);
+    while (t < respawnMax && !shuttingDown && recuperabile(r)) {
+      t++;
+      const resume = latestJson(portal);
+      log(`↺ ${portal}: respawn ${t}/${respawnMax}${resume ? ` con --resume ${path.basename(resume)}` : ''}`);
+      if (resume && !RESUME && !hasFlag('--retry-failed')) {
+        // args è ricalcolato a ogni attempt da portalArgs: inietto il resume.
+        RESUME_FILE_OVERRIDE.set(portal, resume);
+      }
+      r = await attempt(t);
+    }
+    if (t > 0) { r.respawns = t; }
+    return r;
+  })();
 }
 
 function runScript(name, extraArgs = []) {
@@ -242,6 +356,25 @@ async function runAffinaPhase(settings) {
   log(ok ? '✔ Fase affinamento completata.' : '⚠ Fase affinamento non riuscita (auth/trasporto?). Il resto del radar resta valido.');
 }
 
+// D38 — Carica report.json sullo store `run_reports` di D1 (cruscotto Admin).
+// Chiamata più volte sullo stesso file (pre-build, post-ledger): è idempotente
+// sulla chiave `run-<stamp>`, quindi l'ultima scrittura vince. Fail-open: un
+// upload fallito non ferma mai il radar (il file locale resta copia di lavoro).
+async function uploadReportD1(reportFile, settings, fase = '') {
+  if (!reportFile) return false;
+  try {
+    const report = JSON.parse(fs.readFileSync(reportFile, 'utf8'));
+    // D38: i registri macchina (run_reports) restano su dev, dove li legge il
+    // cruscotto Admin. Solo i dati umani vivono su prod.
+    const s = kvStore(d1Client('dev'), 'run_reports');
+    await s.load();
+    s.set(path.basename(path.dirname(reportFile)), report);
+    await s.flush();
+    log(`Report caricato su D1 (cruscotto Admin)${fase ? ` [${fase}]` : ''}.`);
+    return true;
+  } catch (e) { log(`Upload report su D1 non riuscito${fase ? ` [${fase}]` : ''}: ${String(e.message).slice(0, 120)}`); return false; }
+}
+
 async function main() {
   // Settings globali (D38, sezione Admin): fail-open sui default se D1 tace.
   const settings = await loadSettings('dev');
@@ -263,7 +396,9 @@ async function main() {
 
   const results = [];
   const skipped = [];
+  const skippedQuarantine = [];
   let reportFile = null;
+  let runStartedAt = Date.now();
   if (!SITE_ONLY && targets.length) {
     // Cooldown anti-ban (miglioria A): salta i portali bloccati nelle ultime 24h.
     if (!hasFlag('--force')) {
@@ -273,6 +408,16 @@ async function main() {
           skipped.push({ portal: p, ...cd });
           targets = targets.filter((x) => x !== p);
           log(`⏸ ${p}: in cooldown (${cd.hoursLeft}h residue, fino a ${cd.until}) — ${cd.reason}`);
+          continue;
+        }
+        // E17/A1 — Quarantena da resa zero: N run consecutivi a 0 annunci SENZA
+        // blocco (un portale che risponde ma non produce: listing vuota, selettori
+        // cambiati, target esaurito). È distinta dal cooldown: non è anti-bot D4.
+        const qz = inQuarantine(p);
+        if (qz) {
+          skippedQuarantine.push({ portal: p, ...qz });
+          targets = targets.filter((x) => x !== p);
+          log(`🔒 ${p}: in quarantena (${qz.hoursLeft}h residue, fino a ${qz.until}) — ${qz.reason}`);
         }
       }
     }
@@ -307,6 +452,7 @@ async function main() {
     const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
     const logDir = path.join(ROOT, 'logs', `run-${stamp}`);
     fs.mkdirSync(logDir, { recursive: true });
+    runStartedAt = Date.now();
     log(`Run globale: ${targets.length} portali, parallelismo ${PARALLEL}, headed${hasFlag('--headless') ? ' NO (headless)' : ''}${RESUME ? ', resume' : ''}`);
     const maxAdsRichiesti = parseInt(getOpt('--max-ads', String(TETTO_D4)), 10);
     const maxAdsEffettivi = Number.isFinite(maxAdsRichiesti) && maxAdsRichiesti > 0
@@ -315,9 +461,14 @@ async function main() {
       log(`⚠ DEROGA a D4 richiesta esplicitamente: --max-ads ${maxAdsRichiesti} → ${maxAdsEffettivi} per portale (tetto ${MAX_ADS_DEROGA})`);
     }
     if (!ONLY.length) log(`Opt-in non inclusi: ${OPT_IN.join(', ')} (usare --only per includerli)`);
+    // E17/A2 — soglie del watchdog dalle settings (0 = timeout disattivato).
+    const wdTimeoutMs = (Number(settings.workerTimeoutMinuti) || 45) * 60000;
+    const wdRespawnMax = Number.isFinite(Number(settings.workerRespawnMax)) ? Number(settings.workerRespawnMax) : 1;
+    const wdOpts = { timeoutMs: wdTimeoutMs, respawnMax: wdRespawnMax };
+    log(`Watchdog: timeout ${wdTimeoutMs > 0 ? `${Math.round(wdTimeoutMs / 60000)} min` : 'disattivato'}, respawn max ${wdRespawnMax}`);
     const queue = [...targets];
     const workers = Array.from({ length: Math.min(PARALLEL, queue.length) }, async () => {
-      while (queue.length && !shuttingDown) results.push(await runPortal(queue.shift(), logDir));
+      while (queue.length && !shuttingDown) results.push(await runPortal(queue.shift(), logDir, wdOpts));
     });
     await Promise.all(workers);
     const failed = results.filter((r) => !r.ok && !r.blocked);
@@ -353,6 +504,9 @@ async function main() {
           const child = spawn(process.execPath, args, { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
           children.add(child);
           child.stdout.pipe(out); child.stderr.pipe(out);
+          // Senza il listener `error` uno spawn fallito lascerebbe la promise
+          // appesa per sempre, bloccando il retry in serie di tutti i portali.
+          child.on('error', (e) => { children.delete(child); out.end(); log(`↻ ${r.portal}: spawn del retry fallito (${e.message})`); resolve(1); });
           child.on('close', (code) => { children.delete(child); out.end(); resolve(code); });
         });
         let dopo = [];
@@ -387,28 +541,77 @@ async function main() {
 
     // Report sintetico del run (miglioria D): leggibile da utente e agente.
     try {
+      // E17/A1 — Resa zero: portali andati a 0 annunci senza blocco. La riga è
+      // esplicita PER TUTTI (anche quelli con listing vuota legittima,
+      // probeChecks.minCards === 0): la quarantena scatta solo per gli altri,
+      // ma il segnale operativo resta visibile. Al run 11/12 erano 12 portali
+      // su 32 con exit 0: invisibili nel report.
+      let minCardsZero = new Set();
+      for (const r of results) {
+        try {
+          const mod = await import(pathToFileURL(path.join(ROOT, r.portal, 'adapter.mjs')).href);
+          const a = mod.default || mod.adapter || mod;
+          if (a && a.probeChecks && a.probeChecks.minCards === 0) minCardsZero.add(r.portal);
+        } catch { /* adapter non importabile: resa zero segnalata comunque */ }
+      }
+      const resaZero = results
+        .filter((r) => !r.blocked && r.ok && (!r.summary || !r.summary.ads))
+        .map((r) => ({ portal: r.portal, whitelist: minCardsZero.has(r.portal) }));
+      const watchdogHits = results.filter((r) => r.watchdog)
+        .map((r) => ({ portal: r.portal, ...r.watchdog, respawns: r.respawns || 0, postmortem: r.postmortem ? path.relative(ROOT, r.postmortem) : null }));
+      const sum = (f) => results.reduce((acc, r) => acc + (Number(r.summary && r.summary[f]) || 0), 0);
+      const totals = {
+        portaliEseguiti: results.length,
+        portaliOk: results.filter((r) => r.ok).length,
+        portaliBloccati: results.filter((r) => r.blocked).length,
+        portaliErrore: results.filter((r) => !r.ok && !r.blocked && !r.busy).length,
+        portaliResaZero: resaZero.length,
+        saltatiCooldown: skipped.length,
+        saltatiQuarantena: skippedQuarantine.length,
+        watchdog: watchdogHits.length,
+        annunci: sum('ads'),
+        nuovi: sum('newAds'),
+        big: sum('big'),
+        sma: sum('sma'),
+        fallitiInCoda: sum('failed'),
+        durataMin: +((Date.now() - runStartedAt) / 60000).toFixed(1),
+      };
+      if (resaZero.length) log(`⚠ resa zero (0 annunci): ${resaZero.map((r) => `${r.portal}${r.whitelist ? ' (legittima)' : ''}`).join(', ')}`);
       const report = {
         runAt: new Date().toISOString(),
         parallel: PARALLEL,
         resume: RESUME,
         maxAds: { richiesti: maxAdsRichiesti, effettivi: maxAdsEffettivi, tettoD4: TETTO_D4, deroga: maxAdsEffettivi > TETTO_D4 },
+        totals,
         portals: results.map((r) => ({
           portal: r.portal, exit: r.code, blocked: r.blocked,
           // newAds = delta del resume dello scraper (ads.length - adsAtStart):
           // senza --resume coincide con ads e NON sono i "nuovi veri". I nuovi
           // reali (dedup cross-run) stanno nel blocco `ledger` aggiunto sotto.
           ...(r.summary ? { ads: r.summary.ads, newAds: r.summary.newAds, big: r.summary.big, sma: r.summary.sma, failed: r.summary.failed, durationMin: r.summary.durationMin, blockReason: r.summary.blocked } : {}),
+          ...(r.respawns ? { respawns: r.respawns } : {}),
+          ...(r.watchdog ? { watchdog: r.watchdog.reason, watchdogDetail: r.watchdog.detail, postmortem: r.postmortem ? path.relative(ROOT, r.postmortem) : null } : {}),
         })),
         skippedCooldown: skipped,
+        ...(skippedQuarantine.length ? { skippedQuarantine } : {}),
+        ...(resaZero.length ? { resaZero } : {}),
+        ...(watchdogHits.length ? { watchdog: watchdogHits } : {}),
         ...(retryInfo.length ? { retryFalliti: retryInfo } : {}),
       };
       reportFile = path.join(logDir, 'report.json');
       fs.writeFileSync(reportFile, JSON.stringify(report, null, 2));
       log(`Report: ${path.relative(ROOT, reportFile)}`);
+      log(`Totali: ${totals.annunci} annunci (${totals.nuovi} nuovi), ${totals.big} BIG / ${totals.sma} SMA, ${totals.fallitiInCoda} falliti in coda, ${totals.portaliBloccati} bloccati, ${totals.portaliResaZero} resa zero, ${totals.saltatiQuarantena} in quarantena, ${totals.durataMin} min`);
     } catch (e) { log(`Report non scritto: ${e.message}`); }
   }
 
   if (shuttingDown) { log('Interrotto: sito NON rigenerato. Riprendi con --resume.'); process.exit(1); }
+
+  // Gap 8 — Il report va su D1 PRIMA di build-site: prima stava dopo, e
+  // `if (!built) process.exit(1)` lo saltava. Un run con raccolta buona e build
+  // fallita non lasciava quindi traccia sul cruscotto. Viene ri-caricato dopo
+  // con i conteggi del ledger (funzione idempotente sulla stessa chiave).
+  await uploadReportD1(reportFile, settings, 'pre-build');
 
   log('Rigenero il sito globale…');
   const built = await runScript('build-site.mjs');
@@ -439,37 +642,34 @@ async function main() {
     // D38: il report aggregato va su D1 (store run_reports) perché il
     // cruscotto Admin lo mostri anche da telefono. Fail-open: un upload
     // fallito non ferma il radar (il file locale resta la copia di lavoro).
-    try {
-      const report = JSON.parse(fs.readFileSync(reportFile, 'utf8'));
-      const s = kvStore(d1Client('dev'), 'run_reports');
-      await s.load();
-      s.set(path.basename(path.dirname(reportFile)), report);
-      await s.flush();
-      log('Report caricato su D1 (cruscotto Admin).');
-    } catch (e) { log(`Upload report su D1 non riuscito: ${String(e.message).slice(0, 120)}`); }
+    await uploadReportD1(reportFile, settings, 'post-ledger');
 
-    // D40 — Snapshot automatico di D1 dev a fine run (idempotente per giorno,
+    // D40 — Snapshot automatico di D1 a fine run (idempotente per giorno,
     // retention da settings, default 7). Fail-open: uno snapshot fallito non
     // ferma il radar; l'esito finisce nel report per il cruscotto Admin.
+    // E17/A3 — Ora copre dev E prod: i dati umani vivono su prod (decisione PO),
+    // prima lo snapshot salvava solo dev. Ogni env è indipendente e fail-open.
+    const esiti = {};
+    for (const env of ['dev', 'prod']) {
+      try {
+        const { snapshot } = await import('./core/admin-db.mjs');
+        const snap = await snapshot(d1Client(env), Number(settings.snapshotRetention) || 7);
+        esiti[env] = { ok: true, suffisso: snap.suffisso, elementi: snap.tabelle.length, rimossi: snap.rimossi.length };
+        log(`Snapshot D1 ${env}: ${snap.tabelle.length} elementi (${snap.suffisso}), ${snap.rimossi.length} scaduti rimossi.`);
+      } catch (e) {
+        esiti[env] = { ok: false, errore: String(e.message).slice(0, 200) };
+        log(`Snapshot D1 ${env} non riuscito: ${String(e.message).slice(0, 120)} (il run resta valido)`);
+      }
+    }
     try {
-      const { snapshot } = await import('./core/admin-db.mjs');
-      const snap = await snapshot(d1Client('dev'), Number(settings.snapshotRetention) || 7);
-      log(`Snapshot D1 dev: ${snap.tabelle.length} elementi (${snap.suffisso}), ${snap.rimossi.length} scaduti rimossi.`);
       const report = JSON.parse(fs.readFileSync(reportFile, 'utf8'));
-      report.snapshot = { ok: true, suffisso: snap.suffisso, elementi: snap.tabelle.length, rimossi: snap.rimossi.length };
+      report.snapshot = esiti;
       fs.writeFileSync(reportFile, JSON.stringify(report, null, 2));
       const s = kvStore(d1Client('dev'), 'run_reports');
       await s.load();
       s.set(path.basename(path.dirname(reportFile)), report);
       await s.flush();
-    } catch (e) {
-      log(`Snapshot automatico non riuscito: ${String(e.message).slice(0, 120)} (il run resta valido)`);
-      try {
-        const report = JSON.parse(fs.readFileSync(reportFile, 'utf8'));
-        report.snapshot = { ok: false, errore: String(e.message).slice(0, 200) };
-        fs.writeFileSync(reportFile, JSON.stringify(report, null, 2));
-      } catch { /* report non aggiornabile */ }
-    }
+    } catch { /* report non aggiornabile: gli snapshot sono già fatti */ }
   }
 
   const valid = await runScript('validate-site.mjs');

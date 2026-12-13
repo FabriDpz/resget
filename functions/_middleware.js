@@ -13,6 +13,7 @@
 import {
   passwordMatches, makeSiteCookie, clearSiteCookie,
   hasValidSiteCookie, loginPageResponse, jsonError,
+  normalizeOperatore, clearAdminCookie, makeAdminCookie,
 } from '../core/site-auth.mjs';
 
 // ---------------------------------------------------------------------------
@@ -50,20 +51,40 @@ export async function onRequest(context) {
   if (url.pathname === '/__login' && request.method === 'POST') {
     let pw = '';
     let next = '';
+    let operatore = '';
+    let adminPw = '';
     try {
       const form = await request.formData();
       pw = String(form.get('password') || '');
       next = String(form.get('next') || '');
+      operatore = String(form.get('operatore') || '');
+      adminPw = String(form.get('admin_password') || '');
     } catch { /* body non form: trattato come password errata */ }
+    // Il campo admin si vede solo se il secondo fattore è davvero configurato.
+    const opts = { admin: Boolean(env.ADMIN_PASSWORD) };
     if (!passwordMatches(pw, secret)) {
-          return loginPageResponse('Password errata. Riprova.', 401, { 'Set-Cookie': clearSiteCookie(request) });
+      const res = loginPageResponse('Password errata. Riprova.', 401, { 'Set-Cookie': clearSiteCookie(request) }, opts);
+      // Revoca anche l'eventuale secondo fattore: due Set-Cookie, uno per cookie.
+      res.headers.append('Set-Cookie', clearAdminCookie(request));
+      return res;
+    }
+    // Secondo fattore opzionale: se l'utente lo compila deve essere giusto,
+    // altrimenti il login si ferma (fail-closed, niente admin a metà).
+    if (env.ADMIN_PASSWORD && adminPw && !passwordMatches(adminPw, env.ADMIN_PASSWORD)) {
+      const res = loginPageResponse('Password admin errata. Riprova.', 401, { 'Set-Cookie': clearSiteCookie(request) }, opts);
+      res.headers.append('Set-Cookie', clearAdminCookie(request));
+      return res;
     }
     // Ritorno alla vista del preferito: solo hash routing interno, mai URL esterne.
     const dest = /^#\/[^\\/]/.test(next) ? '/' + next : '/';
-    return new Response(null, {
-      status: 303,
-          headers: { Location: dest, 'Set-Cookie': await makeSiteCookie(secret, Date.now(), request), 'Cache-Control': 'no-store' },
-    });
+    const now = Date.now();
+    // Etichetta scelta al login: normalizzata (whitelist stretta) prima della
+    // firma, così nel cookie non può finire niente di estraneo ai ruoli.
+    const op = normalizeOperatore(operatore);
+    const headers = new Headers({ Location: dest, 'Cache-Control': 'no-store' });
+    headers.append('Set-Cookie', await makeSiteCookie(secret, now, request, op));
+    if (env.ADMIN_PASSWORD && adminPw) headers.append('Set-Cookie', await makeAdminCookie(env.ADMIN_PASSWORD, now, request));
+    return new Response(null, { status: 303, headers });
   }
 
   if (await hasValidSiteCookie(request, secret)) return next();
@@ -72,5 +93,7 @@ export async function onRequest(context) {
 
   return isApi
     ? jsonError('Accesso al sito richiesto: ricarica la pagina e inserisci la password.', 401)
-    : loginPageResponse();
+    // opts: se il secondo fattore è configurato il campo admin si vede anche
+    // quando il cookie scade, altrimenti l'utente dovrebbe uscire per reinserirlo.
+    : loginPageResponse('', 401, {}, { admin: Boolean(env.ADMIN_PASSWORD) });
 }

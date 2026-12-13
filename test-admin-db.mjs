@@ -1,6 +1,7 @@
 // ---------------------------------------------------------------------------
-// Collaudo di core/admin-db.mjs (cruscotto, dump, snapshot+retention) su
-// node:sqlite con le migrazioni reali, via dbLike.
+// Collaudo di core/admin-db.mjs (cruscotto, dump, snapshot+retention e
+// ripristino: elencoSnapshot / restoreDaSnapshot / restoreDaDump /
+// giornoSicurezza) su node:sqlite con le migrazioni reali, via dbLike.
 //
 //   node test-admin-db.mjs
 // ---------------------------------------------------------------------------
@@ -8,7 +9,11 @@
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
 import { dbLike } from './core/crm-db.mjs';
-import { cruscotto, dumpSql, dumpJson, snapshot, TABELLE_DATI } from './core/admin-db.mjs';
+import {
+  cruscotto, dumpSql, dumpJson, snapshot, TABELLE_DATI,
+  elencoSnapshot, restoreDaSnapshot, restoreDaDump,
+  normalizzaSuffisso, giornoSicurezza, RESTORE_CHUNK,
+} from './core/admin-db.mjs';
 
 let passed = 0;
 const test = async (name, fn) => {
@@ -107,5 +112,261 @@ await test('dump esclude le tabelle snapshot', async () => {
   const j = await dumpJson(db);
   if (Object.keys(j.tabelle).some((t) => t.includes('_snap_'))) throw new Error('snapshot nel dump');
 });
+
+// ---------------------------------------------------------------------------
+// Ripristino (elencoSnapshot / restoreDaSnapshot / restoreDaDump /
+// giornoSicurezza). Stesso dbLike finto: nessuna chiamata alla D1 vera.
+// ---------------------------------------------------------------------------
+
+const G_X = Date.parse('2026-12-12T10:00:00Z'); // snapshot "sorgente" dei test
+const SUFF_X = '_snap_20261212';
+const conta = (sqlite, sql) => Number(sqlite.prepare(sql).get().c);
+
+console.log('Ripristino');
+await test('normalizzaSuffisso accetta il giorno nudo e rifiuta il resto', async () => {
+  if (normalizzaSuffisso('20261213') !== '_snap_20261213') throw new Error('giorno nudo non normalizzato');
+  if (normalizzaSuffisso('_snap_20261213') !== '_snap_20261213') throw new Error('suffisso già completo alterato');
+  for (const cattivo of ['2026-12-13', '_snap_202613', '', null, 'x; DROP TABLE marks']) {
+    let lanciato = false;
+    try { normalizzaSuffisso(cattivo); } catch { lanciato = true; }
+    if (!lanciato) throw new Error('suffisso accettato: ' + JSON.stringify(cattivo));
+  }
+});
+
+await test('giornoSicurezza non sovrascrive mai uno snapshot esistente', async () => {
+  // Oggi ospita già lo snapshot sorgente → si torna al primo giorno libero.
+  const indietro = giornoSicurezza({ suffissiEsistenti: [SUFF_X], sorgente: SUFF_X, nowMs: G_X });
+  if (indietro !== G_X - 86400000) throw new Error('atteso il giorno precedente, got ' + indietro);
+  // Giorno libero → usato così com'è.
+  const libero = Date.parse('2026-12-15T10:00:00Z');
+  if (giornoSicurezza({ suffissiEsistenti: [SUFF_X], sorgente: SUFF_X, nowMs: libero }) !== libero) throw new Error('giorno libero non usato');
+  // Oggi occupato da UN ALTRO snapshot (non la sorgente) → comunque non si riusa,
+  // perché snapshot() fa DROP+CREATE e quello stato andrebbe perso.
+  if (giornoSicurezza({ suffissiEsistenti: [SUFF_X], nowMs: G_X }) !== G_X - 86400000) throw new Error('oggi occupato riusato');
+  // Tutti i giorni candidati occupati → null (il chiamante deve fermarsi).
+  const saturi = [0, 1, 2, 3].map((i) => '_snap_' + new Date(G_X - i * 86400000).toISOString().slice(0, 10).replace(/-/g, ''));
+  if (giornoSicurezza({ suffissiEsistenti: saturi, nowMs: G_X, tentativi: 3 }) !== null) throw new Error('atteso null con giorni saturi');
+  // Suffissi spuri non bloccano la scelta.
+  if (giornoSicurezza({ suffissiEsistenti: ['schifezza', SUFF_X], nowMs: Date.parse('2026-12-20T10:00:00Z') }) === null) throw new Error('suffisso spurio fatale');
+});
+
+await test('elencoSnapshot elenca suffissi, tabelle, store e righe', async () => {
+  const { db, sqlite } = freshDb();
+  await seed(db);
+  const vuoto = await elencoSnapshot(db);
+  if (vuoto.suffissi.length !== 0) throw new Error('snapshot fantasma prima di snapshot()');
+  await snapshot(db, 7, G_X);
+  await snapshot(db, 7, Date.parse('2026-12-14T10:00:00Z'));
+  const el = await elencoSnapshot(db);
+  if (JSON.stringify(el.suffissi) !== JSON.stringify([SUFF_X, '_snap_20261214'])) throw new Error('suffissi: ' + JSON.stringify(el.suffissi));
+  if (el.tabelle[SUFF_X].length !== TABELLE_DATI.length) throw new Error('tabelle snapshot: ' + el.tabelle[SUFF_X].join(','));
+  if (!el.tabelle[SUFF_X].includes('marks') || !el.tabelle[SUFF_X].includes('pipeline')) throw new Error('nomi base errati');
+  if (el.righe[SUFF_X].marks !== 1 || el.righe[SUFF_X].pipeline !== 1) throw new Error('conteggi righe errati');
+  if (el.righe[SUFF_X].requests !== 0) throw new Error('tabella vuota non contata');
+  // store: registry (run_reports, vision) + blobs (ledger), nel formato tipo:nome
+  const store = (el.store[SUFF_X] || []).slice().sort();
+  const attesi = ['blobs:ledger', 'registry:run_reports', 'registry:vision'];
+  if (JSON.stringify(store) !== JSON.stringify(attesi)) throw new Error('store: ' + JSON.stringify(store));
+  sqlite.close();
+});
+
+await test('restoreDaSnapshot in dry-run conta senza scrivere', async () => {
+  const { db, sqlite } = freshDb();
+  await seed(db);
+  await snapshot(db, 7, G_X);
+  await db.prepare('DELETE FROM marks').bind().run();
+  const piano = await restoreDaSnapshot(db, SUFF_X, { dryRun: true });
+  if (piano.dryRun !== true || piano.suffisso !== SUFF_X) throw new Error('esito dry-run errato');
+  if (piano.tabelle.length !== TABELLE_DATI.length) throw new Error('piano incompleto');
+  if (piano.tabelle.find((t) => t.nome === 'marks').righe !== 1) throw new Error('il piano non conta le righe dello snapshot');
+  if (piano.tabelle.find((t) => t.nome === 'marks').snapshot !== 'marks' + SUFF_X) throw new Error('nome copia errato');
+  if (conta(sqlite, 'SELECT COUNT(*) c FROM marks') !== 0) throw new Error('dry-run ha scritto');
+  sqlite.close();
+});
+
+await test('restoreDaSnapshot svuota e riversa tabelle, registry e blobs', async () => {
+  const { db, sqlite } = freshDb();
+  await seed(db);
+  await snapshot(db, 7, G_X);
+  // Danno: dati vivi stravolti, copie snapshot intatte.
+  await db.prepare('DELETE FROM marks').bind().run();
+  await db.prepare("INSERT INTO marks (kind,k,motivo,updated_at) VALUES ('da_valutare','GARBAGE','!',9)").bind().run();
+  await db.prepare('DELETE FROM pipeline').bind().run();
+  await db.prepare("DELETE FROM registry WHERE store NOT LIKE '%_snap_%'").bind().run();
+  await db.prepare("DELETE FROM blobs WHERE store NOT LIKE '%_snap_%'").bind().run();
+
+  const r = await restoreDaSnapshot(db, '20261212'); // giorno nudo accettato
+  if (r.dryRun !== false) throw new Error('dryRun inatteso');
+  const m = sqlite.prepare('SELECT kind,k,motivo,categorie,data,origine FROM marks').all();
+  if (m.length !== 1 || m[0].k !== 'p:1' || m[0].motivo !== 'caro') throw new Error('marks non ripristinata: ' + JSON.stringify(m));
+  if (conta(sqlite, 'SELECT COUNT(*) c FROM pipeline') !== 1) throw new Error('pipeline non ripristinata');
+  if (sqlite.prepare("SELECT k FROM pipeline").get().k !== 'p:2') throw new Error('riga pipeline errata');
+  // registry: store vivo ricopiato, copia snapshot non consumata
+  const v = sqlite.prepare("SELECT v FROM registry WHERE store='vision' AND k='p:1'").get();
+  if (!v || JSON.parse(v.v).x !== 1) throw new Error('registry vivo non ripristinato');
+  if (conta(sqlite, "SELECT COUNT(*) c FROM registry WHERE store='vision" + SUFF_X + "'") !== 1) throw new Error('copia snapshot consumata');
+  // blobs: `ledger` vive in BLOB_SYNC, non in STORE_SYNC
+  const b = sqlite.prepare("SELECT v FROM blobs WHERE store='ledger' AND seq=0").get();
+  if (!b || JSON.parse(b.v).version !== 1) throw new Error('blobs non ripristinato (BLOB_SYNC non iterato?)');
+  if (!r.store.some((s) => s.tipo === 'blobs' && s.nome === 'ledger' && s.righe === 1)) throw new Error('consuntivo blobs assente');
+  if (!r.store.some((s) => s.tipo === 'registry' && s.nome === 'vision')) throw new Error('consuntivo registry assente');
+  // Store mai popolati: segnalati, non fatali
+  if (!Array.isArray(r.mancanti) || !r.mancanti.includes('registry:decision' + SUFF_X)) throw new Error('mancanti non segnalati');
+  sqlite.close();
+});
+
+await test('restoreDaSnapshot: filtro tabelle e snapshot inesistente', async () => {
+  const { db, sqlite } = freshDb();
+  await seed(db);
+  await snapshot(db, 7, G_X);
+  await db.prepare('DELETE FROM marks').bind().run();
+  await db.prepare('DELETE FROM pipeline').bind().run();
+  const parziale = await restoreDaSnapshot(db, SUFF_X, { tabelle: ['marks'] });
+  if (parziale.tabelle.length !== 1 || parziale.tabelle[0].nome !== 'marks') throw new Error('filtro tabelle ignorato');
+  if (conta(sqlite, 'SELECT COUNT(*) c FROM marks') !== 1) throw new Error('marks non ripristinata');
+  if (conta(sqlite, 'SELECT COUNT(*) c FROM pipeline') !== 0) throw new Error('tabella esclusa toccata');
+  // Snapshot inesistente: nessuna scrittura, tutto finisce tra i mancanti.
+  const fantasma = await restoreDaSnapshot(db, '_snap_19990101');
+  if (fantasma.tabelle.length !== 0) throw new Error('snapshot inesistente ha scritto');
+  if (fantasma.mancanti.length === 0) throw new Error('snapshot inesistente non segnalato');
+  if (conta(sqlite, 'SELECT COUNT(*) c FROM marks') !== 1) throw new Error('effetto collaterale su snapshot inesistente');
+  // Nome tabella non sicuro → rifiutato dal guard, mai interpolato.
+  let lanciato = false;
+  try { await restoreDaSnapshot(db, SUFF_X, { tabelle: ['marks; DROP TABLE marks'] }); } catch { lanciato = true; }
+  if (!lanciato) throw new Error('nome tabella non validato');
+  if (conta(sqlite, 'SELECT COUNT(*) c FROM marks') !== 1) throw new Error('SQL injection passata');
+  sqlite.close();
+});
+
+await test('restoreDaDump riversa tabelle e store con chunk per righe e byte', async () => {
+  const { db, sqlite } = freshDb();
+  await seed(db);
+  const riga = { kind: 'scarto', k: 'x', motivo: 'm', categorie: '[]', data: '2026-12-10', url: 'u', titolo: 't', origine: 'manuale', prezzo: null, updated_at: 1 };
+  const dumpMarks = (n, extra = {}) => ({
+    generatoIl: '2026-12-12T10:00:00.000Z',
+    tabelle: { marks: Array.from({ length: n }, (_, i) => ({ ...riga, ...extra, k: 'x' + i })) },
+  });
+  if (RESTORE_CHUNK !== 50) throw new Error('RESTORE_CHUNK cambiato: ' + RESTORE_CHUNK);
+  if ((await restoreDaDump(db, dumpMarks(1))).tabelle[0].batch !== 2) throw new Error('1 riga: attesi 2 batch (DELETE+chunk)');
+  const e103 = await restoreDaDump(db, dumpMarks(103));
+  if (e103.tabelle[0].batch !== 4) throw new Error('103 righe: attesi 4 batch, got ' + e103.tabelle[0].batch);
+  if (conta(sqlite, 'SELECT COUNT(*) c FROM marks') !== 103) throw new Error('righe non inserite');
+  if (e103.tabelle[0].righe !== 103 || e103.tabelle[0].colonne !== Object.keys(riga).length) throw new Error('consuntivo errato');
+  // Righe pesanti: il limite di byte spezza ben prima delle 50 righe.
+  const eGrasso = await restoreDaDump(db, dumpMarks(5, { motivo: 'z'.repeat(30 * 1024) }));
+  if (eGrasso.tabelle[0].batch < 3) throw new Error('chunk per byte non applicato: ' + eGrasso.tabelle[0].batch);
+  if (conta(sqlite, 'SELECT COUNT(*) c FROM marks') !== 5) throw new Error('righe pesanti perse');
+  if (sqlite.prepare("SELECT length(motivo) c FROM marks WHERE k='x0'").get().c !== 30 * 1024) throw new Error('valore pesante troncato');
+  sqlite.close();
+});
+
+await test('restoreDaDump: tabella vuota nel dump, dry-run e dump non validi', async () => {
+  const { db, sqlite } = freshDb();
+  await seed(db);
+  // Vuota nel dump → la tabella viva viene svuotata (è lo stato del dump).
+  const eVuota = await restoreDaDump(db, { generatoIl: 1, tabelle: { pipeline: [] } });
+  const v = eVuota.tabelle.find((t) => t.nome === 'pipeline');
+  if (v.righe !== 0 || v.colonne !== 0 || v.batch !== 1) throw new Error('consuntivo tabella vuota: ' + JSON.stringify(v));
+  if (conta(sqlite, 'SELECT COUNT(*) c FROM pipeline') !== 0) throw new Error('tabella vuota nel dump non applicata');
+  if (conta(sqlite, 'SELECT COUNT(*) c FROM marks') !== 1) throw new Error('tabella fuori dal dump toccata');
+  // dry-run: conta e basta
+  await db.prepare('DELETE FROM marks').bind().run();
+  const piano = await restoreDaDump(db, { generatoIl: 1, tabelle: { marks: [] } }, { dryRun: true });
+  if (piano.dryRun !== true || piano.tabelle[0].batch !== 0) throw new Error('dry-run errato');
+  if (conta(sqlite, 'SELECT COUNT(*) c FROM marks') !== 0) throw new Error('dry-run ha scritto');
+  // Tabelle non presenti nel DB o *_snap_* → saltate, mai create né interpolate
+  const saltate = await restoreDaDump(db, { generatoIl: 1, tabelle: { inesistente: [], marks_snap_20261212: [], 'ma rks': [{ kind: 'x' }] } });
+  if (saltate.saltate.length !== 3) throw new Error('saltate: ' + JSON.stringify(saltate.saltate));
+  if (conta(sqlite, "SELECT COUNT(*) c FROM sqlite_master WHERE name='inesistente'") !== 0) throw new Error('tabella inventata creata');
+  // Dump malformati → rifiutati senza scrivere
+  for (const cattivo of [null, undefined, 42, {}, { tabelle: 5 }]) {
+    let lanciato = false;
+    try { await restoreDaDump(db, cattivo); } catch { lanciato = true; }
+    if (!lanciato) throw new Error('dump accettato: ' + JSON.stringify(cattivo));
+  }
+  // Nome di COLONNA non sicuro su tabella esistente: il guard scatta PRIMA del
+  // DELETE, quindi la tabella viva resta intatta.
+  let lancioNome = false;
+  try { await restoreDaDump(db, { tabelle: { marks: [{ 'kind; DROP TABLE marks': 'x' }] } }); } catch { lancioNome = true; }
+  if (!lancioNome) throw new Error('nome colonna non validato');
+  if (conta(sqlite, "SELECT COUNT(*) c FROM sqlite_master WHERE name='marks'") !== 1) throw new Error('SQL injection sulle colonne passata');
+  sqlite.close();
+});
+
+await test('restoreDaDump NON distrugge lo snapshot di sicurezza', async () => {
+  const { db, sqlite } = freshDb();
+  await seed(db);
+  // Dump "ultimo noto", generato PRIMA che esista qualsiasi snapshot: è il caso
+  // reale in cui la CLI fa lo snapshot di sicurezza e poi ripristina il dump.
+  const dump = await dumpJson(db);
+  await snapshot(db, 7, G_X);
+  if (conta(sqlite, "SELECT COUNT(*) c FROM registry WHERE store LIKE '%_snap_%'") !== 2) throw new Error('setup: copie registry assenti');
+  const r = await restoreDaDump(db, dump);
+  // Le copie snapshot devono sopravvivere al ripristino (DELETE solo righe vive).
+  if (conta(sqlite, "SELECT COUNT(*) c FROM registry WHERE store LIKE '%_snap_%'") !== 2) throw new Error('snapshot di sicurezza cancellato dal restore');
+  if (conta(sqlite, "SELECT COUNT(*) c FROM blobs WHERE store LIKE '%_snap_%'") !== 1) throw new Error('copia blobs cancellata dal restore');
+  if (conta(sqlite, "SELECT COUNT(*) c FROM sqlite_master WHERE name LIKE '%_snap_20261212'") !== TABELLE_DATI.length) throw new Error('tabelle snapshot perse');
+  // Lo stato vivo è invece ripristinato
+  if (conta(sqlite, "SELECT COUNT(*) c FROM registry WHERE store='vision'") !== 1) throw new Error('registry vivo non ripristinato');
+  if (conta(sqlite, "SELECT COUNT(*) c FROM blobs WHERE store='ledger'") !== 1) throw new Error('blobs vivo non ripristinato');
+  // Un dump precedente a ogni snapshot non contiene righe suffissate.
+  const reg = r.tabelle.find((t) => t.nome === 'registry');
+  if (reg.saltateRighe !== 0 || reg.righe !== 2) throw new Error('consuntivo registry: ' + JSON.stringify(reg));
+  sqlite.close();
+});
+
+await test('restoreDaDump ignora le righe di store suffissato presenti nel dump', async () => {
+  const { db, sqlite } = freshDb();
+  await seed(db);
+  await snapshot(db, 7, G_X);
+  // Dump generato DOPO lo snapshot: dumpJson esclude le tabelle *_snap_* ma
+  // riporta le righe degli store suffissati dentro registry/blobs.
+  const dump = await dumpJson(db);
+  if (dump.tabelle.registry.length !== 4) throw new Error('setup: attese 4 righe registry nel dump, got ' + dump.tabelle.registry.length);
+  // Danno: stato vivo azzerato, copie intatte
+  await db.prepare("DELETE FROM registry WHERE store NOT LIKE '%_snap_%'").bind().run();
+  await db.prepare("DELETE FROM blobs WHERE store NOT LIKE '%_snap_%'").bind().run();
+  const r = await restoreDaDump(db, dump);
+  const reg = r.tabelle.find((t) => t.nome === 'registry');
+  if (reg.righe !== 2) throw new Error('righe vive attese 2, got ' + reg.righe);
+  if (reg.saltateRighe !== 2) throw new Error('righe suffissate non filtrate: ' + JSON.stringify(reg));
+  // Nessuna riga suffissata duplicata (sarebbe violazione di PK)
+  if (conta(sqlite, 'SELECT COUNT(*) c FROM registry') !== 4) throw new Error('righe registry: ' + conta(sqlite, 'SELECT COUNT(*) c FROM registry'));
+  if (conta(sqlite, "SELECT COUNT(*) c FROM registry WHERE store='vision'") !== 1) throw new Error('registry vivo non ripristinato');
+  const blo = r.tabelle.find((t) => t.nome === 'blobs');
+  if (blo.righe !== 1 || blo.saltateRighe !== 1) throw new Error('consuntivo blobs: ' + JSON.stringify(blo));
+  if (conta(sqlite, "SELECT COUNT(*) c FROM blobs WHERE store='ledger'") !== 1) throw new Error('blobs vivo non ripristinato');
+  sqlite.close();
+});
+
+await test('ciclo completo: snapshot → danno → restore riporta lo stato identico', async () => {
+  const { db, sqlite } = freshDb();
+  await seed(db);
+  await db.prepare("UPDATE marks SET motivo='perché sì — UTF-8' WHERE k='p:1'").bind().run();
+  const prima = await dumpJson(db);
+  await snapshot(db, 7, G_X);
+  // Danno totale sui soli dati vivi
+  for (const t of TABELLE_DATI) await db.prepare(`DELETE FROM ${t}`).bind().run();
+  await db.prepare("DELETE FROM registry WHERE store NOT LIKE '%_snap_%'").bind().run();
+  await db.prepare("DELETE FROM blobs WHERE store NOT LIKE '%_snap_%'").bind().run();
+  if (conta(sqlite, 'SELECT COUNT(*) c FROM marks') !== 0) throw new Error('setup danno fallito');
+
+  await restoreDaSnapshot(db, SUFF_X);
+  const dopo = await dumpJson(db);
+  for (const t of TABELLE_DATI) {
+    if (JSON.stringify(ordina(dopo.tabelle[t])) !== JSON.stringify(ordina(prima.tabelle[t]))) throw new Error('tabella non coincidente: ' + t);
+  }
+  // UTF-8 preservato (motivo con accento e em-dash)
+  if (sqlite.prepare("SELECT motivo FROM marks WHERE k='p:1'").get().motivo !== 'perché sì — UTF-8') throw new Error('UTF-8 corrotto');
+  // Idempotenza: un secondo restore dallo stesso snapshot non duplica nulla
+  await restoreDaSnapshot(db, SUFF_X);
+  if (conta(sqlite, 'SELECT COUNT(*) c FROM marks') !== 1) throw new Error('restore non idempotente');
+  sqlite.close();
+});
+
+// Confronto insensibile all'ordine delle righe (il dump non lo garantisce).
+function ordina(righe) {
+  return (righe || []).map((r) => JSON.stringify(Object.keys(r).sort().map((k) => [k, r[k]]))).sort();
+}
 
 console.log(`\n${passed} test OK${process.exitCode ? ' (con FAIL)' : ''}`);

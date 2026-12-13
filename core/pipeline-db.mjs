@@ -7,6 +7,8 @@
 // ---------------------------------------------------------------------------
 
 import { scartoKey, urlConfrontabile } from './scarti.mjs';
+// Identità operatore: stessa normalizzazione dei marks (core/site-auth.mjs).
+import { CHI_DEFAULT, normalizzaChi } from './site-auth.mjs';
 
 // D42: 'selezionato' è la fase d'ingresso. «Selezionato» = il supporter ha
 // approvato l'annuncio e l'utente deve contattare l'agenzia che lo gestisce;
@@ -46,6 +48,8 @@ export function normalizeFase(k, v = {}, nowMs = now()) {
     k: key, fase, data, note, url: urlConfrontabile(v.url || ''), titolo: String(v.titolo || '').slice(0, 300), updated_at: nowMs,
     origine: ORIGINI.includes(String(v.origine || '')) ? String(v.origine) : 'manuale',
     visitaEsito: VISITA_ESITI.includes(String(v.visitaEsito || '')) ? String(v.visitaEsito || '') : '',
+    // `chi`: etichetta dell'operatore che ha scritto il passaggio (dal cookie).
+    chi: normalizzaChi(v.chi),
       // Scrittura non regressiva: la sync del 🏠 deve poter registrare «visitato»
       // senza riportare indietro una trattativa già a offerta/risposta/chiuso.
       nonRegredire: v.nonRegredire === true,
@@ -70,6 +74,7 @@ const toEntry = (r) => ({
   storico: JSON.parse(r.storico || '[]'),
   url: r.url, titolo: r.titolo, updatedAt: Number(r.updated_at),
   origine: r.origine || 'manuale', visitaEsito: r.visita_esito || '',
+  chi: r.chi || CHI_DEFAULT,
 });
 
 // Tutte le righe: { 'portale:id': entry }.
@@ -111,16 +116,20 @@ export async function saveFase(db, keys, v, nowMs = now()) {
     const origine = prev ? 'manuale' : m.origine;
     // L'esito visita si conserva tra le fasi; si aggiorna solo se passato.
     const visitaEsito = m.visitaEsito || (prev?.visita_esito || '');
+    // `chi` si aggiorna se il passaggio arriva con un operatore riconoscibile;
+    // se assente (scritture di servizio/sync senza cookie) si conserva il
+    // precedente: è lo stesso pattern già usato per offerta e visitaEsito.
+    const chi = m.chi !== CHI_DEFAULT ? m.chi : (prev?.chi || CHI_DEFAULT);
     stmts.push(db.prepare(
-      `INSERT INTO pipeline (k, fase, data, note, offerta_importo, offerta_data, offerta_esito, storico, url, titolo, updated_at, origine, visita_esito)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO pipeline (k, fase, data, note, offerta_importo, offerta_data, offerta_esito, storico, url, titolo, updated_at, origine, visita_esito, chi)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(k) DO UPDATE SET
          fase = excluded.fase, data = excluded.data, note = excluded.note,
          offerta_importo = excluded.offerta_importo, offerta_data = excluded.offerta_data,
          offerta_esito = excluded.offerta_esito, storico = excluded.storico,
          url = excluded.url, titolo = excluded.titolo, updated_at = excluded.updated_at,
-         origine = excluded.origine, visita_esito = excluded.visita_esito`
-    ).bind(m.k, m.fase, m.data, m.note, off.importo, off.data, off.esito, JSON.stringify(storico), m.url, m.titolo, m.updated_at, origine, visitaEsito));
+         origine = excluded.origine, visita_esito = excluded.visita_esito, chi = excluded.chi`
+    ).bind(m.k, m.fase, m.data, m.note, off.importo, off.data, off.esito, JSON.stringify(storico), m.url, m.titolo, m.updated_at, origine, visitaEsito, chi));
   }
   await db.batch(stmts);
   return keys;

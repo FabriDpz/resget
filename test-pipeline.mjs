@@ -24,8 +24,12 @@ const test = async (name, fn) => {
 
 function freshDb() {
   const sqlite = new DatabaseSync(':memory:');
+  // 0003 serve solo perché 0011 aggiunge `chi` anche alla tabella marks: in
+  // produzione le due tabelle nascono insieme, qui il test è sulla pipeline.
+  sqlite.exec(readFileSync(new URL('./migrations/0003_marks.sql', import.meta.url), 'utf8'));
   sqlite.exec(readFileSync(new URL('./migrations/0006_pipeline.sql', import.meta.url), 'utf8'));
   sqlite.exec(readFileSync(new URL('./migrations/0008_pipeline_origine_visita.sql', import.meta.url), 'utf8'));
+  sqlite.exec(readFileSync(new URL('./migrations/0011_operatore.sql', import.meta.url), 'utf8'));
   return { sqlite, db: dbLike(sqlite) };
 }
 
@@ -181,6 +185,64 @@ await test('syncAgentPipeline apre selezionato-agente; non sovrascrive; removeAg
   await saveFase(db, ['subito:9'], { fase: 'appuntamento' });
   await removeAgentPipeline(db, ['subito:9']);
   if (!(await listPipeline(db))['subito:9']) throw new Error('trattativa utente rimossa!');
+});
+
+console.log('Identità operatore (chi — migration 0011)');
+await test('normalizeFase: chi normalizzato, assente/sporco → sconosciuto', () => {
+  if (normalizeFase('p:1', { fase: 'visitato', chi: 'ospite' }).chi !== 'ospite') throw new Error('chi perso');
+  if (normalizeFase('p:1', { fase: 'visitato' }).chi !== 'sconosciuto') throw new Error('chi default errato');
+  if (normalizeFase('p:1', { fase: 'visitato', chi: 'a'.repeat(80) }).chi.length !== 32) throw new Error('chi non troncato');
+  if (normalizeFase('p:1', { fase: 'visitato', chi: 'x;y' }).chi !== 'sconosciuto') throw new Error('chi sporco accettato');
+});
+await test('saveFase persiste chi e lo espone in listPipeline', async () => {
+  const { db } = freshDb();
+  await saveFase(db, ['p:1', 'q:2'], { fase: 'contattato', chi: 'collaboratore' });
+  const p = await listPipeline(db);
+  if (p['p:1'].chi !== 'collaboratore' || p['q:2'].chi !== 'collaboratore') throw new Error('chi non scritto');
+});
+await test('chi si aggiorna al passaggio di operatore e si conserva se il nuovo è assente', async () => {
+  const { db } = freshDb();
+  await saveFase(db, ['p:1'], { fase: 'contattato', chi: 'proprietario' });
+  // Passaggio successivo senza identità (sync di servizio): resta l'autore noto.
+  await saveFase(db, ['p:1'], { fase: 'appuntamento' });
+  let p = (await listPipeline(db))['p:1'];
+  if (p.chi !== 'proprietario') throw new Error('chi precedente non conservato, got ' + p.chi);
+  // Un operatore diverso che avanza la fase aggiorna l'autore del passaggio.
+  await saveFase(db, ['p:1'], { fase: 'visitato', chi: 'ospite' });
+  p = (await listPipeline(db))['p:1'];
+  if (p.chi !== 'ospite') throw new Error('chi non aggiornato al cambio operatore');
+  // Riga senza chi (client legacy) resta 'sconosciuto', non vuota.
+  await saveFase(db, ['p:3'], { fase: 'selezionato' });
+  if ((await listPipeline(db))['p:3'].chi !== 'sconosciuto') throw new Error('default non esposto');
+});
+
+console.log('API /api/pipeline: operatori esposti e chi dal cookie');
+await test('GET espone operatori; POST firma il passaggio con l\'operatore del cookie', async () => {
+  const { makeSiteCookie, OPERATORI } = await import('./core/site-auth.mjs');
+  const { onRequestGet, onRequestPost } = await import('./functions/api/pipeline.js');
+  const { db } = freshDb();
+  const env = { CHAT_PASSWORD: 'pw-api', CRM_DB: db };
+  const get = await onRequestGet({ request: new Request('https://radar.example/api/pipeline'), env });
+  const getJson = await get.json();
+  if (JSON.stringify(getJson.operatori) !== JSON.stringify(OPERATORI)) throw new Error('operatori non esposti nel GET');
+  const cookie = (await makeSiteCookie('pw-api', Date.now(), null, 'ospite')).split(';')[0];
+  const call = async (hdrs, body) => onRequestPost({
+    request: new Request('https://radar.example/api/pipeline', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...hdrs },
+      body: JSON.stringify(body),
+    }),
+    env,
+  });
+  let res = await call({ Cookie: cookie }, { op: 'save', keys: ['p:1'], v: { fase: 'contattato', chi: 'proprietario' } });
+  let json = await res.json();
+  if (!json.ok) throw new Error('save rifiutato: ' + json.error);
+  if (json.chi !== 'ospite') throw new Error('chi dal body accettato: ' + json.chi);
+  if ((await listPipeline(db))['p:1'].chi !== 'ospite') throw new Error('chi non persistito');
+  // Senza cookie (client legacy X-Chat-Auth) → sconosciuto.
+  res = await call({}, { op: 'save', keys: ['p:2'], v: { fase: 'selezionato' } });
+  json = await res.json();
+  if (json.chi !== 'sconosciuto') throw new Error('atteso sconosciuto, got ' + json.chi);
 });
 
 console.log(`\n${passed} test OK${process.exitCode ? ' (con FAIL)' : ''}`);

@@ -3,6 +3,11 @@
 // functions/_middleware.js radice, che gira prima di questo). Stesso contratto:
 // cookie di sito valido OPPURE header X-Chat-Auth (client legacy) → next().
 // Fail-closed (D2): segreto non configurato = chiuso, non aperto.
+//
+// Questo gate è volutamente largo: dice solo «sei del sito». La sezione
+// /api/admin ha un gate PIÙ stretto e separato (functions/api/admin/index.js →
+// adminAccess): operatore nella whitelist admin e, se configurato, anche
+// ADMIN_PASSWORD. Passare di qui non autorizza quindi a nulla di amministrativo.
 // ---------------------------------------------------------------------------
 
 import { passwordMatches, hasValidSiteCookie } from '../../core/site-auth.mjs';

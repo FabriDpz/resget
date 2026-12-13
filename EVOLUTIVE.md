@@ -328,3 +328,111 @@ Tutte le modifiche restano nel working tree, non committate.
   t9147 via filtri e aprire un caso adapter; (c) valutare `--max-ads 10` di
   prova per il portale. Nessun fix di codice ora: il runner è già crash-safe
   per le eccezioni JS, e un SIGKILL esterno non è intercettabile.
+- **Aggiornamento 13/12 → RISOLTA da E17**: il SIGKILL esterno resta non
+  intercettabile, ma non serve più intercettarlo: il **battito del worker**
+  (`core/heartbeat.mjs`) scrive lo stato ogni 15 s e il watchdog di `run-all.mjs`
+  produce un **post-mortem** con ultimo battito (fase, annunci, RSS/heap), tail
+  del log, memoria di sistema e i file salvati. Ora un capitale ucciso dall'esterno
+  lascia la prova di DOVE e CON QUANTA memoria è morto: l'ipotesi OOM della E16
+  diventa verificabile al prossimo run, non più indimostrabile.
+
+### E17 — Supervisione del run: quarantena resa zero, battito, watchdog, lock aging · FATTA (13/12)
+Onda 1 dell'audit a 3 vie (gap S6, A1, A2, A4 + gap 8 report). Quattro difetti di
+supervisione corretti, tutti con test puri dedicati e senza toccare la policy D4.
+- **S6 — registro salute parziale**: `recordSuccess` usciva con `if (!p) return h`
+  sui portali mai bloccati → `portal-health.json` copriva 9 portali su 33 e i
+  successi dei "sani" non venivano registrati. Fix: la chiave si CREA se manca
+  (`h.portals[cid] || { blocks: 0 }`) → copertura 33/33 al primo run.
+- **A1 — resa zero invisibile**: un portale che risponde ma produce 0 annunci
+  (listing vuota, selettori cambiati, target esaurito) usciva con **exit 0** ed
+  era indistinguibile da un successo nel report (al run 11/12: 12 portali su 32).
+  Fix: `recordSuccess(id, { ads })` alimenta un `zeroStreak`; a 3 run consecutivi
+  a 0 (`resaZeroRunSoglia`) scatta la **quarantena** 24h (`quarantineUntil`),
+  distinta dal cooldown anti-bot (D4 invariato). Whitelist: gli adapter con
+  `probeChecks.minCards === 0` (listing vuota legittima, es. remax Bologna) NON
+  vanno in quarantena ma restano osservati. `run-all.mjs` salta i portali in
+  quarantena (exit 3, `--force` ignora), aggiunge `skippedQuarantine` al report,
+  una riga `⚠ resa zero` per TUTTI i portali a 0 e un blocco `totals`.
+  ⚠ Da segnalare al PO: la whitelist `minCards:0` copre 11 dei 12 portali a resa
+  zero del run 11/12 → la quarantena scatterà di rado; il segnale operativo
+  principale resta la riga «⚠ resa zero» nel report.
+- **A2 — worker appeso senza limite**: `runPortal` aspettava `child.on('close')`
+  senza timeout né listener `error`; un worker bloccato (caso kapitalre) teneva
+  uno slot del pool occupato per tutto il run, e uno spawn fallito appendeva la
+  promise per sempre. Fix: `core/watchdog.mjs` (decisione pura `decideWorkerAction`
+  timeout/stall) + nel runner timeout per portale (`workerTimeoutMinuti`, default
+  45, 0 = off), rilevamento **stall** dal battito fermo > 20 min, listener `error`,
+  **1 solo re-spawn** (`workerRespawnMax`) con `--resume` sul JSON parziale,
+  terminazione SIGINT→SIGKILL, **post-mortem** in `logs/run-<stamp>/<portale>.postmortem.json`.
+- **A4 — PID reuse sul lock**: `run-lock.mjs` considerava vivo un lock col solo
+  check PID; il PID di un processo ucciso brutalmente può essere riusato dal SO e
+  il lock restava bloccato per sempre. Fix: `lockTroppoVecchio` + `LOCK_MAX_AGE_MS`
+  (6h) → un lock più vecchio è residuo e viene sovrascritto anche a PID vivo.
+- **Battito (nuovo `core/heartbeat.mjs`)**: file `.run.heartbeat.json` scritto in
+  modo atomico (tmp+rename) ogni 15 s con `{pid, at, rssMB, heapMB, uptimeMin, fase,
+  ads, failed, scartati, blocked}`. Il runner traccia la `faseRun` reale
+  (`avvio/listing/dettagli N/M/arricchimento/verify/salvataggio/redetail`), il
+  watchdog lo legge per stall e post-mortem, il lock lo usa come secondo testimone
+  di vita. Timer `unref()`, stop su `process.once('exit')`, `getSnapshot` che
+  lancia non ferma il battito.
+- **Gap 8 — report perso su build fallita**: l'upload del report su D1 stava DOPO
+  `build-site.mjs`, che su errore fa `process.exit(1)` → un run con raccolta buona
+  e build fallita non lasciava traccia sul cruscotto. Fix: `uploadReportD1`
+  richiamato ANCHE pre-build (idempotente sulla chiave `run-<stamp>`). Snapshot
+  automatico esteso da solo-dev a **dev+prod** (fail-open per env).
+- **Bug TDZ auto-introdotto e corretto**: la closure del battito referenziava
+  `startedAt`/`ads` prima delle loro `const` → ReferenceError ingoiato dal
+  try/catch interno, battito mai scritto. Spostata dopo le dichiarazioni; regressione
+  bloccata da `test-heartbeat.mjs` (ordine delle righe nel sorgente del runner).
+- **Test**: `test-health.mjs` 21/21, `test-heartbeat.mjs` 26/26, `test-watchdog.mjs`
+  34/34 (incl. integrazione: kill reale di un worker che ignora SIGINT),
+  `test-run-lock.mjs` 16/16 (aging). Settings nuove in `core/settings-defaults.mjs`
+  (modulo puro, importabile dal Worker).
+
+## E18 — Identità dell'operatore e gate admin separato · FATTA (13/12)
+Onda 1 dell'audit a 3 vie (gap A4 operatore / A3 gate admin). Decisione D53.
+- **Scritture anonime**: `marks` e `pipeline` non registravano CHI avesse
+  scartato, visitato o cambiato fase. Con più persone sul radar il funnel
+  mescolava mani diverse e non era più utilizzabile come segnale per D41.
+  Fix: `migrations/0011_operatore.sql` aggiunge la colonna `chi` (nullable: le
+  righe storiche restano NULL e sono esposte come `sconosciuto`, nessuna
+  riscrittura del passato); il cookie di sito passa a 3 segmenti
+  `radar_site=<exp>.<operatore>.<sig>` con l'etichetta DENTRO la firma HMAC
+  (non modificabile dal client); `operatorFromRequest` è chiamato dalle API e il
+  `chi` inviato dal client viene **sovrascritto**. In `saveFase` il `chi`
+  precedente si conserva se il nuovo passaggio arriva senza identità
+  riconoscibile (stesso pattern di `offerta`/`visitaEsito`).
+- **Admin raggiungibile con la password del sito**: dump SQL dell'intero D1,
+  snapshot e impostazioni globali erano accessibili a chiunque conoscesse
+  `CHAT_PASSWORD`. Fix: gate proprio su 3 livelli fail-closed in
+  `functions/api/admin/index.js` — (1) cookie di sito valido → 401,
+  (2) operatore nella whitelist admin (`ADMIN_OPERATORI`, default solo
+  `proprietario`) → **403 anche con la password giusta**, (3) se
+  `ADMIN_PASSWORD` è configurato serve anche quello, come header `X-Admin-Auth`
+  (script/CLI) o cookie dedicato firmato `radar_admin`. Il secondo fattore usa un
+  secret DISTINTO da `CHAT_PASSWORD`: la firma del cookie admin non deve poter
+  aprire nient'altro. Rifiuto sempre JSON con header `X-Radar-Operatore`.
+- **Client che scopre i propri diritti**: vista nuova `?view=accesso` risponde
+  senza toccare D1 con `{operatore, ammessi, secondoFattore}`, così la sezione
+  Admin può nascondersi invece di mostrare bottoni che danno 403.
+- **Compatibilità**: `verifySiteCookie` accetta il vecchio formato a 2 segmenti
+  (`legacy: true`) → nessun re-login forzato, i cookie esistenti valgono come
+  `proprietario` fino a scadenza.
+- ⚠ **Ordine di deploy vincolante**: applicare `0011_operatore.sql` PRIMA di
+  pubblicare le Functions (gli INSERT elencano `chi` tra le colonne).
+  `ADMIN_PASSWORD` può essere configurato solo DOPO aver pubblicato il client:
+  il sito apre l'admin col cookie `radar_admin` emesso al login (non manda
+  `X-Admin-Auth`, che resta la via degli script/CLI). Con un client vecchio il
+  403 sarebbe senza spiegazione. Il client ora chiede prima `?view=accesso`
+  (`admLoadAccess` in `site-src/app.js`): se l'operatore non è ammesso la
+  sezione Admin mostra il motivo e NON rende i link di download, così i
+  `<a href="/api/admin?view=dump-sql">` non possono finire su un JSON di 403.
+- **Aperti (fuori perimetro)**: `core/crm-db.mjs` (`syncAgentScarto`/
+  `syncAgentAccettato`/`syncAgentPipeline`) non passa `chi` → le scritture
+  dell'agente finiscono a `sconosciuto` (corretto: l'agente non ha il cookie, ma
+  il supporter umano che lo guida non è distinguibile).
+  `functions/api/admin-local/bundle.js` non è sotto `functions/api/admin/`,
+  quindi il download del bundle zip resta dietro il solo gate del sito.
+- **Test**: `test-site-auth.mjs` 11 → 27, `test-marks.mjs` 14 → 18,
+  `test-pipeline.mjs` 14 → 18 (incluse le API con cookie finto e
+  `?view=accesso`).

@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { acquireRunLock } from './core/run-lock.mjs';
+import { acquireRunLock, lockTroppoVecchio, LOCK_MAX_AGE_MS } from './core/run-lock.mjs';
 
 let ok = 0, fail = 0;
 const t = (name, cond) => { if (cond) { ok++; console.log('OK  ', name); } else { fail++; console.log('FAIL', name); } };
@@ -46,6 +46,31 @@ fs.writeFileSync(lockFile, '{rotto');
 const d = acquireRunLock(dir);
 t('lock corrotto ignorato', d.ok === true);
 d.release();
+
+// 7) E17/A4 — aging: un PID vivo non basta, perché il PID di uno scraper ucciso
+//    brutalmente può essere riusato dal sistema. Oltre LOCK_MAX_AGE il lock è
+//    considerato residuo e sovrascritto anche col PID vivo (process.ppid qui).
+const ora = Date.parse('2026-12-12T10:00:00.000Z');
+const vecchio = new Date(ora - LOCK_MAX_AGE_MS - 1000).toISOString();
+const recente = new Date(ora - 60000).toISOString();
+t('lock recente non è troppo vecchio', lockTroppoVecchio({ pid: 1, startedAt: recente }, ora) === false);
+t('lock oltre LOCK_MAX_AGE è troppo vecchio', lockTroppoVecchio({ pid: 1, startedAt: vecchio }, ora) === true);
+t('startedAt assente → decide solo il PID (false)', lockTroppoVecchio({ pid: 1 }, ora) === false);
+t('startedAt corrotto → false', lockTroppoVecchio({ pid: 1, startedAt: 'x' }, ora) === false);
+t('lock null → false', lockTroppoVecchio(null, ora) === false);
+t('soglia maxAge personalizzabile', lockTroppoVecchio({ pid: 1, startedAt: recente }, ora, 1000) === true);
+
+// 8) acquire con PID VIVO ma lock vecchio → sovrascritto (il caso PID riusato)
+fs.writeFileSync(lockFile, JSON.stringify({ pid: process.ppid, startedAt: vecchio }));
+const e = acquireRunLock(dir, { nowMs: ora });
+t('lock vecchio con pid vivo viene sovrascritto', e.ok === true);
+t('dopo l\'overwrite il lock è nostro', JSON.parse(fs.readFileSync(lockFile, 'utf8')).pid === process.pid);
+e.release();
+
+// 9) acquire con PID VIVO e lock fresco → ancora rifiutato (nessuna regressione)
+fs.writeFileSync(lockFile, JSON.stringify({ pid: process.ppid, startedAt: recente }));
+const f = acquireRunLock(dir, { nowMs: ora });
+t('lock fresco con pid vivo resta bloccante', f.ok === false && f.holder.pid === process.ppid);
 
 fs.rmSync(dir, { recursive: true, force: true });
 console.log(`\ntest-run-lock: ${ok} OK, ${fail} FAIL`);

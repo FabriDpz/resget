@@ -29,9 +29,10 @@ import { fillTelefono, pagePhoneData, canReadPageContacts } from './phone.mjs';
 import { enrichAds } from './enrich.mjs';
 import { splitPerEnrich } from './selezione.mjs';
 import { verifyOrigins, DIRECT_LINK_AGGREGATORS } from './verify-source.mjs';
-import { recordBlock, recordSuccess, inCooldown } from './health.mjs';
+import { recordBlock, recordSuccess, inCooldown, inQuarantine } from './health.mjs';
 import { UNUSABLE_URL, trovitOwnPhotos } from './media-normalize.mjs';
 import { acquireRunLock } from './run-lock.mjs';
+import { startHeartbeat } from './heartbeat.mjs';
 import { fetchMarksSnapshot, marksIndex, decisioneCard, matchMarcato } from './marks-snapshot.mjs';
 import { loadSettings } from './settings.mjs';
 import { loadLearnedRules } from './filters-learned-load.mjs';
@@ -234,6 +235,14 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
     process.exitCode = 3;
     return;
   }
+  // E17 — Quarantena da resa zero: N run consecutivi a 0 annunci (senza blocco).
+  // Exit 3 come il cooldown: il portale è saltato, non è un errore. --force ignora.
+  const qz = inQuarantine(adapter.id);
+  if (qz && !FORCE) {
+    log(`[${adapter.id}] In quarantena fino a ${qz.until} (${qz.hoursLeft}h) — ${qz.reason}. Salto (usa --force per ignorare).`);
+    process.exitCode = 3;
+    return;
+  }
 
   // Lock per-portale (08/12): due scraper dello stesso portale scriverebbero
   // entrambi annunci-<stamp>.json e il profilo persistente è condiviso.
@@ -269,6 +278,20 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
   }
   const doneIds = new Set(ads.map((a) => a.id));
   const adsAtStart = ads.length;
+
+  // E17 — Battito del worker: stato del run + RSS aggiornato ogni 15 s, per il
+  // post-mortem di run-all quando il processo muore senza eseguire il finally
+  // (caso kapitalre) e per distinguere un worker appeso da uno lento. Va
+  // avviato DOPO le dichiarazioni di `startedAt`/`ads` (la closure li legge).
+  let faseRun = 'avvio';
+  const heartbeat = startHeartbeat(OUTPUT_DIR, () => ({
+    id: adapter.id, startedAt: new Date(startedAt).toISOString(), fase: faseRun,
+    ads: ads.length, failed: failed.length, scartati: scarti.length,
+    blocked: blocked || null,
+  }), { log });
+  // Cambio di fase tracciato: scrive subito il battito (non aspetta il tick).
+  const fase = (nome) => { faseRun = nome; heartbeat.beat(); };
+  process.once('exit', () => { try { heartbeat.stop(); } catch { /* best effort */ } });
 
   // Carry-over del testo d'ORIGINE dal run precedente (fix 09/12 pom.): una
   // run fresca riparte dalle card boilerplate (~150 char) e perde le
@@ -340,6 +363,7 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
     }
     const daRivedere = Math.min(ads.length, MAX_ADS);
     log(`Redetail: ${daRivedere}/${ads.length} annunci da ${path.basename(RESUME_FILE)} (listing saltata)`);
+    fase('redetail');
     let ok = 0;
     for (let ri = 0; ri < daRivedere; ri++) {
       if (browserClosed) { log('Browser chiuso: salvo il parziale.'); break; }
@@ -376,6 +400,7 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
       ].filter(Boolean).join(' ');
       const card = { id: old.id, url: old.url, area: old.area, privato: old.privato, data: { txt: `${fatti} ${old.descrizione || ''}`.trim() } };
       log(`[redetail ${ri + 1}/${ads.length}] ${old.id}`);
+      fase(`redetail ${ri + 1}/${daRivedere}`);
       try {
         const partial = await adapter.scrapeDetail(page, card, { log, dismissCookies });
         if (partial && !partial.fuoriTargetMq) {
@@ -482,6 +507,7 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
       cards = retryCards;
     } else {
       try {
+        fase('listing');
         cards = await adapter.collectListings(page, { log, maxAds: MAX_ADS, dismissCookies });
       } catch (e) {
         if (e instanceof BlockedError) {
@@ -579,6 +605,7 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
     for (const card of targets) {
       if (browserClosed) { log('Browser chiuso: salvo. Usa --resume per completare.'); break; }
       i++;
+      fase(`dettagli ${i}/${targets.length}`);
       log(`[${i}/${targets.length}] ${card.id} ${card.url}`);
       try {
         await scrapeOne(card);
@@ -618,6 +645,7 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
     // 3) arricchimento: geocoding (se mancano coordinate) + rank POI condivisi.
     // Fronte colli: pipeline dedicata (bbox/plausibilità collinare, cache POI
     // separata core/poi-cache-colli.json).
+    fase('arricchimento');
     if (!NO_GEOCODE || !NO_POI) {
       try {
         if (COLLI) {
@@ -663,6 +691,7 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
     // ancora sui portali d'origine (regola progetto), poi riapplica i filtri.
     if (!NO_VERIFY && !browserClosed && ads.some((a) => (Array.isArray(a.idsOrigine) && a.idsOrigine.length) || ((a.fonteAggregata || DIRECT_LINK_AGGREGATORS.has(adapter.id)) && /^https?:/i.test(a.url || '')))) {
       try {
+        fase('verify');
         await verifyOrigins(ads, page, { log });
         await save();
       } catch (e) {
@@ -673,6 +702,7 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
     // Rete finale carry-over: un 'sconosciuto' della verifica (anti-bot sul
     // tracker) non cancella il testo d'origine già acquisito in un run passato.
     for (const ad of ads) carryOriginText(ad);
+    fase('salvataggio');
     await save();
     const sel = ads.filter((a) => a.esito === 'Selezionato').length;
     const selSma = ads.filter((a) => a.esito !== 'Selezionato' && a.esitoSma === 'Selezionato').length;
@@ -681,7 +711,18 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
     if (blocked) {
       log(`[${adapter.id}] Interrotto da blocco: ${ads.length} annunci parziali salvati → ${jsonPath}`);
     } else {
-      recordSuccess(adapter.id);
+      // E17: resa zero. Il conteggio degli annunci alimenta il registro salute
+      // (N run consecutivi a 0 → quarantena). I portali la cui listing vuota è
+      // legittima (adapter con probeChecks.minCards === 0, es. remax Bologna
+      // nel target) sono esclusi dalla quarantena ma restano osservati.
+      const resaZeroLegittima = adapter.probeChecks?.minCards === 0;
+      recordSuccess(adapter.id, {
+        ads: ads.length,
+        zeroSoglia: Number(marksSettings?.resaZeroRunSoglia) || 3,
+        quarantineMs: (Number(marksSettings?.quarantenaOre) || 24) * 3600000,
+        quarantenaAttiva: marksSettings?.quarantenaAttiva !== false && !resaZeroLegittima,
+      });
+      if (ads.length === 0) log(`[${adapter.id}] ⚠ resa zero (0 annunci)${resaZeroLegittima ? ' — listing vuota legittima per questo adapter, nessuna quarantena' : ''}`);
       log(COLLI
         ? `[${adapter.id}] Completato: ${ads.length} annunci (${selColli} COLLI, ${quasiColli} quasi idonei) → ${jsonPath}`
         : `[${adapter.id}] Completato: ${ads.length} annunci (${sel} BIG, ${selSma} SMA) → ${jsonPath}`);
