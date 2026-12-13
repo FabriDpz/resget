@@ -289,3 +289,42 @@ Tutte le modifiche restano nel working tree, non committate.
   (gitignored) con `CLOUDFLARE_API_TOKEN` (permesso Account/D1/Edit, creato
   dal PO dal dashboard Cloudflare). Con REST ~100 ms/chiamata invece di
   ~4-5 s. Senza `.env` il fallback CLI resta identico.
+
+## Audit pre-full-scrape 2026-12-13
+
+### E15 — TDZ su COLLI in runPortal: ogni scrape.mjs moriva prima di partire · FATTA (13/12)
+- **Evidenza**: audit pre-run — `core/runner.mjs:127` `const NO_MARKS_SKIP =
+  hasFlag('--no-marks-skip') || COLLI` referenziava `const COLLI` dichiarata
+  alla riga 148 → `ReferenceError: Cannot access 'COLLI' before
+  initialization` su OGNI percorso non-`--help` (raccolta e `--reapply-filters`).
+  Introdotto in HEAD `628bd33` (D38/D39): senza fix il full scrape avrebbe
+  azzerato tutti i 33 portali con exit 1.
+- **Perché i test non l'hanno visto**: `node --check` e la verifica statica di
+  `test-collect-crash.mjs` non eseguono `runPortal`; nessun test percorreva la
+  riga. Il `--help` ritorna prima della riga 127.
+- **Fix**: dichiarazione `const COLLI = adapter.profile === 'colli'` (col blocco
+  D15) spostata sopra il ponte marks; rimossa la vecchia dichiarazione.
+  Test di regressione runtime aggiunto in `test-collect-crash.mjs` (REAPPLY su
+  adapter reale, senza browser: attraversa la riga e deve produrre
+  «Filtri riapplicati»). Suite runner 5/5 verdi + test-pipeline 14/14 + build OK.
+- **Lezione**: ogni riga nuova nel tronco comune di `runPortal` va coperta da
+  almeno un'esecuzione reale (anche REAPPLY), non solo statica.
+
+### E16 — kapitalre: processo ucciso sul dettaglio t9147 (exit -1), run perso · PROPOSTA (13/12)
+- **Evidenza**: `logs/run-2026-12-11-05-42/kapitalre.log` si interrompe su
+  `[07:09:18] [1/1] t9147 https://immobiliarekapitalre.it/immobili/t9147/`;
+  `report.json` → `exit: 4294967295` (= -1), nessun campo ads/summary;
+  `kapitalre/output/.run.lock` rimasto stale (pid 31276). Stesso comportamento
+  nel run 2026-12-10-19-30. Il `finally` del runner non è mai eseguito →
+  il processo è stato ucciso dall'esterno (SIGKILL/OS: OOM, o chiusura del
+  terminale), non è un'eccezione JS (quelle passano dal catch E1 e salvano).
+- **Impatto**: basso-medio — il lock stale è auto-guarito da `run-lock.mjs`
+  (takeover se pid morto, verificato); si perde solo il run del portale.
+  Il pattern «primo (e unico) dettaglio → morte immediata» è identico in due
+  run consecutivi: sospetto sulla pagina t9147 (render pesante) o su un picco
+  di memoria con 8 worker paralleli.
+- **Proposta**: (a) al prossimo run, isolare kapitalre (non in parallelo) e
+  osservare se il crash si ripete sullo stesso annuncio; (b) se sì, pre-escludere
+  t9147 via filtri e aprire un caso adapter; (c) valutare `--max-ads 10` di
+  prova per il portale. Nessun fix di codice ora: il runner è già crash-safe
+  per le eccezioni JS, e un SIGKILL esterno non è intercettabile.

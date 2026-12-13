@@ -5,6 +5,8 @@
 
 import assert from 'node:assert';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { esclusioneCard } from './flatsearch/adapter.mjs';
 
@@ -53,6 +55,31 @@ ok('verifica statica: node --check su runner e adapter toccati', () => {
   for (const f of files) {
     execFileSync(process.execPath, ['--check', f], { stdio: 'pipe' });
   }
+});
+
+// Regressione TDZ 12/12/2026: `const NO_MARKS_SKIP = … || COLLI` usava COLLI
+// prima della dichiarazione → ReferenceError su OGNI portale. node --check non
+// lo vede (sintassi valida): serve un'esecuzione reale. Il percorso REAPPLY
+// attraversa la riga del ponte marks senza browser/rete.
+ok('runner runtime: riga NO_MARKS_SKIP raggiungibile senza TDZ (REAPPLY)', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tdz-'));
+  const resume = path.join(dir, 'ads.json');
+  fs.writeFileSync(resume, JSON.stringify([{
+    id: 'test:1', url: 'https://example.com/a', titolo: 'Trilocale Bologna',
+    prezzo: 120000, mq: 80, comune: 'Bologna',
+  }]));
+  let out = '';
+  try {
+    out = execFileSync(process.execPath,
+      ['kapitalre/scrape.mjs', '--reapply-filters', '--resume', resume],
+      { cwd: process.cwd(), encoding: 'utf8', timeout: 60000, stdio: ['ignore', 'pipe', 'pipe'] });
+  } catch (e) {
+    out = `${e.stdout || ''}${e.stderr || ''}`;
+    assert.fail(`REAPPLY crashato: ${out.slice(0, 300)}`);
+  }
+  assert.ok(!out.includes('Cannot access'), 'nessun ReferenceError TDZ');
+  assert.ok(out.includes('Filtri riapplicati'), `output atteso, ottenuto: ${out.slice(0, 200)}`);
+  fs.rmSync(dir, { recursive: true, force: true });
 });
 
 ok('runner crash-safe: collectError presente, throw e rimosso dal catch raccolta', () => {

@@ -119,6 +119,13 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
   const REFRESH_POI = hasFlag('--refresh-poi');
   const POI_CACHE = path.join(dir, '..', 'core', 'poi-cache.json');
 
+  // Profilo "colli" (D15): l'adapter dichiara `profile: 'colli'` e il runner usa
+  // i criteri/geocoding del fronte collinare invece dei filtri BIG/SMA storici.
+  // Il radar Bologna/Pianoro/San Lazzaro non è toccato (profile assente).
+  // Dichiarato PRIMA del ponte marks: NO_MARKS_SKIP lo legge (fix TDZ 13/12:
+  // la const stava più sotto e OGNI scrape.mjs moriva di ReferenceError).
+  const COLLI = adapter.profile === 'colli';
+
   // Ponte marks → raccolta (D38): UNA lettura a inizio run dei registri
   // azioni dell'ambiente servito dal sito (default prod). Fail-open: snapshot
   // assente = nessuno skip, si scarica tutto (in dubbio, import — regola PO).
@@ -142,10 +149,6 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
     }
   }
 
-  // Profilo "colli" (D15): l'adapter dichiara `profile: 'colli'` e il runner usa
-  // i criteri/geocoding del fronte collinare invece dei filtri BIG/SMA storici.
-  // Il radar Bologna/Pianoro/San Lazzaro non è toccato (profile assente).
-  const COLLI = adapter.profile === 'colli';
   const profileAd = (ad) => {
     // Camere col parser corrente su titolo+descrizione (10/12): gli adapter
     // che usano solo la descrizione perdevano la tipologia ("Bilocale…").

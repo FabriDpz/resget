@@ -69,6 +69,8 @@ cambio di policy da un nuovo annuncio.
 | D49 «Visitato» è uno stadio della Pipeline, non una vista: la voce «Visitati» sparisce dal sito, si arriva agli immobili visti con la vista Pipeline e il filtro Fase «Visitato» | sito | vigente (sostituisce la vista di D30) | `site-src/app.js` (vista `pipeline`), `core/pipeline-db.mjs` | `test-sito-visitati.mjs`, `test-pipeline.mjs` |
 | D49 il 🏠 non regredisce una trattativa già avanti: la scrittura in pipeline dichiara `nonRegredire` e il server salta la fase più avanzata | pipeline/D1 | vigente | `core/pipeline-db.mjs` (`normalizeFase`, `saveFase`) | `test-pipeline.mjs` |
 | D49 conferma «sei sicuro?» su OGNI cambio di stato che toglie/aggiunge una riga dalle liste operative (🏠, 🗑, ↩, 💾 fase, rimuovi pipeline); ★ e ☑ restano immediati, l'autosave del motivo non chiede conferma | sito | vigente | `site-src/app.js` (`apriConferma`/`confermaStato`), `site-src/style.css` (`#conf-modal`) | `test-sito-visitati.mjs`, `test-sito-selezione.mjs`, `test-sito-scarti-agente.mjs` |
+| D50 la vista FLIP sparisce (colonna FLIP in «Tutti» + card dashboard bastano); il KPI prende il nome «FLIP analizzati» perché conta il pool operativo (stati senza margine esclusi), non il pool nudo della vecchia vista | sito | vigente (sostituisce la vista FLIP) | `site-src/app.js` (vista `tutti`, `renderDashboard`) | verifica manuale della sidebar + link legacy (suite `test-sito-*` esclusa da `test-all`) |
+| D51 vista «Esclusi auto» nella sezione Selezione (dopo MIC): gli annunci che NESSUN profilo prende (BIG+SMA+MIC tutti «Escluso»), per rendere esplicito 341 = 49 selezionati + 292 esclusi automatici; colonna motivo dai `reasonCodes` + filtro Motivo con opzioni ricavate dai dati | sito | vigente | `site-src/app.js` (vista `esclusi`, `MOTIVI_AUTO`) | `test-sito-selezione.mjs` (§14) |
 | D12 radar solo locale + Pages; **D13 supera la clausola "sito pubblico" di D12**: gate password sull'INTERO sito | deploy | vigente | `core/site-auth.mjs`, `functions/_middleware.js` | `test-site-auth.mjs` |
 | AI budget/cache: vision cloud qwen4-max default (utente 08/12 "il più accurato"); decision-model SOLO ranking additivo, mai veto; cache per state-hash/URL+task+modello | AI | vigenti (voci 08/12 sera 2-4, catena notturna 09/12) | `core/ai.mjs`, `core/decision.mjs`, registri vision/decision | `test-ai.mjs`, `test-ai-vision.mjs`, `test-decision.mjs` |
 
@@ -4030,3 +4032,128 @@ API, filtro Fase «Visitato», bivio con annullamento, «Trattativa chiusa» con
 pipeline in «Chiuso», «Segnato per sbaglio» con riga rimossa, persistenza dopo
 reload, link legacy, zero errori JS); `test-sito-selezione.mjs` 73 OK;
 `test-sito-scarti-agente.mjs` 14 OK.
+
+---
+
+## D50 — La vista FLIP sparisce: resta la colonna in «Tutti» (13/12/2026)
+
+**Richiesta utente.** «FLIP in alto 20 e a sinistra 21: discrepanza. Mi chiedo
+però, a cosa serve questa vista? Per me tutti i BIG + SMA + MIC sono dei FLIP,
+perché è quello l'obiettivo del motore. La voce FLIP separata a cosa serve
+veramente?» Due decisioni prese: (1) la differenza 20/21 si **lascia** — i due
+numeri misurano pool diversi — ma il KPI va etichettato per quello che è;
+(2) la vista FLIP si **elimina**.
+
+**La discrepanza 20 vs 21, spiegata.** Erano due definizioni di pool, non due
+bug di conteggio:
+
+- dashboard: `flipAds().filter(a => a.flip?.candidato)` → **20**, dove
+  `flipAds()` = `targetAds()` meno gli stati senza margine (`statoFlipInutile`);
+- vista FLIP: `targetAds().filter(a => a.flip?.candidato)` → **21**, sul pool
+  nudo.
+
+Il ventunesimo è un 60 m² a 159.000 € in Borgo Panigale, stato «Buono /
+Abitabile», ROI −13,1%: la descrizione dice «ristrutturato nel 2006», quindi il
+flip lo scarta come stato non più ristrutturabile. Il KPI contava il **pool
+operativo** (stati senza margine già esclusi), la vista il pool **nudo**. **La
+differenza è corretta e resta:** il numero grande ora si chiama «FLIP
+analizzati» e il tooltip dichiara il perimetro (pool operativo, cioè senza gli
+stati che annullano la ristrutturazione: ottimo, ristrutturato, nuovo).
+
+**Perché la vista non aggiungeva informazione.** BIG/SMA/MIC rispondono a «è
+idoneo al mio acquisto?» (budget, camere, POI, distanza); il flip risponde a
+«quanto ci guadagno?» (ARV, lavori, registro, plusvalenza, ROI netto, offerta
+massima, negoziazione). Sono due domande, ma **la seconda ha già casa**:
+
+- la colonna `FLIP` della vista «Tutti» mostra ROI e semaforo di ogni candidato;
+- le card «Migliori FLIP» e «Margine di negoziazione» della dashboard mostrano
+  gli stessi annunci con offerta massima e sconto;
+- il dettaglio di ogni annuncio ha il blocco `FLIP — verde/rosso`, con ARV,
+  lavori, margine netto e motivo di esclusione dal pool.
+
+Misura sul dataset del 13/12/2026 15:06: 490 annunci → 448 target → 341 nel pool
+flip → 49 selezionati → 21 candidati. BIG 8 (5 candidati), SMA 17 (7), MIC 25
+(0). Nove candidati flip non erano selezionati da nessun profilo: la vista
+mostrava quindi annunci che nessuna lista operativa avrebbe trattato. Il
+rovescio — 26 selezionati senza flip per stato «n/d» — era già visibile in
+«Tutti». Una terza vista sullo stesso dato non cambiava la decisione
+dell'utente: la colonna sì, perché affianca ROI e profilo nella stessa riga.
+
+**Cosa fa il client.** `VIEWS.flip` è rimossa, con `VIEW_LABELS.flip`,
+`VIEW_HINTS.flip`, il conteggio `gc.flip`/`c.flip`, la sezione sidebar «Flip»
+(restava con una sola voce) e il `keep('flip', …)` dei gruppi portale. I link
+legacy non si rompono: `applyHash` degrada `#/<portale>/flip` su `tutti`
+(stessa politica di D49 per «visitati») e imposta `sort=roi:-1`, così il
+preferito che apriva la classifica per ROI continua a mostrare la stessa
+graduatoria nella colonna FLIP. La colonna esiste già in «Tutti» e il
+comparatore di ordinamento gestisce i `null` (le righe senza flip finiscono in
+coda, mai in testa).
+
+**Cosa NON cambia.** Il blocco FLIP del dettaglio, il pin e il tooltip della
+mappa, il profilo `FLIP` della chat (`core/chat-actions.mjs`), il motore
+(`core/flip.mjs`) e le sue soglie (`core/flip-config.mjs`). Nessuna migrazione,
+nessuna route: si toglie solo una voce di navigazione.
+
+**Collaudo.** `node build-site.mjs` rigenera `site/`; `node scripts/test-all.mjs`
+per la suite pura; verifica manuale della sidebar (GLOBAL senza sezione «Flip»,
+nessun `data-view="flip"` nel DOM) e del link `#/global/flip` che apre «Tutti»
+ordinato per ROI.
+
+## D51 — Vista «Esclusi auto»: la faccia nascosta del pool operativo (13/12/2026)
+
+**Il dubbio da cui nasce.** Nella sidebar i quattro numeri della sezione
+«Selezione» sembrano non tornare: BIG 340, SMA 332, MIC 316, «Tutti» 340. Se
+«Tutti» è il totale, perché è uguale a BIG? La risposta è che «Tutti» **non è
+il totale**: è lo stesso insieme di BIG (`rows: () => flipAds()`), e SMA/MIC
+sono i passi successivi della stessa scala di priorità —
+
+- BIG = pool operativo (comune ammesso, niente affitti, niente stati senza
+  margine) → 341 annunci;
+- SMA = BIG meno i BIG selezionati → 333;
+- MIC = SMA meno gli SMA selezionati → 317;
+- Tutti = BIG → 341.
+
+I «selezionati» veri (8 BIG + 16 SMA + 25 MIC = **49**) sono la parte
+interessante, ma nella sidebar si vedevano solo per sottrazione. La vista
+esclusi rende esplicito l'altro addendo: **341 − 49 = 292**.
+
+**Cosa fa la vista.** `VIEWS.esclusi` = `flipAds()` filtrato su chi ha
+`esito`, `esitoSma` **e** `esitoMic` diversi da «Selezionato». È la faccia
+complementare di «Tutti»: nessuna scelta manuale, nessuno scarto, nessuna
+modifica di stato — solo gli annunci che il valutatore ha respinto da tutti e
+tre i profili. Colonna «Perché è escluso» con il motivo originale (troncato a
+120 caratteri, testo integrale nel `title`) preceduto dai **badge dei codici**
+letti da `reasonCodes` (`core/reason-codes.mjs` → `core/criteri.mjs`), e
+filtro `extra` «Motivo» le cui opzioni sono ricavate **dai dati correnti**
+(ordinate per frequenza, etichetta tradotta), non da un elenco cablato da
+tenere allineato al catalogo.
+
+**Perché una vista e non un badge.** Il numero da solo non dice nulla di
+azionabile; la vista invece risponde a «perché non li prendo?» con un filtro
+che aggrega. Sul dataset del 13/12/2026: 209 annunci hanno `distanza-o-area`
+(coordinate assenti o fuori area), 168 `camere-min-max`, 154
+`min-superficie`, 75 `bilocale-convertibile`, 71 `non-residenziale`, 35
+`min-locali`, poi la coda lunga (piano senza ascensore, locato, seminterrato,
+prezzo non verificabile, asta, nuda proprietà…). Un criterio che cambia si
+misura subito: quante righe sparirebbero dal filtro corrispondente.
+
+**Cosa NON è.** Non è la vista Scarti: gli scarti sono una **decisione
+manuale** (tua o del supporter) registrata su D1 e reversibile col 🗑; gli
+esclusi auto sono **aritmetica del valutatore** su dati nel pool, e spariscono
+da soli se un criterio cambia. Non include i 107 «senza margine»
+(`statoFlipInutile`: ottimo/ristrutturato/nuovo) né gli affitti: restano fuori
+dal pool operativo a monte, come per «Tutti».
+
+**Conseguenze tecniche.** La vista è aggiunta alla sezione «Selezione» subito
+dopo MIC (dove l'utente la cerca, il numero è la differenza con «Tutti»), è
+presente anche nei gruppi portale con la stessa regola `keep` delle altre
+viste di analisi (compare solo se ha righe), è linkabile
+(`#/global/esclusi?extra=…`) perché `applyHash` accetta ogni chiave di
+`VIEWS`, e i motivi sono tradotti da una mappa locale
+(`MOTIVI_AUTO`) che **non** duplica le regole di classificazione: quelle
+restano in `core/reason-codes.mjs`, il client legge solo gli ID già emessi.
+
+**Invariante collaudata.** `#/global/tutti` = badge «Mappa» (unione dei
+selezionati) + badge «Esclusi auto». Se un giorno i tre numeri non tornano,
+il test `test-sito-selezione.mjs` (§14) lo dice subito invece di lasciarlo
+scoprire a occhio nella sidebar.

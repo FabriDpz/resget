@@ -406,13 +406,17 @@ Certificazione energetica (classe APE, es. "Esente", "G", ecc.).
   dedicata ai POI (rimossa su richiesta dell'utente). Il dettaglio completo
   (distanze e nomi per categoria) è nel pannello di dettaglio e nel campo
   `poi` del JSON grezzo.
-- **Vista Flip**: solo i candidati (§2quinquies), ordinata per ROI netto
-  decrescente. Prima colonna **Esito** (VERDE/GIALLO/ROSSO con badge colorato),
-  poi ROI netto, margine netto, offerta max, dati annuncio, sconto vs zona,
-  ARV, lavori, colonna **Negoziazione** (sconto da keyword + giorni di
-  aggiornamento e offerta corretta). Il dettaglio espanso mostra il conto
-  economico completo (ARV €/m² e totale, fonte ARV, lavori, costi accessori,
-  capitale, plusvalenza) e la riga di negoziazione.
+- **Colonna FLIP nella vista "Tutti"** (D50): i candidati (§2quinquies) non
+  hanno più una vista dedicata — rimossa su richiesta dell'utente perché
+  BIG/SMA/MIC sono già i profili d'acquisto e l'informazione del flip (ROI) sta
+  nella riga. La vista «Tutti» ha in coda la colonna **FLIP**: badge ROI netto
+  colorato per semaforo (VERDE/GIALLO/ROSSO), «—» per chi non è candidato;
+  ordinabile per ROI. La dashboard mostra le card «Migliori FLIP» (ROI netto +
+  offerta max) e «Margine di negoziazione» (sconto da keyword + giorni di
+  aggiornamento e offerta corretta). Il dettaglio espanso di ogni annuncio
+  mostra il conto economico completo (ARV €/m² e totale, fonte ARV, lavori,
+  costi accessori, capitale, plusvalenza) e la riga di negoziazione, con il
+  motivo quando l'annuncio è escluso dal pool.
 - Backup dati grezzi in JSON (per rielaborazioni senza ri-scraping): contiene
   TUTTI gli annunci raccolti, anche quelli dei comuni non target.
 

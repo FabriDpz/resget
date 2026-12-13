@@ -74,6 +74,18 @@ try {
   // senza --branch finirebbe in PREVIEW (verificato 12/12: alias develop.*).
   // La produzione è sempre main, come il dev; un --branch esplicito vince.
   if (!rest.includes('--branch')) rest.push('--branch', 'main');
+    // Il progetto si dichiara SEMPRE (13/12: un deploy di produzione è finito su
+      // radar-flip-dev pur con il toml di produzione). Letto dal toml appena
+      // scritto, così dev e prod non possono divergere dalla configurazione.
+      if (!rest.some((a) => a === '--project-name' || a.startsWith('--project-name='))) {
+        const nome = /^name\s*=\s*"([^"]+)"/m.exec(fs.readFileSync(TOML, 'utf8'));
+        if (!nome) {
+          console.error('[deploy] nome progetto assente in wrangler.toml: deploy annullato.');
+          process.exit(1);
+        }
+        rest.push('--project-name', nome[1]);
+        console.log(`[deploy] progetto Pages: ${nome[1]}`);
+      }
   execFileSync(process.execPath, [WRANGLER, 'pages', 'deploy', ...rest], { stdio: 'inherit', cwd: ROOT });
 } finally {
   ripristina();

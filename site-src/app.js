@@ -879,6 +879,64 @@
     }, (a) => (a.fonti?.length || 1), true);
   }
 
+  // ------------------------------------------- motivi di esclusione automatica
+  // Etichette leggibili dei codici stabili di core/reason-codes.mjs. Il campo
+  // reasonCodes arriva già dai dati: qui si traduce per la tabella e per il
+  // filtro, senza duplicare la logica di classificazione del valutatore.
+  const MOTIVI_AUTO = {
+    'distanza-o-area': { label: 'Coordinate assenti / fuori area', corto: 'fuori area' },
+    'min-superficie': { label: 'Superficie sotto soglia' },
+    'camere-min-max': { label: 'Camere fuori profilo' },
+    'camere-precedenza': { label: 'Camere da verificare' },
+    'camera-non-separata': { label: 'Camera non separata' },
+    'bilocale-convertibile': { label: 'Bilocale non convertibile' },
+    'min-locali': { label: 'Locali insufficienti' },
+    'non-residenziale': { label: 'Non residenziale' },
+    'ipotetico-residenziale': { label: 'Residenziale solo ipotetico' },
+    'stato-flip-inutile': { label: 'Nessun margine (già ristrutturato)' },
+    'piano-alto-no-ascensore': { label: 'Piano alto senza ascensore' },
+    'seminterrato': { label: 'Seminterrato' },
+    'nuda-proprieta': { label: 'Nuda proprietà' },
+    'locato': { label: 'Immobile locato' },
+    'quota-parziale': { label: 'Quota parziale / usufrutto' },
+    'asta': { label: 'Asta giudiziaria' },
+    'abitabilita-negata': { label: 'Abitabilità negata' },
+    'no-residenza': { label: 'Residenza non consentita' },
+    'demolizione': { label: 'Da demolire' },
+    'prezzo-nota': { label: 'Prezzo non verificabile' },
+    'tetto-prezzo': { label: 'Prezzo sopra il tetto' },
+    'scheda-valutabile': { label: 'Descrizione assente' },
+    'comune-whitelist': { label: 'Comune non ammesso' },
+    'comune-contraddetto': { label: 'Comune contraddetto' },
+    'comune-fuori-testo': { label: 'Comune fuori dal testo' },
+    'provincia-fuori': { label: 'Provincia fuori' },
+    'estero': { label: 'Immobile all\'estero' },
+    'zona-esclusa': { label: 'Zona esclusa' },
+    'localita-fuori-mano': { label: 'Località esclusa' },
+    'poi-rank': { label: 'POI insufficienti' },
+  };
+  const motivoAutoLabel = (codice) => MOTIVI_AUTO[codice]?.label
+    || (String(codice).startsWith('non-mappata:') ? 'Altro (non classificato)' : String(codice));
+  // Opzioni del filtro «Motivo»: i codici presenti nelle righe della vista,
+  // ordinati per frequenza (il più frequente è il primo che interessa).
+  function motiviAutoOptions() {
+    const conta = new Map();
+    for (const a of VIEWS.esclusi.rows()) {
+      for (const c of (a.reasonCodes || [])) conta.set(c, (conta.get(c) || 0) + 1);
+    }
+    return [...conta.entries()].sort((x, y) => y[1] - x[1]).map(([c]) => c);
+  }
+  // Cella «Perché è escluso»: badge dei codici (il motivo lungo resta nel
+  // testo originale troncato, come nella vista Scarti) con il testo integrale
+  // nel title — le motivazioni composite superano i 300 caratteri.
+  function motivoAutoCell(a) {
+    const codici = a.reasonCodes || [];
+    const cats = codici.map((c) => `<span class="badge info" title="${esc(c)}">${esc(motivoAutoLabel(c))}</span>`).join(' ');
+    const testo = String(a.motivazione || '').trim();
+    const breve = testo.length > MOTIVO_TRONCA ? `${testo.slice(0, MOTIVO_TRONCA)}…` : testo;
+    return `${cats ? `<div class="motivo-cats">${cats}</div>` : ''}${breve ? `<span class="motivo-testo" title="${esc(testo)}">${esc(breve)}</span>` : (cats ? '' : '—')}`;
+  }
+
   // ------------------------------------------------------------- celle di servizio
   // Checkbox di selezione (export) + stella preferiti, in testa a ogni riga.
   // Sono controlli "locali": gestiti con listener propri e stopPropagation, così
@@ -1686,21 +1744,31 @@
         col('rankPoi', 'Rank POI', (a) => a.esitoSma === 'Selezionato' ? num(a.poi?.rank) : '', (a) => a.esitoSma === 'Selezionato' ? a.poi?.rank : null, true),
       ],
     },
-    flip: {
-      rows: () => targetAds().filter((a) => a.flip?.candidato),
-      sortKey: 'roi', sortDir: -1,
-      extra: { label: 'Semaforo', get: (a) => a.flip.semaforo, options: ['verde', 'giallo', 'rosso'] },
+    // Vista «Esclusi auto»: gli annunci del pool operativo che NESSUN profilo
+    // prende (BIG, SMA e MIC tutti «Escluso»). È l'altra faccia di «Tutti»:
+    // 341 = 49 selezionati + 292 esclusi automatici. Distinta dagli Scarti
+    // (nascosti a mano o dal supporter) e dai «senza margine», che restano
+    // fuori dal pool (statoFlipInutile): qui c'è solo ciò che il valutatore
+    // ha scartato, con il motivo in chiaro. SOLA LETTURA.
+    esclusi: {
+      rows: () => flipAds().filter((a) => a.esito !== 'Selezionato' && a.esitoSma !== 'Selezionato' && a.esitoMic !== 'Selezionato'),
+      sortKey: 'pmq', sortDir: 1,
+      // Filtro per codice di esclusione (catalogo core/criteri.mjs, esposto in
+      // data.js come reasonCodes). Le opzioni si ricavano dai dati correnti:
+      // niente elenco cablato da tenere allineato al catalogo.
+      extra: {
+        label: 'Motivo',
+        multi: (a, codice) => (a.reasonCodes || []).includes(codice),
+        get options() { return motiviAutoOptions(); },
+        optionLabel: (c) => motivoAutoLabel(c),
+      },
       cols: () => [
-        col('semaforo', 'Esito', (a) => badge(a.flip.semaforo.toUpperCase(), a.flip.semaforo), (a) => a.flip.semaforo),
-        col('roi', 'ROI netto', (a) => num(a.flip.roi, 1) + '%', (a) => a.flip.roi, true),
-        col('margineNetto', 'Margine netto', (a) => eur(a.flip.margineNetto), (a) => a.flip.margineNetto, true),
-        col('maxOffer', 'Offerta max', (a) => eur(a.flip.maxOffer), (a) => a.flip.maxOffer, true),
+        col('esito', 'BIG', (a) => badge(a.esito, a.esito), (a) => a.esito),
+        col('esitoSma', 'SMA', (a) => a.esito === 'Selezionato' ? '—' : badge(a.esitoSma, a.esitoSma), (a) => a.esitoSma),
+        col('esitoMic', 'MIC', (a) => (a.esito === 'Selezionato' || a.esitoSma === 'Selezionato') ? '—' : badge(a.esitoMic, a.esitoMic), (a) => a.esitoMic),
+        col('motivoAuto', 'Perché è escluso', (a) => motivoAutoCell(a), (a) => (a.reasonCodes || [])[0] || ''),
         ...(isGlobal() ? [fonteCol()] : []),
         ...baseCols(),
-        col('sconto', 'Sconto zona', (a) => a.flip.scontoVsZona == null ? '' : num(a.flip.scontoVsZona, 1) + '%', (a) => a.flip.scontoVsZona, true),
-        col('neg', 'Negoziazione', (a) => a.flip.scontoNegoziazionePct ? `−${num(a.flip.scontoNegoziazionePct, 1)}%` : '—', (a) => a.flip.scontoNegoziazionePct, true),
-        col('arvTot', 'ARV', (a) => eur(a.flip.arvTot), (a) => a.flip.arvTot, true),
-        col('costoLavori', 'Lavori', (a) => eur(a.flip.costoLavori), (a) => a.flip.costoLavori, true),
       ],
     },
     tutti: {
@@ -2037,7 +2105,7 @@
     ];
   }
   const isColliView = () => String(state.view).startsWith('colli');
-  const VIEW_LABELS = { dashboard: 'Dashboard', mappa: 'Mappa', oggi: 'Oggi prima', novita: 'Novità', big: 'BIG', sma: 'SMA', mic: 'MIC', flip: 'FLIP', lead: 'Lead privati', affitto: 'Affitti → acquisto', tutti: 'Tutti', multi: 'Multi-portale', preferiti: 'Preferiti', pipeline: 'Pipeline', scarti: 'Scarti', valutazioni: 'Valutazioni', admin: 'Admin', colliSel: 'Selezionati', colliQuasi: 'Quasi idonei', colliTutti: 'Tutti' };
+  const VIEW_LABELS = { dashboard: 'Dashboard', mappa: 'Mappa', oggi: 'Oggi prima', novita: 'Novità', big: 'BIG', sma: 'SMA', mic: 'MIC', lead: 'Lead privati', affitto: 'Affitti → acquisto', tutti: 'Tutti', multi: 'Multi-portale', esclusi: 'Esclusi auto', preferiti: 'Preferiti', pipeline: 'Pipeline', scarti: 'Scarti', valutazioni: 'Valutazioni', admin: 'Admin', colliSel: 'Selezionati', colliQuasi: 'Quasi idonei', colliTutti: 'Tutti' };
   // A9: il titolo della topbar usa l'etichetta breve della sidebar (niente
   // doppioni), e i criteri della vista finiscono nel tooltip del titolo.
   const VIEW_HINTS = {
@@ -2047,8 +2115,8 @@
     big: '≤160k, almeno 2 camere',
     sma: '≤150k, 1 camera',
     mic: '≤130k, monolocale (0 camere separate)',
-    flip: 'Compra, ristruttura, rivendi',
-    tutti: 'Tutti gli annunci target (no ottimo/ristrutturato)',
+    tutti: 'Tutti gli annunci target (no ottimo/ristrutturato) — colonna FLIP: ROI netto dei candidati',
+    esclusi: 'Esclusi da TUTTI i profili (BIG, SMA e MIC «Escluso»): nessuna scelta manuale, solo il valutatore. Filtro Motivo per capire perché',
     lead: 'Affitti da privato in scope: contatto manuale per chiedere interesse alla vendita',
     affitto: 'Affitti datati o sotto mercato (privati e agenzie): contatto manuale',
     multi: 'Stesso immobile pubblicato su più portali',
@@ -2117,7 +2185,7 @@
     // Sezione GLOBAL (deduplicata).
     const g = D.global || { ads: [] };
     const saved = state.portal; state.portal = 'global';
-    const gc = { mappa: VIEWS.mappa.rows().length, big: VIEWS.big.rows().length, sma: VIEWS.sma.rows().length, mic: VIEWS.mic.rows().length, flip: VIEWS.flip.rows().length, lead: VIEWS.lead.rows().length, affitto: VIEWS.affitto.rows().length, tutti: VIEWS.tutti.rows().length, multi: VIEWS.multi.rows().length, oggi: VIEWS.oggi.rows().length };
+    const gc = { mappa: VIEWS.mappa.rows().length, big: VIEWS.big.rows().length, sma: VIEWS.sma.rows().length, mic: VIEWS.mic.rows().length, lead: VIEWS.lead.rows().length, affitto: VIEWS.affitto.rows().length, tutti: VIEWS.tutti.rows().length, esclusi: VIEWS.esclusi.rows().length, multi: VIEWS.multi.rows().length, oggi: VIEWS.oggi.rows().length };
     state.portal = saved;
     const novitaCount = D.novita ? (D.novita.nuovi + D.novita.ribassati.length) : null;
     // C2: GLOBAL è l'unico fronte con ~18 voci; le raggruppo per famiglia con
@@ -2129,8 +2197,7 @@
     let globalBody = '';
     for (const [sec, ids] of [
       ['Operatività', ['dashboard', 'oggi', 'novita', 'mappa']],
-      ['Selezione', ['big', 'sma', 'mic', 'tutti', 'multi']],
-      ['Flip', ['flip']],
+      ['Selezione', ['big', 'sma', 'mic', 'esclusi', 'tutti', 'multi']],
       ['Contatti manuali', ['lead', 'affitto']],
     ]) {
       globalBody += navSec(sec);
@@ -2204,9 +2271,9 @@
     for (const p of D.portals) {
       if (!p.active) continue;
       const sv = state.portal; state.portal = p.id;
-      const c = { mappa: VIEWS.mappa.rows().length, big: VIEWS.big.rows().length, sma: VIEWS.sma.rows().length, mic: VIEWS.mic.rows().length, flip: VIEWS.flip.rows().length, lead: VIEWS.lead.rows().length, affitto: VIEWS.affitto.rows().length, tutti: VIEWS.tutti.rows().length, oggi: VIEWS.oggi.rows().length };
+      const c = { mappa: VIEWS.mappa.rows().length, big: VIEWS.big.rows().length, sma: VIEWS.sma.rows().length, mic: VIEWS.mic.rows().length, lead: VIEWS.lead.rows().length, affitto: VIEWS.affitto.rows().length, tutti: VIEWS.tutti.rows().length, esclusi: VIEWS.esclusi.rows().length, oggi: VIEWS.oggi.rows().length };
       state.portal = sv;
-      // C1: nei portali le viste di analisi (BIG/SMA/MIC/FLIP) compaiono solo
+      // C1: nei portali le viste di analisi (BIG/SMA/MIC) compaiono solo
       // se hanno dati; le global-only (multi, valutazioni, pipeline) e Admin
       // non sono duplicate. Restano sempre dashboard/mappa/oggi/novita/tutti
       // e la vista corrente (anche a 0 righe: il nodo attivo non sparisce).
@@ -2214,8 +2281,7 @@
       const keep = (id, n) => n || on(id);
       let body = '';
       for (const id of ['dashboard', 'mappa', 'oggi', 'novita',
-        ...(keep('big', c.big) ? ['big'] : []), ...(keep('sma', c.sma) ? ['sma'] : []), ...(keep('mic', c.mic) ? ['mic'] : []),
-        ...(keep('flip', c.flip) ? ['flip'] : []),
+        ...(keep('big', c.big) ? ['big'] : []), ...(keep('sma', c.sma) ? ['sma'] : []), ...(keep('mic', c.mic) ? ['mic'] : []), ...(keep('esclusi', c.esclusi) ? ['esclusi'] : []),
         ...(keep('lead', c.lead) ? ['lead'] : []), ...(keep('affitto', c.affitto) ? ['affitto'] : []), 'tutti']) {
         const count = id === 'dashboard' ? '' : id === 'novita' ? VIEWS.novita.rows().length : c[id];
         body += navButton(p.id, id, VIEW_LABELS[id], count);
@@ -2528,7 +2594,7 @@
     : '';
 
   // ------------------------------------------------------------- dashboard
-  function kpi(v, l, view, extra) { return `<div class="kpi${view ? ' clickable' : ''}" ${view ? `data-view="${view}"` : ''}${extra ? ` data-extra="${esc(extra)}"` : ''}><div class="v">${v}</div><div class="l">${l}</div></div>`; }
+  function kpi(v, l, view, extra, hint) { return `<div class="kpi${view ? ' clickable' : ''}" ${view ? `data-view="${view}"` : ''}${extra ? ` data-extra="${esc(extra)}"` : ''}${hint ? ` title="${esc(hint)}"` : ''}><div class="v">${v}</div><div class="l">${l}</div></div>`; }
   function mini(a, right, view) { return `<div class="mini-row" data-view="${view}" data-id="${esc(a.id)}"><span class="t">${esc(a.id)} — ${esc(subzona(a.zona) || a.comune)} · ${eur(a.prezzo)}</span><span class="v">${right}</span></div>`; }
 
   // ------------------------------------------------------------- vista Mappa
@@ -2997,18 +3063,18 @@
     const focusBlock = `
       <div class="kpis">
         ${kpi(VIEWS.oggi.rows().length, '🎯 Oggi prima', 'oggi')}
-        ${kpi(ads.length, 'Annunci target', 'tutti')}
+        ${kpi(flip.length, 'Annunci target', 'tutti', '', 'Annunci nell\'area ammessa, senza affitti e senza stati senza margine di flip (ottimo/ristrutturato/nuovo): stesso insieme della vista Tutti.')}
         ${kpi(selBig.length, 'Selezionati BIG', 'big')}
         ${kpi(selSma.length, 'Selezionati SMA', 'sma')}
         ${kpi(selMic.length, 'Selezionati MIC', 'mic')}
-        ${kpi(flipCand.length, 'FLIP', 'flip')}
+        ${kpi(flipCand.length, 'FLIP analizzati', '', '', 'Annunci del pool operativo con margine calcolato dal flip (esclude gli stati che annullano la ristrutturazione: ottimo, ristrutturato, nuovo). Il ROI di ogni annuncio è nella colonna FLIP della vista Tutti.')}
       </div>
       <div class="dash-grid stack">
         <div class="card"><h3>Migliori FLIP (ROI netto) · ${flipOk} verdi/gialli</h3>
-          ${flipCand.slice(0, 6).map((a) => mini(a, `${num(a.flip.roi, 1)}% · offerta max ${eur(a.flip.maxOffer)}`, 'flip')).join('') || '<div class="motiv">Nessun candidato</div>'}
+          ${flipCand.slice(0, 6).map((a) => mini(a, `${num(a.flip.roi, 1)}% · offerta max ${eur(a.flip.maxOffer)}`, 'tutti')).join('') || '<div class="motiv">Nessun candidato</div>'}
         </div>
         <div class="card"><h3>Margine di negoziazione · ${negoziabili} con sconto</h3>
-          ${flipCand.filter((a) => (a.flip.scontoNegoziazionePct ?? 0) > 0).sort((a, b) => b.flip.scontoNegoziazionePct - a.flip.scontoNegoziazionePct).slice(0, 6).map((a) => mini(a, `−${num(a.flip.scontoNegoziazionePct, 1)}% · target ${eur(a.flip.maxOffer)}`, 'flip')).join('') || '<div class="motiv">Nessun venditore motivato</div>'}
+          ${flipCand.filter((a) => (a.flip.scontoNegoziazionePct ?? 0) > 0).sort((a, b) => b.flip.scontoNegoziazionePct - a.flip.scontoNegoziazionePct).slice(0, 6).map((a) => mini(a, `−${num(a.flip.scontoNegoziazionePct, 1)}% · target ${eur(a.flip.maxOffer)}`, 'tutti')).join('') || '<div class="motiv">Nessun venditore motivato</div>'}
         </div>${leadAffCard}
       </div>`;
 
@@ -3017,6 +3083,8 @@
       ${focusBlock}
       ${globalBlock}`;
     $('#dashboard').querySelectorAll('[data-view]').forEach((el) => el.addEventListener('click', () => {
+      // Le righe-card «Migliori FLIP» puntano a «Tutti» (D50): la vista FLIP non
+      // esiste più, l'annuncio si apre nel dettaglio grazie a data-id.
       state.view = el.dataset.view;
       state.sortKey = null;
       state.chatFilter = null; state.chatRank = null;
@@ -3164,6 +3232,10 @@
     // «Visitato» della pipeline. Si degrada, non si rompe.
     const legacyVisitati = view === 'visitati';
     if (legacyVisitati) view = 'pipeline';
+    // D50: la vista FLIP è stata rimossa (colonna in «Tutti» + card dashboard).
+    // Stessa politica: il link legacy apre «Tutti», dove la colonna FLIP vive.
+    const legacyFlip = view === 'flip';
+    if (legacyFlip) view = 'tutti';
     const infoOnly = portal === 'aste' || portal === 'differiti';
     const viewOk = infoOnly ? view === 'info'
       : portal === 'colli' ? COLLI_VIEWS.has(view)
@@ -3185,6 +3257,10 @@
     pendingSelects = { q: p.get('q') || '', zona: p.get('zona') || '', stato: p.get('stato') || '' };
     const sort = (p.get('sort') || '').split(':');
     if (sort[0]) { state.sortKey = sort[0]; state.sortDir = sort[1] === '-1' ? -1 : 1; }
+    // Link legacy FLIP: il default della vecchia vista era la graduatoria per
+    // ROI netto. Si riusa la colonna FLIP di «Tutti» (chiave `flip`), solo se
+    // l'URL non impone già un ordinamento suo.
+    if (legacyFlip && !sort[0]) { state.sortKey = 'flip'; state.sortDir = -1; }
     if (p.get('open')) state.expanded = p.get('open');
     try { const cf = JSON.parse(p.get('cf') || 'null'); if (cf && typeof cf === 'object') state.chatFilter = cf; } catch { /* filtro chat malformato: ignora */ }
     const cr = (p.get('cr') || '').split(',').filter(Boolean);
@@ -3318,7 +3394,7 @@
       fe.classList.remove('hidden');
       if (!extraUi.options.includes(state.extra)) state.extra = '';
       fe.innerHTML = `<option value="">${esc(extraUi.label)}: tutti</option>` +
-        extraUi.options.map((o) => `<option value="${esc(o)}">${esc(o)}</option>`).join('');
+        extraUi.options.map((o) => `<option value="${esc(o)}"${extraUi.optionLabel ? ` title="${esc(o)}"` : ''}>${esc(extraUi.optionLabel ? extraUi.optionLabel(o) : o)}</option>`).join('');
       fe.value = state.extra;
     } else {
       fe.classList.add('hidden');
@@ -3344,6 +3420,7 @@
       state.view === 'lead' ? ' · 💬 contatti manuali' :
       state.view === 'affitto' ? ' · 🏚 contatti manuali' :
       state.view === 'scarti' ? ' · 🗑 manuali + supporter' :
+      state.view === 'esclusi' ? ' · ⛔ esclusione automatica' :
       isPreferitiView() ? ' · ★ preferiti' :
       state.view === 'oggi' ? ' · 🎯 coda per urgenza' :
       state.view === 'pipeline' ? ' · 📋 trattative' : '';
@@ -3352,6 +3429,7 @@
       state.view === 'lead' ? '💬 Affitti da privato in scope BIG/SMA: verificare CASO PER CASO chi pubblica (badge Privato), poi contattare MANUALMENTE dal portale per chiedere interesse alla vendita. Il canone non è un prezzo di vendita.' :
       state.view === 'affitto' ? '🏚 Affitti datati o sotto mercato (privati E agenzie): score da keyword testo, canone vs mediana zona, permanenza/ribassi e foto AI. Contatto MANUALMENTE dal portale per chiedere se il proprietario vende. Il canone non è un prezzo di vendita.' :
       state.view === 'scarti' ? '🗑 Annunci scartati: manuali (tu) e 🤝 del supporter (valutazioni, nota come motivo). Registro sul server, valido su tutti i dispositivi. ↩ Ripristina li rimette nelle liste.' :
+      state.view === 'esclusi' ? '⛔ Annunci esclusi da TUTTI i profili (BIG, SMA e MIC «Escluso»): nessuno li ha scartati a mano, è il valutatore che li ha respinti (coordinate/distanza, camere, superficie, tipologia, stato, prezzo…). Colonna «Perché è escluso» con il motivo in chiaro, filtro Motivo per aggregare. Restano nel pool: se un criterio cambia tornano candidati.' :
       isPreferitiView() ? '★ Annunci marcati come preferiti: registro sul server, valido su tutti i dispositivi. Clic sulla stella per toglierli.' :
       state.view === 'oggi' ? '🎯 Coda di sola lettura per urgenza: trattative pendenti (visite oggi/scadute, solleciti offerta ≥3gg, contatti da fare ≥7gg), poi riapribili (prezzo sceso ≥10% sotto lo scarto), ribassati oggi, nuovi, selezionati dal supporter. Per agire usa 🗑/🏠 o il dettaglio.' :
       state.view === 'pipeline' ? '📋 Trattative registrate (selezionato → chiuso). Le fasi si salvano dal dettaglio dell\'annuncio; «fuori radar» = annuncio sparito dai dati, resta solo la pipeline. Filtro Fase «Visitato» per gli immobili già visti (che escono dalle liste operative). 📅 Calendario esporta gli appuntamenti da oggi in poi in .ics.' : '';

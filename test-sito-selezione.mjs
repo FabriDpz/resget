@@ -598,6 +598,63 @@ const crossBack = await page.evaluate((id) => !!document.querySelector(`#tbl tbo
 t('D1: ripristino dal secondo browser visibile dal primo dopo reload', crossBack, scartaId2);
 await ctx2.close();
 
+// --- 14. vista «Esclusi auto»: la faccia nascosta del pool operativo
+// (D51) Nessuna scrittura: sola lettura dei dati generati.
+await page.evaluate(() => { location.hash = '#/global/tutti'; });
+await page.waitForSelector('#tbl tbody tr.row', { timeout: 90000 });
+const navEsclusi = await page.evaluate(() => {
+  const b = document.querySelector('#portal-nav [data-view="esclusi"]');
+  return { c: !!b, n: Number(b?.querySelector('.n')?.textContent || ''), label: (b?.textContent || '').replace(/\d+$/, '').trim() };
+});
+t('nav: voce «Esclusi auto» nella sezione Selezione', navEsclusi.c && navEsclusi.label === 'Esclusi auto' && navEsclusi.n > 0, JSON.stringify(navEsclusi));
+await page.evaluate(() => { location.hash = '#/global/esclusi'; });
+await page.waitForSelector('#tbl tbody tr.row', { timeout: 60000 });
+const vistaEsclusi = await page.evaluate(() => {
+  const righe = Array.from(document.querySelectorAll('#tbl tbody tr.row'));
+  const celle = righe.map((tr) => Array.from(tr.querySelectorAll('td')).slice(1, 4).map((td) => td.textContent.trim()));
+  const head = Array.from(document.querySelectorAll('#tbl thead th')).map((th) => th.dataset.key || '');
+  return {
+    righe: righe.length,
+    badge: Number(document.querySelector('#portal-nav [data-view="esclusi"] .n')?.textContent || ''),
+    selezionati: celle.filter((c) => c.includes('Selezionato')).length,
+    motivo: head.includes('motivoAuto'),
+    conMotivo: righe.filter((tr) => tr.cells[4]?.querySelector('.badge')).length,
+    hash: location.hash,
+  };
+});
+t('vista Esclusi auto: badge e righe coincidono', vistaEsclusi.righe > 0 && vistaEsclusi.righe === vistaEsclusi.badge, JSON.stringify(vistaEsclusi));
+t('vista Esclusi auto: nessuna riga con esito «Selezionato»', vistaEsclusi.selezionati === 0, `selezionati=${vistaEsclusi.selezionati}`);
+t('vista Esclusi auto: hash condivisibile', vistaEsclusi.hash === '#/global/esclusi', vistaEsclusi.hash);
+t('vista Esclusi auto: colonna «Perché è escluso» con badge motivo', vistaEsclusi.motivo && vistaEsclusi.conMotivo > 0, JSON.stringify(vistaEsclusi));
+// L'invariante che giustifica la vista: il pool operativo si partiziona in
+// selezionati (badge Mappa = unione BIG/SMA/MIC) + esclusi automatici. Se
+// salta, l'aritmetica della sidebar torna opaca (era il dubbio di partenza).
+const partizione = await page.evaluate(() => {
+  const n = (v) => Number(document.querySelector(`#portal-nav [data-view="${v}"] .n`)?.textContent || '');
+  return { tutti: n('tutti'), selezionati: n('mappa'), esclusi: n('esclusi') };
+});
+t('Tutti = Selezionati (mappa) + Esclusi auto', partizione.selezionati > 0 && partizione.tutti === partizione.selezionati + partizione.esclusi, JSON.stringify(partizione));
+// Filtro Motivo: le opzioni vengono dai reasonCodes dei dati, non da un elenco cablato.
+await page.evaluate(() => { document.querySelector('#f-pop').open = true; });
+const motivi = await page.evaluate(() => Array.from(document.querySelectorAll('#f-extra option')).map((o) => ({ v: o.value, t: o.textContent.trim() })));
+t('filtro Motivo popolato con etichette leggibili', motivi.length > 5 && motivi.every((o) => o.v === '' || (o.t && !/^[a-z-]+$/.test(o.t))), `${motivi.length} opzioni: ${motivi.slice(1, 3).map((o) => o.t).join(', ')}`);
+const codice = motivi.find((o) => o.v === 'min-superficie')?.v;
+if (codice) {
+  await page.selectOption('#f-extra', codice);
+  await page.waitForTimeout(400);
+  const filtrato = await page.evaluate(() => ({
+    righe: document.querySelectorAll('#tbl tbody tr.row').length,
+    count: document.querySelector('#count').textContent,
+    hash: location.hash,
+  }));
+  t('filtro Motivo: restringe le righe e finisce nell\'hash', filtrato.righe > 0 && filtrato.righe < vistaEsclusi.righe && filtrato.hash.includes('extra=' + codice), JSON.stringify(filtrato));
+  await page.evaluate(() => { document.querySelector('#f-extra').value = ''; });
+  await page.evaluate(() => { location.hash = '#/global/esclusi'; });
+  await page.waitForTimeout(300);
+} else {
+  t('filtro Motivo: restringe le righe e finisce nell\'hash', false, 'codice min-superficie assente dai dati');
+}
+
 // --- 15. errori runtime
 t('nessun errore JS a runtime', errors.length === 0, errors.slice(0, 4).join(' | '));
 
