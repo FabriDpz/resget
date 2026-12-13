@@ -458,3 +458,93 @@ l'intera catena contro il D1 di sviluppo. Da eseguire `env-migrate.mjs --yes`
 prima del primo run post-onda-2 (1 regola imparata su dev da portare su prod).
 
 **Test.** `test-settings.mjs` nuovo (37); suite completa 52/52 verde.
+
+### E20 — Macchina a stati delle fasi e 409 esplicito · FATTA (13/12)
+
+**Problema.** La fase della trattativa era un campo libero: qualsiasi salto era
+accettato e un clic sbagliato era indistinguibile da un avanzamento reale. Lo
+stato "visitato" aveva due fonti (fase e mark 🏠) che potevano divergere.
+
+**Soluzione (D55).** `TRANSIZIONI` in `core/pipeline-db.mjs` (+1 avanti, −1
+indietro, `chiuso → selezionato` per riaprire; stessa fase ammessa, riga nuova
+o fase `da` sconosciuta ammesse per non bloccare dati legacy). Errore tipizzato
+`TransizioneNonValida` con `code`/`da`/`a`/`ammesse`/`chiave`, tradotto in
+**409** da `functions/api/pipeline.js`; il client non lo mette nell'outbox di
+replay, mostra le fasi raggiungibili e ripristina lo stato ottimistico.
+`saveFase` riscritta a due passi (valida tutto PRIMA di scrivere, un solo
+batch): su chiavi multiple o passano tutte o non si scrive nulla.
+`allowAnyPhase` è interno (solo `syncAgentPipeline`) e strippato dal body del
+client. Singola verità "visitato": `dettaglioVisitato`/`isVisitato` (fase
+primaria, mark fallback).
+
+**Effetto visibile.** 🏠 da una fase precedente ad `appuntamento` salva il mark
+senza avanzare la fase; «Rimetti in gioco → chiuso» accettato solo da `risposta`.
+
+**Aperti.** `dettaglioVisitato`/`isVisitato` non ancora agganciate a
+`core/marks-snapshot.mjs` e al runner (onda 3); il `<select>` della fase offre
+ancora tutte e 7 le fasi: il 409 viene spiegato, non prevenuto (si può popolare
+con `fasiAmmesse()`).
+
+**Test.** `test-pipeline-transizioni.mjs` nuovo (15: 13 ammesse, 29 vietate per
+esaurimento, atomicità, 409, rollback client); suite 53/53 verde.
+
+### E21 — Coda di revisione degli scarti automatici + funnel · FATTA (13/12)
+
+**Problema.** Lo scarto automatico (filtri D28 + regole imparate D41) era
+definitivo e invisibile: una regola sbagliata non la scopriva nessuno e
+l'annuncio era perso. Al run 11/12: 1.060 esclusioni su 1.289 annunci, 231
+incerte.
+
+**Soluzione (D56).** `core/scarti-revisione.mjs` + migration
+`0012_revisione_scarti.sql`: coda «da_verificare» su D1, campione casuale per
+run (default 8, max 20 — policy D4), un annuncio entra UNA volta sola, esito
+tipizzato chiuso (`confermato | regola_sbagliata | da_rivalutare |
+non_piu_disponibile`). `applicaEsitoRevisione` NON esegue effetti collaterali:
+restituisce un segnale (`cancella_scarto`, `apri_pipeline`,
+`quarantena_regola`, `conferma_regola`) che il consumatore decide.
+`funnel(db)` aggrega solo fonti esistenti (marks ∪ pipeline ∪
+revisione_scarti) e `persistiFunnel` lo salva nello store registry `funnel`
+con la stessa forma riga di `kvStore` (SQL diretto: `registry-store.mjs`
+importa `node:fs`, non importabile dal Worker). API admin: GET
+`?view=revisione` (serve anche i vocabolari chiusi), POST `op:'revisione'`
+(404 se la chiave non c'è, `chi` dall'operatore e mai dal body — D53).
+
+**Ordine di deploy VINCOLANTE.** `revisione_scarti` è in `TABELLE_DATI`:
+applicare la 0012 su ENTRAMBI i D1 prima del primo run post-onda-2 e prima di
+pubblicare le Functions, altrimenti snapshot e `sync-dev` si fermano
+(fail-closed deliberato). Il cruscotto è fail-open.
+
+**Aperti.** Nessuna UI nel sito per la coda (l'API serve già `stati`/`esiti`);
+nessun contatore di conferme umane per D41; l'esito di
+`applicaEsitoRevisione` non ha ancora consumatore.
+
+**Test.** `test-scarti-revisione.mjs` nuovo (45), `test-admin-db.mjs` +5;
+suite 54/54 verde.
+
+### E22 — Ponte run → coda di revisione (due fonti, campione prioritario) · FATTA (13/12)
+
+**Problema.** D56 sa campionare ma non sa dove stanno gli scarti di un run. La
+ricognizione sui dati reali ha ribaltato l'assunzione iniziale:
+`scarti-<stamp>.json` è quasi sempre vuoto (60 voci su 6 portali al run 11/12),
+la fonte vera è il JSON degli annunci esclusi; e negli annunci di
+`immobiliare.it` il campo `portale` è `null`, quindi la chiave va costruita
+dall'id della directory come fa `scripts/filtri-affina.mjs`.
+
+**Soluzione (D57).** `core/revisione-run.mjs` raccoglie i candidati da ENTRAMBE
+le fonti, deduplica per chiave `portale:id` e campiona a DUE passate: prima le
+esclusioni INCERTE (`!uscitaCertaVendita(a).certa`, i casi in cui una regola
+può avere sbagliato), poi le certe solo a riempimento. `esitoMic` mancante
+conta come escluso (altrimenti 29 annunci resterebbero fuori per un campo non
+prodotto dall'adapter). Agganciato alla coda di `run-all.mjs` PRIMA dello
+snapshot D40 (la coda è un dato umano e deve finire nel backup), in try/catch
+fail-open: `report.json` e lo store `run_reports` ricevono i blocchi
+`revisione` (esiti + conteggi delle fonti) e `funnel`.
+
+**Effetto.** Dal prossimo run il cruscotto mostra il funnel e una coda di
+revisione popolata automaticamente; gli scarti automatici diventano per la
+prima volta visibili a un umano.
+
+**Aperti.** D41 (`scripts/filtri-affina.mjs`) impara ancora solo dagli scarti
+umani/dell'agente: allargarlo alle evidenze della coda è onda 3/4.
+
+**Test.** `test-revisione-run.mjs` nuovo (11); suite 55/55 verde.

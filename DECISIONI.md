@@ -4397,3 +4397,177 @@ valori assurdi, precedenza), ambiente realmente interrogato da
 `loadSettings`/`saveSettings`/`loadLearnedRules` (trasporto REST intercettato,
 nessuna rete), fail-open invariato, `parseArgv`/`pianoMigrazione`/`totalePiano`
 di env-migrate. Suite completa 52/52 verde.
+
+### D55 — Macchina a stati delle fasi + 409 esplicito (13/12/2026)
+
+**Contesto.** La fase di una trattativa (`selezionato → contattato →
+appuntamento → visitato → offerta → risposta → chiuso`) era un campo libero:
+qualsiasi salto era accettato e la correzione di un clic sbagliato era
+indistinguibile da un errore di stato. In più lo stato "visitato" aveva DUE
+fonti (la fase e il mark 🏠), che potevano divergere: un annuncio marcato
+visitato ma in fase `contattato` risultava visitato o no a seconda di chi
+leggeva.
+
+**Decisione (PO).** Le fasi diventano una macchina a stati esplicita con
+transizioni ammesse, e lo stato "visitato" ha UNA sola fonte.
+
+**Transizioni ammesse** (`TRANSIZIONI` in `core/pipeline-db.mjs`):
+
+```javascript
+selezionato  → contattato
+contattato   → selezionato | appuntamento
+appuntamento → contattato | visitato
+visitato     → appuntamento | offerta
+offerta      → visitato | risposta
+risposta     → offerta | chiuso
+chiuso       → risposta | selezionato   // riapertura ("rimetti in gioco")
+```
+
+Regole: **+1 avanti**, **−1 indietro** (clic sbagliato), `chiuso →
+selezionato` per riaprire. La stessa fase è ammessa a priori (correzione della
+nota, non avanzamento). Una riga nuova o una fase `da` non riconosciuta
+(dati legacy) passano: la validazione non blocca mai dati preesistenti.
+
+**Contratto d'errore.** `ERR_TRANSIZIONE = 'TRANSIZIONE_NON_VALIDA'`,
+`fasiAmmesse(da)`, `transizioneValida(da, a)`, `motivoTransizione(da, a)`,
+`class TransizioneNonValida extends Error` con `code`/`da`/`a`/`ammesse`/
+`chiave`. `functions/api/pipeline.js` la traduce in **409** con
+`{error, code, da, a, ammesse}`; il client (`site-src/app.js`) riconosce il
+409 in `pipeRifiuto`, NON lo mette nell'outbox di replay, mostra un toast di
+12 s con le fasi raggiungibili e **ripristina lo stato ottimistico**.
+
+**Atomicità di `saveFase`.** Riscritta a due passi: il primo ciclo legge `prev`
+per tutte le chiavi e valida PRIMA di qualsiasi scrittura (su chiavi multiple o
+passano tutte o non si scrive nulla), il secondo costruisce gli statement; un
+solo `db.batch`, e solo se ci sono statement. `nonRegredire` è valutato prima
+del controllo di transizione. `allowAnyPhase` è un'opzione interna:
+`syncAgentPipeline` la usa (l'agente importa valutazioni, non transizioni),
+`functions/api/pipeline.js` la STRIPPA dal body del client.
+
+**Singola verità "visitato".** `SOGLIA_VISITATO = FASI.indexOf('visitato')`;
+`dettaglioVisitato(db, chiavi)` → `Map` chiave → `{visitato, fonte, fase}` con
+fonte primaria la FASE e fallback il mark `visitato`; `isVisitato(db, chiavi)`
+→ `Map` chiave → booleano. Entrambe esportate; il consumatore
+(`core/marks-snapshot.mjs` + runner) è previsto in onda 3.
+
+**Effetti visibili voluti.** 🏠 da una fase precedente ad `appuntamento` salva
+il mark ma non avanza più la fase; «Rimetti in gioco → Trattativa chiusa» è
+accettato solo da `risposta`.
+
+**Test.** `test-pipeline-transizioni.mjs` nuovo (15): transizioni ammesse/vietate
+per esaurimento (13 ammesse, 29 vietate), 409 dell'API, strip di
+`allowAnyPhase`, atomicità su chiavi multiple, `dettaglioVisitato`/`isVisitato`,
+rollback del client. Suite completa 53/53 verde.
+
+### D56 — Coda di revisione degli scarti automatici + funnel persistito (13/12/2026)
+
+**Contesto.** Il radar scarta automaticamente molti annunci (filtri
+deterministici D28 + regole imparate D41) e lo scarto automatico era
+DEFINITIVO e INVISIBILE: se una regola imparata sbaglia, nessuno se ne accorge
+e l'annuncio è perso. Al run 11/12: 1.060 esclusioni su 1.289 annunci, di cui
+231 "incerte" (nessun fatto provato nel testo).
+
+**Decisione (PO).** Lo scarto diventa FALSIFICABILE: una coda «Da verificare»
+su D1, alimentata con un campione casuale per run, con esito tipizzato che
+rientra nel funnel e alimenta D41.
+
+**Schema** (`migrations/0012_revisione_scarti.sql`): tabella
+`revisione_scarti` (chiave PK, portale, id, url, titolo, prezzo, motivo,
+regola, categoria, data_scarto, stamp, stato default `da_verificare`, esito,
+nota, chi, created_at, updated_at) + 2 indici. Nessun `CHECK` SQL: il
+vocabolario chiuso vive nel codice, come nel resto del progetto.
+
+**Vocabolari chiusi** (`core/scarti-revisione.mjs`):
+`ESITI_REVISIONE = [confermato, regola_sbagliata, da_rivalutare,
+non_piu_disponibile]`; `ESITI_RIENTRO = [regola_sbagliata, da_rivalutare]`;
+`STATI_REVISIONE = [da_verificare, verificata]`; `CAMPIONE_MAX = 20`,
+`CAMPIONE_DEFAULT = 8` (policy D4: controllo umano a campione su volumi
+personali, MAI riesame di massa).
+
+**Un annuncio entra in coda UNA volta sola**: `campionaRevisione` esclude le
+chiavi già presenti, quindi un esito umano non è mai sovrascritto da un run
+successivo. Un solo `db.batch` = o entra tutto il campione o niente.
+
+**`applicaEsitoRevisione` NON esegue scritture fuori `revisione_scarti`**
+(testato): restituisce un SEGNALE puro
+`{ok, chiave, esito, stato, rientraNelFunnel, segnalaRegola,
+azioneRegola:'quarantena'|null, confermaRegola, azioni}` con
+`azioni ⊆ [cancella_scarto, apri_pipeline, quarantena_regola,
+conferma_regola]`. Toccare marks e regole imparate significa scrivere su moduli
+di altri: il consumatore (API admin/sito, onda 3) decide. La scelta è
+conservativa: quarantena della regola, non revoca.
+
+**Funnel.** `funnel(db)` aggrega solo fonti ESISTENTI (`marks`, `pipeline`,
+`revisione_scarti`; UNION deduplica per chiave): visti, scartati, selezionati,
+per fase, vinti (`offerta_esito='accettata'`), rientrati (coda verificata con
+esito in `ESITI_RIENTRO`), più i tassi (`null` a denominatore 0).
+`persistiFunnel` scrive nello store registry `funnel` con la STESSA forma riga
+di `kvStore` (chiavi `ultimo` + `<stamp>`, storico potato a 60) usando SQL
+diretto: `core/registry-store.mjs` importa `node:fs` a top level e
+`wrangler.toml` non ha `nodejs_compat`, quindi nel Worker esploderebbe.
+Interoperabile: `kvStore(db,'funnel').load()` rilegge ciò che scrive.
+
+**API.** GET `?view=revisione` → `{ok, operatore, stati, esiti, coda, funnel,
+funnelPersistito}` (i vocabolari chiusi sono serviti, così la UI non li
+riscrive); POST `op:'revisione'` valida chiave ed esito (400), `chiave_non_
+trovata` → 404, `chi` imposto dall'operatore del gate e MAI dal body (D53).
+`cruscotto()` aggiunge `revisione`, `funnel` live e `funnelPersistito` in
+try/catch fail-open.
+
+**Ambiente.** Coda e funnel vivono sui dati umani (`settingsEnv()`, D54),
+insieme a marks e pipeline: altrimenti il funnel conterebbe metà delle fonti.
+
+**Ordine di deploy VINCOLANTE.** `revisione_scarti` è ora in `TABELLE_DATI`,
+quindi `snapshot()`, `restoreDaSnapshot/Dump` e `scripts/sync-dev.mjs` la
+iterano: applicare la 0012 su ENTRAMBI i D1 (`node scripts/d1-migrate.mjs` e
+`node scripts/d1-migrate.mjs --dev`) PRIMA del primo run post-onda-2 e prima di
+pubblicare le Functions, altrimenti snapshot e sync si fermano (fail-closed
+deliberato). Il cruscotto invece è fail-open.
+
+**Test.** `test-scarti-revisione.mjs` nuovo (45): campionamento riproducibile a
+parità di seme, dedup delle chiavi già in coda, esito tipizzato SENZA effetti
+collaterali, funnel sui seed reali, persistenza e rilettura dello store,
+snapshot/restore della coda. Suite completa 54/54 verde.
+
+### D57 — Ponte run → coda di revisione: due fonti e campione prioritario (13/12/2026)
+
+**Contesto.** D56 sa campionare la coda ma non sa DOVE stanno gli scarti di un
+run. La ricognizione sui dati reali ha ribaltato l'assunzione iniziale:
+`<portale>/output/scarti-<stamp>.json` è quasi sempre VUOTO (al run 11/12: 60
+voci su 6 portali, i file restanti erano `[]`), mentre la fonte vera degli
+scarti automatici è il JSON degli annunci (`esito`/`esitoSma`/`esitoMic` =
+`Escluso`, 1.060 voci). Inoltre negli annunci di `immobiliare.it` il campo
+`portale` è `null`, quindi la chiave va costruita dall'id della directory
+(stesso mapping di `scripts/filtri-affina.mjs`).
+
+**Decisione.** `core/revisione-run.mjs` (nuovo, lato Node: importa `node:fs`,
+quindi NON importabile dal Worker, a differenza del modulo D56 che resta puro)
+raccoglie i candidati da ENTRAMBE le fonti e deduplica per chiave:
+
+1. annunci esclusi su tutti i profili valutati — `esitoMic` mancante conta come
+   escluso (fail-open sul campo assente, altrimenti 29 annunci resterebbero
+   fuori per un campo non prodotto dall'adapter);
+2. `scarti-<stamp>.json` del runner (superficie < 20 m² verificata sul
+   dettaglio, annuncio senza testo leggibile), con `categoria:'dati'`.
+
+La chiave è SEMPRE `portale:id` con l'id della directory
+(`immobiliare.it → immobiliare`): costruita diversamente non combacerebbe con
+marks/pipeline e la revisione non potrebbe rientrare nel funnel.
+
+**Campione prioritario.** `campionamentoRun` fa DUE passate: prima le
+esclusioni INCERTE (`!uscitaCertaVendita(a).certa`, 231 su 1.060: i casi in cui
+una regola può avere sbagliato), poi le certe SOLO a riempimento se il campione
+non è pieno. Una passata con lista vuota non chiama il campionatore (nessuna
+SELECT su D1 a vuoto).
+
+**Fail-open.** L'intero blocco nel run è in try/catch: se la 0012 non è
+applicata, logga e prosegue (il run resta valido). Sta PRIMA dello snapshot D40
+perché la coda appena creata è un dato umano e deve finire nel backup di fine
+run; dopo il campionamento il funnel viene ricalcolato e persistito, e
+`report.json` + lo store `run_reports` sono riscritti con i blocchi
+`revisione` (esiti + conteggi delle fonti) e `funnel`.
+
+**Test.** `test-revisione-run.mjs` nuovo (11): id da directory, criterio di
+esclusione con `esitoMic` mancante, scelta della motivazione, dedup tra le due
+fonti, portali bloccati esclusi, ordine per mtime, priorità incerte/certe e
+assenza di chiamate a vuoto. Suite completa 55/55 verde.

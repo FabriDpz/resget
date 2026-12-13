@@ -35,8 +35,9 @@ import { loadSettings, settingsEnv } from './core/settings.mjs';
 import { d1Client } from './core/d1-api.mjs';
 import { kvStore } from './core/registry-store.mjs';
 import { loadLedgerD1 } from './core/ledger-store.mjs';
-import { scartoKey } from './core/scarti.mjs';
-import { campionaRevisione, funnel, persistiFunnel } from './core/scarti-revisione.mjs';
+import { funnel, persistiFunnel } from './core/scarti-revisione.mjs';
+import { candidatiRevisioneRun, campionamentoRun } from './core/revisione-run.mjs';
+import { uscitaCertaVendita } from './core/selezione.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 
@@ -646,6 +647,43 @@ async function main() {
     // cruscotto Admin lo mostri anche da telefono. Fail-open: un upload
     // fallito non ferma il radar (il file locale resta la copia di lavoro).
     await uploadReportD1(reportFile, settings, 'post-ledger');
+
+    // D56 — Coda di revisione degli scarti + funnel. Sta PRIMA dello snapshot
+    // D40 perché la coda appena creata è un dato umano e deve finire nel
+    // backup di fine run. Ambiente = quello dei dati umani (settingsEnv, D54):
+    // coda e funnel vivono insieme a marks e pipeline, altrimenti il funnel
+    // conterebbe metà delle fonti. Fail-open: se la migration 0012 non è ancora
+    // applicata il blocco logga e prosegue, il run resta valido.
+    try {
+      const stampRun = path.basename(path.dirname(reportFile)).replace(/^run-/, '');
+      const { candidati, conteggi } = candidatiRevisioneRun({
+        root: ROOT, portali: results, stamp: stampRun, uscitaCerta: uscitaCertaVendita, log,
+      });
+      if (settings.revisioneAttiva === false) {
+        log(`Revisione scarti disattivata (settings revisioneAttiva=false): ${candidati.length} candidati non campionati.`);
+      } else {
+        const dbRev = d1Client(settingsEnv());
+        const rev = await campionamentoRun(dbRev, {
+          candidati, n: settings.revisioneCampioneRun, stamp: stampRun,
+        });
+        log(`Revisione: ${conteggi.esclusi} esclusioni (${conteggi.incerti} incerte) + ${conteggi.tecnici} scarti tecnici → ${rev.inserite} in coda (${rev.disponibili} disponibili, ${rev.saltate} già esitate).`);
+        const f = await funnel(dbRev);
+        if (settings.funnelPersistito !== false) await persistiFunnel(dbRev, f, stampRun);
+        log(`Funnel: ${f.visti} visti, ${f.scartati} scartati, ${f.selezionati} selezionati, ${f.visitati} visitati, ${f.offerta} offerta, ${f.chiusi} chiusi, ${f.vinti} vinti, ${f.rientrati} rientrati.`);
+        try {
+          const report = JSON.parse(fs.readFileSync(reportFile, 'utf8'));
+          report.revisione = { ...rev, conteggi };
+          report.funnel = f;
+          fs.writeFileSync(reportFile, JSON.stringify(report, null, 2));
+          const s = kvStore(d1Client('dev'), 'run_reports');
+          await s.load();
+          s.set(path.basename(path.dirname(reportFile)), report);
+          await s.flush();
+        } catch (e) { log(`Revisione/funnel non aggiunti al report: ${e.message}`); }
+      }
+    } catch (e) {
+      log(`Revisione scarti non riuscita: ${String(e.message).slice(0, 160)} (il run resta valido; serve la migration 0012 su D1?)`);
+    }
 
     // D40 — Snapshot automatico di D1 a fine run (idempotente per giorno,
     // retention da settings, default 7). Fail-open: uno snapshot fallito non
