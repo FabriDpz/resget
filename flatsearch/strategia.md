@@ -86,7 +86,7 @@ Selettori stabili (non gli id React, che sono generati):
 - `.property-detail-price` → "€ 123.000"
 - `.property-detail-sources` (`<aside class="property-detail-aside">`) →
   `h2` "Pubblicato su N portali" + **`.property-detail-sources__name`** → nomi portali
-- "Proposto da `<agenzia>`" (es. "Affiliato Tecnocasa: …"); se assente → **privato** (STALE)
+- "Proposto da `<agenzia>`" (es. "Affiliato Tecnocasa: …"); se assente → **privato** (negoziazione)
 - riga sotto `<h1>`: `"Via della Barca 74 · Bologna, Borgo Panigale-Reno"` → indirizzo · Comune, Quartiere
 - "Prezzo al m²", "Media a Bologna", badge Sotto/In linea/Sopra media
 - "Aggiornato il GG/MM/AAAA"; sezione "Altre caratteristiche" (Balcone, Ascensore, Arredato, Cantina)
@@ -139,7 +139,7 @@ Criteri di progetto invariati (§2 requisiti), applicati da `core/filters.mjs`:
 - **SMA** ≤150k, esattamente 1 camera, ≥1 locale; monolocale vale come camera **solo se ≥55 m²**.
 - Superficie minima **45 m²** per entrambi i profili (D17; il pre-filtro sulle card usa 45).
 - Whitelist ≤3 km da POI ≥25 (o dentro il poligono D16); esclusi aste, nuda proprietà, seminterrati, non residenziale.
-- **RENO** 600 €/m², ROI verde ≥20%. **STALE**: `privato: true` quando manca "Proposto da".
+- **Flip** 600 €/m², ROI verde ≥20%. **Negoziazione**: `privato: true` quando manca "Proposto da".
 
 Il portale è particolarmente utile al flip perché espone **€/m² e confronto con la media
 di zona già calcolati**, oltre ai portali d'origine (un annuncio su 4 portali da tempo
@@ -192,7 +192,7 @@ che accetta il plurale (`camere?` con il `\b` finale) e i numerali in lettere. I
 Si riconoscono da **`PVP:`**, `RGE:`, `base d'asta`, `offerta minima di`,
 `custode giudiziario`, `decreto di trasferimento` — **non** dalla sola parola "asta".
 Il rilevamento è `detectAuction(ad)` in `core/filters.mjs`, condiviso da tutti i portali.
-Le aste sono fuori da BIG/SMA, dal pool RENO **e dai comparabili ARV**: i prezzi base
+Le aste sono fuori da BIG/SMA, dal pool flip **e dai comparabili ARV**: i prezzi base
 (<50% del valore) abbassano la mediana di zona deprimendo il ROI degli annunci liberi.
 
 ### 3. Il JSON-LD può essere coerente ma FALSO (geocoding omonimo)
@@ -210,7 +210,7 @@ dell'immobile). Restituisce il comune con l'iniziale maiuscola.
 ### Nota architetturale
 
 Le esclusioni hanno **due punti di ingresso indipendenti**: `applyFilters` (profili
-BIG/SMA) e `analyzeReno` (pool RENO), che non legge `applyProfiles`. Un fix in uno **non
+BIG/SMA) e `analyzeFlip` (pool flip), che non legge `applyProfiles`. Un fix in uno **non
 si propaga all'altro**: ogni nuova esclusione va aggiunta in **entrambi**.
 
 ## Altri dettagli tecnici confermati

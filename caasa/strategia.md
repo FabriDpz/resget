@@ -29,7 +29,7 @@
 - Profili lato script. Esito test: 18 annunci, **0 BIG / 1 SMA** (fascia alta + prezzo-su-richiesta escluso).
 
 ## FLIP
-- **RENO/STALE**: dati card (stato, età) → score da prezzo/mq, keyword, giorni. POI rank ok.
+- **Flip**: dati card (stato, età) → ARV da prezzo/mq, negoziazione da keyword e giorni. POI rank ok.
 
 ## Dedup
 - Aggregatore: in GLOBAL perde contro la fonte primaria (immobiliare.it). Il realUrl decodificato aiuta il matching per URL/ID.

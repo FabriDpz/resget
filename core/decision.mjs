@@ -42,9 +42,11 @@ export function buildDecisionState(ad, { medianaMq = null } = {}) {
   push('Riscaldamento', ad.riscaldamento);
   push('Classe energetica', ad.ape);
   push('Pubblicato il', (ad.pubblicatoIl || '').slice(0, 10));
-  if (ad.flip?.stale?.giorniOsservati != null) push('Giorni osservati dal radar', ad.flip.stale.giorniOsservati);
-  if (ad.flip?.stale?.ribassiOsservati) push('Ribassi osservati', ad.flip.stale.ribassiOsservati);
-  if (ad.flip?.reno?.candidato) push('Analisi RENO del radar', ad.flip.reno.motivoPool);
+  if (ad.flip?.candidato) {
+      push('Analisi FLIP del radar', ad.flip.motivoPool);
+      if (ad.flip.giorniDaAggiornamento != null) push('Giorni dall\'ultimo aggiornamento', ad.flip.giorniDaAggiornamento);
+      if (ad.flip.keyword?.length) push('Venditore motivato (keyword)', ad.flip.keyword.join(', '));
+    }
   if (ad.opportunitaAffitto) push('Opportunità affitto→acquisto', `score ${ad.opportunitaAffitto.score}/100 (${ad.opportunitaAffitto.livello})`);
   if (ad.sottoPrezzoSospetto) push('ATTENZIONE prezzo', `${ad.sottoPrezzoSospetto.euroMq} EUR/mq molto sotto mercato: verificare destinazione residenziale e abitabilità`);
   if (ad.prezzoDaTesto) push('Prezzo corretto dal testo', `il portale dichiarava ${ad.prezzoDaTesto.prima}, la descrizione dice ${ad.prezzoDaTesto.dopo}`);
@@ -175,13 +177,13 @@ export function applyDecisionRegistry(ad, registro, { cfg = DECISION_CONFIG } = 
   return true;
 }
 
-// Ordinamento per priorità operativa: opportunità affitto → RENO candidati →
+// Ordinamento per priorità operativa: opportunità affitto → candidati FLIP →
 // BIG/SMA → resto. Con `all: true` (default della CLI) si processano TUTTI gli
 // annunci con prezzo, in quest'ordine; con max si taglia al sottoinsieme pilot.
 export function selectPilotAds(ads, { max = DECISION_CONFIG.pilotMaxAds, all = false } = {}) {
   const prio = (a) => {
     if (a.opportunitaAffitto) return 0;
-    if (a.flip?.reno?.candidato) return 1;
+        if (a.flip?.candidato) return 1;
     if (a.esito === 'Selezionato' || a.esitoSma === 'Selezionato') return 2;
     return 9;
   };

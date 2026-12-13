@@ -32,11 +32,15 @@ const originale = fs.readFileSync(TOML, 'utf8');
 // Solo la riga database_name conta: i commenti citano radar-crm-dev per docs.
 const tomlIsDev = /^database_name\s*=\s*"radar-crm-dev"/m.test(originale);
 if (tomlIsDev && !isDev) {
-  if (fs.existsSync(BACKUP)) {
+  const backup = fs.existsSync(BACKUP) ? fs.readFileSync(BACKUP, 'utf8') : null;
+  // Il backup è affidabile solo se NON è a sua volta dev: un deploy:dev partito
+  // con il toml già dev (npm run dev attivo, kill -9) scriveva il dev nel backup
+  // e questo ramo pubblicava la produzione su radar-flip-dev (successo 13/12).
+  if (backup && !/^database_name\s*=\s*"radar-crm-dev"/m.test(backup)) {
     console.warn('[deploy] wrangler.toml era DEV: ripristino la produzione dal backup wrangler.prod.toml.');
-    fs.writeFileSync(TOML, fs.readFileSync(BACKUP, 'utf8'));
+    fs.writeFileSync(TOML, backup);
   } else {
-    console.error('[deploy] wrangler.toml è già DEV e manca wrangler.prod.toml: deploy di produzione annullato per sicurezza. Ferma npm run dev o ripristina wrangler.toml.');
+    console.error('[deploy] wrangler.toml è DEV e il backup wrangler.prod.toml non contiene la produzione: deploy annullato per sicurezza. Ferma npm run dev e ripristina la produzione con `git checkout -- wrangler.toml`.');
     process.exit(1);
   }
 }
@@ -55,7 +59,9 @@ for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => { ripri
 
 try {
   if (isDev) {
-    fs.writeFileSync(BACKUP, produzione);
+      // Non sovrascrivere un backup di produzione valido con una copia dev: se il
+      // toml era già dev il backup resta quello della produzione precedente.
+      if (!tomlIsDev || !fs.existsSync(BACKUP)) fs.writeFileSync(BACKUP, produzione);
     fs.writeFileSync(TOML, fs.readFileSync(path.join(ROOT, 'wrangler.dev.toml'), 'utf8'));
     console.log('[deploy:dev] wrangler.toml → configurazione DEV (radar-flip-dev + D1 radar-crm-dev).');
     // Il branch locale è develop: senza --branch main il deploy finirebbe in

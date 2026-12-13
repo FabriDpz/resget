@@ -13,7 +13,6 @@ import { deduplicate } from './core/dedup.mjs';
 import { sanitizeZona, zonaFromDescrizione, bedroomsFromText } from './core/schema.mjs';
 import { fillTelefono } from './core/phone.mjs';
 import { analyzeFlip } from './core/flip.mjs';
-import { loadAllPriceHistoriesD1 } from './core/history-store.mjs';
 import { detectNonResidential, applyProfiles, detectAuction, detectAffitto, leadAffittoPrivato } from './core/filters.mjs';
 import { valuta } from './core/valutatore.mjs';
 import { loadLearnedRules } from './core/filters-learned-load.mjs';
@@ -30,7 +29,7 @@ import { applyDecisionRegistry } from './core/decision.mjs';
 import { verifiedPairsFromRegistry } from './core/dedup-ai.mjs';
 import {
   updateLedger, buildKeyIndex,
-  ledgerObservations, adLedgerInfo, entryTimeline,
+  adLedgerInfo, entryTimeline,
 } from './core/ledger.mjs';
 // D38: registri macchina e ledger su D1 dev (RADAR_REGISTRY_ENV). La forma
 // dei dati è identica ai vecchi JSON: i consumatori qui sotto non cambiano.
@@ -53,7 +52,6 @@ const MIN_POI = parseFloat(getOpt('--min-poi', String(MIN_POI_RANK)));
 const NO_LEDGER = args.includes('--no-ledger');
 const LEDGER_FILE = path.join(__dirname, 'ledger.json');
 const ledger = NO_LEDGER ? null : await loadLedgerD1('ledger', LEDGER_FILE);
-const osservazioni = ledger ? ledgerObservations(ledger) : null;
 
 // Registri macchina da D1 (D38). Fail-closed: D1 irraggiungibile → la build
 // si ferma con messaggio chiaro (mai dati parziali spacciati per completi).
@@ -165,14 +163,8 @@ const lifullHistory = buildLifullHistoryIndex(__dirname, { log: console.log });
 
 const portals = [];
 const allAds = [];
-// Storico prezzi: UNA lettura D1 per tutti i portali (non una per portale).
-// Store D1 vuoto (primo avvio pre-import): si usano i legacy JSON in lettura,
-// senza scrivere — l'import one-shot è di scripts/registri-import.mjs.
-const storiciPrezzi = await loadAllPriceHistoriesD1();
-const prezziDaLegacy = !Object.keys(storiciPrezzi).length;
 // D41: regole imparate attive, una lettura per build (fail-open → []).
 const regoleImparate = await loadLearnedRules({ log: console.log });
-console.log(`[prezzi D1] ${Object.keys(storiciPrezzi).length} portali con storico${prezziDaLegacy ? ' — store vuoto: fallback legacy JSON in sola lettura (esegui npm run registri:import)' : ''}`);
 for (const p of ACTIVE) {
   const f = latestJson(p.dir);
   if (!f) {
@@ -257,14 +249,7 @@ for (const p of ACTIVE) {
   if (prezziCorretti) console.log(`[prezzo-testo] ${p.id}: ${prezziCorretti} prezzi corretti dalla descrizione`);
   if (camereCorrette) console.log(`[camere-testo] ${p.id}: ${camereCorrette} conteggi camere aggiornati dal testo`);
   // Ricalcola il flip con le zone corrette (le mediane per zona cambiano).
-  // Storico prezzi da D1 (D38), precaricato in una lettura. Fallback legacy
-  // solo a store vuoto, in sola lettura (niente import implicito dalla build).
-  const storicoFile = path.join(p.dir, 'output', 'prezzi-storico.json');
-  let storico = storiciPrezzi[p.dir] || {};
-  if (prezziDaLegacy) {
-    try { storico = JSON.parse(fs.readFileSync(storicoFile, 'utf8')); } catch { storico = {}; }
-  }
-  analyzeFlip(ads, { detectNonResidential, storico, osservazioni });
+    analyzeFlip(ads, { detectNonResidential });
   const missingFlip = ads.filter((a) => !a.flip).length;
   if (missingFlip) console.warn(`[warn] ${p.id}: ${missingFlip} annunci senza flip`);
   portals.push({ id: p.id, name: p.name, active: true, source: path.basename(f), ads });

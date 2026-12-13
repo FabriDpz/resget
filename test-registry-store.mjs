@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { dbLike } from './core/crm-db.mjs';
 import { kvStore, loadBlob, saveBlob, BLOB_CHUNK } from './core/registry-store.mjs';
-import { inlineSql, resolveEnv, D1_IDS, D1_NAMES } from './core/d1-api.mjs';
+import { inlineSql, paginaSelect, resolveEnv, D1_IDS, D1_NAMES } from './core/d1-api.mjs';
 
 let passed = 0;
 const test = async (name, fn) => {
@@ -168,6 +168,35 @@ await test('resolveEnv: prod/dev ok, ignoto lancia', () => {
 await test('inlineSql: parametri tipizzati e apici raddoppiati', () => {
   const sql = inlineSql('INSERT INTO t (a,b,c,d) VALUES (?,?,?,?)', ["l'annuncio", 42, null, true]);
   if (sql !== "INSERT INTO t (a,b,c,d) VALUES ('l''annuncio',42,NULL,1)") throw new Error('inlineSql errato: ' + sql);
+});
+
+// D47: la pagina è una subquery. Senza wrapping, una SELECT che ha già il suo
+// LIMIT (la guardia di sync-dev `… ORDER BY started_at DESC LIMIT 1`) finiva in
+// `… LIMIT 1 LIMIT 200 OFFSET 0` → SQLITE_ERROR 7500 e sync-dev bloccato anche
+// in --dry.
+await test('paginaSelect: query con LIMIT proprio resta SQL valido (subquery)', () => {
+  const pag0 = paginaSelect('SELECT * FROM sync_jobs ORDER BY started_at DESC LIMIT 1;', [], 200, 0);
+  if (pag0 !== 'SELECT * FROM (SELECT * FROM sync_jobs ORDER BY started_at DESC LIMIT 1) LIMIT 200 OFFSET 0;') throw new Error('pagina errata: ' + pag0);
+  if ((pag0.match(/LIMIT/g) || []).length !== 2) throw new Error('attesi 2 LIMIT (interno semantico + esterno di pagina)');
+  const pag2 = paginaSelect('SELECT * FROM marks WHERE origine=?', ['agente'], 60, 120);
+  if (!pag2.includes("WHERE origine='agente'") || !pag2.endsWith('LIMIT 60 OFFSET 120;')) throw new Error('pagina con parametri errata: ' + pag2);
+});
+
+await test('paginaSelect: eseguita da SQLite accetta anche una SELECT con LIMIT proprio', () => {
+  const sqlite = new DatabaseSync(':memory:');
+  sqlite.exec(readFileSync(new URL('./migrations/0007_registry.sql', import.meta.url), 'utf8'));
+  for (let i = 0; i < 5; i++) sqlite.exec(`INSERT INTO registry (store, k, v, updated_at) VALUES ('t','k${i}','{}',${i})`);
+  // La stessa forma che ha fatto fallire il sync prima del fix.
+  const conLimite = paginaSelect('SELECT * FROM registry ORDER BY updated_at DESC LIMIT 2', [], 200, 0);
+  const a = sqlite.prepare(conLimite).all();
+  if (a.length !== 2) throw new Error('attese 2 righe, ottenute ' + a.length);
+  // Controprova: senza il wrapping la stessa query era SQL invalido.
+  let invalida = false;
+  try { sqlite.prepare('SELECT * FROM registry ORDER BY updated_at DESC LIMIT 2 LIMIT 200 OFFSET 0').all(); } catch { invalida = true; }
+  if (!invalida) throw new Error('il doppio LIMIT doveva essere rifiutato da SQLite');
+  const paginata = paginaSelect('SELECT * FROM registry ORDER BY updated_at ASC', [], 2, 2);
+  const b = sqlite.prepare(paginata).all();
+  if (b.length !== 2 || b[0].k !== 'k2') throw new Error('paginazione errata: ' + JSON.stringify(b.map((r) => r.k)));
 });
 
 console.log(`\n${passed} test OK${process.exitCode ? ' (con FAIL)' : ''}`);

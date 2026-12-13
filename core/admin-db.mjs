@@ -17,7 +17,7 @@
 // Tabelle dati del CRM/marks/pipeline (escluse le *_snap_* e sync_jobs).
 export const TABELLE_DATI = ['requests', 'request_items', 'answers', 'invites', 'agent_sessions', 'marks', 'pipeline'];
 // registry e blobs sono KV: si copiano per store, non per tabella intera.
-export const STORE_SYNC = ['vision', 'decision', 'dedup_ai', 'ai_cache', 'residui', 'lead_verifiche', 'affitti_vision', 'prezzi_storico', 'run_reports', 'settings'];
+export const STORE_SYNC = ['vision', 'decision', 'dedup_ai', 'ai_cache', 'residui', 'lead_verifiche', 'affitti_vision', 'run_reports', 'settings'];
 export const BLOB_SYNC = ['ledger', 'ledger_affitti'];
 
 const q = async (db, sql, ...args) => (await db.prepare(sql).bind(...args).all()).results || [];

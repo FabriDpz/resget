@@ -23,7 +23,7 @@
 
 ## BIG / SMA / FLIP
 - Profili lato script identici agli altri portali. Coordinate native + POI integrati → arricchimento minimo.
-- **RENO**: stato strutturato affidabile. **STALE**: date da `__NEXT_DATA__`.
+- **Flip**: stato strutturato affidabile. **Negoziazione**: date da `__NEXT_DATA__`.
 
 ## Dedup
 - Fonte primaria ad alta priorità (subito dopo immobiliare.it/idealista). In GLOBAL vince su aggregatori.

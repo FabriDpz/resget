@@ -28,8 +28,8 @@
 - Whitelist comuni, ≤3km dai centri, POI rank ≥25, no aste/nuda proprietà/seminterrati/non residenziale.
 
 ## FLIP
-- **RENO**: lavori 600€/m², ROI verde ≥20%, ARV da mediane zona.
-- **STALE**: score giorni + ribassi + keyword.
+- **Flip**: lavori 600€/m², ROI verde ≥20%, ARV da mediane zona.
+- **Negoziazione**: sconto da keyword + giorni dall'ultimo aggiornamento, applicato all'offerta massima.
 
 ## Dedup
 - **Fonte primaria, priorità massima** in GLOBAL. Vince su tutti gli altri portali a parità di immobile.

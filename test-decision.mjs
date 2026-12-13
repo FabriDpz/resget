@@ -14,7 +14,7 @@ const ad = {
   descrizione: 'Appartamento datato, libero subito per trasferimento. ' + 'x'.repeat(3000),
   pubblicatoIl: '2026-11-01T00:00:00',
   statoVision: { stato: 'datato', confidence: 0.85 },
-  flip: { stale: { giorniOsservati: 40, ribassiOsservati: 1 }, reno: { candidato: true, motivoPool: 'Da ristrutturare' } },
+  flip: { candidato: true, motivoPool: 'Da ristrutturare', giorniDaAggiornamento: 40, keyword: ['trattabil'] },
 };
 
 await ok('buildDecisionState: campi decisionali presenti, descrizione troncata, no URL', () => {
@@ -23,7 +23,7 @@ await ok('buildDecisionState: campi decisionali presenti, descrizione troncata, 
   assert.match(s, /EUR\/mq: 1714/);
   assert.match(s, /Mediana EUR\/mq zona.*2400/);
   assert.match(s, /Stato dalle foto.*datato/);
-  assert.match(s, /Giorni osservati dal radar: 40/);
+  assert.match(s, /Giorni dall'ultimo aggiornamento: 40/);
   assert.match(s, /privato/);
   assert.ok(!s.includes('https://'), 'niente URL nello state');
   const testo = s.split('Testo annuncio: ')[1] || '';
@@ -139,10 +139,10 @@ await ok('applyDecisionRegistry: bonus additivo, sotto soglia esclusa, mai penal
   assert.equal(d.decision, undefined);
 });
 
-await ok('selectPilotAds: priorità affitto > RENO > BIG/SMA; all=true include il resto', () => {
+await ok('selectPilotAds: priorità affitto > FLIP > BIG/SMA; all=true include il resto', () => {
   const ads = [
     { id: 'a', portale: 't', prezzo: 900, opportunitaAffitto: { score: 51 } },
-    { id: 'b', portale: 't', prezzo: 120000, flip: { reno: { candidato: true } } },
+    { id: 'b', portale: 't', prezzo: 120000, flip: { candidato: true } },
     { id: 'c', portale: 't', prezzo: 140000, esito: 'Selezionato' },
     { id: 'd', portale: 't', prezzo: 150000, esitoSma: 'Selezionato' },
     { id: 'e', portale: 't', prezzo: 300000, esito: 'Escluso' },

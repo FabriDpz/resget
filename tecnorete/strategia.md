@@ -21,7 +21,7 @@
 - Superset server-side, profili lato script. Esito test: 12 annunci, 0 BIG / 0 SMA.
 
 ## FLIP
-- **RENO**: stato esplicito → affidabile. **STALE**: score da keyword/ribassi.
+- **Flip**: stato esplicito → affidabile. **Negoziazione**: sconto da keyword; date spesso assenti.
 
 ## Dedup — REGOLA DB CONDIVISO
 - **Tecnorete ≡ Tecnocasa**: stesso ID numerico = stesso immobile. `sameSharedDbId()` in `core/dedup.mjs` unifica le coppie (score 1.00).

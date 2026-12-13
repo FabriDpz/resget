@@ -61,8 +61,7 @@ for (const f of ['index.html', 'app.js', 'style.css']) {
   fs.copyFileSync(path.join(SRC_DIR, f), path.join(OUT_DIR, f));
 }
 
-const reno = ads.filter((a) => a.flip?.reno?.candidato).length;
-const staleAlto = ads.filter((a) => (a.flip?.stale?.score ?? 0) >= 60).length;
+const flipN = ads.filter((a) => a.flip?.candidato).length;
 console.log(`Sito generato: ${path.join(OUT_DIR, 'index.html')}`);
-console.log(`Dati: ${path.basename(jsonPath)} — ${ads.length} annunci, ${reno} candidati RENO, ${staleAlto} STALE alto.`);
+console.log(`Dati: ${path.basename(jsonPath)} — ${ads.length} annunci, ${flipN} candidati FLIP.`);
 console.log('Apri il file index.html con doppio clic (nessun server necessario).');

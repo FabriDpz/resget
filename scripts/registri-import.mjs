@@ -20,7 +20,6 @@ import { fileURLToPath } from 'node:url';
 import { d1Client, D1_NAMES } from '../core/d1-api.mjs';
 import { kvStore, loadBlob } from '../core/registry-store.mjs';
 import { REGISTRI } from '../core/registri.mjs';
-import { portaleDaFile } from '../core/history-store.mjs';
 // Import massivi: un file SQL per centinaia di upsert (una chiamata wrangler),
 // non un batch da 10 per volta. Con CLOUDFLARE_API_TOKEN il REST resta meglio.
 import { bulkKvImport } from '../core/d1-bulk.mjs';
@@ -29,7 +28,6 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 // Blob whole-file (non si fondono: store popolato → salta).
 const BLOBS = { ledger: 'ledger.json', ledger_affitti: 'ledger-affitti.json' };
-const PREZZI = 'prezzi_storico';
 
 // ---------------------------------------------------------------------------
 // Argomenti.
@@ -51,7 +49,7 @@ for (let i = 0; i < args.length; i++) {
     process.exit(1);
   }
 }
-const NOMI = [...Object.keys(REGISTRI), ...Object.keys(BLOBS), PREZZI];
+const NOMI = [...Object.keys(REGISTRI), ...Object.keys(BLOBS)];
 let selezionati = NOMI;
 if (only != null) {
   selezionati = only.split(',').map((s) => s.trim().replace(/-/g, '_')).filter(Boolean);
@@ -130,53 +128,6 @@ async function importaBlob(nome, fileLegacy) {
 }
 
 // ---------------------------------------------------------------------------
-// Storico prezzi per-portale: store unico prezzi_storico, chiavi <portale>:<id>.
-// Un solo load remoto per i conteggi; loadPriceHistoryD1 fa l'import one-shot.
-// Rinomina SOLO se il prefisso del portale era vuoto prima.
-// ---------------------------------------------------------------------------
-async function importaPrezzi() {
-  const files = [];
-  for (const d of fs.readdirSync(ROOT, { withFileTypes: true })) {
-    if (!d.isDirectory()) continue;
-    const f = path.join(ROOT, d.name, 'output', 'prezzi-storico.json');
-    if (fs.existsSync(f)) files.push(f);
-  }
-  if (!files.length) return riga(PREZZI, 0, 0, 'no', 'saltato: nessun prezzi-storico.json');
-  const s = kvStore(db, PREZZI); // niente legacyFile: sola lettura
-  const all = await s.load();
-  const chiavi = Object.keys(all);
-  for (const file of files) {
-    const portale = portaleDaFile(file);
-    const nome = `${PREZZI}:${portale}`;
-    try {
-      const legacy = leggiOggetto(file);
-      const nLocal = Object.keys(legacy).length;
-      const prefix = `${portale}:`;
-      const esistenti = chiavi.filter((k) => k.startsWith(prefix)).length;
-      if (dry) {
-        riga(nome, esistenti ? 0 : nLocal, esistenti, 'no (dry)', 'dry');
-        continue;
-      }
-      if (esistenti > 0) {
-        riga(nome, 0, esistenti, 'no', 'saltato: store già popolato per il portale');
-        continue;
-      }
-      if (!nLocal) {
-        riga(nome, 0, 0, 'no', 'saltato: legacy vuoto');
-        continue;
-      }
-      const prefixed = {};
-      for (const [id, serie] of Object.entries(legacy)) prefixed[`${prefix}${id}`] = serie;
-      await bulkKvImport(env, PREZZI, prefixed);
-      const bak = rinominaBak(file);
-      riga(nome, nLocal, 0, `sì (${bak})`, 'ok');
-    } catch (err) {
-      riga(nome, 0, 0, 'no', `ERRORE: ${err.message}`);
-    }
-  }
-}
-
-// ---------------------------------------------------------------------------
 // Main: uno store alla volta, fail parziale non ferma gli altri.
 // ---------------------------------------------------------------------------
 console.log(`Import registri → D1 ${D1_NAMES[env]} (${env})${dry ? ' [DRY RUN: nessuna scrittura]' : ''}`);
@@ -185,7 +136,6 @@ for (const nome of selezionati) {
   try {
     if (nome in REGISTRI) await importaKv(nome, REGISTRI[nome]);
     else if (nome in BLOBS) await importaBlob(nome, BLOBS[nome]);
-    else if (nome === PREZZI) await importaPrezzi();
   } catch (err) {
     falliti++;
     riga(nome, 0, 0, 'no', `ERRORE: ${err.message}`);

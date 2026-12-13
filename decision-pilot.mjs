@@ -18,7 +18,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DECISION_CONFIG, DECISION_QUESTIONS, buildDecisionState, callDecision, selectPilotAds, decisionStateKey } from './core/decision.mjs';
 import { analyzeFlip, computeMedians, subzonaKey } from './core/flip.mjs';
-import { loadAllPriceHistoriesD1 } from './core/history-store.mjs';
 import { openRegistro, loadRegistro } from './core/registri.mjs';
 import { fetchMarksSnapshot, marksIndex, matchMarcato } from './core/marks-snapshot.mjs';
 import { detectNonResidential, applyProfiles } from './core/filters.mjs';
@@ -64,9 +63,6 @@ const DIRS = fs.readdirSync(__dirname).filter((d) => {
   } catch { return false; }
 });
 const visionRegistro = await loadRegistro('vision');
-// Storico prezzi: UNA lettura D1 per tutti i portali (non una per portale:
-// sul canale CLI ogni lettura paginata costa minuti).
-const storiciPrezzi = await loadAllPriceHistoriesD1();
 const allAds = [];
 const seen = new Set();
 for (const dir of DIRS) {
@@ -85,9 +81,7 @@ for (const dir of DIRS) {
     Object.assign(ad, applyProfiles(ad, {}));
     fresh.push(ad);
   }
-  // Storico prezzi per portale (come nel build): alimenta i segnali stale.
-  const storico = storiciPrezzi[dir] || {};
-  analyzeFlip(fresh, { detectNonResidential, storico });
+  analyzeFlip(fresh, { detectNonResidential });
   allAds.push(...fresh);
 }
 const medians = computeMedians(allAds);

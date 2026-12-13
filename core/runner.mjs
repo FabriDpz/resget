@@ -1,7 +1,7 @@
 // Runner condiviso per gli scraper dei portali.
 // Un adattatore esporta: { id, name, collectListings(page, opts), scrapeDetail(page, card, opts) }
 // Il runner gestisce: profilo persistente, resume, salvataggi incrementali,
-// filtri BIG/SMA, analisi FLIP, storico prezzi, STOP graceful sui blocchi.
+// filtri BIG/SMA, analisi FLIP, STOP graceful sui blocchi.
 //
 // Uso (dentro <portale>/scrape.mjs):
 //   import { runPortal } from '../core/runner.mjs';
@@ -23,7 +23,6 @@ import { MIN_POI_COLLI } from './colli-config.mjs';
 import { detectNonResidential, detectAffitto, detectAuction } from './filters.mjs';
 import { correggiPrezzoDaTesto, marcaSottoPrezzo, marcaPrezzoSpesaDaTesto } from './text-rules.mjs';
 import { analyzeFlip } from './flip.mjs';
-import { storicoCached, updateStoricoCached, flushStorico } from './price-cache.mjs';
 import { normalizeAd, bedroomsFromText } from './schema.mjs';
 import { fillDates } from './dates.mjs';
 import { fillTelefono, pagePhoneData, canReadPageContacts } from './phone.mjs';
@@ -50,7 +49,6 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
   const dir = path.dirname(fileURLToPath(moduleUrl));
   const PROFILE_DIR = path.join(dir, 'profile');
   const OUTPUT_DIR = path.join(dir, 'output');
-  const PRICE_HISTORY_FILE = path.join(OUTPUT_DIR, 'prezzi-storico.json');
 
   const hasFlag = (f) => argv.includes(f);
   const getOpt = (name, def) => {
@@ -183,13 +181,7 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
     log(`[${adapter.id}] Ritmo lento: pause ≥ ${Math.round(adapter.pace.minMs / 1000)}s (${adapter.pace.reason || 'richiesto dal portale'})`);
   }
 
-  // Storico prezzi su D1 (D38): cache in-process per la durata del run (save
-  // dopo ogni dettaglio), flush differito delle sole chiavi mutate. Stesse
-  // semantiche: una voce per giorno, solo sui cambi.
-  const runFlip = async (ads, { updateHistory = true } = {}) => {
-    if (updateHistory) await updateStoricoCached(ads, PRICE_HISTORY_FILE);
-    analyzeFlip(ads, { detectNonResidential, storico: await storicoCached(PRICE_HISTORY_FILE) });
-  };
+  const runFlip = (ads) => analyzeFlip(ads, { detectNonResidential });
 
   if (REAPPLY) {
     if (!RESUME_FILE) throw new Error('--reapply-filters richiede --resume <json>');
@@ -201,15 +193,11 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
       marcaSottoPrezzo(ad, { isAffitto });
       profileAd(ad);
     }
-    // updateHistory=false: un replay della STESSA policy non è un nuovo fatto
-    // di mercato. Lo storico prezzi registra solo cambiamenti reali osservati
-    // in raccolta; rieseguire il replay non deve duplicare né riscrivere voci.
-    await runFlip(prev, { updateHistory: false });
+    await runFlip(prev);
     fs.writeFileSync(RESUME_FILE, JSON.stringify(prev, null, 2));
-    await flushStorico().catch(() => {});
     const sel = prev.filter((a) => a.esito === 'Selezionato').length;
     const selSma = prev.filter((a) => a.esito !== 'Selezionato' && a.esitoSma === 'Selezionato').length;
-    log(`[${adapter.id}] Filtri riapplicati: ${prev.length} annunci (${sel} BIG, ${selSma} SMA). Storico prezzi non toccato (replay).`);
+    log(`[${adapter.id}] Filtri riapplicati: ${prev.length} annunci (${sel} BIG, ${selSma} SMA).`);
     return;
   }
 
@@ -229,12 +217,8 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
       try { await context.close(); } catch { /* già chiuso */ }
     }
     for (const ad of prev) profileAd(ad);
-    // La verifica origini può backfillare il testo dell'inserzionista (fatto
-    // nuovo): lo storico prezzi si aggiorna solo se il prezzo è cambiato
-    // (updatePriceHistoryD1 è già idempotente per giorno).
     await runFlip(prev);
     fs.writeFileSync(RESUME_FILE, JSON.stringify(prev, null, 2));
-    await flushStorico().catch(() => {});
     log(`[${adapter.id}] Verifica origini completata su ${path.basename(RESUME_FILE)}.`);
     return;
   }
@@ -734,9 +718,6 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
       };
       fs.writeFileSync(summaryPath, JSON.stringify(summary, null, 2));
     } catch (e) { log(`Summary/coda falliti non scritti: ${e.message}`); }
-    // Storico prezzi: flush finale delle chiavi mutate (D38). Fail-open sul
-    // run (i dati sono già nel JSON), ma l'errore si dichiara.
-    try { await flushStorico(); } catch (e) { log(`Storico prezzi: flush D1 non riuscito (${String(e.message).slice(0, 120)})`); }
     if (blocked) process.exitCode = 3;
     lock.release();
   }

@@ -1,12 +1,10 @@
 // ---------------------------------------------------------------------------
-// Analisi FLIP (RENO + STALE) — modulo puro, indipendente dal portale.
+// Analisi FLIP — modulo puro, indipendente dal portale.
 // Requisiti: requisiti-immobilare.md §2quinquies. Parametri: flip-config.mjs.
 // Usato da scrape.mjs (JSON) e build-site.mjs (sito statico).
 // Tutti i margini sono STIME INDICATIVE, non perizie.
 // ---------------------------------------------------------------------------
 
-import fs from 'node:fs';
-import path from 'node:path';
 import { FLIP_CONFIG } from './flip-config.mjs';
 import { detectAuction, detectAffitto, detectDemolizione, detectNoResidenza, detectIpoteticoResidenziale, detectSeminterratoDaTesto, detectImmobileLocato } from './filters.mjs';
 import { ALLOWED_COMUNI, comuneContraddetto } from './geo.mjs';
@@ -87,11 +85,11 @@ export function computeMedians(ads) {
       arvMq = override;
       fonte = CFG.arvOverrideMq[zk] != null ? 'override zona' : 'override comune';
       comparabili = n(zoneGood, zk);
-    } else if (n(zoneGood, zk) >= CFG.reno.minComparabiliZona) {
+    } else if (n(zoneGood, zk) >= CFG.flip.minComparabiliZona) {
       arvMq = med(zoneGood, zk);
       fonte = 'mediana zona (buono stato)';
       comparabili = n(zoneGood, zk);
-    } else if (n(comuneGood, comune) >= CFG.reno.minComparabiliZona) {
+    } else if (n(comuneGood, comune) >= CFG.flip.minComparabiliZona) {
       arvMq = med(comuneGood, comune);
       fonte = 'mediana comunale (buono stato)';
       comparabili = n(comuneGood, comune);
@@ -114,11 +112,11 @@ export function computeMedians(ads) {
 }
 
 // ---------------------------------------------------------------------------
-// FLIP RENO — margine stimato: ARV − (acquisto + lavori + costi accessori).
+// FLIP — margine stimato: ARV − (acquisto + lavori + costi accessori).
 // Pool: "da ristrutturare" oppure buono stato con sconto ≥ soglia vs mediana.
 // ---------------------------------------------------------------------------
-function analyzeReno(ad, medians) {
-  const r = CFG.reno;
+function analyzeMargine(ad, medians) {
+  const r = CFG.flip;
   const prezzo = ad.prezzo ?? null;
   const mq = ad.superficieMq ?? null;
   const pmq = parsePrezzoMq(ad.prezzoMq) ?? (prezzo != null && mq ? Math.round(prezzo / mq) : null);
@@ -147,7 +145,7 @@ function analyzeReno(ad, medians) {
   else {
     // Seminterrato dichiarato solo nel testo (flatsearch 09c348d8: campo piano
     // vuoto, "Ampio seminterrato in vendita" a 798 €/m²): stesso "no" duro dei
-    // profili BIG/SMA, altrimenti il falso affare dominava la classifica RENO.
+    // profili BIG/SMA, altrimenti il falso affare dominava la classifica FLIP.
     const semiTesto = detectSeminterratoDaTesto(ad);
     if (semiTesto) hard.push(semiTesto);
   }
@@ -161,7 +159,7 @@ function analyzeReno(ad, medians) {
   // strutturato può dire "Da ristrutturare" mentre il testo rivela demolizione
   // (attico 52223207: ROI 103% fittizio, ricostruzione fuori scala) o un uso
   // non abitabile. Senza questi controlli i falsi positivi dominavano la
-  // classifica RENO (segnalazione utente 24/11/2026).
+  // classifica FLIP (segnalazione utente 24/11/2026).
   const demol = detectDemolizione(ad);
   if (demol) hard.push(demol);
   const noRes = detectNoResidenza(ad);
@@ -233,7 +231,9 @@ function analyzeReno(ad, medians) {
 }
 
 // ---------------------------------------------------------------------------
-// FLIP STALE — negoziabilità: giorni online + ribassi (storico) + keyword.
+// Segnali di negoziazione (ex FLIP STALE): keyword di venditore motivato e
+// giorni dall'ultimo aggiornamento dell'annuncio. Non producono punteggi né
+// classifiche: riducono solo l'offerta massima entro il tetto configurato.
 // ---------------------------------------------------------------------------
 function daysBetween(isoDate, now) {
   if (!isoDate) return null;
@@ -242,62 +242,27 @@ function daysBetween(isoDate, now) {
   return Math.max(0, Math.floor((now.getTime() - d.getTime()) / 86400000));
 }
 
-function analyzeStale(ad, storico, now, osservazione = null) {
-  const s = CFG.stale;
-  const giorniDichiarati = daysBetween(ad.pubblicatoIl, now);
+function analyzeNegoziazione(ad, now, maxOfferBase) {
+  const n = CFG.flip.negoziazione;
   const giorniDaAggiornamento = daysBetween(ad.aggiornatoIl, now);
-
-  // Giorni online: max tra dichiarato dal portale e OSSERVATO dal radar
-  // (ledger: firstSeen della voce sopravvive alle ripubblicazioni con ID nuovo).
-  const giorniOsservati = osservazione ? daysBetween(osservazione.firstSeen, now) : null;
-  const giorniOnline = giorniOsservati != null
-    ? Math.max(giorniDichiarati ?? 0, giorniOsservati)
-    : giorniDichiarati;
-
-  // Ribassi: serie del ledger se disponibile (cross-run, stessa fonte),
-  // altrimenti lo storico per-portale dello scraper.
-  const history = (osservazione?.serie || storico?.[ad.id] || []).slice().sort((a, b) => a.data.localeCompare(b.data));
-  let ribassi = 0;
-  let ribassoTot = 0;
-  for (let i = 1; i < history.length; i++) {
-    if (history[i].prezzo < history[i - 1].prezzo) {
-      ribassi++;
-      ribassoTot += history[i - 1].prezzo - history[i].prezzo;
-    }
-  }
-  const ribassoPct = history.length > 1 && history[0].prezzo > 0
-    ? Math.round((ribassoTot / history[0].prezzo) * 1000) / 10
-    : 0;
-
   const text = `${ad.titolo || ''} ${ad.descrizione || ''}`.toLowerCase();
-  const keyword = s.keyword.filter((k) => new RegExp(k, 'i').test(text));
+  const keyword = n.keyword.filter((k) => new RegExp(k, 'i').test(text));
 
-  const pGiorni = giorniOnline == null ? 0
-    : Math.min(s.puntiGiorni, Math.round((giorniOnline / s.giorniPienoPunteggio) * s.puntiGiorni));
-  const pRibassi = Math.min(s.puntiRibassoMax, ribassi * s.puntiRibassoSingolo);
-  const pKeyword = Math.min(s.puntiKeywordMax, keyword.length * s.puntiKeywordSingola);
-  const score = pGiorni + pRibassi + pKeyword;
-  const fascia = score >= s.sogliaAlto ? 'Alto' : score >= s.sogliaMedio ? 'Medio' : 'Basso';
-  const scontoSuggerito = fascia === 'Alto' ? s.scontoAlto : fascia === 'Medio' ? s.scontoMedio : s.scontoBasso;
-  const prezzoTarget = ad.prezzo != null ? Math.round((ad.prezzo * (1 - scontoSuggerito)) / 1000) * 1000 : null;
+  const scontoKeyword = Math.min(n.keywordMax, keyword.length * n.keywordPasso);
+  const scontoGiorni = giorniDaAggiornamento == null ? 0
+    : giorniDaAggiornamento >= n.giorniAggiornamentoLunga ? n.scontoAggiornamentoLungo
+      : giorniDaAggiornamento >= n.giorniAggiornamentoSoglia ? n.scontoAggiornamento
+        : 0;
+  const scontoNegoziazione = Math.min(n.scontoMax, scontoKeyword + scontoGiorni);
+  const scontoEur = maxOfferBase == null ? 0 : Math.round((maxOfferBase * scontoNegoziazione) / 1000) * 1000;
+  const maxOffer = maxOfferBase == null ? null : Math.max(0, maxOfferBase - scontoEur);
 
   return {
-    giorniOnline,
-    giorniDichiarati,
-    giorniOsservati,
     giorniDaAggiornamento,
-    ribassi,
-    ribassoTot,
-    ribassoPct,
-    storicoPunti: history.length,
     keyword,
-    puntiGiorni: pGiorni,
-    puntiRibassi: pRibassi,
-    puntiKeyword: pKeyword,
-    score,
-    fascia,
-    scontoSuggerito,
-    prezzoTarget,
+    scontoNegoziazionePct: Math.round(scontoNegoziazione * 1000) / 10,
+    maxOfferBase,
+    maxOffer,
   };
 }
 
@@ -305,52 +270,17 @@ function analyzeStale(ad, storico, now, osservazione = null) {
 // API principale
 // ---------------------------------------------------------------------------
 
-// Calcola ad.flip = {reno, stale} per ogni annuncio (muta gli annunci).
+// Calcola ad.flip (oggetto piatto: margine + segnali di negoziazione) per ogni
+// annuncio (muta gli annunci).
 // detectNonResidential: funzione del portale per il filtro "solo residenziale".
-// storico: oggetto {id: [{data, prezzo}]} già caricato (loadPriceHistory).
-// osservazioni: {'portale:id': {firstSeen, serie}} dal ledger unificato —
-// giorni online OSSERVATI e ribassi cross-run prevalgono sui dati dichiarati.
-export function analyzeFlip(ads, { detectNonResidential, storico = {}, osservazioni = null, now = new Date() } = {}) {
+export function analyzeFlip(ads, { detectNonResidential, now = new Date() } = {}) {
   const medians = computeMedians(ads);
   for (const ad of ads) {
     ad._nonResidenziale = detectNonResidential ? Boolean(detectNonResidential(ad)) : false;
-    ad.flip = {
-      reno: analyzeReno(ad, medians),
-      stale: analyzeStale(ad, storico, now, osservazioni?.[`${ad.portale}:${ad.id}`] || null),
-    };
+    const margine = analyzeMargine(ad, medians);
+    const negoziazione = analyzeNegoziazione(ad, now, margine.candidato ? margine.maxOffer : null);
+    ad.flip = { ...margine, ...negoziazione };
     delete ad._nonResidenziale;
   }
   return medians;
-}
-
-// Storico prezzi: {id: [{data: 'YYYY-MM-DD', prezzo}]}. Una voce per giorno:
-// run multiple nello stesso giorno aggiornano la voce (non duplicano).
-export function loadPriceHistory(file) {
-  try {
-    return JSON.parse(fs.readFileSync(file, 'utf8'));
-  } catch {
-    return {};
-  }
-}
-
-export function updatePriceHistory(ads, file, now = new Date()) {
-  const hist = loadPriceHistory(file);
-  const today = now.toISOString().slice(0, 10);
-  let changed = 0;
-  for (const ad of ads) {
-    if (!ad.id || ad.prezzo == null) continue;
-    const series = (hist[ad.id] = hist[ad.id] || []);
-    const last = series[series.length - 1];
-    // Lo storico registra solo i cambi prezzo (baseline compresa): una voce
-    // per giorno, run multiple nello stesso giorno aggiornano senza duplicare.
-    if (last && last.data === today) {
-      if (last.prezzo !== ad.prezzo) { last.prezzo = ad.prezzo; changed++; }
-    } else if (!last || last.prezzo !== ad.prezzo) {
-      series.push({ data: today, prezzo: ad.prezzo });
-      changed++;
-    }
-  }
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify(hist, null, 2));
-  return changed;
 }

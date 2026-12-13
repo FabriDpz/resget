@@ -7,7 +7,6 @@ import { fileURLToPath } from 'node:url';
 import { normalizeAd } from '../core/schema.mjs';
 import { applyProfiles, detectNonResidential } from '../core/filters.mjs';
 import { analyzeFlip } from '../core/flip.mjs';
-import { loadPriceHistoryD1, updatePriceHistoryD1 } from '../core/history-store.mjs';
 import { enrichAds } from '../core/enrich.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -65,13 +64,11 @@ console.log('normalizzati:', ads.length);
 
 const log = (m) => console.log(m);
 const POI_CACHE = path.join(__dirname, 'output', 'poi-cache.json');
-const PRICE_HISTORY_FILE = path.join(__dirname, 'output', 'prezzi-storico.json');
 try {
   await enrichAds(ads, { log, poiCache: POI_CACHE });
 } catch (e) { log('Arricchimento parziale: ' + e.message); }
 for (const ad of ads) Object.assign(ad, applyProfiles(ad, { maxKm: 3, minPoi: 35 }));
-analyzeFlip(ads, { detectNonResidential, storico: await loadPriceHistoryD1(PRICE_HISTORY_FILE) });
-await updatePriceHistoryD1(ads, PRICE_HISTORY_FILE);
+analyzeFlip(ads, { detectNonResidential });
 
 const big = ads.filter((a) => a.esito === 'Selezionato').length;
 const sma = ads.filter((a) => a.esitoSma === 'Selezionato').length;

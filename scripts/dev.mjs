@@ -35,11 +35,15 @@ const originale = fs.readFileSync(TOML, 'utf8');
 // Solo la riga database_name conta: i commenti citano radar-crm-dev per docs.
 if (/^database_name\s*=\s*"radar-crm-dev"/m.test(originale)) {
   const backup = path.join(ROOT, 'wrangler.prod.toml');
-  if (fs.existsSync(backup)) {
+  const salvato = fs.existsSync(backup) ? fs.readFileSync(backup, 'utf8') : null;
+  // Il backup vale solo se non è a sua volta dev: uno swap partito dal toml già
+  // dev ci scriveva il dev, e da lì ogni ripristino propagava la configurazione
+  // sbagliata (deploy di produzione finito su radar-flip-dev, 13/12).
+  if (salvato && !/^database_name\s*=\s*"radar-crm-dev"/m.test(salvato)) {
     console.warn('[dev] wrangler.toml era già DEV: ripristino la produzione dal backup wrangler.prod.toml.');
-    fs.writeFileSync(TOML, fs.readFileSync(backup, 'utf8'));
+    fs.writeFileSync(TOML, salvato);
   } else {
-    console.error('[dev] wrangler.toml è già la configurazione DEV e manca wrangler.prod.toml: impossibile ripristinare la produzione in sicurezza. Ferma l\'altro npm run dev e ripristina wrangler.toml (name radar-flip, D1 radar-crm).');
+    console.error('[dev] wrangler.toml è già la configurazione DEV e wrangler.prod.toml non contiene la produzione: impossibile ripristinare in sicurezza. Ferma l\'altro npm run dev e ripristina wrangler.toml (name radar-flip, D1 radar-crm).');
     process.exit(1);
   }
 }

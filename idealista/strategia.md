@@ -34,7 +34,7 @@
 - **Planimetria**: criterio §2 verificato a valle dove disponibile.
 
 ## BIG / SMA / FLIP / Dedup
-- Profili lato script. **RENO**: stato strutturato. **STALE**: storico prezzi esposto.
+- Profili lato script. **Flip**: stato strutturato. **Negoziazione**: `dateModified` per i giorni dall'ultimo aggiornamento (lo storico prezzi non è più usato).
 - Fonte primaria, priorità alta (subito dopo immobiliare.it).
 
 ## Backend XHR — ricognizione 08/12/2026

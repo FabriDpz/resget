@@ -128,10 +128,13 @@ try {
   const editorBadge = await page.evaluate(() => Boolean(document.querySelector('.scarto-agente-badge')));
   t('dettaglio: badge 🤝 supporter nell\'editor', editorBadge);
 
-  // 4. Ripristino dalla vista Scarti.
+  // 4. Ripristino dalla vista Scarti (il ↩ chiede prima la conferma).
   await page.evaluate((id) => {
     document.querySelector(`#tbl tbody tr.row .scarta-btn[data-ripristina="${CSS.escape(id)}"]`)?.click();
   }, target.id);
+    await page.waitForSelector('#conf-modal:not(.hidden)', { timeout: 15000 });
+    await page.locator('#conf-modal [data-conf-scelta="ok"]').click();
+    await page.waitForFunction(() => document.querySelector('#conf-modal')?.classList.contains('hidden'), null, { timeout: 15000 });
   await page.waitForTimeout(800);
   const restored = await page.evaluate((id) => !document.querySelector(`#tbl tbody tr.row .scarta-btn[data-ripristina="${CSS.escape(id)}"]`), target.id);
   t('ripristino: la riga agente esce dagli Scarti', restored, target.id);

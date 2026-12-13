@@ -9,7 +9,7 @@
 import { urlConfrontabile } from './scarti.mjs';
 
 export const CHAT_ACTIONS = ['filter', 'rank', 'compare', 'answer', 'lookup', 'clarify'];
-export const RANK_CRITERI = ['roi', 'stale', 'pmq', 'prezzo', 'poi', 'margine'];
+export const RANK_CRITERI = ['roi', 'pmq', 'prezzo', 'poi', 'margine'];
 const ALLOWED_COMUNI = ['bologna', 'pianoro', 'san lazzaro di savena'];
 
 // Stessi predicati della UI (site-src/app.js): il perimetro della chat è la
@@ -69,15 +69,13 @@ export function compactRow(a) {
     ascensore: a.ascensore || '',
     esitoBig: a.esito || '',
     esitoSma: a.esitoSma || '',
-    roi: a.flip?.reno?.candidato ? a.flip.reno.roi : null,
-    margineNetto: a.flip?.reno?.candidato ? a.flip.reno.margineNetto : null,
-    maxOffer: a.flip?.reno?.candidato ? a.flip.reno.maxOffer : null,
-    semaforo: a.flip?.reno?.candidato ? a.flip.reno.semaforo : null,
-    staleScore: a.flip?.stale?.score ?? null,
-    staleFascia: a.flip?.stale?.fascia ?? null,
-    prezzoTarget: a.flip?.stale?.prezzoTarget ?? null,
-    giorniOnline: a.flip?.stale?.giorniOnline ?? null,
-    ribassi: a.flip?.stale?.ribassi ?? 0,
+    roi: a.flip?.candidato ? a.flip.roi : null,
+    margineNetto: a.flip?.candidato ? a.flip.margineNetto : null,
+    maxOffer: a.flip?.candidato ? a.flip.maxOffer : null,
+    semaforo: a.flip?.candidato ? a.flip.semaforo : null,
+    scontoNegoziazionePct: a.flip?.candidato ? a.flip.scontoNegoziazionePct : null,
+    giorniDaAggiornamento: a.flip?.giorniDaAggiornamento ?? null,
+    keywordMotivato: a.flip?.keyword || [],
     poi: a.poi?.rank ?? null,
     distanzaKm: a.distanzaKm ?? null,
     nuovo: Boolean(a.ledger?.nuovo),
@@ -103,11 +101,10 @@ export function detailCard(a, maxDesc = 900) {
     convertibile: a.convertibile || a.convertibileAI || '',
     motivazioneBig: a.motivazione || '',
     motivazioneSma: a.motivazioneSma || '',
-    tipoLavori: a.flip?.reno?.tipoLavori || '',
-    costoLavori: a.flip?.reno?.costoLavori ?? null,
-    arvTot: a.flip?.reno?.arvTot ?? null,
-    motivoPoolReno: a.flip?.reno?.motivoPool || '',
-    keywordStale: a.flip?.stale?.keyword || [],
+    tipoLavori: a.flip?.tipoLavori || '',
+    costoLavori: a.flip?.costoLavori ?? null,
+    arvTot: a.flip?.arvTot ?? null,
+    motivoPool: a.flip?.motivoPool || '',
     firstSeen: a.ledger?.firstSeen || a.pubblicatoIl || '',
     descrizione: String(a.descrizione || '').slice(0, maxDesc),
   };
@@ -232,8 +229,7 @@ export function matchFilter(a, f) {
   if (f.poiMin != null && !(a.poi?.rank != null && a.poi.rank >= f.poiMin)) return false;
   if (f.profilo === 'BIG' && a.esito !== 'Selezionato') return false;
   if (f.profilo === 'SMA' && !(a.esito !== 'Selezionato' && a.esitoSma === 'Selezionato')) return false;
-  if (f.profilo === 'RENO' && !a.flip?.reno?.candidato) return false;
-  if (f.profilo === 'STALE' && !(a.flip?.stale && a.flip.stale.fascia !== 'Basso')) return false;
+  if (f.profilo === 'FLIP' && !a.flip?.candidato) return false;
   if (f.testo) {
     const hay = `${a.titolo || ''} ${a.descrizione || ''} ${a.zona || ''} ${a.indirizzo || ''} ${a.agenzia || ''}`.toLowerCase();
     if (!f.testo.toLowerCase().split(/\s+/).every((w) => hay.includes(w))) return false;
@@ -242,15 +238,14 @@ export function matchFilter(a, f) {
 }
 
 const RANK_VAL = {
-  roi: (a) => a.flip?.reno?.candidato ? a.flip.reno.roi : null,
-  margine: (a) => a.flip?.reno?.candidato ? a.flip.reno.margineNetto : null,
-  stale: (a) => a.flip?.stale?.score ?? null,
+  roi: (a) => a.flip?.candidato ? a.flip.roi : null,
+  margine: (a) => a.flip?.candidato ? a.flip.margineNetto : null,
   pmq: (a) => pmqNum(a),
   prezzo: (a) => a.prezzo ?? null,
   poi: (a) => a.poi?.rank ?? null,
 };
-// Direzione: roi/margine/stale/poi = più alto meglio; pmq/prezzo = più basso meglio.
-const RANK_DIR = { roi: -1, margine: -1, stale: -1, poi: -1, pmq: 1, prezzo: 1 };
+// Direzione: roi/margine/poi = più alto meglio; pmq/prezzo = più basso meglio.
+const RANK_DIR = { roi: -1, margine: -1, poi: -1, pmq: 1, prezzo: 1 };
 
 // Esegue l'azione normalizzata sul pool. Ritorna il payload per la UI;
 // `rows` sono righe compatte REALI (max 20). Nessun LLM qui.
@@ -351,7 +346,7 @@ export function datasetSummary(data) {
     stati,
     selezionatiBig: pool.filter((a) => a.esito === 'Selezionato').length,
     selezionatiSma: pool.filter((a) => a.esito !== 'Selezionato' && a.esitoSma === 'Selezionato').length,
-    candidatiReno: pool.filter((a) => a.flip?.reno?.candidato).length,
+    candidatiFlip: pool.filter((a) => a.flip?.candidato).length,
     generatedAt: data?.generatedAt || null,
   };
 }

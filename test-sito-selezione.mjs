@@ -410,7 +410,7 @@ const createErr = await page.evaluate(() => ({
   cta: document.querySelector('#crm-create')?.textContent || '',
   link: document.querySelector('#crm-err a')?.getAttribute('href') || '',
 }));
-t('creazione fallita: messaggio che indica come avere le API', /cf:dev|non riuscita/.test(createErr.err), createErr.err);
+t('creazione fallita: messaggio che indica come avere le API', /npm run dev|cf:dev|non riuscita/.test(createErr.err), createErr.err);
 // Sul worker il link non serve (ci si è già): il messaggio resta quello giusto.
 t('creazione fallita sul worker: nessun link ridondante', createErr.link === '', createErr.link);
 t('creazione fallita: la CTA torna cliccabile', /Crea link/.test(createErr.cta), createErr.cta);
@@ -428,6 +428,10 @@ await page.evaluate(() => { const d = document.querySelector('#tbl tbody tr.deta
 await page.waitForTimeout(200);
 const scartaId = await page.locator('#tbl tbody tr.row .scarta-btn').first().getAttribute('data-scarta');
 await page.locator('#tbl tbody tr.row .scarta-btn').first().click();
+// Il 🗑 di riga chiede prima la conferma (#conf-modal), poi il motivo.
+await page.waitForSelector('#conf-modal:not(.hidden)', { timeout: 30000 });
+await page.locator('#conf-modal [data-conf-scelta="ok"]').click();
+await page.waitForFunction(() => document.querySelector('#conf-modal')?.classList.contains('hidden'), null, { timeout: 15000 });
 await page.waitForSelector('#motivo-modal:not(.hidden)', { timeout: 30000 });
 const modState = await page.evaluate(() => ({
   detail: !!document.querySelector('#tbl tbody tr.detail'),
@@ -442,6 +446,8 @@ const annullato = await page.evaluate(() => ({ hidden: document.querySelector('#
 t('🗑 annulla: modale chiusa e registro intatto', annullato.hidden && (annullato.ls === null || annullato.ls === '{}'), String(annullato.ls).slice(0, 80));
 // conferma con motivo + categoria
 await page.locator('#tbl tbody tr.row .scarta-btn').first().click();
+await page.waitForSelector('#conf-modal:not(.hidden)', { timeout: 30000 });
+await page.locator('#conf-modal [data-conf-scelta="ok"]').click();
 await page.waitForSelector('#motivo-modal:not(.hidden)', { timeout: 30000 });
 await page.fill('#motivo-body [data-motivo]', 'troppo caro per la zona, fuori budget BIG');
 await page.locator('#motivo-body [data-cat="prezzo"]').click();
@@ -464,6 +470,10 @@ const inScarti = await page.evaluate((id) => {
 }, scartaId);
 t('vista Scarti: 🗑 in stato ripristina per la riga scartata', inScarti.btn && inScarti.on, JSON.stringify(inScarti));
 await page.locator('#tbl tbody tr.row .scarta-btn.on').first().click();
+// il ↩ chiede conferma prima di ripristinare
+await page.waitForSelector('#conf-modal:not(.hidden)', { timeout: 15000 });
+await page.locator('#conf-modal [data-conf-scelta="ok"]').click();
+await page.waitForFunction(() => document.querySelector('#conf-modal')?.classList.contains('hidden'), null, { timeout: 15000 });
 await page.waitForTimeout(400);
 const ripristinato = await page.evaluate((id) => ({
   inLista: !!document.querySelector(`#tbl tbody tr.row .scarta-btn[data-ripristina="${CSS.escape(id)}"]`),
@@ -556,6 +566,8 @@ await page.waitForTimeout(150);
 // cache locale) ritrova lo scarto fatto qui sopra.
 const scartaId2 = await page.locator('#tbl tbody tr.row .scarta-btn').first().getAttribute('data-scarta');
 await page.locator('#tbl tbody tr.row .scarta-btn').first().click();
+await page.waitForSelector('#conf-modal:not(.hidden)', { timeout: 30000 });
+await page.locator('#conf-modal [data-conf-scelta="ok"]').click();
 await page.waitForSelector('#motivo-modal:not(.hidden)', { timeout: 30000 });
 await page.fill('#motivo-body [data-motivo]', 'persistenza D1: scarto dal primo browser');
 await page.locator('#motivo-body [data-motivo-conferma]').click();
@@ -575,6 +587,9 @@ t('D1: secondo browser senza cache locale vede lo scarto del primo', !cross.inLi
 await page2.evaluate(() => { location.hash = '#/global/scarti'; });
 await page2.waitForSelector('#tbl tbody tr.row', { timeout: 60000 });
 await page2.locator(`#tbl tbody tr.row .scarta-btn.on`).first().click();
+await page2.waitForSelector('#conf-modal:not(.hidden)', { timeout: 15000 });
+await page2.locator('#conf-modal [data-conf-scelta="ok"]').click();
+await page2.waitForFunction(() => document.querySelector('#conf-modal')?.classList.contains('hidden'), null, { timeout: 15000 });
 await page2.waitForTimeout(600);
 await page.reload({ waitUntil: 'load', timeout: 180000 });
 await page.waitForSelector('#tbl tbody tr.row', { timeout: 90000 });

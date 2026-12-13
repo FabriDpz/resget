@@ -52,7 +52,7 @@
     return;
   }
 
-  const state = { portal: 'global', view: 'dashboard', sortKey: null, sortDir: 1, expanded: null, chatFilter: null, chatRank: null, extra: '', mostraScarti: false, mostraVisitati: false, selected: new Set() };
+  const state = { portal: 'global', view: 'dashboard', sortKey: null, sortDir: 1, expanded: null, chatFilter: null, chatRank: null, extra: '', mostraScarti: false, selected: new Set() };
 
   // ------------------------------------------------------------- scarti manuali
   // Pulsante 🗑 per nascondere annunci già valutati (es. posizione reale fuori
@@ -498,7 +498,7 @@
       <p class="scarto-avviso ${av.ok ? 'ok' : 'warn'}">${av.html}</p>
       ${o.azioni === false ? '' : `<div class="scarto-azioni">
         ${entry
-          ? `<button type="button" class="btn-ripristina" data-ripristina="${esc(a.id)}">↩ Ripristina</button><span class="motiv">le modifiche al motivo si salvano da sole</span>`
+          ? `<button type="button" class="btn-ripristina" data-ripristina-scelta="${esc(a.id)}">↩ Ripristina</button><span class="motiv">le modifiche al motivo si salvano da sole</span>`
           : `<button type="button" class="btn-scarta" data-scarta="${esc(a.id)}">🗑 Scarta annuncio</button><span class="motiv">nasconde l'annuncio da tutte le liste (ripristinabile dalla sezione Scarti)</span>`}
       </div>`}
     </div>`;
@@ -617,14 +617,98 @@
   }
   // Scarto richiesto da un bottone: se è dentro l'editor usa i valori correnti,
   // altrimenti apre la modale (righe di tabella senza editor aperto).
+  // Il confirm si applica SOLO al click sul 🗑 (e al ripristino ↩): il salvataggio
+  // del motivo in autosave non passa di qui, quindi non chiede mai conferma.
   async function scartaDaBottone(btn, a) {
     const v = valoriEditor(btn);
-    if (v) { scartaAd(a, v.testo, v.categorie); return true; }
+    const testo = v ? v.testo : null;
+    const cats = v ? v.categorie : null;
+    const ok = await confermaStato({
+      titolo: '🗑 Scarta annuncio',
+      testo: `<b>${esc(a.titolo || a.id)}</b>${a.prezzo != null ? ` · ${eur(a.prezzo)}` : ''}<br>Esce dalle liste operative e non verrà più rivalutato.${testo ? `<br>Motivo: «${esc(testo)}»` : '<br>Il motivo si potrà scrivere subito dopo.'}`,
+      scelte: [{ id: 'ok', label: 'Scarta annuncio', classe: 'crm-primary', icona: '🗑' }],
+    });
+    if (!ok) return false;
+    if (v) { scartaAd(a, testo, cats); return true; }
     const res = await apriMotivoScarto(a);
     if (!res) return false;
     scartaAd(a, res.testo, res.categorie);
     return true;
   }
+  // Ripristino di uno scarto (↩): conferma, poi ripristinaAd.
+  async function ripristinaConConferma(a) {
+    const ok = await confermaStato({
+      titolo: '↩ Ripristina annuncio',
+      testo: `<b>${esc(a.titolo || a.id)}</b> torna nelle liste operative: lo scarto viene rimosso e l'annuncio sarà rivalutato al prossimo run.`,
+      scelte: [{ id: 'ok', label: 'Ripristina', classe: 'crm-primary', icona: '↩' }],
+    });
+    if (!ok) return false;
+    ripristinaAd(a);
+    return true;
+  }
+
+  // ------------------------------------------------- modale conferma (azioni)
+  // Una sola modale per tutte le azioni di stato (🏠, 🗑, ↩, 💾, rimuovi
+  // pipeline): il confirm() nativo è brutto, non si può stilizzare e su mobile
+  // appare come un popup di sistema. Stesso markup .crm-* della modale motivo,
+  // stesso pattern: Promise risolta con la scelta, null su annulla (Esc, ✕,
+  // sfondo). `scelte` = [{ id, label, classe, descr, icona }]: una sola voce =
+  // conferma semplice, più voci = bivio (Fix 3 «Rimetti in gioco»).
+  let confModalResolve = null;
+  let confModalCleanup = null;
+  function assicuraConfModal() {
+    let el = $('#conf-modal');
+    if (el) return el;
+    el = document.createElement('div');
+    el.id = 'conf-modal';
+    el.className = 'crm-modal hidden';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
+    document.body.appendChild(el);
+    return el;
+  }
+  function chiudiConfModal(esito) {
+    const el = $('#conf-modal');
+    if (el) el.classList.add('hidden');
+    if (confModalCleanup) { confModalCleanup(); confModalCleanup = null; }
+    const done = confModalResolve;
+    confModalResolve = null;
+    if (done) done(esito);
+  }
+  function apriConferma({ titolo, testo, scelte, annulla = 'Annulla' }) {
+    const el = assicuraConfModal();
+    if (confModalResolve) chiudiConfModal(null);
+    const voci = Array.isArray(scelte) && scelte.length ? scelte : [{ id: 'ok', label: 'Conferma', classe: 'crm-primary' }];
+    const bottoni = voci.map((s) => `<button type="button" class="${s.classe || 'crm-primary'}" data-conf-scelta="${esc(s.id)}">${esc(s.icona ? s.icona + ' ' + s.label : s.label)}</button>`
+      + (s.descr ? `<p class="conf-descr">${s.descr}</p>` : '')).join('');
+    el.innerHTML = `<div class="crm-sheet conf-sheet">
+      <div class="crm-head">
+        <h2>${esc(titolo || 'Confermi?')}</h2>
+        <button type="button" class="crm-x" data-conf-annulla aria-label="Chiudi senza confermare">✕</button>
+      </div>
+      <div class="crm-body">
+        ${testo ? `<p class="conf-testo">${testo}</p>` : ''}
+        <div class="crm-actions conf-actions">${bottoni}
+          <button type="button" class="crm-ghost" data-conf-annulla>${esc(annulla)}</button>
+        </div>
+      </div>
+    </div>`;
+    el.classList.remove('hidden');
+    el.querySelector('[data-conf-scelta]')?.focus();
+    el.querySelectorAll('[data-conf-scelta]').forEach((b) => b.addEventListener('click', () => chiudiConfModal(b.dataset.confScelta)));
+    el.querySelectorAll('[data-conf-annulla]').forEach((b) => b.addEventListener('click', () => chiudiConfModal(null)));
+    const onKey = (ev) => { if (ev.key === 'Escape') chiudiConfModal(null); };
+    const onBackdrop = (ev) => { if (ev.target === el) chiudiConfModal(null); };
+    document.addEventListener('keydown', onKey);
+    el.addEventListener('click', onBackdrop);
+    confModalCleanup = () => {
+      document.removeEventListener('keydown', onKey);
+      el.removeEventListener('click', onBackdrop);
+    };
+    return new Promise((resolve) => { confModalResolve = resolve; });
+  }
+  // Conferma a una scelta: true se confermato, false su annulla.
+  const confermaStato = async (o) => (await apriConferma(o)) != null;
 
   // ------------------------------------------------------------- preferiti (★)
   // Stella piena per marcare gli annunci preferiti: registro su D1 (D33),
@@ -671,17 +755,24 @@
       const entry = { motivo: '', data: new Date().toISOString().slice(0, 10), url: a.url || '', titolo: a.titolo || '' };
       for (const k of keys) visitati[k] = { ...entry };
       marksPush({ op: 'save', kind: 'visitato', keys, entry });
-      // Sync minimo visitato→pipeline (punto 10): registra la fase 'visitato'.
-      // Se la pipeline non è caricata si salta (verrà ricaricata al prossimo avvio).
+      // Sync visitato→pipeline (punto 10): registra la fase 'visitato'.
+      // Fix 1: nonRegredire — se la trattativa è già oltre la fase «visitato»
+      // (offerta, risposta, chiuso) il server NON la riporta indietro.
+      // Fix 2: la sync parte anche se la pipeline non è ancora caricata
+      // (PIPE.loaded falso): la scrittura passa dalla coda seriale, che a sua
+      // volta finisce nell'outbox se il server non risponde. Prima la sync si
+      // perdeva e l'annuncio restava «visitato» senza riga pipeline.
       // In rimozione (on=false) la pipeline NON si tocca: lo storico resta.
-      if (PIPE.loaded && !PIPE.failed) {
-        // D40: aggiorna anche la cache locale della pipeline (stato ottimistico).
-        const pv = { fase: 'visitato', data: entry.data, note: '', url: a.url || '', titolo: a.titolo || '' };
-        const prevPe = vocePipeline(a);
+      const pv = { fase: 'visitato', data: entry.data, note: '', url: a.url || '', titolo: a.titolo || '', nonRegredire: true };
+      const prevPe = vocePipeline(a);
+      const cur = PIPE_FASI.indexOf(prevPe?.fase);
+      // Aggiornamento ottimistico della cache locale solo se la fase corrente
+      // non è più avanti (altrimenti si mostra un regress che il server rifiuta).
+      if (!(cur >= 0 && cur > PIPE_FASI.indexOf('visitato'))) {
         for (const k of keys) PIPE.byKey[k] = { ...(prevPe || {}), ...pv, offerta: prevPe?.offerta || { importo: null, data: '', esito: '' }, storico: prevPe?.storico || [], visitaEsito: prevPe?.visitaEsito || '', updatedAt: Date.now() };
         pipeCacheSave();
-        pipePush({ op: 'save', keys, v: pv });
       }
+      pipePush({ op: 'save', keys, v: pv });
     } else {
       for (const k of keys) delete visitati[k];
       const u = SC.urlConfrontabile(a.url);
@@ -696,8 +787,6 @@
   // Totale: il registro ha più chiavi per annuncio (id + fonti + URL), quindi il
   // conteggio utile è quello degli annunci realmente presenti nei dati.
   const visitatiCount = () => visitatiCountFor('global') + visitatiCountFor('colli') || Object.keys(visitati).length;
-  // Vista Visitati: registro dedicato, come per scarti e preferiti.
-  const isVisitatiView = () => state.view === 'visitati';
 
   // ------------------------------------------------- accettati 🤝 (D38)
   // Registro SOLA LETTURA creato dal supporter (esito «accetta»
@@ -731,15 +820,15 @@
   const isScartiView = () => state.view === 'scarti';
   // Gli scarti sono esclusi ovunque tranne nella loro vista (o col toggle attivo).
   const notScartato = (a) => isScartiView() || state.mostraScarti || !isScartato(a);
-  // I visitati escono dalle liste operative ma restano nella loro vista: il
-  // toggle "mostra visitati" li riporta temporaneamente, come per gli scarti.
-  const notVisitato = (a) => isVisitatiView() || state.mostraVisitati || !isVisitato(a);
+  // I visitati escono SEMPRE dalle liste operative (non esiste più una vista
+// dedicata: sono la fase «Visitato» della pipeline, si vedono col filtro Fase).
+  // Per rivederli in tabella c'è il filtro Fase della vista Pipeline.
+  const notVisitato = (a) => !isVisitato(a);
   const notNascosto = (a) => isScartiView() || (notScartato(a) && notVisitato(a));
   const rawAds = () => {
     const ads = isGlobal() ? (D.global?.ads || []) : (D.portals.find((p) => p.id === state.portal)?.ads || []);
     if (isScartiView()) return (D.global?.ads || []).filter(isScartato);
-    if (isVisitatiView()) return (D.global?.ads || []).filter(isVisitato);
-    if (state.mostraScarti || state.mostraVisitati) return ads;
+    if (state.mostraScarti) return ads;
     return ads.filter((a) => !isScartato(a) && !isVisitato(a));
   };
   const targetAds = () => rawAds().filter((a) => (isScartiView() || inTarget(a)) && !isAffitto(a));
@@ -901,35 +990,40 @@
       });
     });
         bindScartoEditor(root, a);
+        // ↩ Ripristina dentro il dettaglio: non è più in delegation (il
+        // data-ripristina è riservato ai bottoni di riga) perché deve passare
+        // dalla conferma asincrona senza far scattare due handler.
+        root.querySelectorAll('[data-ripristina-scelta]').forEach((btn) => btn.addEventListener('click', async (ev) => {
+          ev.stopPropagation();
+          if (await ripristinaConConferma(a)) render();
+        }));
             bindVisitaActions(root, a);
             bindPipelineActions(root, a);
   }
           // Bottone 🏠 dentro i pannelli di dettaglio (riga espansa e vista Mappa).
   function bindVisitaActions(root, a) {
     if (!root) return;
-    root.querySelectorAll('[data-visita]').forEach((btn) => btn.addEventListener('click', (ev) => {
+    root.querySelectorAll('[data-visita]').forEach((btn) => btn.addEventListener('click', async (ev) => {
       ev.stopPropagation();
-      const on = toggleVisitato(a);
-      paintVisita(btn, on, true);
+      // 🏠 = cambio di stato: conferma (perimetro solo_stato). Se era già
+      // visitato si passa al bivio di rimettiInGioco (sbaglio / chiusa).
+      if (isVisitato(a)) { await rimettiInGioco(a); return; }
+      const ok = await confermaStato({
+        titolo: '🏠 Segna come visitato',
+        testo: `<b>${esc(a.titolo || a.id)}</b> esce dalle liste operative e passa alla fase «Visitato» della pipeline.`,
+        scelte: [{ id: 'ok', label: 'Segna visitato', classe: 'crm-primary', icona: '🏠' }],
+      });
+      if (!ok) return;
+      segnaVisitato(a, true);
+      paintVisita(btn, true, true);
       const rowBtn = root === document ? null : document.querySelector(`#tbl tbody tr.row .visita-btn[data-visita="${CSS.escape(String(a.id))}"]`);
-      if (rowBtn) paintVisita(rowBtn, on);
-      refreshVisitatiCounts();
-      // Righe di tabella: il visitato deve sparire subito dalla lista (o entrare
-      // nella vista dedicata), quindi si ri-renderizza. Pannello mappa: il
-      // chiamante si occupa del refresh, qui basta lo stato del bottone.
-      if (isVisitatiView() || (!on && !state.mostraVisitati)) render();
+      if (rowBtn) paintVisita(rowBtn, true);
+      // Il visitato deve sparire subito dalle liste operative, quindi si
+      // ri-renderizza (aggiorna anche il badge della pipeline). Pannello mappa:
+      // il chiamante si occupa del refresh.
+      render();
     }));
   }
-  // Conteggi 🏠 nella sidebar: gemello di refreshPrefCounts, senza re-render.
-          function refreshVisitatiCounts() {
-            document.querySelectorAll('#portal-nav [data-view="visitati"]').forEach((b) => {
-              const n = visitatiCountFor(b.dataset.portal);
-              const el = b.querySelector('.n');
-              if (!n) { if (el) el.remove(); return; }
-              if (el) el.textContent = String(n);
-              else b.insertAdjacentHTML('beforeend', `<span class="n">${n}</span>`);
-            });
-          }
   // Conteggi ★ nella sidebar: ricalcolati senza ri-renderizzare la navigazione.
   const prefPool = (portalId) => (portalId === 'colli' ? (D.colli?.ads || []) : (D.global?.ads || []));
   function prefCountFor(portalId) { return prefPool(portalId).filter(isPreferito).length; }
@@ -1036,14 +1130,79 @@
     for (const k of keys) delete PIPE.byKey[k];
     pipeCacheSave(); // la cache locale segue anche le rimozioni ottimistiche
   }
-  // Rimozione con conferma: usata dal pannello dettaglio e dalla vista Pipeline.
-  function pipeRimuovi(a) {
-    if (!confirm('Rimuovere la pipeline di questo annuncio? Lo storico delle fasi verrà eliminato.')) return;
-    const keys = Object.entries(PIPE.byKey).filter(([, e]) => e === vocePipeline(a)).map(([k]) => k);
+  // Eliminazione senza domande (usata dalla conferma e dal Fix 3).
+  function pipeElimina(a) {
+    const voce = vocePipeline(a);
+    const keys = Object.entries(PIPE.byKey).filter(([, e]) => e === voce).map(([k]) => k);
     for (const k of SC.chiaviAd(a)) if (!keys.includes(k)) keys.push(k);
+    if (!keys.length) return;
     pipePush({ op: 'delete', keys });
     pipeClearLocal(a);
+  }
+  // Rimozione con conferma: usata dal pannello dettaglio e dalla vista Pipeline.
+  async function pipeRimuovi(a) {
+    const ok = await confermaStato({
+      titolo: '🗑 Rimuovi pipeline',
+      testo: `Rimuovere la trattativa di <b>${esc(a.titolo || a.id)}</b>? Lo storico delle fasi viene eliminato: l'operazione non si annulla.`,
+      scelte: [{ id: 'ok', label: 'Rimuovi pipeline', classe: 'crm-primary', icona: '🗑' }],
+    });
+    if (!ok) return;
+    pipeElimina(a);
     render();
+  }
+
+  // Fix 3: «Rimetti in gioco» (togliere un 🏠) ha due significati possibili e
+  // prima ne faceva uno solo, lasciando la pipeline disallineata:
+  //   • il 🏠 era un click sbagliato → va tolto anche il segno in pipeline;
+  //   • la trattativa è finita senza concludere → va chiusa, non cancellata.
+  // Una modale a tre vie (la terza è «Annulla», implicita) rende esplicito
+  // quale dei due si sta facendo. Lo storico non si perde mai.
+  async function rimettiInGioco(a) {
+    const entry = vocePipeline(a);
+    const fase = entry?.fase || '';
+    const oltreVisita = PIPE_FASI.indexOf(fase) > PIPE_FASI.indexOf('visitato');
+    // Senza riga di pipeline il bivio non ha senso: non c'è una trattativa da
+    // chiudere, resta solo il 🏠 da togliere.
+    if (!entry) {
+      const okSolo = await confermaStato({
+        titolo: '↩ Rimetti in gioco',
+        testo: `Togliere il 🏠 da <b>${esc(a.titolo || a.id)}</b> lo riporta nelle liste operative.`,
+        scelte: [{ id: 'ok', label: 'Rimetti in gioco', classe: 'crm-primary', icona: '↩' }],
+      });
+      if (!okSolo) return false;
+      segnaVisitato(a, false);
+      render();
+      return true;
+    }
+    const scelta = await apriConferma({
+      titolo: '↩ Rimetti in gioco',
+      testo: `Togliere il 🏠 da <b>${esc(a.titolo || a.id)}</b> lo riporta nelle liste operative.<br>La pipeline di questa trattativa (${esc(pipeLabel(fase) || 'nessuna fase')}) come va gestita?`,
+      scelte: [
+        {
+          id: 'sbaglio', label: 'Segnato per sbaglio', classe: 'crm-primary', icona: '✋',
+          descr: oltreVisita
+            ? 'Toglie il 🏠. La trattativa è più avanti di «Visitato»: la pipeline resta com\'è.'
+            : 'Toglie il 🏠 e la riga di pipeline creata dal 🏠.',
+        },
+        {
+          id: 'chiuso', label: 'Trattativa chiusa', classe: 'crm-ghost', icona: '🔒',
+          descr: 'Toglie il 🏠 e chiude la trattativa: la pipeline resta con tutte le fasi e le note.',
+        },
+      ],
+    });
+    if (!scelta) return false;
+    segnaVisitato(a, false);
+    if (scelta === 'chiuso' && entry) {
+      const v = { fase: 'chiuso', data: oggiIso(), note: entry.note || '', url: a.url || '', titolo: a.titolo || '', offerta: entry.offerta };
+      for (const k of SC.chiaviAd(a)) PIPE.byKey[k] = { ...entry, fase: 'chiuso', data: v.data, updatedAt: Date.now() };
+      pipeCacheSave();
+      pipePush({ op: 'save', keys: SC.chiaviAd(a), v });
+    } else if (scelta === 'sbaglio' && !oltreVisita) {
+      // Nessuna trattativa reale oltre la visita: si toglie anche il segno.
+      pipeElimina(a);
+    }
+    render();
+    return true;
   }
 
   // Pannello pipeline nel dettaglio annuncio: timeline fasi + form di salvataggio.
@@ -1141,6 +1300,18 @@
       }
       const prev = vocePipeline(a);
       const keys = SC.chiaviAd(a);
+      // Conferma solo se la fase CAMBIA: risalvare le note senza toccare lo
+      // stato è un'operazione normale e non deve chiedere conferma.
+      const faseCambia = (prev?.fase || '') !== fase;
+      if (faseCambia) {
+        const daFase = pipeLabel(prev?.fase) || 'nessuna fase';
+        const okFase = await confermaStato({
+          titolo: '💾 Cambio fase',
+          testo: `<b>${esc(a.titolo || a.id)}</b><br>Da <b>${esc(daFase)}</b> a <b>${esc(pipeLabel(fase))}</b>.${PIPE_FASI.indexOf(fase) < PIPE_FASI.indexOf(prev?.fase) ? '<br><span class="conf-warn">⚠ Si torna indietro nella trattativa.</span>' : ''}`,
+          scelte: [{ id: 'ok', label: 'Cambia fase', classe: 'crm-primary', icona: '💾' }],
+        });
+        if (!okFase) return;
+      }
       // Aggiornamento ottimistico locale su tutte le chiavi (replica server).
       const entry = {
         ...(prev || {}),
@@ -1175,9 +1346,12 @@
       }
       // D40: visita con esito 'scartare' → proposta di scarto, MAI automatica.
       if (fase === 'visitato' && v.visitaEsito === 'scartare' && !isScartato(a)) {
-        if (confirm('Scartare questo annuncio? Motivo: visita negativa')) {
-          scartaAd(a, 'Visita negativa: ' + (v.note || ''), ['altro']);
-        }
+        const okScarto = await confermaStato({
+          titolo: '🗑 Scarto dopo la visita',
+          testo: `La visita di <b>${esc(a.titolo || a.id)}</b> è segnata come negativa.<br>Vuoi scartare l'annuncio? Il motivo sarà «Visita negativa» più le note della visita.`,
+          scelte: [{ id: 'ok', label: 'Scarta annuncio', classe: 'crm-primary', icona: '🗑' }],
+        });
+        if (okScarto) scartaAd(a, 'Visita negativa: ' + (v.note || ''), ['altro']);
       }
       render();
     });
@@ -1512,35 +1686,21 @@
         col('rankPoi', 'Rank POI', (a) => a.esitoSma === 'Selezionato' ? num(a.poi?.rank) : '', (a) => a.esitoSma === 'Selezionato' ? a.poi?.rank : null, true),
       ],
     },
-    reno: {
-      rows: () => targetAds().filter((a) => a.flip?.reno?.candidato),
+    flip: {
+      rows: () => targetAds().filter((a) => a.flip?.candidato),
       sortKey: 'roi', sortDir: -1,
-      extra: { label: 'Semaforo', get: (a) => a.flip.reno.semaforo, options: ['verde', 'giallo', 'rosso'] },
+      extra: { label: 'Semaforo', get: (a) => a.flip.semaforo, options: ['verde', 'giallo', 'rosso'] },
       cols: () => [
-        col('semaforo', 'Esito', (a) => badge(a.flip.reno.semaforo.toUpperCase(), a.flip.reno.semaforo), (a) => a.flip.reno.semaforo),
-        col('roi', 'ROI netto', (a) => num(a.flip.reno.roi, 1) + '%', (a) => a.flip.reno.roi, true),
-        col('margineNetto', 'Margine netto', (a) => eur(a.flip.reno.margineNetto), (a) => a.flip.reno.margineNetto, true),
-        col('maxOffer', 'Offerta max', (a) => eur(a.flip.reno.maxOffer), (a) => a.flip.reno.maxOffer, true),
+        col('semaforo', 'Esito', (a) => badge(a.flip.semaforo.toUpperCase(), a.flip.semaforo), (a) => a.flip.semaforo),
+        col('roi', 'ROI netto', (a) => num(a.flip.roi, 1) + '%', (a) => a.flip.roi, true),
+        col('margineNetto', 'Margine netto', (a) => eur(a.flip.margineNetto), (a) => a.flip.margineNetto, true),
+        col('maxOffer', 'Offerta max', (a) => eur(a.flip.maxOffer), (a) => a.flip.maxOffer, true),
         ...(isGlobal() ? [fonteCol()] : []),
         ...baseCols(),
-        col('sconto', 'Sconto zona', (a) => a.flip.reno.scontoVsZona == null ? '' : num(a.flip.reno.scontoVsZona, 1) + '%', (a) => a.flip.reno.scontoVsZona, true),
-        col('arvTot', 'ARV', (a) => eur(a.flip.reno.arvTot), (a) => a.flip.reno.arvTot, true),
-        col('costoLavori', 'Lavori', (a) => eur(a.flip.reno.costoLavori), (a) => a.flip.reno.costoLavori, true),
-      ],
-    },
-    stale: {
-      rows: () => targetAds().filter((a) => a.flip?.stale),
-      sortKey: 'score', sortDir: -1,
-      extra: { label: 'Negoziabilità', get: (a) => a.flip.stale.fascia, options: ['Alto', 'Medio', 'Basso'] },
-      cols: () => [
-        col('fascia', 'Negoziabilità', (a) => badge(a.flip.stale.fascia, a.flip.stale.fascia), (a) => a.flip.stale.fascia),
-        col('score', 'Score', (a) => num(a.flip.stale.score), (a) => a.flip.stale.score, true),
-        col('giorni', 'Giorni online', (a) => num(a.flip.stale.giorniOnline), (a) => a.flip.stale.giorniOnline, true),
-        col('ribassi', 'Ribassi', (a) => a.flip.stale.ribassi ? `${a.flip.stale.ribassi} (−${num(a.flip.stale.ribassoTot)} €)` : '—', (a) => a.flip.stale.ribassi, true),
-        ...(isGlobal() ? [fonteCol()] : []),
-        ...baseCols(),
-        col('prezzoTarget', 'Prezzo target', (a) => eur(a.flip.stale.prezzoTarget), (a) => a.flip.stale.prezzoTarget, true),
-        col('candReno', 'RENO', (a) => a.flip.reno?.candidato ? badge(num(a.flip.reno.roi, 1) + '%', a.flip.reno.semaforo) : '—', (a) => a.flip.reno?.candidato ? a.flip.reno.roi : null, true),
+        col('sconto', 'Sconto zona', (a) => a.flip.scontoVsZona == null ? '' : num(a.flip.scontoVsZona, 1) + '%', (a) => a.flip.scontoVsZona, true),
+        col('neg', 'Negoziazione', (a) => a.flip.scontoNegoziazionePct ? `−${num(a.flip.scontoNegoziazionePct, 1)}%` : '—', (a) => a.flip.scontoNegoziazionePct, true),
+        col('arvTot', 'ARV', (a) => eur(a.flip.arvTot), (a) => a.flip.arvTot, true),
+        col('costoLavori', 'Lavori', (a) => eur(a.flip.costoLavori), (a) => a.flip.costoLavori, true),
       ],
     },
     tutti: {
@@ -1552,8 +1712,7 @@
         col('esitoMic', 'MIC', (a) => (a.esito === 'Selezionato' || a.esitoSma === 'Selezionato') ? '—' : badge(a.esitoMic, a.esitoMic), (a) => a.esitoMic),
         ...(isGlobal() ? [fonteCol()] : []),
         ...baseCols(),
-        col('reno', 'RENO', (a) => a.flip?.reno?.candidato ? badge(num(a.flip.reno.roi, 1) + '%', a.flip.reno.semaforo) : '—', (a) => a.flip?.reno?.candidato ? a.flip.reno.roi : null, true),
-        col('stale', 'STALE', (a) => a.flip?.stale ? badge(String(a.flip.stale.score), a.flip.stale.fascia) : '—', (a) => a.flip?.stale?.score, true),
+        col('flip', 'FLIP', (a) => a.flip?.candidato ? badge(num(a.flip.roi, 1) + '%', a.flip.semaforo) : '—', (a) => a.flip?.candidato ? a.flip.roi : null, true),
       ],
     },
     scarti: {
@@ -1605,25 +1764,18 @@
             ...baseCols(),
           ],
     },
-    // Vista Visitati (🏠): registro D1 degli immobili già visti di persona.
-    // Non è un rifiuto (niente motivo): serve solo a togliere l'annuncio dai
-    // giochi, così non lo si rivaluta a ogni run. Il ripristino qui è l'unico
-    // modo per rimetterlo in gioco senza perdere lo storico.
-    visitati: {
-      rows: () => (state.portal === 'colli' ? (D.colli?.ads || []) : (D.global?.ads || [])).filter(isVisitato),
-      sortKey: 'visData', sortDir: -1,
-      cols: () => [
-        col('visData', 'Visitato il', (a) => esc((voceVisitato(a) || {}).data || ''), (a) => (voceVisitato(a) || {}).data || ''),
-        ...(state.portal === 'colli' ? colliCols() : [...(isGlobal() ? [fonteCol()] : []), ...baseCols()]),
-        col('nonvisitato', '', (a) => `<button type="button" class="btn-visita" data-nonvisitato="${esc(a.id)}" title="Rimetti in gioco: torna nelle liste operative">↩ Rimetti in gioco</button>`, () => ''),
-      ],
-    },
     // Vista Pipeline (📋): annunci con una trattativa registrata su /api/pipeline
     // + entry il cui annuncio è sparito dal radar (righe sintetiche minimali).
     // Colonne proprie (niente baseCols): le righe sintetiche non hanno flip/ledger.
+    // Unificazione 2026-11: è QUI che vivono gli immobili «Visitato» (fase della
+    // pipeline, filtro Fase). Le righe orfane (annuncio sparito) restano quelle
+    // con una pipeline ma senza annuncio nei dati.
     pipeline: {
       rows: () => {
         const ads = (D.global?.ads || []).filter((a) => vocePipeline(a));
+        // Gli annunci con 🏠 ma senza pipeline (sync persa, altri dispositivi)
+        // entrano lo stesso: il mark visitato È lo stato «Visitato».
+        for (const a of (D.global?.ads || [])) if (!vocePipeline(a) && isVisitato(a)) ads.push(a);
         const usati = new Set();
         for (const a of ads) for (const k of SC.chiaviAd(a)) if (PIPE.byKey[k]) usati.add(k);
         const orfane = [];
@@ -1646,7 +1798,11 @@
         return [...ads, ...orfane];
       },
       sortKey: 'pipeData', sortDir: -1,
-      extra: { label: 'Fase', get: (a) => pipeLabel((a._soloPipeline ? a._pipeEntry : vocePipeline(a))?.fase), options: PIPE_LABELS },
+      extra: {
+        label: 'Fase',
+        get: (a) => pipeLabel((a._soloPipeline ? a._pipeEntry : vocePipeline(a))?.fase || (isVisitato(a) ? 'visitato' : '')),
+        options: PIPE_LABELS,
+      },
       cols: () => {
         const pe = (a) => (a._soloPipeline ? a._pipeEntry : vocePipeline(a)) || {};
         return [
@@ -1654,8 +1810,11 @@
             ? `<a class="id-link" href="${esc(a.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="${esc(a.id)}">${esc(shortId(a.id))}</a>${a._soloPipeline ? ' <span class="badge giallo" title="Annuncio non più presente nei dati del radar: resta solo la pipeline">fuori radar</span>' : ''}`
             : esc(shortId(a.id)), (a) => String(a.id)),
           col('titolo', 'Titolo', (a) => esc(a.titolo || ''), (a) => a.titolo || ''),
-          col('pipeFase', 'Fase', (a) => badge(pipeLabel(pe(a).fase), 'info') + (pe(a).visitaEsito ? ' ' + visitaEsitoBadge(pe(a).visitaEsito) : ''), (a) => PIPE_FASI.indexOf(pe(a).fase)),
-          col('pipeData', 'Data fase', (a) => esc(pe(a).data || ''), (a) => pe(a).data || ''),
+          col('pipeFase', 'Fase', (a) => {
+            const f = pe(a).fase || (isVisitato(a) ? 'visitato' : '');
+            return badge(pipeLabel(f), 'info') + (pe(a).visitaEsito ? ' ' + visitaEsitoBadge(pe(a).visitaEsito) : '');
+          }, (a) => PIPE_FASI.indexOf(pe(a).fase || (isVisitato(a) ? 'visitato' : ''))),
+          col('pipeData', 'Data fase', (a) => esc(pe(a).data || (isVisitato(a) ? (voceVisitato(a) || {}).data || '' : '')), (a) => pe(a).data || (isVisitato(a) ? (voceVisitato(a) || {}).data || '' : '')),
           col('pipeNote', 'Note', (a) => {
             const t = String(pe(a).note || '');
             const breve = t.length > 80 ? t.slice(0, 80) + '…' : t;
@@ -1667,7 +1826,15 @@
             return eur(o.importo) + (o.esito ? ' ' + badge(o.esito, o.esito === 'accettata' ? 'verde' : o.esito === 'rifiutata' ? 'rosso' : 'giallo') : '');
           }, (a) => pe(a).offerta?.importo, true),
           col('pipeAgg', 'Aggiornato', (a) => { const t = Number(pe(a).updatedAt); return t > 0 ? esc(new Date(t).toISOString().slice(0, 10)) : ''; }, (a) => Number(pe(a).updatedAt) || 0, true),
-          col('pipeDel', '', (a) => `<button type="button" class="btn-pipe-del" data-pipe-del="${esc(a.id)}" title="Rimuove la pipeline (storico incluso)">↩ rimuovi</button>`, () => ''),
+          col('pipeDel', '', (a) => {
+            // Unificazione 2026-11: gli immobili visti non hanno più una vista
+            // propria; il loro «Rimetti in gioco» vive qui, nel filtro Fase
+            // «Visitato» (righe reali: le orfane non hanno un annuncio).
+            const reset = isVisitato(a) && !a._soloPipeline
+              ? `<button type="button" class="btn-visita" data-nonvisitato="${esc(a.id)}" title="Rimetti in gioco: toglie il 🏠 e torna nelle liste operative">↩ Rimetti in gioco</button> `
+              : '';
+            return reset + `<button type="button" class="btn-pipe-del" data-pipe-del="${esc(a.id)}" title="Rimuove la pipeline (storico incluso)">↩ rimuovi</button>`;
+          }, () => ''),
         ];
       },
     },
@@ -1870,7 +2037,7 @@
     ];
   }
   const isColliView = () => String(state.view).startsWith('colli');
-  const VIEW_LABELS = { dashboard: 'Dashboard', mappa: 'Mappa', oggi: 'Oggi prima', novita: 'Novità', big: 'BIG', sma: 'SMA', mic: 'MIC', reno: 'FLIP RENO', stale: 'FLIP STALE', lead: 'Lead privati', affitto: 'Affitti → acquisto', tutti: 'Tutti', multi: 'Multi-portale', preferiti: 'Preferiti', visitati: 'Visitati', pipeline: 'Pipeline', scarti: 'Scarti', valutazioni: 'Valutazioni', admin: 'Admin', colliSel: 'Selezionati', colliQuasi: 'Quasi idonei', colliTutti: 'Tutti' };
+  const VIEW_LABELS = { dashboard: 'Dashboard', mappa: 'Mappa', oggi: 'Oggi prima', novita: 'Novità', big: 'BIG', sma: 'SMA', mic: 'MIC', flip: 'FLIP', lead: 'Lead privati', affitto: 'Affitti → acquisto', tutti: 'Tutti', multi: 'Multi-portale', preferiti: 'Preferiti', pipeline: 'Pipeline', scarti: 'Scarti', valutazioni: 'Valutazioni', admin: 'Admin', colliSel: 'Selezionati', colliQuasi: 'Quasi idonei', colliTutti: 'Tutti' };
   // A9: il titolo della topbar usa l'etichetta breve della sidebar (niente
   // doppioni), e i criteri della vista finiscono nel tooltip del titolo.
   const VIEW_HINTS = {
@@ -1880,15 +2047,13 @@
     big: '≤160k, almeno 2 camere',
     sma: '≤150k, 1 camera',
     mic: '≤130k, monolocale (0 camere separate)',
-    reno: 'Compra, ristruttura, rivendi',
-    stale: 'Annunci fermi, venditori motivati',
+    flip: 'Compra, ristruttura, rivendi',
     tutti: 'Tutti gli annunci target (no ottimo/ristrutturato)',
     lead: 'Affitti da privato in scope: contatto manuale per chiedere interesse alla vendita',
     affitto: 'Affitti datati o sotto mercato (privati e agenzie): contatto manuale',
     multi: 'Stesso immobile pubblicato su più portali',
     preferiti: 'Annunci con la stella: registro sul server, valido su tutti i dispositivi',
-    visitati: 'Immobili già visti: fuori dalle liste operative, ripristinabili',
-    pipeline: 'Trattative in corso: fasi, offerte, storico',
+    pipeline: 'Trattative in corso: fasi, offerte, storico (filtro Fase per «Visitato»)',
     scarti: 'Annunci nascosti: manuali e del supporter, ripristinabili',
     valutazioni: 'Valutazioni del supporter: esiti e note sulle trattative',
     admin: 'Cruscotto run, backup D1, sync prod→dev e impostazioni globali',
@@ -1952,19 +2117,20 @@
     // Sezione GLOBAL (deduplicata).
     const g = D.global || { ads: [] };
     const saved = state.portal; state.portal = 'global';
-    const gc = { mappa: VIEWS.mappa.rows().length, big: VIEWS.big.rows().length, sma: VIEWS.sma.rows().length, mic: VIEWS.mic.rows().length, reno: VIEWS.reno.rows().length, stale: VIEWS.stale.rows().length, lead: VIEWS.lead.rows().length, affitto: VIEWS.affitto.rows().length, tutti: VIEWS.tutti.rows().length, multi: VIEWS.multi.rows().length, oggi: VIEWS.oggi.rows().length };
+    const gc = { mappa: VIEWS.mappa.rows().length, big: VIEWS.big.rows().length, sma: VIEWS.sma.rows().length, mic: VIEWS.mic.rows().length, flip: VIEWS.flip.rows().length, lead: VIEWS.lead.rows().length, affitto: VIEWS.affitto.rows().length, tutti: VIEWS.tutti.rows().length, multi: VIEWS.multi.rows().length, oggi: VIEWS.oggi.rows().length };
     state.portal = saved;
     const novitaCount = D.novita ? (D.novita.nuovi + D.novita.ribassati.length) : null;
     // C2: GLOBAL è l'unico fronte con ~18 voci; le raggruppo per famiglia con
     // sottotitoli non interattivi (nessun listener e nessun selettore nuovo:
     // i test continuano a cercare `.nav-item[data-view]`).
-    // C1: le viste global-only (multi, valutazioni, admin, pipeline) vivono
-    // SOLO qui — nei gruppi portale non sono mai duplicate.
+    // C1: le viste global-only (multi, valutazioni, pipeline) vivono SOLO qui —
+    // nei gruppi portale non sono mai duplicate. Admin ha una voce propria
+    // della sidebar, emessa dopo il fronte Colli (vedi sotto).
     let globalBody = '';
     for (const [sec, ids] of [
       ['Operatività', ['dashboard', 'oggi', 'novita', 'mappa']],
       ['Selezione', ['big', 'sma', 'mic', 'tutti', 'multi']],
-      ['Flip', ['reno', 'stale']],
+      ['Flip', ['flip']],
       ['Contatti manuali', ['lead', 'affitto']],
     ]) {
       globalBody += navSec(sec);
@@ -1977,42 +2143,19 @@
     // per ritrovare gli annunci nascosti.
     globalBody += navSec('Memoria');
     globalBody += navButton('global', 'preferiti', '★ ' + VIEW_LABELS.preferiti, prefCountFor('global') || '');
-    globalBody += navButton('global', 'visitati', '🏠 ' + VIEW_LABELS.visitati, visitatiCountFor('global') || '');
     // Pipeline: badge = chiavi di registro (replicate per annuncio dal server).
+    // «Visitato» non ha più una voce propria: è una fase della pipeline, si
+    // filtra con il selettore Fase dentro la vista (unificazione 2026-11).
     globalBody += navButton('global', 'pipeline', '📋 ' + VIEW_LABELS.pipeline, Object.keys(PIPE.byKey).length || '');
     // Badge = righe della vista Scarti (che elenca il pool GLOBAL), non chiavi di registro.
     globalBody += navButton('global', 'scarti', '🗑 ' + VIEW_LABELS.scarti, scartiCountFor('global') || '');
-    // Sistema: cruscotto e invii all'agente.
+    // Sistema: cruscotto e invii all'agente. Admin è una voce a sé della
+    // sidebar, fuori da GLOBAL (emessa dopo il fronte Colli).
     globalBody += navSec('Sistema');
     // Valutazioni: i lotti inviati all'agente (D1 lato Cloudflare, fuori da data.js).
     globalBody += navButton('global', 'valutazioni', '📤 ' + VIEW_LABELS.valutazioni, '');
-    // Admin (D38/D39): cruscotto run, backup D1, stato sync e impostazioni globali.
-    globalBody += navButton('global', 'admin', '⚙️ Admin', '');
     const globalActive = state.portal === 'global';
     html += navGroup('global', 'global-portal', '🌐 GLOBAL', 'dedup', globalBody, { activeHere: globalActive });
-
-    // Portali attivi.
-    for (const p of D.portals) {
-      if (!p.active) continue;
-      const sv = state.portal; state.portal = p.id;
-      const c = { mappa: VIEWS.mappa.rows().length, big: VIEWS.big.rows().length, sma: VIEWS.sma.rows().length, mic: VIEWS.mic.rows().length, reno: VIEWS.reno.rows().length, stale: VIEWS.stale.rows().length, lead: VIEWS.lead.rows().length, affitto: VIEWS.affitto.rows().length, tutti: VIEWS.tutti.rows().length, oggi: VIEWS.oggi.rows().length };
-      state.portal = sv;
-      // C1: nei portali le viste di analisi (BIG/SMA/MIC/FLIP) compaiono solo
-      // se hanno dati; le global-only (multi, valutazioni, admin, pipeline)
-      // non sono duplicate. Restano sempre dashboard/mappa/oggi/novita/tutti
-      // e la vista corrente (anche a 0 righe: il nodo attivo non sparisce).
-      const on = (id) => (state.portal === p.id && state.view === id);
-      const keep = (id, n) => n || on(id);
-      let body = '';
-      for (const id of ['dashboard', 'mappa', 'oggi', 'novita',
-        ...(keep('big', c.big) ? ['big'] : []), ...(keep('sma', c.sma) ? ['sma'] : []), ...(keep('mic', c.mic) ? ['mic'] : []),
-        ...(keep('reno', c.reno) ? ['reno'] : []), ...(keep('stale', c.stale) ? ['stale'] : []),
-        ...(keep('lead', c.lead) ? ['lead'] : []), ...(keep('affitto', c.affitto) ? ['affitto'] : []), 'tutti']) {
-        const count = id === 'dashboard' ? '' : id === 'novita' ? VIEWS.novita.rows().length : c[id];
-        body += navButton(p.id, id, VIEW_LABELS[id], count);
-      }
-      html += navGroup(`p:${p.id}`, '', esc(p.name), '', body, { activeHere: state.portal === p.id });
-    }
 
     // FRONTE COLLI (D15): gruppo di navigazione SEPARATO. Usa portal 'colli'
     // e le viste colliSel/colliQuasi/colliTutti, che leggono solo D.colli.
@@ -2048,9 +2191,36 @@
         colliBody += navButton('colli', id, VIEW_LABELS[id], cc[id]);
       }
       colliBody += navButton('colli', 'preferiti', '★ ' + VIEW_LABELS.preferiti, prefCountFor('colli') || '');
-      colliBody += navButton('colli', 'visitati', '🏠 ' + VIEW_LABELS.visitati, visitatiCountFor('colli') || '');
       colliBody += navButton('colli', 'info', 'Criteri e metodo', '');
       html += navGroup('colli', 'colli-portal', '⛰️ COLLI BO/MO', esc(sottotitolo), colliBody, { activeHere: state.portal === 'colli', metaHtml: colliMeta });
+    }
+
+    // Admin (D38/D39): cruscotto run, backup D1, stato sync e impostazioni
+    // globali. Voce propria della sidebar (fuori da GLOBAL), subito dopo il
+    // fronte Colli: chiude la sezione operativa prima dei singoli portali.
+    html += '<div class="portal admin-portal">' + navButton('global', 'admin', '⚙️ ' + VIEW_LABELS.admin, '') + '</div>';
+
+    // Portali attivi.
+    for (const p of D.portals) {
+      if (!p.active) continue;
+      const sv = state.portal; state.portal = p.id;
+      const c = { mappa: VIEWS.mappa.rows().length, big: VIEWS.big.rows().length, sma: VIEWS.sma.rows().length, mic: VIEWS.mic.rows().length, flip: VIEWS.flip.rows().length, lead: VIEWS.lead.rows().length, affitto: VIEWS.affitto.rows().length, tutti: VIEWS.tutti.rows().length, oggi: VIEWS.oggi.rows().length };
+      state.portal = sv;
+      // C1: nei portali le viste di analisi (BIG/SMA/MIC/FLIP) compaiono solo
+      // se hanno dati; le global-only (multi, valutazioni, pipeline) e Admin
+      // non sono duplicate. Restano sempre dashboard/mappa/oggi/novita/tutti
+      // e la vista corrente (anche a 0 righe: il nodo attivo non sparisce).
+      const on = (id) => (state.portal === p.id && state.view === id);
+      const keep = (id, n) => n || on(id);
+      let body = '';
+      for (const id of ['dashboard', 'mappa', 'oggi', 'novita',
+        ...(keep('big', c.big) ? ['big'] : []), ...(keep('sma', c.sma) ? ['sma'] : []), ...(keep('mic', c.mic) ? ['mic'] : []),
+        ...(keep('flip', c.flip) ? ['flip'] : []),
+        ...(keep('lead', c.lead) ? ['lead'] : []), ...(keep('affitto', c.affitto) ? ['affitto'] : []), 'tutti']) {
+        const count = id === 'dashboard' ? '' : id === 'novita' ? VIEWS.novita.rows().length : c[id];
+        body += navButton(p.id, id, VIEW_LABELS[id], count);
+      }
+      html += navGroup(`p:${p.id}`, '', esc(p.name), '', body, { activeHere: state.portal === p.id });
     }
 
     // Aste & NPL (informativo).
@@ -2211,10 +2381,13 @@
     }
 
     let flipHtml = '';
-    const r = a.flip?.reno;
+    const r = a.flip;
     if (r?.candidato) {
       const row = (l, v, cls) => `<div><span>${l}</span><span class="${cls || ''}">${v}</span></div>`;
-      flipHtml = `<h4>FLIP RENO — ${badge(r.semaforo.toUpperCase(), r.semaforo)} ROI netto ${num(r.roi, 1)}%</h4>
+      const nego = r.scontoNegoziazionePct
+        ? `<div class="motiv stack-sm">Venditore motivato: ${esc((r.keyword || []).join(', ') || 'nessuna keyword')}${r.giorniDaAggiornamento != null ? ` · aggiornato ${num(r.giorniDaAggiornamento)} giorni fa` : ''} → sconto di negoziazione ${num(r.scontoNegoziazionePct, 1)}% (da ${eur(r.maxOfferBase)} a ${eur(r.maxOffer)})</div>`
+        : '';
+      flipHtml = `<h4>FLIP — ${badge(r.semaforo.toUpperCase(), r.semaforo)} ROI netto ${num(r.roi, 1)}%</h4>
       <div class="cost-table">
         ${row('Prezzo richiesto', eur(a.prezzo))}
         ${row(`Lavori (${esc(r.tipoLavori)}, ${num(r.costoLavoriMq)} €/m²)`, '− ' + eur(r.costoLavori))}
@@ -2225,18 +2398,9 @@
         ${row('Plusvalenza 26%', '− ' + eur(r.plusvalenza))}
         ${row('Margine netto', eur(r.margineNetto), 'tot ' + (r.margineNetto >= 0 ? 'pos' : 'neg'))}
         ${row('Offerta max per ROI ≥ 20%', eur(r.maxOffer), 'tot')}
-      </div>`;
+      </div>${nego}`;
     } else if (r) {
-      flipHtml = `<h4>FLIP RENO — non candidato</h4><div class="motiv stack-sm">${esc(r.motivoPool)}</div>`;
-    }
-    const s = a.flip?.stale;
-    let staleHtml = '';
-    if (s) {
-      const gg = s.giorniOsservati != null && s.giorniOsservati > (s.giorniDichiarati ?? 0)
-        ? `Online da ${num(s.giorniOnline)} giorni (osservati dal radar; dichiarati: ${num(s.giorniDichiarati ?? 0)})`
-        : `Online da ${num(s.giorniOnline)} giorni`;
-      staleHtml = `<h4>FLIP STALE — ${badge(s.fascia, s.fascia)} score ${num(s.score)}/100</h4>
-      <div class="motiv stack-sm">${gg} (${num(s.puntiGiorni)} pt) · ribassi: ${s.ribassi || 0} (${num(s.puntiRibassi)} pt) · keyword: ${esc((s.keyword || []).join(', ') || 'nessuna')} (${num(s.puntiKeyword)} pt)<br>Prezzo target suggerito: <strong>${eur(s.prezzoTarget)}</strong></div>`;
+      flipHtml = `<h4>FLIP — non candidato</h4><div class="motiv stack-sm">${esc(r.motivoPool)}</div>`;
     }
 
     let ledgerHtml = '';
@@ -2347,7 +2511,7 @@
         ${fontiHtml}
         ${poiHtml}
         ${motiv.length ? `<div class="motiv stack-sm">${motiv.join('<br>')}</div>` : ''}
-        ${colliHtml}${opportunitaHtml}${flipHtml}${staleHtml}${ledgerHtml}
+        ${colliHtml}${opportunitaHtml}${flipHtml}${ledgerHtml}
         <h4>Descrizione</h4><div class="desc">${esc(a.descrizione || 'n/d')}</div>
         ${a.urlOrigine ? `<a href="${esc(a.urlOrigine)}" target="_blank" rel="noopener">Apri l'annuncio ORIGINALE (contatto diretto) ↗</a> · ` : ''}
         <a href="${esc(a.url)}" target="_blank" rel="noopener">Apri l'annuncio su ${esc(portalName(a.portale))} ↗</a>
@@ -2497,7 +2661,8 @@
                     if (!fatto) return;
           state.expanded = null;
         } else {
-          ripristinaAd(a);
+          const fatto = await ripristinaConConferma(a);
+          if (!fatto) return;
         }
         render();
       });
@@ -2507,10 +2672,10 @@
   }
 
   // Pin HTML al posto dei circleMarker: dentro, ben leggibile, lo score FLIP
-  // RENO (ROI% arrotondato) o, per i gruppi senza RENO, il numero di annunci.
-  const mapReno = (it) => (it.a.flip?.reno?.candidato ? it.a.flip.reno : null);
+  // (ROI% arrotondato) o, per i gruppi senza candidati, il numero di annunci.
+  const mapFlip = (it) => (it.a.flip?.candidato ? it.a.flip : null);
   function mapPinLabel(g) {
-    const rois = g.items.map(mapReno).filter(Boolean).map((r) => r.roi).filter((v) => typeof v === 'number' && isFinite(v));
+    const rois = g.items.map(mapFlip).filter(Boolean).map((r) => r.roi).filter((v) => typeof v === 'number' && isFinite(v));
     if (rois.length) return `${Math.round(Math.max(...rois))}%`;
     return g.items.length > 1 ? String(g.items.length) : '';
   }
@@ -2558,14 +2723,11 @@
   function mapTipRow(it) {
     const a = it.a;
     const bits = [];
-    const r = mapReno(it);
-    if (r) bits.push(`RENO ${badge(r.semaforo.toUpperCase(), r.semaforo)} ROI ${num(r.roi, 1)}%`);
-    const s = a.flip?.stale;
-    if (s) bits.push(`STALE ${badge(s.fascia, s.fascia)} score ${num(s.score)}`);
+    const r = mapFlip(it);
+    if (r) bits.push(`FLIP ${badge(r.semaforo.toUpperCase(), r.semaforo)} ROI ${num(r.roi, 1)}%`);
     return `<div class="tip-row"><span class="tip-id">${esc(a.id)}</span> ${mapCatBadge(it.cat)}
       <div class="tip-main">${eur(a.prezzo)}${a.superficieMq != null ? ` · ${num(a.superficieMq)} m²` : ''}${pmq(a) != null ? ` · ${num(pmq(a))} €/m²` : ''}${(a.camere ?? a.camereAI) != null ? ` · ${num(a.camere ?? a.camereAI)} cam` : ''}</div>
       ${r ? `<div class="motiv">margine netto ${eur(r.margineNetto)} · offerta max ${eur(r.maxOffer)}</div>` : ''}
-      ${s ? `<div class="motiv">online ${num(s.giorniOnline)} gg · target ${eur(s.prezzoTarget)}</div>` : ''}
       ${bits.length ? `<div class="tip-badges">${bits.join(' ')}</div>` : ''}
     </div>`;
   }
@@ -2614,8 +2776,8 @@
             else if (pts.length === 1) map.setView(pts[0], 15);
             else if (pts.length) map.fitBounds(L.latLngBounds(pts), { padding: [30, 30] });
       for (const g of groups) {
-        // Pin HTML: dentro il cerchio lo score FLIP RENO (ROI%) ben leggibile,
-        // o il numero di annunci per i gruppi senza candidati RENO.
+        // Pin HTML: dentro il cerchio lo score FLIP (ROI%) ben leggibile,
+        // o il numero di annunci per i gruppi senza candidati.
         const label = mapPinLabel(g);
         const multi = g.items.length > 1;
         const size = label.length >= 4 ? (multi ? 54 : 48) : (multi ? 46 : 40);
@@ -2761,8 +2923,7 @@
     const selBig = flip.filter((a) => a.esito === 'Selezionato');
     const selSma = flip.filter((a) => a.esito !== 'Selezionato' && a.esitoSma === 'Selezionato');
     const selMic = flip.filter((a) => a.esito !== 'Selezionato' && a.esitoSma !== 'Selezionato' && a.esitoMic === 'Selezionato');
-    const reno = flip.filter((a) => a.flip?.reno?.candidato).sort((a, b) => b.flip.reno.roi - a.flip.reno.roi);
-    const stale = flip.filter((a) => a.flip?.stale).sort((a, b) => b.flip.stale.score - a.flip.stale.score);
+    const flipCand = flip.filter((a) => a.flip?.candidato).sort((a, b) => b.flip.roi - a.flip.roi);
     const lead = VIEWS.lead.rows();
     const oppAff = VIEWS.affitto.rows();
     const fuori = rawAds().filter((a) => !isAffitto(a)).length - ads.length;
@@ -2825,8 +2986,8 @@
     // quello che si guarda per primo, sopra i numeri di copertura globale.
     // B2: una sola fascia primaria (6 tile); i conteggi secondari migrano nei
     // titoli delle card e nella card "Contatti manuali".
-    const renoOk = reno.filter((a) => a.flip.reno.semaforo !== 'rosso').length;
-    const staleAlta = stale.filter((a) => a.flip.stale.score >= 60).length;
+    const flipOk = flipCand.filter((a) => a.flip.semaforo !== 'rosso').length;
+    const negoziabili = flipCand.filter((a) => (a.flip.scontoNegoziazionePct ?? 0) > 0).length;
     const leadAffCard = (lead.length || oppAff.length) ? `
         <div class="card"><h3>Contatti manuali</h3>
           ${lead.length ? `<div class="mini-row" data-view="lead"><span class="t">Lead privati (affitti in scope)</span><span class="v">${lead.length}</span></div>` : ''}
@@ -2840,14 +3001,14 @@
         ${kpi(selBig.length, 'Selezionati BIG', 'big')}
         ${kpi(selSma.length, 'Selezionati SMA', 'sma')}
         ${kpi(selMic.length, 'Selezionati MIC', 'mic')}
-        ${kpi(reno.length, 'FLIP RENO', 'reno')}
+        ${kpi(flipCand.length, 'FLIP', 'flip')}
       </div>
       <div class="dash-grid stack">
-        <div class="card"><h3>Migliori FLIP RENO (ROI netto) · ${renoOk} verdi/gialli</h3>
-          ${reno.slice(0, 6).map((a) => mini(a, `${num(a.flip.reno.roi, 1)}% · offerta max ${eur(a.flip.reno.maxOffer)}`, 'reno')).join('') || '<div class="motiv">Nessun candidato</div>'}
+        <div class="card"><h3>Migliori FLIP (ROI netto) · ${flipOk} verdi/gialli</h3>
+          ${flipCand.slice(0, 6).map((a) => mini(a, `${num(a.flip.roi, 1)}% · offerta max ${eur(a.flip.maxOffer)}`, 'flip')).join('') || '<div class="motiv">Nessun candidato</div>'}
         </div>
-        <div class="card"><h3>Più negoziabili (FLIP STALE) · ${staleAlta} alta</h3>
-          ${stale.slice(0, 6).map((a) => mini(a, `score ${num(a.flip.stale.score)} · target ${eur(a.flip.stale.prezzoTarget)}`, 'stale')).join('') || '<div class="motiv">Nessun dato</div>'}
+        <div class="card"><h3>Margine di negoziazione · ${negoziabili} con sconto</h3>
+          ${flipCand.filter((a) => (a.flip.scontoNegoziazionePct ?? 0) > 0).sort((a, b) => b.flip.scontoNegoziazionePct - a.flip.scontoNegoziazionePct).slice(0, 6).map((a) => mini(a, `−${num(a.flip.scontoNegoziazionePct, 1)}% · target ${eur(a.flip.maxOffer)}`, 'flip')).join('') || '<div class="motiv">Nessun venditore motivato</div>'}
         </div>${leadAffCard}
       </div>`;
 
@@ -2988,7 +3149,7 @@
 
   // Viste ammesse per il fronte Colli: solo le sue (mai big/sma/lead/mappa),
   // così la sezione resta separata anche via URL condivisibile.
-  const COLLI_VIEWS = new Set(['colliSel', 'colliQuasi', 'colliTutti', 'preferiti', 'visitati', 'info']);
+  const COLLI_VIEWS = new Set(['colliSel', 'colliQuasi', 'colliTutti', 'preferiti', 'info']);
   function knownPortal(id) {
     return id === 'global' || id === 'aste' || id === 'differiti' || id === 'colli' || (D.portals || []).some((x) => x.id === id);
   }
@@ -2999,6 +3160,10 @@
     let portal, view;
     try { portal = decodeURIComponent(m[1]); view = decodeURIComponent(m[2]); } catch { return false; }
     if (!knownPortal(portal)) return false;
+    // Vecchi link/preferiti alla vista «Visitati» (rimossa): ora sono la fase
+    // «Visitato» della pipeline. Si degrada, non si rompe.
+    const legacyVisitati = view === 'visitati';
+    if (legacyVisitati) view = 'pipeline';
     const infoOnly = portal === 'aste' || portal === 'differiti';
     const viewOk = infoOnly ? view === 'info'
       : portal === 'colli' ? COLLI_VIEWS.has(view)
@@ -3013,6 +3178,8 @@
     state.sortKey = null; state.sortDir = 1;
     state.expanded = null; state.chatFilter = null; state.chatRank = null;
     state.extra = p.get('extra') || '';
+    // Link legacy «visitati»: si apre la pipeline già filtrata su «Visitato».
+    if (legacyVisitati && !state.extra) state.extra = pipeLabel('visitato');
     // I select vengono ripopolati da render() (keep=true): il valore nell'URL
     // va impostato DOPO, o fillSelect lo scarterebbe come opzione inesistente.
     pendingSelects = { q: p.get('q') || '', zona: p.get('zona') || '', stato: p.get('stato') || '' };
@@ -3168,17 +3335,15 @@
     const sortDir = state.sortKey ? state.sortDir : (v.sortDir || 1);
     const chatNote = state.chatFilter ? ' · 💬 filtro chat attivo (cambia vista per azzerarlo)' : '';
     const scartiNote = !isScartiView() && scartiCount() ? ` · 🗑 ${scartiCount()} scarti nascosti (manuali + supporter)${state.mostraScarti ? ' (visibili: toggle attivo)' : ''}` : '';
-    const visitatiNote = !isVisitatiView() && visitatiCount() ? ` · 🏠 ${visitatiCount()} visitati nascosti${state.mostraVisitati ? ' (visibili: toggle attivo)' : ''}` : '';
+    const visitatiNote = visitatiCount() ? ` · 🏠 ${visitatiCount()} visitati (in Pipeline, filtro Fase)` : '';
     // B1: #count mostra solo i conteggi brevi; suffisso d'uso e note lunghe per
     // vista finiscono nel popover #count-help (topbar su una riga). Le note
     // brevi per vista conservano le sottostringhe lette dai test:
-    // «visitati nascosti»/«toggle attivo» (scartiNote/visitatiNote),
-    // «già visti di persona» (vista visitati), «preferiti» (vista preferiti).
+    // «visitati» (visitatiNote), «preferiti» (vista preferiti).
     const shortViewNote =
       state.view === 'lead' ? ' · 💬 contatti manuali' :
       state.view === 'affitto' ? ' · 🏚 contatti manuali' :
       state.view === 'scarti' ? ' · 🗑 manuali + supporter' :
-      isVisitatiView() ? ' · 🏠 già visti di persona' :
       isPreferitiView() ? ' · ★ preferiti' :
       state.view === 'oggi' ? ' · 🎯 coda per urgenza' :
       state.view === 'pipeline' ? ' · 📋 trattative' : '';
@@ -3187,28 +3352,22 @@
       state.view === 'lead' ? '💬 Affitti da privato in scope BIG/SMA: verificare CASO PER CASO chi pubblica (badge Privato), poi contattare MANUALMENTE dal portale per chiedere interesse alla vendita. Il canone non è un prezzo di vendita.' :
       state.view === 'affitto' ? '🏚 Affitti datati o sotto mercato (privati E agenzie): score da keyword testo, canone vs mediana zona, permanenza/ribassi e foto AI. Contatto MANUALMENTE dal portale per chiedere se il proprietario vende. Il canone non è un prezzo di vendita.' :
       state.view === 'scarti' ? '🗑 Annunci scartati: manuali (tu) e 🤝 del supporter (valutazioni, nota come motivo). Registro sul server, valido su tutti i dispositivi. ↩ Ripristina li rimette nelle liste.' :
-      isVisitatiView() ? '🏠 Immobili già visti di persona: escono dalle liste operative (registro sul server, valido su tutti i dispositivi). ↩ Rimetti in gioco li riporta nei giochi; da lì 🏠 li rimarca.' :
       isPreferitiView() ? '★ Annunci marcati come preferiti: registro sul server, valido su tutti i dispositivi. Clic sulla stella per toglierli.' :
       state.view === 'oggi' ? '🎯 Coda di sola lettura per urgenza: trattative pendenti (visite oggi/scadute, solleciti offerta ≥3gg, contatti da fare ≥7gg), poi riapribili (prezzo sceso ≥10% sotto lo scarto), ribassati oggi, nuovi, selezionati dal supporter. Per agire usa 🗑/🏠 o il dettaglio.' :
-      state.view === 'pipeline' ? '📋 Trattative registrate (selezionato → chiuso). Le fasi si salvano dal dettaglio dell\'annuncio; «fuori radar» = annuncio sparito dai dati, resta solo la pipeline. 📅 Calendario esporta gli appuntamenti da oggi in poi in .ics.' : '';
+      state.view === 'pipeline' ? '📋 Trattative registrate (selezionato → chiuso). Le fasi si salvano dal dettaglio dell\'annuncio; «fuori radar» = annuncio sparito dai dati, resta solo la pipeline. Filtro Fase «Visitato» per gli immobili già visti (che escono dalle liste operative). 📅 Calendario esporta gli appuntamenti da oggi in poi in .ics.' : '';
     const countHelp = $('#count-help');
     const countHelpBody = $('#count-help-body');
     if (countHelpBody) countHelpBody.innerHTML = '<p>Clic su una riga per il dettaglio, clic sulle intestazioni per ordinare.</p>'
       + (longViewNote ? `<p>${longViewNote}</p>` : '');
     if (countHelp) countHelp.classList.remove('hidden');
-    // Toggle "mostra scarti" e "mostra visitati": visibili solo se il registro
-    // corrispondente non è vuoto e non siamo nella vista dedicata.
+    // Toggle "mostra scarti": visibile solo se il registro non è vuoto e non
+    // siamo nella vista dedicata. (Il toggle dei visitati non esiste più: gli
+    // immobili visti sono la fase «Visitato» della pipeline.)
     const lblS = $('#lbl-scarti');
     if (lblS) {
       lblS.classList.toggle('hidden', !scartiCount() || isScartiView());
       const chk = $('#chk-scarti');
       if (chk) chk.checked = state.mostraScarti;
-    }
-    const lblV = $('#lbl-visitati');
-    if (lblV) {
-      lblV.classList.toggle('hidden', !visitatiCount() || isVisitatiView());
-      const chk = $('#chk-visitati');
-      if (chk) chk.checked = state.mostraVisitati;
     }
     // B3: un'unica colonna di servizio in testa (☑ ★ 🏠 🗑 nello stesso th).
     // Mantiene i quattro data-key per il guard del sort e per i test; non è
@@ -3244,8 +3403,7 @@
       const id = bn.dataset.nonvisitato;
       const a = rows.find((x) => String(x.id) === id) || rawAds().find((x) => String(x.id) === id);
       if (!a) return;
-      segnaVisitato(a, false);
-      render();
+      await rimettiInGioco(a);
       return;
       }
       if (!bs && !br) return;
@@ -3254,10 +3412,11 @@
       if (!a) return;
       if (bs) {
               const fatto = await scartaDaBottone(bs, a);
-              if (!fatto) return; // modale annullata
+              if (!fatto) return; // conferma o modale annullata
         state.expanded = null;
       } else {
-        ripristinaAd(a);
+        const fatto = await ripristinaConConferma(a);
+        if (!fatto) return;
         // Ripristino dal 🗑 di riga: un eventuale dettaglio aperto resta aperto.
         if (!br.classList.contains('scarta-btn')) state.expanded = null;
       }
@@ -3289,9 +3448,18 @@
         if (isPreferitiView()) render();
       });
         const visBtn = tr.querySelector('[data-visita]');
-        if (visBtn) visBtn.addEventListener('click', (ev) => {
+        if (visBtn) visBtn.addEventListener('click', async (ev) => {
         ev.stopPropagation();
-        toggleVisitato(a);
+        // 🏠 è un cambio di stato: conferma (perimetro solo_stato). Se era già
+        // visitato, la conferma è quella a due vie di rimettiInGioco.
+        if (isVisitato(a)) { await rimettiInGioco(a); return; }
+        const ok = await confermaStato({
+          titolo: '🏠 Segna come visitato',
+          testo: `<b>${esc(a.titolo || a.id)}</b> esce dalle liste operative e passa alla fase «Visitato» della pipeline.`,
+          scelte: [{ id: 'ok', label: 'Segna visitato', classe: 'crm-primary', icona: '🏠' }],
+        });
+        if (!ok) return;
+        segnaVisitato(a, true);
         // Il visitato esce dalle liste operative (o entra nella vista dedicata):
         // il re-render è sempre necessario, anche per il contatore in sidebar.
         render();
@@ -3367,13 +3535,15 @@
   // Messaggi che dicono cosa fare: 404/405 sulle API CRM non sono un bug dei
   // dati ma un server solo statico (Live Server / file://), dove /api/crm non
   // esiste e ogni POST risponde 405.
+  // `npm run dev` (non `cf:dev`): è l'unico worker locale collegato al D1
+  // remoto di sviluppo. `cf:dev` usa il D1 locale vuoto → registri assenti.
   function crmErrorText(res, action = 'Creazione') {
     if (res.netError) {
-      return 'Server non raggiungibile: avvia il worker locale con `npm run cf:dev` (http://127.0.0.1:8789).';
+      return 'Server non raggiungibile: avvia il worker locale con `npm run dev` (http://127.0.0.1:8789).';
     }
     if (res.status === 404 || res.status === 405) {
       return `Questa pagina non espone le API /api/crm (HTTP ${res.status}): è un server solo statico. ` +
-        'Usa il worker locale: `npm run cf:dev` → http://127.0.0.1:8789.';
+        'Usa il worker locale: `npm run dev` → http://127.0.0.1:8789.';
     }
     return res.body?.error || `${action} non riuscita (HTTP ${res.status}).`;
   }
@@ -3385,7 +3555,12 @@
     const text = crmErrorText(res, action);
     const staticEnv = res.netError || res.status === 404 || res.status === 405;
     // Il link serve solo se questa pagina NON è già sul worker locale.
-    const onWorker = location.hostname === '127.0.0.1' && location.port === '8789';
+    // La porta 5500 (Live Server) è un ingresso equivalente: il suo reverse
+    // proxy (vedi .vscode/settings.json) inoltra tutto a 8789, quindi un 404
+    // qui non è "server solo statico" e il link sarebbe fuorviante.
+    const onWorker =
+      location.hostname === '127.0.0.1' &&
+      (location.port === '8789' || location.port === '5500');
     if (staticEnv && !onWorker) {
       const href = `http://127.0.0.1:8789/${location.hash || ''}`;
       el.innerHTML = `${esc(text)} <a href="${esc(href)}" target="_blank" rel="noopener">Apri questa vista sul worker locale →</a>`;
@@ -4384,8 +4559,6 @@
   if (btnSelClear) btnSelClear.addEventListener('click', () => { clearSelection(); render(); });
   const chkScarti = $('#chk-scarti');
   if (chkScarti) chkScarti.addEventListener('change', () => { state.mostraScarti = chkScarti.checked; render(); });
-  const chkVisitati = $('#chk-visitati');
-  if (chkVisitati) chkVisitati.addEventListener('change', () => { state.mostraVisitati = chkVisitati.checked; render(); });
 
   // Vista Mappa: A6, il pulsante "← Dashboard" nell'overlay era ridondante con
   // la topbar (che resta fissa e visibile in map-mode) e occupava spazio sopra
@@ -4483,8 +4656,7 @@
     if (f.poiMin != null && !(a.poi?.rank != null && a.poi.rank >= f.poiMin)) return false;
     if (f.profilo === 'BIG' && a.esito !== 'Selezionato') return false;
     if (f.profilo === 'SMA' && !(a.esito !== 'Selezionato' && a.esitoSma === 'Selezionato')) return false;
-    if (f.profilo === 'RENO' && !a.flip?.reno?.candidato) return false;
-    if (f.profilo === 'STALE' && !(a.flip?.stale && a.flip.stale.fascia !== 'Basso')) return false;
+    if (f.profilo === 'FLIP' && !a.flip?.candidato) return false;
     if (f.testo) {
       const hay = `${a.titolo || ''} ${a.descrizione || ''} ${a.zona || ''} ${a.indirizzo || ''} ${a.agenzia || ''}`.toLowerCase();
       if (!f.testo.toLowerCase().split(/\s+/).every((w) => hay.includes(w))) return false;
@@ -4523,7 +4695,7 @@
     div.className = 'chat-card';
     const badges = [];
     if (r.roi != null) badges.push(badge(`ROI ${num(r.roi, 1)}%`, r.semaforo || 'info'));
-    if (r.staleScore != null) badges.push(badge(`STALE ${r.staleScore}`, r.staleFascia || 'info'));
+    if (r.scontoNegoziazionePct) badges.push(badge(`NEGOZIAZIONE -${num(r.scontoNegoziazionePct, 1)}%`, 'info'));
     if (r.nuovo) badges.push(badge('NUOVO', 'verde'));
     if (r.ribassatoOggi) badges.push(badge('RIBASSATO', 'giallo'));
     div.innerHTML = `<div class="t"><span>${esc(r.zona || r.comune)} — ${esc(shortId(r.id))}</span><span class="p">${eur(r.prezzo)}</span></div>

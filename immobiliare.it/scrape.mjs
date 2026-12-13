@@ -13,7 +13,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { MIN_POI_RANK } from './poi-config.mjs';
-import { analyzeFlip, loadPriceHistory, updatePriceHistory } from './flip.mjs';
+import { analyzeFlip } from './flip.mjs';
 import { detectNonResidential, applyProfiles as coreApplyProfiles } from '../core/filters.mjs';
 import { recordBlock, recordSuccess, inCooldown } from '../core/health.mjs';
 import { attachResponseCapture } from '../core/response-capture.mjs';
@@ -22,7 +22,6 @@ import { fillTelefono, pagePhoneData } from '../core/phone.mjs';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PROFILE_DIR = path.join(__dirname, 'profile');
 const OUTPUT_DIR = path.join(__dirname, 'output');
-const PRICE_HISTORY_FILE = path.join(OUTPUT_DIR, 'prezzi-storico.json');
 const SITE_DIR = path.join(__dirname, 'site');
 
 // ---------------------------------------------------------------- configurazione
@@ -505,13 +504,10 @@ function applyProfiles(ad) {
 
 // ---------------------------------------------------------------- analisi FLIP
 
-// Calcola ad.flip (RENO + STALE) su tutto il dataset e aggiorna lo storico
-// prezzi. Va chiamata dopo applyProfiles, prima di scrivere il JSON.
-// Storico prezzi su D1 (D38): load/update sono async (re-export da flip.mjs).
-async function runFlipAnalysis(ads, { updateHistory = true } = {}) {
-  if (updateHistory) await updatePriceHistory(ads, PRICE_HISTORY_FILE);
-  const storico = await loadPriceHistory(PRICE_HISTORY_FILE);
-  analyzeFlip(ads, { detectNonResidential, storico });
+// Calcola ad.flip su tutto il dataset. Va chiamata dopo applyProfiles, prima
+// di scrivere il JSON.
+function runFlipAnalysis(ads) {
+  analyzeFlip(ads, { detectNonResidential });
 }
 
 // Rigenera il sito statico (build-site.mjs) dal JSON indicato. Best effort:
@@ -545,17 +541,17 @@ async function main() {
         Object.assign(ad, applyProfiles(ad));
         if (ad.esito !== before) log(`  ${ad.id}: ${before} → ${ad.esito} (${ad.motivazione})`);
       }
-      await runFlipAnalysis(prev);
+      runFlipAnalysis(prev);
       fs.writeFileSync(RESUME_FILE, JSON.stringify(prev, null, 2));
       log(`Filtri riapplicati a ${prev.length} annunci (JSON aggiornato, analisi FLIP inclusa).`);
     } else if (!prev.every((a) => a.flip)) {
-      await runFlipAnalysis(prev, { updateHistory: false });
+      runFlipAnalysis(prev);
       fs.writeFileSync(RESUME_FILE, JSON.stringify(prev, null, 2));
     }
     const sel = prev.filter((a) => a.esito === 'Selezionato').length;
     const selSma = prev.filter((a) => a.esito !== 'Selezionato' && a.esitoSma === 'Selezionato').length;
-    const reno = prev.filter((a) => a.flip?.reno?.candidato).length;
-    log(`${prev.length} annunci (${sel} selezionati BIG, ${selSma} selezionati SMA, ${reno} candidati FLIP RENO).`);
+    const flipN = prev.filter((a) => a.flip?.candidato).length;
+        log(`${prev.length} annunci (${sel} selezionati BIG, ${selSma} selezionati SMA, ${flipN} candidati FLIP).`);
     rebuildSite(RESUME_FILE);
     return;
   }
@@ -656,7 +652,7 @@ async function main() {
       for (const ad of ads) {
         Object.assign(ad, applyProfiles(ad));
       }
-      await runFlipAnalysis(ads, { updateHistory: false });
+      runFlipAnalysis(ads);
       fs.writeFileSync(RESUME_FILE, JSON.stringify(ads, null, 2));
       const sel = ads.filter((a) => a.esito === 'Selezionato').length;
       const selSma = ads.filter((a) => a.esito !== 'Selezionato' && a.esitoSma === 'Selezionato').length;
@@ -675,7 +671,7 @@ async function main() {
   const startedAt = Date.now();
   const adsAtStart = ads.length;
   const save = async () => {
-    await runFlipAnalysis(ads);
+    runFlipAnalysis(ads);
     fs.writeFileSync(jsonPath, JSON.stringify(ads, null, 2));
   };
   process.on('SIGINT', async () => {
@@ -764,8 +760,8 @@ async function main() {
       await save();
       const sel = ads.filter((a) => a.esito === 'Selezionato').length;
       const selSma = ads.filter((a) => a.esito !== 'Selezionato' && a.esitoSma === 'Selezionato').length;
-      const reno = ads.filter((a) => a.flip?.reno?.candidato).length;
-      log(`Completato: ${ads.length} annunci (${sel} selezionati BIG, ${selSma} selezionati SMA, ${reno} candidati FLIP RENO).`);
+      const flipN = ads.filter((a) => a.flip?.candidato).length;
+            log(`Completato: ${ads.length} annunci (${sel} selezionati BIG, ${selSma} selezionati SMA, ${flipN} candidati FLIP).`);
       log(`JSON:  ${jsonPath}`);
       rebuildSite(jsonPath);
     } else {

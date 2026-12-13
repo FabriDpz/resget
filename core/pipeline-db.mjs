@@ -46,6 +46,9 @@ export function normalizeFase(k, v = {}, nowMs = now()) {
     k: key, fase, data, note, url: urlConfrontabile(v.url || ''), titolo: String(v.titolo || '').slice(0, 300), updated_at: nowMs,
     origine: ORIGINI.includes(String(v.origine || '')) ? String(v.origine) : 'manuale',
     visitaEsito: VISITA_ESITI.includes(String(v.visitaEsito || '')) ? String(v.visitaEsito || '') : '',
+      // Scrittura non regressiva: la sync del 🏠 deve poter registrare «visitato»
+      // senza riportare indietro una trattativa già a offerta/risposta/chiuso.
+      nonRegredire: v.nonRegredire === true,
   };
   if (v.offerta && typeof v.offerta === 'object') {
     const imp = Number(v.offerta.importo);
@@ -88,6 +91,9 @@ export async function saveFase(db, keys, v, nowMs = now()) {
   for (const k of keys) {
     const m = normalizeFase(k, v, nowMs);
     const prev = (await db.prepare('SELECT * FROM pipeline WHERE k = ?').bind(m.k).all()).results?.[0] || null;
+        // Fix 1: nonRegredire salta la chiave se la fase corrente è più avanti.
+        // A parità di fase si passa (aggiorna la nota del passaggio).
+        if (m.nonRegredire && prev && FASI.indexOf(prev.fase) > FASI.indexOf(m.fase)) continue;
     let storico = [];
     try { storico = JSON.parse(prev?.storico || '[]'); } catch { storico = []; }
     const last = storico[storico.length - 1];

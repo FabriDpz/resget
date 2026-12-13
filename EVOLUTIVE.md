@@ -233,7 +233,7 @@ Le decisioni architetturali restano in DECISIONI.md; qui solo la coda di lavoro.
   33/34 OK, 0 bloccati, 0 falliti in coda; flatsearch crash (E1) recuperato con
   rilancio dedicato (E11). Totale raccolta: 966 annunci lordi dai 34 portali.
 - Sito: 1009 lordi (incl. casait/facebook d'archivio) → 403 unici, 126 multi-portale,
-  16 BIG + 4 SMA, 22 candidati RENO (4 verdi), 2 lead affitti da privato.
+  16 BIG + 4 SMA, 22 candidati flip (4 verdi), 2 lead affitti da privato.
 - Ledger: 1155 voci, +42 nuovi reali del giorno (40+2), 4 ribassati; GUARD attiva (E10).
 - Pubblicato su https://radar-flip.pages.dev (deployment 993b1a02): produzione 401
   (login, corretto fail-closed); URL preview 503 (secret solo su produzione, da manuale).

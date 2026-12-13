@@ -16,4 +16,4 @@
 - Adattatore dedicato da costruire (card ARECNEPRIX → JSON ridotto). Non entra in BIG/SMA/dedup standard.
 
 ## FLIP
-- NPL/aste: sconto potenziale ma rischi legali. Richiede perizia, non ROI RENO automatico.
+- NPL/aste: sconto potenziale ma rischi legali. Richiede perizia, non ROI del flip automatico.

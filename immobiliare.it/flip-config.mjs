@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// Configurazione analisi FLIP (RENO + STALE) — requisiti §2quinquies.
+// Configurazione analisi FLIP — requisiti §2quinquies.
 // Tutti i valori economici sono STIME INDICATIVE modificabili: non perizie.
 // ---------------------------------------------------------------------------
 
 export const FLIP_CONFIG = {
-  reno: {
-    // Buono stato/abitabile entra nel pool RENO solo se il €/m² è scontato
+  flip: {
+    // Buono stato/abitabile entra nel pool FLIP solo se il €/m² è scontato
     // almeno del 15% rispetto alla mediana di zona (≤ 0,85 × mediana).
     scontoMinimoBuonoStato: 0.15,
     // Costo lavori €/m² (stime di mercato, personalizzabili).
@@ -26,27 +26,31 @@ export const FLIP_CONFIG = {
     // Comparabili minimi per usare la mediana di zona; sotto soglia si usa
     // la mediana comunale (segnalato nell'analisi).
     minComparabiliZona: 3,
-  },
-  stale: {
-    // Punteggio negoziabilità 0–100 = giorniOnline (max 40) + ribassi (max 30)
-    // + keyword venditore motivato (max 30).
-    giorniPienoPunteggio: 180, // ≥180 giorni online → 40 punti
-    puntiGiorni: 40,
-    puntiRibassoSingolo: 15,   // per ribasso rilevato nello storico
-    puntiRibassoMax: 30,
-    puntiKeywordSingola: 10,
-    puntiKeywordMax: 30,
-    sogliaAlto: 60,
-    sogliaMedio: 35,
-    // Sconto suggerito sul prezzo richiesto per fascia di score.
-    scontoAlto: 0.18,
-    scontoMedio: 0.10,
-    scontoBasso: 0.05,
-    keyword: [
-      'trattabil', 'urgent', 'successione', 'ered[ei]', 'trasferimento',
-      'libero subito', 'occasione', 'prezzo ribassato', 'ribassato',
-      'da vedere', 'vendita rapida',
-    ],
+
+    // -----------------------------------------------------------------------
+    // Segnali di negoziazione (ex FLIP STALE, incorporati qui). Non entrano
+    // in nessun punteggio né nell'ordinamento: abbassano solo l'offerta massima,
+    // perché un venditore motivato accetta meno del prezzo richiesto.
+    // -----------------------------------------------------------------------
+    negoziazione: {
+      // Keyword di venditore motivato nel titolo/descrizione. Ognuna vale un
+      // passo di sconto, fino al tetto.
+      keyword: [
+        'trattabil', 'urgent', 'successione', 'ered[ei]', 'trasferimento',
+        'libero subito', 'occasione', 'prezzo ribassato', 'ribassato',
+        'da vedere', 'vendita rapida',
+      ],
+      keywordPasso: 0.02,
+      keywordMax: 0.05,
+      // Annuncio non aggiornato da molti giorni: il prezzo è vecchio, c'è
+      // margine per trattare. Soglie cumulative (la più alta vince).
+      giorniAggiornamentoSoglia: 90,
+      giorniAggiornamentoLunga: 180,
+      scontoAggiornamento: 0.03,
+      scontoAggiornamentoLungo: 0.05,
+      // Tetto complessivo dello sconto di negoziazione applicato all'offerta.
+      scontoMax: 0.08,
+    },
   },
 
   // -------------------------------------------------------------------------

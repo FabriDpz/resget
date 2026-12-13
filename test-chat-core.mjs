@@ -11,7 +11,7 @@ const ok = async (name, fn) => { await fn(); n++; console.log(`✅ ${name}`); };
 const ads = [1, 2, 3].map((i) => ({
   id: `a${i}`, portale: 'test', titolo: `Bilocale ${i}`, comune: 'Bologna', zona: 'Bologna / Centro',
   prezzo: 80000 + i * 1000, superficieMq: 55, prezzoMq: '1500 €/m²', stato: 'Da ristrutturare',
-  descrizione: 'Da ristrutturare.', flip: { reno: { candidato: true, roi: 20 + i, margineNetto: 20000, semaforo: 'verde' } },
+  descrizione: 'Da ristrutturare.', flip: { candidato: true, roi: 20 + i, margineNetto: 20000, semaforo: 'verde' },
   // D45 — URL confrontabili per i test del lookup: a2 ha una fonte multi-portale.
   url: `https://www.test.it/annunci/11122233${i}/`,
   ...(i === 2 ? { fonti: [{ portale: 'idealista', id: '37361246', url: 'https://www.idealista.it/immobile/37361246/' }] } : {}),

@@ -1,6 +1,6 @@
 # DECISIONI AUTOMATICHE — Radar multi-portale
 
-## Indice operativo delle regole vigenti (2026-12-11)
+## Indice operativo delle regole vigenti (2026-12-13)
 
 Lettura: questa tabella è l'indice NORMATIVO corrente; il corpo del documento
 resta la cronologia completa (decisioni, prove, resoconti di run, proposte
@@ -55,7 +55,7 @@ cambio di policy da un nuovo annuncio.
 | Dedup AI (10/12): solo UNIRE, prova positiva + verdetto true + p ≥0.8 | GLOBAL | vigente | `core/dedup-ai.mjs`, registro `dedup-ai-registro.json` | `test-dedup-ai.mjs` |
 | Ledger temporale (19/11): chiave cluster, ribasso solo sulla STESSA fonte, guard anti-crollo, idempotente per giorno | memoria | vigente | `core/ledger.mjs`, `ledger.json` | `test-ledger.mjs` |
 | D7 aste/NPL: sezione separata, fuori da BIG/SMA/dedup/mediane/ledger standard | aste | vigente | `detectAuction`; `build-site.mjs` | `test-qualita-dati.mjs` |
-| D6 mediane GLOBAL sui deduplicati; pool RENO con "no" duri condivisi coi profili (ogni nuova esclusione in ENTRAMBI) | flip | vigente (regola permanente, sezione "Qualità dati") | `core/flip.mjs` `analyzeFlip`/`analyzeReno` | `test-flip-pool.mjs` |
+| D6 mediane GLOBAL sui deduplicati; pool flip con "no" duri condivisi coi profili (ogni nuova esclusione in ENTRAMBI) | flip | vigente (regola permanente, sezione "Qualità dati"); dal 13/12 la negoziazione (D48) abbassa solo l'offerta, mai l'ordinamento | `core/flip.mjs` `analyzeFlip`/`analyzeMargine` | `test-flip-pool.mjs` |
 | ~~D18 V3-Zone AFFIANCA RENO~~ | flip | **RIMOSSA** (D43, 12/12/2026): modello a zone eliminato dal radar e dal sito; resta valida la parte D18 sui profili MIC e sulla precedenza camere | `core/flip-zone.mjs`, `core/flip-zone-config.mjs` (eliminati) | — |
 | D15/D24 Colli: 40 m², ≤40k (target 25k), quota ≥600 m E clima luglio ≥5 °C sotto Savena; ignoti → mai Selezionato, mai esclusione | colli | vigente; separato dal radar storico, NON in run-all | `core/colli-config.mjs`, `core/colli-filters.mjs`, `core/quota-colli.mjs` | `test-colli-filters.mjs` |
 | D23 run Colli bloccato e vuoto → ultimo run utile con data e avviso | colli/build | vigente | `buildColli` in `build-site.mjs` | verifica manuale documentata in D23 |
@@ -66,6 +66,9 @@ cambio di policy da un nuovo annuncio.
 | D10 chat: LLM interprete, codice esecutore, stessi predicati della vista; D11 date best-effort, firstSeen distinto | sito | vigenti | `core/chat-actions.mjs`, `core/dates.mjs` | `test-chat-core.mjs`, `test-dates.mjs` |
 | D45 lookup per URL nella chat: perimetro **tutti** gli annunci (non solo lista operativa), confronto su `url`/`urlOrigine`/`fonti[].url` con regola D36, nota «fuori lista», zero match → spiegazione deterministica | sito | vigente (estende D10) | `core/chat-actions.mjs` (`lookupByUrl`), `core/chat-core.mjs` | `test-chat.mjs`, `test-chat-core.mjs` |
 | D46 semplificazione dell'interfaccia: nessuna informazione duplicata, cella di servizio unica (★/🏠/🗑/✔), sidebar a sezioni con viste per-portale solo se hanno dati, slot unico `#view-toolbar`, filtri in popover e chip/diagnostica collassati nel dettaglio | sito | vigente | `site-src/index.html`, `site-src/app.js`, `site-src/style.css` | `test-sito-selezione.mjs`, `test-sito-visitati.mjs`, `test-sito-scarti-agente.mjs`, `test-font-mobile.mjs` |
+| D49 «Visitato» è uno stadio della Pipeline, non una vista: la voce «Visitati» sparisce dal sito, si arriva agli immobili visti con la vista Pipeline e il filtro Fase «Visitato» | sito | vigente (sostituisce la vista di D30) | `site-src/app.js` (vista `pipeline`), `core/pipeline-db.mjs` | `test-sito-visitati.mjs`, `test-pipeline.mjs` |
+| D49 il 🏠 non regredisce una trattativa già avanti: la scrittura in pipeline dichiara `nonRegredire` e il server salta la fase più avanzata | pipeline/D1 | vigente | `core/pipeline-db.mjs` (`normalizeFase`, `saveFase`) | `test-pipeline.mjs` |
+| D49 conferma «sei sicuro?» su OGNI cambio di stato che toglie/aggiunge una riga dalle liste operative (🏠, 🗑, ↩, 💾 fase, rimuovi pipeline); ★ e ☑ restano immediati, l'autosave del motivo non chiede conferma | sito | vigente | `site-src/app.js` (`apriConferma`/`confermaStato`), `site-src/style.css` (`#conf-modal`) | `test-sito-visitati.mjs`, `test-sito-selezione.mjs`, `test-sito-scarti-agente.mjs` |
 | D12 radar solo locale + Pages; **D13 supera la clausola "sito pubblico" di D12**: gate password sull'INTERO sito | deploy | vigente | `core/site-auth.mjs`, `functions/_middleware.js` | `test-site-auth.mjs` |
 | AI budget/cache: vision cloud qwen4-max default (utente 08/12 "il più accurato"); decision-model SOLO ranking additivo, mai veto; cache per state-hash/URL+task+modello | AI | vigenti (voci 08/12 sera 2-4, catena notturna 09/12) | `core/ai.mjs`, `core/decision.mjs`, registri vision/decision | `test-ai.mjs`, `test-ai-vision.mjs`, `test-decision.mjs` |
 
@@ -82,6 +85,8 @@ cambio di policy da un nuovo annuncio.
 | catRe che eccepiava C/2-C/11 come residenziali | pre-08/12 | 2026-12-08 (sera,5) | C/2 magazzino e C/3 laboratorio SONO non residenziali |
 | Regex `semi[-\s]?interrato` (non matchava "seminterrato") | pre-08/12 | 2026-12-08 (sera,5) + 09/12 soggetto-prima | `sem(?:i[-\s]?)?interrat[oa]` + "seminterrato in vendita" |
 | Proposta "gemelli con zona diversa" (merge per adiacenza) | 09/12 (notte, 2) | **scartata esplicitamente** | resta nel corpo come proposta non adottata: nessun merge su zone adiacenti |
+| FLIP STALE come funzionalità autonoma (punteggio di permanenza sul mercato) e storico prezzi su D1 | 19/11 (ledger) / 10/12 (D38) | **D48** (13/12) | eliminati del tutto; restano solo i due segnali utili al flip (keyword venditore motivato, giorni dall'ultimo aggiornamento) come sconto sull'offerta |
+| Etichetta "RENO" per l'analisi flip e sottostruttura `flip.reno` | D6 (24/11) | **D48** (13/12) | l'analisi si chiama **flip** e `ad.flip` è piatto: `a.flip.candidato`, non `a.flip.reno.candidato` |
 
 ### Decisioni aperte (proposte non approvate)
 
@@ -106,7 +111,7 @@ cambio di policy da un nuovo annuncio.
 - BIG ≤160k, ≥2 camere reali; SMA ≤150k, 1 camera reale; superficie minima 45 m²; priorità BIG; whitelist comuni; ≤3km dai centri abitati (o dentro l'area designata a poligono, D16); POI rank ≥25; solo residenziale; no aste nella ricerca standard; no nuda proprietà; no seminterrati. (Soglie aggiornate da D17, 10/12: prima SMA ≤130k, 55 m², POI ≥35.) Dal 10/12 (D18) esiste anche MIC: 0 camere separate, ≤130k, ≥20 m², priorità BIG > SMA > MIC; la promozione "monolocale ≥55 vale come camera" è rimossa. Indice normativo corrente in testa al documento; catalogo macchina-verificabile in `core/criteri.mjs`.
 - Dove il portale non espone un dato (es. planimetria, date, coordinate), l'annuncio resta **in valutazione**: il filtro corrispondente non inventa dati, viene marcato "non verificabile" e l'esito è deciso dai dati disponibili (fail-open sui dati mancanti, mai fail-closed silenzioso). Le camere non verificate su planimetria sono "dichiarate".
 - **ECCEZIONE prezzo (regola utente 22/11/2026): trattative riservate MAI accettate** (di solito nascondono budget fuori scala). Prezzo assente, "trattativa riservata", "prezzo su richiesta/in agenzia" → escluso BIG e SMA con motivazione esplicita (`detectTrattativaRiservata` in core/filters.mjs). Il prezzo è il criterio cardine: qui fail-closed, non "in valutazione".
-- **Stato senza margine flip (regola utente 22/11/2026): ottimo/ristrutturato/nuovo MAI nei target.** Un immobile già a posto non offre margine di rivalutazione → escluso BIG e SMA (`detectStatoFlipInutile` in core/filters.mjs) e **nascosto dalle liste del sito** (BIG/SMA/Tutti/Multi/Novità/RENO/STALE in site/app.js). Restano visibili: da ristrutturare, buono/abitabile, da demolire (escluso a parte), stato vuoto = in valutazione (D2).
+- **Stato senza margine flip (regola utente 22/11/2026): ottimo/ristrutturato/nuovo MAI nei target.** Un immobile già a posto non offre margine di rivalutazione → escluso BIG e SMA (`detectStatoFlipInutile` in core/filters.mjs) e **nascosto dalle liste del sito** (BIG/SMA/Tutti/Multi/Novità/Flip in site/app.js). Restano visibili: da ristrutturare, buono/abitabile, da demolire (escluso a parte), stato vuoto = in valutazione (D2).
 - Le ricerche server-side usano il superset (≤160k, **≥20 m²** se supportato — D27, 11/12: il vecchio ≥45/≥40 escludeva alla fonte il segmento MIC —, ≥1 locale) e i profili si applicano lato script, come su immobiliare.it. Il minimo di PROFILO (45 BIG/SMA, 20 MIC), la soglia di RACCOLTA (20 standard, 40 Colli) e il parametro che ciascun portale accetta sono tre grandezze distinte: vedi `test-d27.mjs` e le `strategia.md` per i token nativi.
 - **Geocoding profondo (22/11/2026)**: gli annunci "Coordinate non disponibili" si recuperano a 3 livelli (`geocodeAds` in core/enrich.mjs, rilanciabile offline con `node geocode-deep.mjs`): ① tabella frazioni/quartieri **verificata via Nominatim** (`node core/verify-frazioni.mjs` → core/frazione-cache.json; solo place tipizzati suburb/village/hamlet…, comune nel display_name, ≤12 km dai centri; MAI coordinate scritte a mano); ② Nominatim su indirizzo strutturato, indirizzo estratto dal titolo/descrizione (`indirizzoDaTitolo`); ③ zona come place (~±1 km, dichiarato in `geocodeFonte`). Il filtro ≤3 km resta il giudice. Run 22/11: 272/353 recuperati (trovit 174/180), 12 BIG + 3 SMA emersi; i residui sono località di ALTRI comuni (Suviana, Tivoli, Bisano…) listate sotto "Bologna" dall'aggregatore → esclusione corretta.
 - **Scheda vuota non valutabile (22/11/2026)**: descrizione assente o <25 caratteri (trovit "RIF") → escluso BIG e SMA, fail-closed come il prezzo. Emersi e corretti anche: seminterrato COME unità in vendita ("vendita ampio seminterrato"), cessione attività commerciale ("Forno in vendita – attività avviata"), comune fuori whitelist nel titolo ("A CASTEL BOLOGNESE").
@@ -196,7 +201,7 @@ Esiti reali dei probe in `probe-archive/probe-report.json` e nelle `strategia.md
 
 - **Richiesta utente (24/11/2026)**: scaricare anche la data di pubblicazione in tutto il processo di scraping. Il campo `pubblicatoIl` esiste già nello schema (`core/schema.mjs`) ma solo ~9 portali su 19 attivi lo valorizzavano (subito, immobiliare, trovit, caasa, bakeca, mitula parziale, millecase…).
 - **Meccanismo centrale**: `core/dates.mjs` + hook nel runner condiviso (`core/runner.mjs`, dopo `scrapeDetail`): `fillDates(ad, page)` normalizza le date dell'adapter e, **solo se mancanti**, legge i JSON-LD (`datePublished`/`datePosted`/`dateCreated`/`uploadDate`, update: `dateModified`) dalla pagina di dettaglio GIÀ aperta — zero navigazioni extra, zero costo anti-bot. La fonte esplicita dell'adapter vince sempre sul JSON-LD. Mai throw: pagina senza ld+json → campo vuoto.
-- **Mai inventare date**: se il portale non espone la data, il campo resta '' (D2). Il ledger (`firstSeen` osservato) resta la fonte robusta per l'anzianità in FLIP STALE; `pubblicatoIl` la affianca dove disponibile.
+- **Mai inventare date**: se il portale non espone la data, il campo resta '' (D2). Per la negoziazione flip (D48) conta `aggiornatoIl` (giorni dall'ultimo aggiornamento dell'annuncio); il ledger resta la fonte robusta per l'anzianità osservata dal radar, esposta nell'annuncio come memoria del radar.
 - **Vale per tutte le prossime esecuzioni** di `npm run radar` (runner condiviso). Lo scraper autonomo di immobiliare.it già raccoglie `createdAt`/`updatedAt` e non è toccato. Gli adapter con date testuali proprie possono usare `normDate` (ISO, epoch s/ms, dd/mm/yyyy, "12 marzo 2026", oggi/ieri).
 - Test: `node test-dates.mjs` (8 casi). Verifica live differita alla prossima esecuzione regolare (richiesta utente: nessun probe dedicato adesso).
 
@@ -795,9 +800,9 @@ frequente di esclusioni mancanti su un portale solo.
 
 | Regola                        | API                                                       | Effetto                                              |
 | ----------------------------- | --------------------------------------------------------- | ---------------------------------------------------- |
-| Aste                          | `detectAuction(ad)` — `core/filters.mjs`             | esclusione da BIG/SMA, da RENO e dai comparabili ARV |
-| Uso non residenziale          | `detectNonResidential(ad)` — `core/filters.mjs`      | esclusione da BIG/SMA e da RENO                      |
-| Comune contraddetto dal testo | `comuneContraddetto(ad)` — `core/geo.mjs`            | esclusione da BIG/SMA e da RENO                      |
+| Aste                          | `detectAuction(ad)` — `core/filters.mjs`             | esclusione da BIG/SMA, dal flip e dai comparabili ARV |
+| Uso non residenziale          | `detectNonResidential(ad)` — `core/filters.mjs`      | esclusione da BIG/SMA e dal flip                      |
+| Comune contraddetto dal testo | `comuneContraddetto(ad)` — `core/geo.mjs`            | esclusione da BIG/SMA e dal flip                      |
 | Camere dal testo              | `bedroomsFromText(desc, locali)` — `core/schema.mjs` | conteggio camere reale, non dedotto dai locali       |
 | Zona                          | `sanitizeZona(raw)` — `core/schema.mjs`              | scarta le zone catturate da frasi descrittive        |
 | Mediane ARV                   | `computeMedians` — `core/flip.mjs`                   | le aste non entrano nei comparabili                  |
@@ -808,8 +813,8 @@ sola parola "asta".
 
 ### Due punti di ingresso indipendenti
 
-`applyFilters` (profili BIG/SMA) e `analyzeReno` (pool RENO) hanno liste di "no" duri
-**separate**: `analyzeReno` non legge `applyProfiles`. Un fix in uno **non si propaga
+`applyFilters` (profili BIG/SMA) e `analyzeFlip` (pool flip) hanno liste di "no" duri
+**separate**: `analyzeFlip` non legge `applyProfiles`. Un fix in uno **non si propaga
 all'altro**.
 
 **Regola permanente: ogni nuova esclusione va aggiunta in ENTRAMBI** e coperta da un caso
@@ -838,7 +843,7 @@ in `test-qualita-dati.mjs`.
 ### Nomi di campo dello schema (usare questi, non varianti)
 
 `camere`, `locali`, `superficieMq`, `esito`, `esitoSma`, `isAuction`,
-**`flip.reno.candidato`**.
+**`flip.candidato`**.
 
 Un controllo scritto con un nome sbagliato (`camereDaLetto`, `candidate`) legge
 `undefined` da entrambi i lati e riporta **"0 anomalie": un falso verde**. Nei test e
@@ -2777,6 +2782,12 @@ condizionale descritto in D13.
 
 ## D30 — Stato «visitato»: terzo registro locale (14/12/2026)
 
+> **Nota (13/12/2026)**: la **vista** «Visitati» di questa decisione è stata
+> **rimossa** (vedi **D49**). Il registro marks `visitato` resta identico e
+> continua a servire al runner (D38) e al pulsante 🏠, ma gli immobili visti si
+> guardano nella vista **Pipeline** col filtro Fase «Visitato»: nessuna voce di
+> navigazione separata, nessun toggle «mostra visitati».
+
 **Richiesta utente.** «Vi è anche la possibilità di promuovere gli annunci a
 stato visitato per non doverli rivedere in gioco?» Il visitato non è un
 rifiuto e non è un preferito: è memoria operativa (ci sono già stato, non
@@ -3118,7 +3129,10 @@ preservando la nota come motivo e l'attribuzione all'agente immobiliare.
   uncaughtException e **guardia anti-doppio-swap** (se il toml è già dev si
   recupera dal backup o ci si ferma: un deploy prod col toml dev finirebbe
   sul progetto sbagliato). La guardia guarda la riga `database_name`, non i
-  commenti.
+    commenti, e vale **anche sul backup**: uno swap partito dal toml già dev
+    scriveva il dev in `wrangler.prod.toml` e il deploy di produzione
+    successivo pubblicava su `radar-flip-dev` (incidente 13/12, collaudo in
+    `test-deploy-guard.mjs`).
 - **Comandi**: `npm run dev` (build + server 8789), `npm run deploy`
   (produzione), `npm run deploy:dev` (sviluppo, forza `--branch main`),
   `node scripts/d1-migrate.mjs [--dev]` (migrazioni 0001…0004, riconosce le
@@ -3714,3 +3728,305 @@ worker locale» e l'asserzione «nessun link ridondante» fallisce.
 `scripts/test-all.mjs` **46/46**; `test-font-mobile.mjs` **19/19**;
 `test-sito-selezione.mjs` **73 ok / 0 ko**; `test-sito-visitati.mjs`
 **38 ok / 0 ko**; `test-sito-scarti-agente.mjs` **14 ok / 0 ko**.
+
+## D47 — Localhost come produzione sul DB dev + import valutazioni/scarti (12/12/2026)
+
+**Richiesta PO.** «Vorrei che il sito `http://127.0.0.1:5500/` funzionasse
+esattamente come produzione ma collegato al DB di sviluppo. In più importa i
+dati di produzione, anche le valutazioni e gli scarti.»
+
+**5500 diventa produzione tramite il reverse proxy di Live Server (risolto).**
+In prima analisi la porta 5500 sembrava un vicolo cieco: è del **Live Server di
+VS Code** (PID `Code.exe`), che serve solo file statici, senza Functions né
+binding D1, quindi ogni `/api/*` rispondeva 404/405 — lo stesso sintomo già
+documentato in D31 e in D36 («vista Scarti vuota in locale»). L'estensione però
+ha un **reverse proxy nativo** (`liveServer.settings.proxy`, schema
+`{ enable, baseUri, proxyUri }`): in `node_modules/live-server/index.js`
+(righe ~274-280) ogni regola diventa
+`app.use(baseUri, require('proxy-middleware')(proxyOpts))` con
+`via = true` e `preserveHost = true`. Puntandolo al worker, **5500 inoltra
+tutto a 8789** e diventa un ingresso equivalente alla produzione. Configurata
+in [.vscode/settings.json](../.vscode/settings.json) (scope workspace, scelta
+PO) con `baseUri "/"`, `proxyUri "http://127.0.0.1:8789"` e
+`liveServer.settings.root "/site"`: è la combinazione collaudata.
+Scelta PO: il worker resta su 8789 (nessuna migrazione di porta); 5500 non è
+più «solo statico» ma il suo proxy. Per evitare
+nuova confusione, `crmErrorText()` ora indica **`npm run dev`** invece di
+`npm run cf:dev`: `cf:dev` binda il D1 **locale** vuoto, `dev` il D1 remoto
+`radar-crm-dev` (verificato: wrangler stampa `env.CRM_DB (radar-crm-dev) …
+remote`). Collaudo sul worker vivo: `/api/marks` **401 senza cookie** (gate
+dell'intero sito identico a produzione, `_middleware.js` + `_routes.json`
+`include ["/*"]`), **200** con `X-Chat-Auth`, `POST /__login` **303** con
+cookie firmato, `GET /` 200 col titolo del sito, `/data.js` 200.
+
+**Bug bloccante trovato e corretto (`core/d1-api.mjs`).** Senza
+`CLOUDFLARE_API_TOKEN` il trasporto è la CLI wrangler e `selectPaginata`
+aggiungeva `LIMIT/OFFSET` a una SELECT che poteva già averli: la guardia di
+`scripts/sync-dev.mjs` (`… ORDER BY started_at DESC LIMIT 1`) diventava
+`… LIMIT 1 LIMIT 200 OFFSET 0` → `near "LIMIT": syntax error` (codice 7500) e
+**il sync era inutilizzabile** via CLI. La pagina ora wrappa la query in una
+subquery: `SELECT * FROM (<query>) LIMIT n OFFSET k`. Nessuna query del repo
+usa CTE, quindi il wrapping è sicuro; via REST (che non pagina) il
+comportamento è invariato.
+
+**Ambito dell'import, deciso sui dati reali.** Conteggio prima di scrivere:
+prod ha 6/86/24/6/3/40/7 righe (requests, request_items, answers, invites,
+agent_sessions, marks, pipeline) e dev ne aveva 15/101/39/21/15/39/9 — **dev
+aveva più stato umano di prod**, e soprattutto `registry`/`blobs` sono
+**vuoti su prod (0 righe)** mentre su dev hanno 11420 chiavi e 29 blob
+(D38: i registri macchina vivono su dev). Un sync «completo» avrebbe quindi
+**cancellato** i registri macchina senza importare nulla. Scelta PO: copia le
+sole 7 tabelle umane, registri preservati. Migrazione 0009 applicata su
+**entrambi** gli ambienti (prod prima, così il sync propaga già la fase
+corretta): schema `pipeline` identico sui due DB con `origine` e
+`visita_esito`, 7 righe prod tutte in `agente/selezionato`.
+
+**Sync eseguito** (`node scripts/sync-dev.mjs --only <7 tabelle> --yes`):
+snapshot preventivo `_snap_20261213` (9 oggetti), poi **172 righe** copiate —
+requests 6, request_items 86, answers 24, invites 6, agent_sessions 3, marks
+40, pipeline 7. Verifica post-sync: tutte le 7 tabelle **uguali a prod**;
+marks su dev = 13 scarti manuali + 3 preferiti + **17 scarti del supporter + 7
+accettati** (i 24 `answers` = 17 `scarta` + 7 `accetta`, quindi valutazioni e
+scarti d'agente sono entrambi presenti); registri macchina **intatti**
+(11420 chiavi e 29 blob esclusi gli snapshot: il raddoppio apparente dei
+conteggi grezzi era la copia di sicurezza `_snap_`, non una duplicazione).
+
+**Cosa NON cambia.** Nessuna route, nessuna migrazione nuova, nessuna modifica
+al gate, nessun dato di portale. Il deploy di produzione non è toccato: lo
+swap del toml vive solo nel processo dev (D37) e `wrangler.toml` è tornato
+produzione all'uscita.
+
+**Collaudo del proxy (evidenza).** Istanza `live-server` con le opzioni di
+`getProxySetup()`/`Config.js` dell'estensione (`Helper.js:144-153`) avviata in
+process su porta di prova **5599** (`root = <repo>/site`, `proxy [['/','http://
+127.0.0.1:8789']]`): `/` senza cookie **401** (pagina login «Radar Flip —
+accesso»), `/api/marks` senza cookie **401** e con header **200** (11.709 b),
+`POST /__login` **303** + `Set-Cookie: radar_site=…`, `/` con cookie **200**
+(titolo «Radar Immobiliare — Multi-portale»), tutte le **8 risorse** della home
+200 (`data.js` 10.229.653 b, `app.js` 279.375 b, `style.css` 62.135 b, …), e su
+`/api/marks`, `/api/pipeline`, `/api/crm/requests`, `/api/admin?view=sync` e
+`/data.js` risposte **identiche byte-per-byte** tra 5599 e 8789. Il gate non
+controlla `Host`/`Origin`/`Referer` (`functions/_middleware.js`), quindi
+`preserveHost = true` (che lascia `Host: 127.0.0.1:5500`) è ininfluente; il
+WebSocket di live-reload è gestito a parte dall'estensione (`upgrade`, righe
+~381-395) e solo gli altri path vengono proxati. Suite e2e rieseguita completa
+attraverso il proxy (`SITE_TEST_BASE` sull'istanza di prova, porta **5598**
+per non occupare la 5500 di VS Code): `test-sito-visitati.mjs` **38 ok / 0 ko**;
+`test-sito-selezione.mjs` **72 ok / 1 ko**, dove il ko è un artefatto
+dell'harness e non del proxy: l'unica asserzione fallita è «nessun link
+ridondante» (riga 415) e scatta perché la pagina gira su porta 5598, che
+`onWorker` non riconosce come worker-backed (accetta 8789 e 5500), quindi il
+link «Apri questa vista sul worker locale» compare — comportamento corretto per
+un'origine estranea. Sul target reale 5500 (o direttamente su 8789: **73 ok /
+0 ko** verificato) il link viene soppresso come atteso.
+
+**Vincoli operativi del proxy.** (1) Serve `npm run dev` in esecuzione: a worker
+spento 5500 risponde con errore di proxy (**fail-closed**) invece di servire un
+sito statico con le API morte — comportamento preferito. (2) Live Server NON ha
+un listener `onDidChangeConfiguration`: dopo ogni modifica dei settings serve
+**«Live Server: Restart»** (o reload della finestra). (3) Con il proxy attivo la
+porta 5500 smette di essere un'anteprima statica della cartella `site/`: tutto
+passa dal worker.
+
+**Fix cosmetico conseguente (`site-src/app.js`).** `crmShowError()` riconosceva
+il worker locale solo su `location.port === '8789'`: attraverso il proxy la
+pagina è servita da 5500, quindi in caso di 404/405/netError sarebbe comparso
+il link «Apri questa vista sul worker locale →» pur essendoci già. Il controllo
+`onWorker` (riga ~3400) ora accetta anche la porta **5500**. Propagato a
+`site/app.js` e `dist-cf/app.js` (copia identica a quella di `build-site.mjs`
+riga 504-505, senza rigenerare `data.js` da 10 MB); `test-sito-selezione.mjs`
+**73 ok / 0 ko** dopo il fix. Resta noto e invariato il flag `online` di
+`site-src/app.js:~4819` (`location.hostname.endsWith('.pages.dev') ||
+protocol === 'https:'`): su `http://127.0.0.1:5500` resta `false`, quindi i
+messaggi della chat dicono «server locale non attivo» — solo cosmetico, le API
+funzionano; non modificato perché cambierebbe il comportamento anche in
+produzione.
+
+**Refactor di testabilità (`core/d1-api.mjs`).** La costruzione della pagina di
+`selectPaginata` è stata estratta nella funzione pura esportata
+`paginaSelect(sql, params, pageRows, offset)` →
+`SELECT * FROM (<base>) LIMIT n OFFSET k;`; `selectPaginata` la usa nel ciclo.
+Comportamento invariato (dry-run `scripts/sync-dev.mjs --dry`: stessi conteggi
+6/86/24/6/3/40/7 = 172). Coperta da **2 test nuovi** in
+`test-registry-store.mjs` (sezione «d1-api (parti pure)»): forma della stringa
+(2 `LIMIT`, subquery esatta) ed esecuzione reale su SQLite in-memory con
+`migrations/0007_registry.sql`, inclusa la controprova che
+`… LIMIT 2 LIMIT 200 OFFSET 0` viene rifiutato. Suite da 12 a **14 test OK**.
+Nota: il fix originale del wrapping era già stato committato dal PO in `83a2409`
+(«D42/D43/D44/D45: supporter e fase Selezionato…», che cita
+«d1-api selectPaginata con subquery per SELECT che hanno gia' LIMIT»): il
+`git diff` vuoto sul file non era un'anomalia.
+
+**Collaudo.** `test-sito-selezione.mjs` **73 ok / 0 ko** sul worker vivo
+(l'asserzione del messaggio d'errore accetta ora `npm run dev`); dry-run e
+sync reali con verifica dei conteggi su entrambi i DB.
+
+## D48 — FLIP STALE eliminato, negoziazione dentro il flip, etichetta unica (13/12/2026)
+
+**Richiesta PO.** «Il flip STALE fondamentalmente non mi interessa se non è
+finalizzato al RENO. Io sono interessato al flip RENO. Elimina la parte STALE e se
+qualche informazione è funzionale alla migliore selezione RENO incorporala qui.
+Aggiorna l'applicativo-database-dati dev e prod rimuovendo questa funzionalità»,
+seguita dal secondo messaggio: «trattando solo flip RENO toglierei anche la
+dicitura RENO: flip RENO → flip».
+
+**Cinque scelte PO (vincolanti).**
+
+1. **Storico prezzi: rimosso del tutto.** Lo store D1 `prezzi_storico` serviva solo
+   ai ribassi osservati del vecchio punteggio STALE e al grafico prezzi del
+   dettaglio: nessuna delle due cose ha più un consumatore. Eliminati
+   `core/history-store.mjs` e `core/price-cache.mjs`; la migrazione
+   `0010_remove_prezzi_storico.sql` cancella le righe (`DELETE FROM registry WHERE
+      store = 'prezzi_storico'`, più le copie `prezzi_storico_snap_*` lasciate dagli
+      snapshot Admin del 13/12) su dev **e** prod. Il ledger (`blobs`) resta: serve a
+   `nuovo`/`ribassatoOggi`/timeline e agli affitti.
+2. **Segnali incorporati: solo due.** Keyword di venditore motivato e giorni
+   dall'ultimo aggiornamento dell'annuncio. Esclusi i giorni online osservati dal
+   radar e i ribassi, che per la negoziazione non aggiungono nulla (il radar li
+   vede solo dal proprio firstSeen).
+3. **Uso: offerta, non ordinamento.** I due segnali sono **informativi** e abbassano
+   la sola offerta massima; **nessun** effetto sull'ordinamento delle viste, che
+   resta per ROI netto.
+4. **Rinomina: completa.** `ad.flip` è un oggetto **piatto** (nessun sotto-oggetto
+   `.reno`), `analyzeReno` → `analyzeMargine`, `CFG.reno` → `CFG.flip`, etichette UI
+   «FLIP». Il token `flip.reno.candidato` diventa `flip.candidato`.
+5. **Applicazione: dev e prod**, con deploy del sito su entrambi.
+
+**Architettura risultante.** `core/flip.mjs` espone `analyzeFlip`, che compone
+`analyzeMargine` (invariato: ARV, lavori, costi accessori, plusvalenza, ROI,
+`maxOffer`) e `analyzeNegoziazione` (nuovo). `ad.flip = { ...margine,
+...negoziazione }`.
+
+**Formula della negoziazione** (`flip.negoziazione` in `core/flip-config.mjs`):
+
+```
+scontoKeyword = min(keywordMax 0.05, n_keyword × keywordPasso 0.02)
+scontoGiorni  = 0.05 se giorni ≥ 180; 0.03 se giorni ≥ 90; altrimenti 0
+scontoNegoziazione = min(scontoMax 0.08, scontoKeyword + scontoGiorni)
+scontoEur = round(maxOfferBase × scontoNegoziazione / 1000) × 1000
+maxOffer  = max(0, maxOfferBase − scontoEur)
+```
+
+`maxOfferBase` è l'offerta del margine (ROI ≥ 20%). Per i **non candidati**
+`maxOfferBase` e `maxOffer` restano `null`: non c'è un'offerta da correggere.
+Campi esposti: `giorniDaAggiornamento`, `keyword` (array delle trovate),
+`scontoNegoziazionePct`, `maxOfferBase`, `maxOffer`.
+
+**Cosa è sparito dal codice.** `analyzeStale`, `loadPriceHistory`,
+`updatePriceHistory`, la sezione `stale` di `flip-config.mjs`, lo store
+`prezzi_storico`, il grafico prezzi del dettaglio e le viste `reno`/`stale` (ora
+un'unica vista `flip`). Puliti: `core/runner.mjs`, `core/poi.mjs`,
+`build-site.mjs`, `decision-pilot.mjs`, `geocode-deep.mjs`,
+`idealista/seed-from-browser.mjs`, `scripts/registri-import.mjs`,
+`core/admin-db.mjs`, `core/decision.mjs`, `core/chat-actions.mjs`,
+`core/chat-core.mjs`, `site-src/app.js` e la copia legacy `immobiliare.it/`.
+
+**Criteri e policy.** In `core/criteri.mjs` il criterio `reno-pool` diventa
+`flip-margine` (nota aggiornata con la regola «la negoziazione abbassa solo
+l'offerta») e `POLICY_VERSION` passa a `2026-12-13.1`, così un cambio di policy
+resta distinguibile da un nuovo annuncio (D2); `test-catalogo.mjs` lo verifica.
+
+**Cosa resta di STALE, deliberatamente.** Non è la funzionalità flip:
+`core/affitto.mjs`/`affitto-config.mjs` (`staleGiorniSoglia`, `tipo:'stale'` per gli
+affitti), `core/crm-db.mjs` (`reason:'stale'`), i messaggi «stale lock»/«stale
+media» di `json-store`/`run-lock`/`media`, il «prezzo stale» del dedup e il token
+`'reno'` di `core/dedup.mjs`/`core/microzone.mjs`, che è una **zona di Bologna**.
+
+**Collaudo.** `npm test` 47/47 suite verdi (aggiornate `test-chat.mjs`,
+`test-decision.mjs`, `test-flip-pool.mjs`, `test-chat-core.mjs`, `test-ledger.mjs`
+— sezione 10 riscritta sulla negoziazione — e `validate-site.mjs`); poi
+`npm run build` e `node validate-site.mjs` (BIG 8, SMA 17, MIC 25, flip
+candidati 21, di cui 1 verde). Migrazione 0010 applicata su **dev** e **prod** e
+verificata: nessuno store `prezzi_storico*` residuo in `registry`. Deploy
+`deploy:dev` e `deploy` completati.
+
+**Incidente trovato durante il deploy (corretto).** Il primo `npm run deploy`
+pubblicò su `radar-flip-dev`: `wrangler.prod.toml` conteneva a sua volta la
+configurazione DEV, perché uno swap partito dal `wrangler.toml` già dev ci aveva
+scritto dentro il dev, e la guardia anti-doppio-swap di `scripts/deploy.mjs`
+lo «ripristinava» come se fosse la produzione. Ora sia `scripts/deploy.mjs` sia
+`scripts/dev.mjs` accettano il backup **solo se non è dev**, altrimenti si
+fermano con exit 1; `scripts/deploy.mjs --dev` non sovrascrive più un backup di
+produzione valido. Il collaudo è in `test-deploy-guard.mjs` (19 asserzioni,
+offline, cartella temporanea con stub di build e wrangler).
+
+## D49 — «Visitato» diventa uno stadio della Pipeline, non una vista (13/12/2026)
+
+**Richiesta utente.** «Anche i Visitati dovrebbero far parte della Pipeline
+(visitato è uno stadio della pipeline). Allora perché ho 2 voci separate? Non è
+meglio avere solo Pipeline con la possibilità di filtrare per stato visitato?»
+Risposta: sì. La vista «Visitati» di D30 sparisce; la Pipeline è l'unico posto
+dove si guardano le trattative, e «Visitato» è una delle sue fasi.
+
+**Perché non erano davvero due viste sullo stesso dato.** Il registro marks
+(`radar-cache-visitati`, D30) e la tabella `pipeline` (D39) nascevano da
+esigenze diverse — il runner legge i marks per saltare i dettagli già visti, la
+pipeline è il mini-CRM della trattativa — ma in UI mostravano lo stesso immobile
+due volte. Quattro incoerenze misurate:
+
+1. **Regressione di fase.** Il 🏠 scriveva `visitato` anche su una trattativa
+   già in `offerta`/`chiuso`: cliccare 🏠 su un annuncio che aveva una pipeline
+   avanti lo faceva tornare indietro.
+2. **Riga non creata.** La sincronizzazione 🏠 → pipeline avveniva solo se
+   `PIPE.loaded` era vero e senza errore: con la pipeline non ancora caricata
+   il mark restava orfano.
+3. **Fase orfana dopo «Rimetti in gioco».** Il pulsante ↩ toglieva il mark ma
+   lasciava la riga in pipeline nella fase `visitato`, che restava visibile
+   senza un annuncio nella lista operativa.
+4. **Perimetro diverso.** La vista Visitati mostrava solo i marks; la Pipeline
+   solo le righe pipeline: due elenchi che potevano divergere.
+
+**Cosa fa il client.** La vista `visitati` è rimossa da `VIEWS`,
+`VIEW_LABELS`, `VIEW_HINTS`, dalla sidebar (globale e Colli) e da
+`COLLI_VIEWS`. I link legacy `#/global/visitati` non si rompono: `applyHash` li
+degrada su `pipeline` con il filtro Fase già impostato su «Visitato»
+(`state.extra`); `#/colli/visitati` non è più ammesso e ricade sulla dashboard
+come ogni altra vista fuori perimetro. La vista Pipeline somma alle righe
+pipeline anche gli annunci marcati 🏠 senza riga (sync persa, altro
+dispositivo): il mark È lo stato. La colonna finale mostra «↩ Rimetti in gioco»
+sulle righe reali visitate, accanto a «↩ rimuovi» della pipeline.
+
+**Fix 1 — la scrittura non regredisce (server).** `saveFase` accetta
+`nonRegredire: true` e, se la fase corrente della riga è più avanti nella scala
+`FASI`, salta la chiave invece di sovrascriverla (a parità di fase passa, così
+data e note si aggiornano). La decisione sta nel server, non nel client: così
+vale anche per l'outbox offline, il replay e due dispositivi che scrivono
+insieme, ed è verificabile nella suite pura.
+
+**Fix 3 — il bivio di «Rimetti in gioco».** Il pulsante ↩ faceva una cosa sola
+(toglieva il mark) ma l'utente poteva intendere tre cose diverse. Ora chiede:
+«✋ Segnato per sbaglio» → toglie il 🏠 e, se la trattativa non è andata oltre
+la visita, elimina la riga di pipeline; «🔒 Trattativa chiusa» → toglie il 🏠 e
+porta la pipeline in fase `chiuso` conservando l'offerta. Annullare non cambia
+niente. In entrambi i casi l'annuncio torna nelle liste operative.
+
+**Conferma «sei sicuro?» (perimetro `solo_stato`).** Ogni azione che toglie o
+aggiunge una riga dalle liste operative chiede conferma in una modale dedicata
+(`#conf-modal`, stesso markup `.crm-*` della modale motivo): 🏠 segna visitato,
+🗑 scarta, ↩ ripristina, ↩ rimetti in gioco (bivio), 💾 salva fase (solo se la
+fase cambia: risalvare le note non chiede nulla, e un avviso segnala il ritorno
+indietro), 🗑 rimuovi pipeline. Restano immediati ★ preferito e ☑ selezione
+export (reversibili e senza effetto sulle liste) e l'autosave del motivo di
+scarto, che scriverebbe una conferma a ogni battitura.
+
+**Un solo punto per il bivio e per la conferma.** `apriConferma({titolo,
+testo, scelte, annulla})` risolve una Promise con l'id della scelta o `null` su
+Esc, ✕ o click sullo sfondo; `confermaStato(o)` la riduce a un boolean.
+`ripristinaConConferma` e `scartaDaBottone` evitano di duplicare la stessa
+logica nei tre punti che le chiamano (riga, pannello Mappa, dettaglio): il
+dettaglio usa `data-ripristina-scelta`, riservando `data-ripristina` alla
+delegation del tbody.
+
+**Cosa NON cambia.** I marks restano: il runner (`core/runner.mjs`) li legge
+dallo snapshot per non riaprire i dettagli già visti e la regola di riapertura
+per ribasso (`riaperturaRibassoPct`) è intatta. Nessuna migrazione, nessuna
+route nuova: la sincronizzazione usa la `/api/pipeline` di D39.
+
+**Collaudo.** `node scripts/test-all.mjs` 47/47 suite verdi;
+`test-pipeline.mjs` 14 test OK (sezioni «Fix 1 — scrittura non regressiva» e
+«Fix 3 — sbagliato vs chiusa»); `test-sito-visitati.mjs` riscritto (41
+asserzioni: unificazione nav, conferma con annullamento, sync 🏠 → pipeline via
+API, filtro Fase «Visitato», bivio con annullamento, «Trattativa chiusa» con
+pipeline in «Chiuso», «Segnato per sbaglio» con riga rimossa, persistenza dopo
+reload, link legacy, zero errori JS); `test-sito-selezione.mjs` 73 OK;
+`test-sito-scarti-agente.mjs` 14 OK.

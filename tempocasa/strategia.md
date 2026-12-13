@@ -24,7 +24,7 @@
 ## Dati (dettaglio)
 - **JSON-LD `RealEstateListing`** → `mainEntity` (Apartment): `numberOfRooms`=locali, `numberOfBathroomsTotal`, `floorSize.value`=mq, `address`, `geo` (assente → geocode Nominatim).
 - **`offers`**: prezzo, `seller.name`=agenzia.
-- **`datePublished` / `dateModified`**: ✅ presenti → fondamentali per **FLIP STALE** (giorni sul mercato).
+- **`datePublished` / `dateModified`**: ✅ presenti → fondamentali per la **negoziazione** (giorni dall'ultimo aggiornamento).
 - **Camere da letto**: esplicite nella sezione DOM "Dettagli" (`Camere da letto N`); fallback `bedroomsFromText(desc, locali)`.
 - Cucina/Balconi/Cantina dai Dettagli; piano/zona dalla descrizione; APE da `amenityFeature` o testo.
 
@@ -35,8 +35,8 @@
 - Esito reale test: 24 annunci, 0 BIG / 0 SMA (fascia di prezzo alta della rete).
 
 ## FLIP
-- **RENO**: stato da descrizione (`mapStato`); ARV da mediane zona; ROI con lavori 600€/m².
-- **STALE**: `datePublished`/`dateModified` native → score giorni + ribassi + keyword. Punto di forza di questo portale.
+- **Flip**: stato da descrizione (`mapStato`); ARV da mediane zona; ROI con lavori 600€/m².
+- **Negoziazione**: `datePublished`/`dateModified` native → sconto da keyword e giorni. Punto di forza di questo portale.
 
 ## Dedup
 - Fonte primaria (agenzia). In GLOBAL vince su aggregatori. ID numerico stabile.

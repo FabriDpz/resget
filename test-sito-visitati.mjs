@@ -2,8 +2,12 @@
 // GENERATO. Da D33 il registro vive su D1: il test guida l'UI sul worker
 // locale (`npm run cf:dev`, porta 8789) dopo login, così le scritture sono reali.
 //
-// Il visitato NON è uno scarto: non chiede un motivo, non entra nelle liste
-// operative e si ripristina dalla vista dedicata o dal toggle in topbar.
+// Unificazione 2026-11: «Visitati» NON è più una voce di navigazione. Il 🏠 è
+// uno stadio della pipeline e si consulta nella vista Pipeline con il filtro
+// Fase = «Visitato». Il ripristino è il bivio a due scelte «Rimetti in gioco»
+// (segnato per sbaglio → toglie il segno; trattativa chiusa → chiude la riga
+// di pipeline conservando lo storico). Ogni cambio di stato chiede conferma.
+//
 // Uso: node test-sito-visitati.mjs  (exit 0 = tutto verde)
 import { chromium } from 'playwright';
 
@@ -59,6 +63,19 @@ page.on('pageerror', (e) => errors.push(String(e)));
 // La chat online può non essere configurata sul worker di test (pre-esistente).
 page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('/api/chat/status')) errors.push('console: ' + m.text()); });
 
+// Le azioni di stato passano da #conf-modal: il test conferma o annulla
+// cliccando la voce data-conf-scelta (o «Annulla»).
+const conferma = async (scelta = 'ok') => {
+  await page.waitForSelector('#conf-modal:not(.hidden) [data-conf-scelta]', { timeout: 15000 });
+  await page.locator(`#conf-modal [data-conf-scelta="${scelta}"]`).click();
+  await page.waitForFunction(() => document.querySelector('#conf-modal')?.classList.contains('hidden'), null, { timeout: 15000 });
+};
+const annullaConf = async () => {
+  await page.waitForSelector('#conf-modal:not(.hidden) [data-conf-annulla]', { timeout: 15000 });
+  await page.locator('#conf-modal .crm-ghost[data-conf-annulla]').click();
+  await page.waitForFunction(() => document.querySelector('#conf-modal')?.classList.contains('hidden'), null, { timeout: 15000 });
+};
+
 const gotoView = async (hash) => {
   await page.evaluate((h) => { location.hash = h; }, hash);
   await page.waitForSelector('#tbl tbody tr.row', { timeout: 90000 });
@@ -68,9 +85,9 @@ const stato = () => page.evaluate(() => ({
   rows: document.querySelectorAll('#tbl tbody tr.row').length,
   detail: !!document.querySelector('#tbl tbody tr.detail'),
   count: document.querySelector('#count').textContent,
-  navN: document.querySelector('#portal-nav [data-view="visitati"] .n')?.textContent || '',
-  lblHidden: document.querySelector('#lbl-visitati')?.className.includes('hidden'),
-  chk: document.querySelector('#chk-visitati')?.checked,
+  navVisitati: !!document.querySelector('#portal-nav [data-view="visitati"]'),
+  navPipe: !!document.querySelector('#portal-nav [data-view="pipeline"]'),
+  lblVisitati: !!document.querySelector('#lbl-visitati') || !!document.querySelector('#chk-visitati'),
   reg: Object.keys(JSON.parse(localStorage.getItem('radar-cache-visitati') || '{}')),
   scarti: Object.keys(JSON.parse(localStorage.getItem('radar-cache-scarti') || '{}')),
 }));
@@ -84,105 +101,181 @@ await page.reload({ waitUntil: 'load', timeout: 180000 });
 await page.waitForSelector('#portal-nav .nav-item', { timeout: 90000 });
 await page.waitForTimeout(500);
 
-// --- 1. stato iniziale: nessun visitato, toggle nascosto, badge nav senza numero
-await gotoView('#/global/tutti');
+// --- 1. la voce «Visitati» non esiste più; esiste la Pipeline
 const s0 = await stato();
 t('partenza: registro vuoto', s0.reg.length === 0, JSON.stringify(s0.reg));
-t('partenza: toggle "mostra visitati" nascosto', s0.lblHidden === true);
-t('partenza: badge nav 🏠 senza conteggio', s0.navN === '', s0.navN);
-t('partenza: nessuna nota 🏠 nel contatore', !s0.count.includes('🏠'), s0.count.slice(0, 160));
-const baseRows = s0.rows;
+t('unificazione: nessuna voce di navigazione «visitati»', s0.navVisitati === false);
+t('unificazione: la voce Pipeline c\'è', s0.navPipe === true);
+t('unificazione: nessun toggle #chk-visitati in topbar', s0.lblVisitati === false);
+await gotoView('#/global/tutti');
+const s0b = await stato();
+const baseRows = s0b.rows;
 t('partenza: la vista Tutti ha annunci', baseRows > 1, `righe=${baseRows}`);
 
-// --- 2. marcatura dalla riga: esce dalla lista e non apre il dettaglio
+// --- 2. 🏠 chiede conferma, poi esce dalla lista
 const visId = await page.locator('#tbl tbody tr.row .visita-btn').first().getAttribute('data-visita');
 await page.locator('#tbl tbody tr.row .visita-btn').first().click();
-await page.waitForTimeout(350);
+await page.waitForSelector('#conf-modal:not(.hidden)', { timeout: 15000 });
+const m1 = await page.evaluate(() => ({
+  testo: document.querySelector('#conf-modal .conf-testo')?.textContent || '',
+  righe: document.querySelectorAll('#tbl tbody tr.row').length,
+  detail: !!document.querySelector('#tbl tbody tr.detail'),
+}));
+t('🏠 apre la conferma (non agisce subito)', m1.righe === baseRows, `${m1.righe} vs ${baseRows}`);
+t('🏠 la conferma spiega la fase «Visitato»', m1.testo.includes('Visitato'), m1.testo.slice(0, 120));
+await annullaConf();
+const s1a = await stato();
+t('🏠 annullato: nessun mark scritto', s1a.reg.length === 0, JSON.stringify(s1a.reg));
+t('🏠 annullato: la riga resta in lista', s1a.rows === baseRows, `${s1a.rows} vs ${baseRows}`);
+
+await page.locator('#tbl tbody tr.row .visita-btn').first().click();
+await conferma('ok');
+await page.waitForTimeout(400);
 const s1 = await stato();
 t('clic 🏠 NON apre il dettaglio', !s1.detail);
 t('🏠 scrive la cache radar-cache-visitati', s1.reg.length >= 1 && s1.reg.some((k) => k.endsWith(':' + visId)), s1.reg.slice(0, 3).join(', '));
 t('🏠 toglie subito la riga dalla lista', s1.rows === baseRows - 1, `${s1.rows} vs ${baseRows - 1}`);
-t('🏠 aggiorna il badge nav', s1.navN === '1', s1.navN);
-t('nota 🏠 nel contatore', s1.count.includes('visitati nascosti'), s1.count.slice(0, 200));
-t('toggle "mostra visitati" ora visibile', s1.lblHidden === false);
+t('🏠: nota nel contatore che rimanda alla Pipeline', s1.count.includes('visitati') && s1.count.includes('Pipeline'), s1.count.slice(0, 200));
 t('il visitato NON finisce negli scarti', s1.scarti.length === 0, JSON.stringify(s1.scarti));
 
-// --- 3. toggle "mostra visitati": la riga riappare senza uscire dalla vista dedicata
-await page.locator('#chk-visitati').check();
-await page.waitForTimeout(350);
-const s2 = await stato();
-t('toggle attivo: la riga visitata riappare', s2.rows === baseRows, `${s2.rows} vs ${baseRows}`);
-t('toggle attivo: il checkbox resta flaggato', s2.chk === true);
-t('toggle attivo: il contatore lo dichiara', s2.count.includes('toggle attivo'), s2.count.slice(0, 200));
-await page.locator('#chk-visitati').uncheck();
-await page.waitForTimeout(350);
-const s3 = await stato();
-t('toggle spento: la riga sparisce di nuovo', s3.rows === baseRows - 1, String(s3.rows));
+// --- 3. la sincronizzazione server: la fase 'visitato' finisce in pipeline
+const pipe = await (await fetch(`${BASE}/api/pipeline`, { headers: { Cookie: cookieHdr } })).json();
+const pipeRows = pipe.pipeline && typeof pipe.pipeline === 'object' ? Object.values(pipe.pipeline) : [];
+t('sync 🏠 → pipeline: esiste una riga in fase «visitato»',
+  pipeRows.some((r) => r && r.fase === 'visitato'), JSON.stringify(pipeRows.slice(0, 2)).slice(0, 300));
 
-// --- 4. vista Visitati: colonna "Visitato il" + bottone di ripristino
-await gotoView('#/global/visitati');
-const v1 = await page.evaluate((id) => ({
-  rows: document.querySelectorAll('#tbl tbody tr.row').length,
+// --- 4. vista Pipeline + filtro Fase «Visitato» = il vecchio «Visitati»
+await gotoView('#/global/pipeline');
+const v1 = await page.evaluate(() => ({
   ids: Array.from(document.querySelectorAll('#tbl tbody tr.row .visita-btn')).map((b) => b.dataset.visita),
-  allOn: Array.from(document.querySelectorAll('#tbl tbody tr.row .visita-btn')).every((b) => b.classList.contains('on')),
-  headData: Array.from(document.querySelectorAll('#tbl thead th')).some((th) => th.textContent.includes('Visitato il')),
-  btn: !!document.querySelector('#tbl tbody tr.row [data-nonvisitato]'),
+  fasi: Array.from(document.querySelectorAll('#tbl tbody tr.row td:nth-child(4)')).map((td) => td.textContent.trim()),
+  bottoneReset: !!document.querySelector('#tbl tbody tr.row [data-nonvisitato]'),
   hash: location.hash,
-  count: document.querySelector('#count').textContent,
-  lblHidden: document.querySelector('#lbl-visitati')?.className.includes('hidden'),
-}), visId);
-t('vista Visitati: contiene solo l\'annuncio marcato', v1.rows === 1 && v1.ids[0] === visId, JSON.stringify(v1.ids));
-t('vista Visitati: il 🏠 di riga è attivo', v1.allOn === true);
-t('vista Visitati: colonna "Visitato il"', v1.headData === true);
-t('vista Visitati: bottone "Rimetti in gioco"', v1.btn === true);
-t('hash condivisibile #/global/visitati', v1.hash === '#/global/visitati', v1.hash);
-t('vista Visitati: nota esplicativa nel contatore', v1.count.includes('già visti di persona'), v1.count.slice(0, 200));
-t('vista Visitati: toggle nascosto (siamo nella vista dedicata)', v1.lblHidden === true);
-t('vista Visitati: nessun errore di rendering', errors.length === 0, errors.slice(0, 3).join(' | '));
-
-// --- 5. "Rimetti in gioco" dalla vista dedicata: la riga esce e torna nei giochi
-await page.locator('#tbl tbody tr.row [data-nonvisitato]').click();
-await page.waitForTimeout(400);
-const v2 = await page.evaluate(() => ({
-  rows: document.querySelectorAll('#tbl tbody tr.row').length,
-  reg: Object.keys(JSON.parse(localStorage.getItem('radar-cache-visitati') || '{}')),
-  navN: document.querySelector('#portal-nav [data-view="visitati"] .n')?.textContent || '',
 }));
-t('Rimetti in gioco: la riga esce dalla vista Visitati', v2.rows === 0, `righe=${v2.rows}`);
-t('Rimetti in gioco: registro svuotato', v2.reg.length === 0, JSON.stringify(v2.reg));
-t('Rimetti in gioco: badge nav azzerato', v2.navN === '', v2.navN);
-await gotoView('#/global/tutti');
-const v3 = await stato();
-t('dopo il ripristino l\'annuncio è tornato in Tutti', v3.rows === baseRows, `${v3.rows} vs ${baseRows}`);
+t('Pipeline: il visitato compare tra le trattative', v1.ids.length >= 1, JSON.stringify(v1.ids));
+t('Pipeline: la riga del visitato è quella marcata', v1.ids.includes(visId), JSON.stringify(v1.ids));
+t('Pipeline: fase mostrata «Visitato»', v1.fasi.some((f) => f.includes('Visitato')), JSON.stringify(v1.fasi));
+t('Pipeline: bottone «Rimetti in gioco» sulla riga visitata', v1.bottoneReset === true);
+t('Pipeline: hash condivisibile', v1.hash === '#/global/pipeline', v1.hash);
 
-// --- 6. persistenza dopo reload + dettaglio della vista dedicata
+// filtro Fase via selettore: solo le righe «Visitato»
+const optVal = await page.evaluate(() => {
+  const sel = document.querySelector('#f-extra');
+  return Array.from(sel.options).find((o) => o.textContent.trim() === 'Visitato')?.value || '';
+});
+t('Pipeline: il filtro Fase espone l\'opzione «Visitato»', optVal !== '', optVal);
+if (optVal) {
+  await page.evaluate((v) => { location.hash = `#/global/pipeline?extra=${encodeURIComponent(v)}`; }, optVal);
+  await page.waitForTimeout(500);
+  const v2 = await page.evaluate(() => ({
+    fasi: Array.from(document.querySelectorAll('#tbl tbody tr.row td:nth-child(4)')).map((td) => td.textContent.trim()),
+    rows: document.querySelectorAll('#tbl tbody tr.row').length,
+    filtro: document.querySelector('#f-extra')?.value || '',
+  }));
+  t('filtro Fase=Visitato: restano solo righe «Visitato»', v2.rows > 0 && v2.fasi.every((f) => f.includes('Visitato')), JSON.stringify(v2));
+  t('filtro Fase=Visitato: la riga marcata c\'è', v2.rows >= 1, String(v2.rows));
+  t('filtro Fase=Visitato: selettore allineato all\'URL', v2.filtro === optVal, v2.filtro);
+  await page.evaluate(() => { location.hash = '#/global/pipeline'; });
+  await page.waitForTimeout(350);
+}
+
+// --- 5. «Rimetti in gioco»: bivio a due scelte, con annullamento possibile
+await page.locator('#tbl tbody tr.row [data-nonvisitato]').first().click();
+await page.waitForSelector('#conf-modal:not(.hidden) [data-conf-scelta]', { timeout: 15000 });
+const bivio = await page.evaluate(() => ({
+  scelte: Array.from(document.querySelectorAll('#conf-modal [data-conf-scelta]')).map((b) => b.dataset.confScelta),
+  testi: Array.from(document.querySelectorAll('#conf-modal [data-conf-scelta]')).map((b) => b.textContent.trim()),
+}));
+t('Rimetti in gioco: bivio «sbaglio» / «chiuso»', bivio.scelte.join(',') === 'sbaglio,chiuso', JSON.stringify(bivio.scelte));
+t('Rimetti in gioco: le due scelte sono etichettate', bivio.testi[0].includes('sbaglio') && bivio.testi[1].includes('chiusa'), JSON.stringify(bivio.testi));
+await annullaConf();
+const v3 = await page.evaluate(() => ({
+  reg: Object.keys(JSON.parse(localStorage.getItem('radar-cache-visitati') || '{}')).length,
+  rows: document.querySelectorAll('#tbl tbody tr.row').length,
+}));
+t('Rimetti in gioco annullato: nessun cambiamento', v3.reg >= 1 && v3.rows >= 1, JSON.stringify(v3));
+
+await page.locator('#tbl tbody tr.row [data-nonvisitato]').first().click();
+await conferma('chiuso');
+await page.waitForTimeout(500);
+const v4 = await page.evaluate(() => ({
+  reg: Object.keys(JSON.parse(localStorage.getItem('radar-cache-visitati') || '{}')),
+  fasi: Array.from(document.querySelectorAll('#tbl tbody tr.row td:nth-child(4)')).map((td) => td.textContent.trim()),
+}));
+t('«Trattativa chiusa»: il 🏠 viene tolto', v4.reg.length === 0, JSON.stringify(v4.reg));
+t('«Trattativa chiusa»: la pipeline resta, in fase «Chiuso»', v4.fasi.some((f) => f.includes('Chiuso')), JSON.stringify(v4.fasi));
+await gotoView('#/global/tutti');
+const v5 = await stato();
+t('«Trattativa chiusa»: l\'annuncio è tornato in Tutti', v5.rows === baseRows, `${v5.rows} vs ${baseRows}`);
+
+// --- 6. secondo giro: «Segnato per sbaglio» elimina anche la riga di pipeline
 await page.locator('#tbl tbody tr.row .visita-btn').first().click();
-await page.waitForTimeout(350);
+await conferma('ok');
+await page.waitForTimeout(400);
+await gotoView('#/global/pipeline');
+await page.locator('#tbl tbody tr.row [data-nonvisitato]').first().click();
+await conferma('sbaglio');
+await page.waitForTimeout(600);
+const v6 = await page.evaluate(() => ({
+  reg: Object.keys(JSON.parse(localStorage.getItem('radar-cache-visitati') || '{}')).length,
+  pipe: Object.keys(JSON.parse(localStorage.getItem('radar-pipeline-cache') || '{}')).length,
+}));
+t('«Segnato per sbaglio»: il 🏠 viene tolto', v6.reg === 0, String(v6.reg));
+
+// --- 6b. 🏠 senza riga di pipeline (sync persa, altro dispositivo): non c'è
+// una trattativa da chiudere, quindi il bivio non ha senso — resta la conferma
+// semplice. Si simula stubbando la GET della pipeline a vuoto.
+await gotoView('#/global/tutti');
+await page.locator('#tbl tbody tr.row .visita-btn').first().click();
+await conferma('ok');
+await page.waitForTimeout(400);
+await page.route('**/api/pipeline**', async (route) => {
+  if (route.request().method() === 'GET') {
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, fasi: [], pipeline: {} }) });
+  } else {
+    await route.continue();
+  }
+});
 await page.reload({ waitUntil: 'load', timeout: 180000 });
 await page.waitForSelector('#portal-nav .nav-item', { timeout: 90000 });
-await page.evaluate(() => { location.hash = '#/global/visitati'; });
-await page.waitForSelector('#tbl tbody tr.row', { timeout: 90000 });
-await page.waitForTimeout(300);
-const p1 = await page.evaluate((id) => ({
+await page.waitForTimeout(600);
+await gotoView('#/global/pipeline');
+await page.locator('#tbl tbody tr.row [data-nonvisitato]').first().click();
+await page.waitForSelector('#conf-modal:not(.hidden) [data-conf-scelta]', { timeout: 15000 });
+const orfano = await page.evaluate(() => ({
+  scelte: Array.from(document.querySelectorAll('#conf-modal [data-conf-scelta]')).map((b) => b.dataset.confScelta),
+  descr: document.querySelectorAll('#conf-modal .conf-descr').length,
+}));
+t('🏠 senza pipeline: conferma semplice, non il bivio', orfano.scelte.join(',') === 'ok' && orfano.descr === 0, JSON.stringify(orfano));
+await conferma('ok');
+await page.waitForTimeout(500);
+const orfanoDopo = await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('radar-cache-visitati') || '{}')).length);
+t('🏠 senza pipeline: il segno viene tolto', orfanoDopo === 0, String(orfanoDopo));
+await page.unroute('**/api/pipeline**');
+
+// --- 7. persistenza dopo reload: il visitato resta fuori dalle liste
+await gotoView('#/global/tutti');
+await page.locator('#tbl tbody tr.row .visita-btn').first().click();
+await conferma('ok');
+await page.waitForTimeout(400);
+await page.reload({ waitUntil: 'load', timeout: 180000 });
+await page.waitForSelector('#portal-nav .nav-item', { timeout: 90000 });
+await page.waitForTimeout(600);
+await gotoView('#/global/pipeline');
+const p1 = await page.evaluate(() => ({
   reg: Object.keys(JSON.parse(localStorage.getItem('radar-cache-visitati') || '{}')).length,
-  navN: document.querySelector('#portal-nav [data-view="visitati"] .n')?.textContent || '',
-  righeVisitati: Array.from(document.querySelectorAll('#tbl tbody tr.row .visita-btn')).map((b) => b.dataset.visita),
-}), visId);
+  fasi: Array.from(document.querySelectorAll('#tbl tbody tr.row td:nth-child(4)')).map((td) => td.textContent.trim()),
+}));
 t('reload: il visitato persiste (da D1)', p1.reg >= 1, String(p1.reg));
-t('reload: badge nav ricostruito', p1.navN === '1', p1.navN);
-t('reload: l\'annuncio compare nella vista Visitati', p1.righeVisitati.length === 1 && p1.righeVisitati[0] === visId, JSON.stringify(p1.righeVisitati));
-await page.evaluate(() => { location.hash = '#/global/tutti'; });
-await page.waitForSelector('#tbl tbody tr.row', { timeout: 90000 });
-await page.waitForTimeout(250);
+t('reload: ricompare nella Pipeline come «Visitato»', p1.fasi.some((f) => f.includes('Visitato')), JSON.stringify(p1.fasi));
+await gotoView('#/global/tutti');
 const p2 = await page.evaluate((id) => ({
   inLista: Array.from(document.querySelectorAll('#tbl tbody tr.row .visita-btn')).some((b) => b.dataset.visita === id),
 }), visId);
 t('reload: resta fuori dalle liste operative', p2.inLista === false);
 
-// --- 7. dettaglio della vista Visitati: box 🏠 attivo + "Rimetti in gioco"
-await page.evaluate(() => { location.hash = '#/global/visitati'; });
-await page.waitForSelector('#tbl tbody tr.row', { timeout: 60000 });
-await page.waitForTimeout(250);
+// --- 8. dettaglio: il box 🏠 è attivo e non chiede un motivo
+await gotoView('#/global/pipeline');
 await page.locator('#tbl tbody tr.row').first().click();
 await page.waitForSelector('#tbl tbody tr.detail .btn-visita', { timeout: 30000 });
 const d1 = await page.evaluate(() => ({
@@ -195,16 +288,23 @@ t('dettaglio: box 🏠 attivo e etichettato "Visitato"', d1.on === true && d1.la
 t('dettaglio: il visitato non chiede un motivo (non è un rifiuto)', d1.motivoObbligatorio === false);
 t('dettaglio: l\'editor di scarto resta disponibile accanto al 🏠', d1.editor === true);
 
-// --- 9. fronte Colli: vista Visitati raggiungibile e vuota, nessun errore
+// --- 9. link legacy #/global/visitati: degrada sulla pipeline filtrata
+await page.evaluate(() => { location.hash = '#/global/visitati'; });
+await page.waitForTimeout(700);
+const legacy = await page.evaluate(() => ({
+  hash: location.hash,
+  titolo: document.querySelector('#view-title')?.textContent || '',
+  filtro: document.querySelector('#f-extra')?.value || '',
+}));
+t('link legacy #/global/visitati: porta alla Pipeline', legacy.titolo.includes('Pipeline'), JSON.stringify(legacy));
+t('link legacy: filtro Fase già impostato su «Visitato»', legacy.filtro.toLowerCase().includes('visitato'), legacy.filtro);
 await page.evaluate(() => { location.hash = '#/colli/visitati'; });
-await page.waitForTimeout(600);
+await page.waitForTimeout(700);
 const colli = await page.evaluate(() => ({
   hash: location.hash,
-  title: document.querySelector('#view-title')?.textContent || '',
-  err: document.querySelectorAll('#tbl tbody tr.row').length,
+  titolo: document.querySelector('#view-title')?.textContent || '',
 }));
-t('Colli: #/colli/visitati raggiungibile', colli.hash === '#/colli/visitati', JSON.stringify(colli));
-t('Colli: la vista non mostra annunci GLOBAL', colli.err === 0, `righe=${colli.err}`);
+t('Colli: #/colli/visitati non rompe (fallback dashboard)', !colli.titolo.includes('Visitati'), JSON.stringify(colli));
 
 // --- 10. errori runtime complessivi
 t('nessun errore JS a runtime', errors.length === 0, errors.slice(0, 4).join(' | '));

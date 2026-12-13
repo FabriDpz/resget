@@ -130,21 +130,25 @@ async function wranglerExec(dbName, sqlArgs) {
   }));
 }
 
+// Subquery: la SELECT del chiamante può già avere LIMIT/OFFSET (es. la guardia
+// di sync-dev `… ORDER BY started_at DESC LIMIT 1`). Aggiungere un secondo
+// LIMIT produrrebbe SQL invalido; qui il LIMIT interno resta semantico e la
+// paginazione è applicata fuori. Pura → collaudata in test-registry-store.mjs.
+export function paginaSelect(sql, params, pageRows, offset) {
+  const base = inlineSql(sql, params).replace(/;\s*$/, '');
+  return `SELECT * FROM (${base}) LIMIT ${pageRows} OFFSET ${offset};`;
+}
+
 // Una SELECT via --file NON restituisce righe (wrangler dà solo il riepilogo)
 // e una --command con output enorme può troncarsi/rompersi sul pipe Windows.
 // Le letture si paginano quindi con LIMIT/OFFSET: pagine piccole, dati VERI
 // (mai uno store vuoto silenzioso). Il costo è una chiamata CLI per pagina:
 // per i flussi pesanti (import, build, sync) usare CLOUDFLARE_API_TOKEN (REST).
 async function selectPaginata(dbName, sql, params, pageRows) {
-  // Subquery: la SELECT del chiamante può già avere LIMIT/OFFSET (es. la guardia
-  // di sync-dev `… ORDER BY started_at DESC LIMIT 1`). Aggiungere un secondo
-  // LIMIT produrrebbe SQL invalido; qui il LIMIT interno resta semantico e la
-  // paginazione è applicata fuori.
-  const base = inlineSql(sql, params).replace(/;\s*$/, '');
   const rows = [];
   let meta = {};
   for (let offset = 0; ; offset += pageRows) {
-    const page = `SELECT * FROM (${base}) LIMIT ${pageRows} OFFSET ${offset};`;
+    const page = paginaSelect(sql, params, pageRows, offset);
     const r = (await wranglerExec(dbName, ['--command', page]))[0];
     const pr = r.results || [];
     rows.push(...pr);

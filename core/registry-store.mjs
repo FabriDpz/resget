@@ -4,7 +4,7 @@
 // Due forme, stessa tabella `registry` (KV) o `blobs` (chunk):
 //   kvStore(db, store)   → oggetti chiave→valore (vision, decision, ai_cache,
 //                          dedup_ai, residui, lead_verifiche, affitti_vision,
-//                          prezzi_storico, run_reports, settings…)
+//                          run_reports, settings…)
 //   loadBlob/saveBlob    → un unico valore grande (ledger, ledger_affitti),
 //                          spezzato in chunk ≤512 KB (limite D1 ~1 MB/statement)
 //

@@ -119,7 +119,7 @@ categoria "case/appartamenti" paragonabile a Marketplace o Subito.
 ## 8. BIG / SMA / FLIP
 
 Nessuna. Non ci sono immobili → nessun candidato BIG (≤160k, ≥2 camere) né SMA (≤150k, 1 camera).
-Il valore residuo per STALE (privati senza provvigione) è **teorico**: i privati qui vendono mobili, non case.
+Il valore residuo per il flip (privati senza provvigione) è **teorico**: i privati qui vendono mobili, non case.
 
 ## 9. Dedup
 
@@ -160,7 +160,7 @@ Nessun login wall, nessun CAPTCHA, nessun blocco.
 > ristrutturato. **92 metri calpestabili** zona centrale, appena fuori dalla ZTL.
 > Per info e visite potete contattarmi direttamente 333…"
 
-Vendita reale da privato, ma **senza prezzo, senza vani, senza indirizzo**: lead STALE
+Vendita reale da privato, ma **senza prezzo, senza vani, senza indirizzo**: lead flip
 potenziale, non un annuncio strutturato BIG/SMA.
 
 Altri segnali nel gruppo affitti/case: prevalgono **stanze/camere in affitto** (450-480€/mese),
@@ -178,10 +178,10 @@ di un consulente all'acquisto. Il gruppo "eseguo lavori in casa" è **solo servi
 - Resa attesa: **~1 lead vendita/mese**, senza prezzo né mq affidabili → non giustifica
   un adapter dedicato con sessione autenticata e ritmo D4.
 - **DIFFERITO confermato** (§7), con nota aggiornata: il canale gruppi contiene vendite
-  occasionali da privato (interesse STALE), non un flusso di annunci.
+  occasionali da privato (interesse flip), non un flusso di annunci.
 - **Rivalutare se**: emerge un gruppo dedicato "vendo casa" con volume, oppure l'utente
   vuole comunque il monitoraggio del gruppo `/g/tstxo8w8m/?tab=posts` come sorgente
-  STALE a bassa frequenza (1 visita/settimana basterebbe a coprire il flusso).
+  flip a bassa frequenza (1 visita/settimana basterebbe a coprire il flusso).
   Gruppi candidati per un eventuale futuro adapter:
   - `https://it.nextdoor.com/g/tstxo8w8m/` — affitti/case Bologna e zone limitrofe (469 utenti)
   - `https://it.nextdoor.com/g/kuri1z1rj/` — Hai bisogno di comprare casa? (29 utenti, quasi inattivo)

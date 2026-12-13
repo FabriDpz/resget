@@ -19,7 +19,7 @@
 - Profili lato script sui dati card. Esito test post-fix: 15 annunci, **1 BIG / 4 SMA** (prima del fix prezzo-null erano 7 BIG falsati).
 
 ## FLIP
-- **RENO/STALE**: dati card limitati (no stato strutturato, no date precise) → score prevalentemente da prezzo/mq e keyword. Valore principale: copertura + dedup.
+- **Flip**: dati card limitati (no stato strutturato, no date precise) → ARV da prezzo/mq, negoziazione solo da keyword. Valore principale: copertura + dedup.
 
 ## Link e verifica origini (dal 09/12)
 - **Quirk tracker**: le URL `adclickdetail/<id>` salvate invecchiano (parametri

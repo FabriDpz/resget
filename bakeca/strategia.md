@@ -27,15 +27,15 @@
 - **JSON-LD `Product`**: prezzo, titolo, descrizione, foto, venditore.
 - **Camere**: da descrizione → `bedroomsFromText` (dichiarate).
 - **Coordinate**: assenti → geocode Nominatim (filtro omònimi).
-- **Privato vs agenzia**: distinti (campo `privato`). Interessante per STALE (no provvigione).
+- **Privato vs agenzia**: distinti (campo `privato`). Rilevante per il flip: privato = nessuna provvigione di vendita.
 - **Aste**: catturate con campo `isAuction` → escluse da BIG/SMA standard.
 
 ## BIG / SMA
 - Superset server-side, profili lato script + whitelist comuni. Esito test: 12 annunci, 0 BIG / 0 SMA (molti fuori comuni target).
 
 ## FLIP
-- **RENO**: stato da descrizione.
-- **STALE**: privati = margine negoziale più alto (no provvigione); date/età annuncio da card.
+- **Flip**: stato da descrizione.
+- **Negoziazione**: privati = margine più alto (no provvigione); keyword e giorni dall'ultimo aggiornamento dalla card.
 
 ## Dedup
 - Fonte P2P/minore. In GLOBAL perde contro le fonti primarie a parità di immobile.

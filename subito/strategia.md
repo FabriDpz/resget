@@ -18,7 +18,7 @@
 
 ## Stato
 - **ATTIVO**: URL corretta con slug regione `/annunci-emilia-romagna/vendita/appartamenti/bologna/` (il vecchio `/annunci-bologna/...` dava 404). Dati da `__NEXT_DATA__`.
-- Portale P2P/generalista ad alto valore per STALE (privati, no provvigione).
+- Portale P2P/generalista ad alto valore per il flip (privati, no provvigione).
 
 ## Accesso
 - **URL ricerca**: `https://www.subito.it/annunci-emilia-romagna/vendita/appartamenti/bologna/?pe=160000&szs=40` (filtrata, vedi sopra).
@@ -34,7 +34,7 @@
 - Camere da descrizione (`bedroomsFromText`). Coordinate assenti → geocode Nominatim.
 
 ## BIG / SMA / FLIP
-- Profili lato script + whitelist comuni. **STALE**: punto di forza (privati, età annuncio, ribassi). **RENO**: stato da descrizione.
+- Profili lato script + whitelist comuni. **Flip**: punto di forza (privati, età annuncio). **Negoziazione**: keyword e giorni dall'ultimo aggiornamento.
 - **Affitti da privato (23/11)**: NON scartati in collectListings — restano esclusi da BIG/SMA (`detectAffitto`) ma alimentano la sezione **Lead privati** del sito se in scope con gli altri filtri (`leadAffittoPrivato`, regola utente: contatto manuale per interesse alla vendita). Affitti da agenzia scartati a monte come prima.
 
 ## Dedup

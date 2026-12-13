@@ -152,6 +152,9 @@ body { margin: 0; font: calc(14px * var(--fs, 1))/1.45 "Segoe UI", system-ui, sa
 /* Fronte Colli (D10): gruppo separato nella sidebar, stili propri. */
 .colli-portal .portal-name { color: var(--global-ink); }
 .colli-portal { border-bottom: 1px solid var(--nav-line); padding-bottom: 6px; margin-bottom: 10px; }
+/* Admin: voce propria della sidebar (fuori da GLOBAL), dopo il fronte Colli. */
+.admin-portal { border-bottom: 1px solid var(--nav-line); padding-bottom: 4px; margin-bottom: 8px; }
+.admin-portal .nav-item { color: var(--muted); }
 .portal-meta { padding: 0 10px 5px; font-size: calc(10.5px * var(--fs, 1)); line-height: 1.35; color: var(--muted); }
 #info-section { padding: 4px 0; }
 #info-section .card h3 { font-size: calc(16px * var(--fs, 1)); }
@@ -311,7 +314,7 @@ body.map-mode .chat-backdrop { z-index: 650; }
 .mapview-legend .dot-reno { background: #fff; border-color: #333; color: #16a34a; font-size: calc(7px * var(--fs, 1)); font-weight: 800; text-align: center; line-height: 6px; font-style: normal; }
 .mapview-legend .dot-reno::after { content: '%'; }
 .mapview-hint { opacity: .8; }
-/* Pin HTML: cerchio colorato con dentro lo score FLIP RENO (ROI%) o il numero
+/* Pin HTML: cerchio colorato con dentro lo score FLIP (ROI%) o il numero
    di annunci del gruppo. Hover = leggero ingrandimento; selezione = anello ambra. */
 .map-pin { display: flex; align-items: center; justify-content: center; box-sizing: border-box; border-radius: 50%; border: 2.5px solid; color: #fff; font-weight: 800; font-size: calc(14px * var(--fs, 1)); line-height: 1; cursor: pointer; user-select: none; box-shadow: 0 2px 8px var(--backdrop); transition: transform .12s ease, box-shadow .12s ease; }
 .map-pin.big { background: #16a34a; border-color: #0b3d20; }
@@ -524,6 +527,18 @@ body.chat-open .chat-panel { transform: translateX(0); }
 #motivo-modal { z-index: 250; }
 body.map-mode #motivo-modal { z-index: 1300; }
 #motivo-modal .motivo-sheet { max-width: 520px; }
+
+/* Modale di conferma delle azioni di stato (🏠, 🗑, ↩, 💾, rimuovi pipeline).
+   Sotto #crm-modal come la modale motivo, sopra l'overlay mappa. */
+#conf-modal { z-index: 255; }
+body.map-mode #conf-modal { z-index: 1310; }
+#conf-modal .conf-sheet { max-width: 460px; }
+#conf-modal .conf-testo { margin: 0 0 10px; color: var(--ink); }
+#conf-modal .conf-actions { flex-direction: column; align-items: stretch; margin-top: 0; }
+#conf-modal .conf-actions button { width: 100%; text-align: center; }
+#conf-modal .conf-descr { margin: 2px 0 8px; font-size: calc(11.5px * var(--fs, 1)); color: var(--muted); }
+#conf-modal .conf-warn { color: var(--warn, #b45309); font-size: calc(12px * var(--fs, 1)); }
+#conf-modal .crm-actions .crm-ghost { margin-top: 4px; }
 
 /* Vista Scarti: toolbar (export motivi + riepilogo affinamento). */
 .scarti-toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 8px 0 10px; font-size: calc(12px * var(--fs, 1)); }

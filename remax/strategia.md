@@ -27,8 +27,8 @@
 - Superset server-side, profili lato script. Esito test: 9 annunci, 0 BIG / 0 SMA (fascia alta, prestigio).
 
 ## FLIP
-- **RENO**: stato da descrizione; ARV mediane zona.
-- **STALE**: date non sempre esposte → score prevalentemente da keyword/ribassi; giorni sul mercato limitati.
+- **Flip**: stato da descrizione; ARV mediane zona.
+- **Negoziazione**: date non sempre esposte → sconto quasi solo da keyword; giorni dall'ultimo aggiornamento spesso ignoti.
 
 ## Dedup
 - Fonte primaria (agenzia). ID annuncio stabile. In GLOBAL vince su aggregatori.

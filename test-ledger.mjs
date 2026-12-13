@@ -322,29 +322,32 @@ console.log('\n[9] Prezzo null e persistenza');
   check('file mancante → ledger vuoto', Object.keys(vuoto.entries).length === 0);
 }
 
-// --- 10. osservazioni → analyzeFlip -------------------------------------------
-console.log('\n[10] Integrazione analyzeFlip');
+// --- 10. segnali di negoziazione → analyzeFlip ---------------------------------
+console.log('\n[10] Integrazione analyzeFlip — negoziazione');
 {
-  const l = emptyLedger();
-  updateLedger(l, [cluster(ad('immobiliare', 'S1', 200000))], { now: day(1) });
-  updateLedger(l, [cluster(ad('immobiliare', 'S1', 185000))], { now: day(10) });
-  const obs = ledgerObservations(l);
-  check('osservazioni indicizzate portale:id', Boolean(obs['immobiliare:S1']));
-  check('firstSeen nella osservazione', obs['immobiliare:S1'].firstSeen === iso(1));
+  // Annuncio da ristrutturare, prezzo molto sotto mercato: candidato certo.
+    // Servono comparabili "buono stato" nella stessa sottozona per stimare l'ARV.
+    const comp = (n) => ad('immobiliare', `C${n}`, 300000 + n * 1000, {
+      stato: 'Ottimo / ristrutturato', superficieMq: 100, prezzoMq: 3000 + n * 10,
+    });
+  const mk = (extra = {}) => ad('immobiliare', 'N1', 120000, {
+    stato: 'Da ristrutturare', descrizione: 'Libero subito, trattabile.', ...extra,
+  });
+  const a = mk({ aggiornatoIl: iso(1) });
+    analyzeFlip([a, comp(1), comp(2), comp(3)], { now: day(15) });
+  check('candidato FLIP', a.flip.candidato === true);
+  check('giorni dall\'ultimo aggiornamento', a.flip.giorniDaAggiornamento === 14);
+  check('keyword venditore motivato rilevata', a.flip.keyword.includes('trattabil'));
+  check('sconto = 2 keyword x passo, nessun bonus giorni', a.flip.scontoNegoziazionePct === 4);
+  check('offerta ridotta sopra la base', a.flip.maxOfferBase != null && a.flip.maxOffer < a.flip.maxOfferBase);
 
-  // annuncio "ripubblicato oggi" secondo il portale, ma osservato da 14 giorni
-  const a = ad('immobiliare', 'S1', 185000, { pubblicatoIl: iso(14) });
-  analyzeFlip([a], { osservazioni: obs, now: day(15) });
-  const s = a.flip.stale;
-  check('giorni dichiarati bassi', s.giorniDichiarati === 1);
-  check('giorni osservati prevalgono', s.giorniOsservati === 14 && s.giorniOnline === 14);
-  check('ribasso dal ledger', s.ribassi === 1 && s.ribassoTot === 15000);
-  check('punteggio giorni da osservato', s.puntiGiorni === Math.min(40, Math.round((14 / 180) * 40)));
+  const b = mk({ aggiornatoIl: iso(1), descrizione: 'Trattabile, urgente, successione.' });
+  analyzeFlip([b, comp(1), comp(2), comp(3)], { now: day(200) });
+  check('sconto al tetto con 3 keyword + aggiornamento lungo', b.flip.scontoNegoziazionePct === 8);
 
-  // senza osservazioni: comportamento precedente invariato
-  const b = ad('immobiliare', 'S2', 185000, { pubblicatoIl: iso(14) });
-  analyzeFlip([b], { now: day(15) });
-  check('senza ledger: giorni dichiarati', b.flip.stale.giorniOnline === 1 && b.flip.stale.giorniOsservati === null);
+  const c = ad('immobiliare', 'N2', 400000, { stato: 'Ottimo / ristrutturato' });
+  analyzeFlip([c, comp(1), comp(2), comp(3)], { now: day(15) });
+  check('non candidato: nessuna offerta calcolata', c.flip.candidato === false && c.flip.maxOffer === null);
 }
 
 console.log(`\n${pass} OK, ${fail} FAIL`);

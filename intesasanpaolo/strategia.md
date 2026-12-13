@@ -117,4 +117,4 @@ Da riesaminare solo se Intesa dismette patrimonio abitativo a Bologna.
 ## FLIP
 Nessuna valutazione possibile oggi: zero immobili residenziali.
 Se in futuro comparissero appartamenti, l'assenza di locali/camere/piano dal sito
-renderebbe **obbligatoria la lettura della brochure PDF** prima di stimare il ROI RENO.
+renderebbe **obbligatoria la lettura della brochure PDF** prima di stimare il ROI del flip.

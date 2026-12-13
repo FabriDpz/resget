@@ -1,0 +1,41 @@
+{
+  // ---------------------------------------------------------------------------
+  // Live Server (estensione ritwickdey.liveserver) → worker di sviluppo locale
+  //
+  // Obiettivo: http://127.0.0.1:5500/ deve comportarsi ESATTAMENTE come la
+  // produzione, ma collegato al DB di sviluppo. Il reverse proxy nativo di
+  // Live Server inoltra ogni richiesta al worker `npm run dev` (porta 8789),
+  // che monta le stesse Pages Functions della produzione (gate password incluso)
+  // sul D1 remoto `radar-crm-dev`.
+  //
+  // Verificato empiricamente (porta di prova 5599 → 8789): home, 8 asset e
+  // 5 endpoint API rispondono identici byte-per-byte al worker diretto.
+  // Vedi DECISIONI.md, sezione D47.
+  //
+  // Vincoli operativi:
+  // 1) Serve `npm run dev` in esecuzione. Se il worker è spento, 5500 risponde
+  //    con errore di proxy (fail-closed) invece di servire un sito statico con
+  //    le API morte: è il comportamento voluto.
+  // 2) Live Server NON rileva i cambiamenti di settings a caldo: dopo ogni
+  //    modifica eseguire "Live Server: Restart" (o ricaricare la finestra).
+  // 3) `preserveHost` resta attivo, quindi l'header Host inviato è
+  //    127.0.0.1:5500; functions/_middleware.js non controlla Host/Origin/
+  //    Referer, quindi il gate password funziona invariato.
+  // 4) Il WebSocket di live-reload è gestito a parte dall'estensione: solo i
+  //    path diversi da /ws vengono proxati al worker.
+  // ---------------------------------------------------------------------------
+  "liveServer.settings.proxy": {
+    "enable": true,
+    "baseUri": "/",
+    "proxyUri": "http://127.0.0.1:8789"
+  },
+
+  // Root servita da Live Server quando il proxy non copre la richiesta
+  // (fallback statico) e cartella sorvegliata dal live-reload. Con baseUri "/"
+  // il traffico va comunque tutto al worker: l'impostazione è quella già
+  // collaudata nel test su porta 5599.
+  "liveServer.settings.root": "/site",
+
+  // Porta fissa: l'URL atteso è sempre http://127.0.0.1:5500/.
+  "liveServer.settings.port": 5500
+}

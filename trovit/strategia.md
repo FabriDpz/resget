@@ -33,7 +33,7 @@
 - Profili lato script sui dati card. Esito test post-fix: 15 annunci, **0 BIG / 0 SMA** (prima del fix prezzo-null erano 9 BIG falsati da "Consultare il prezzo").
 
 ## FLIP
-- **RENO/STALE**: dati card limitati → score da prezzo/mq e keyword. Valore principale: copertura + dedup cross-portale.
+- **Flip**: dati card limitati → ARV da prezzo/mq e negoziazione da keyword. Valore principale: copertura + dedup cross-portale.
 
 ## Dedup
 - **Trovit ≡ Mitula**: stesso DB. Dedup per prezzo/mq/zona.

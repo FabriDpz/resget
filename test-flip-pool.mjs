@@ -25,7 +25,7 @@ const comps = [1, 2, 3, 4].map((i) => ({
 function renoOf(ad) {
   const ads = [ad, ...comps];
   analyzeFlip(ads, { detectNonResidential });
-  return ads[0].flip.reno;
+  return ads[0].flip;
 }
 
 ok('controllo: ristrutturare vero con ARV stimabile → candidato', () => {

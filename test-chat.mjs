@@ -20,8 +20,8 @@ const ad = (over = {}) => ({
   esito: 'Escluso', esitoSma: 'Selezionato', url: 'https://example/x1',
   distanzaKm: 1.2, poi: { rank: 55 },
   flip: {
-    reno: { candidato: true, roi: 24.5, margineNetto: 28000, maxOffer: 105000, semaforo: 'verde', tipoLavori: 'ristrutturazione', costoLavori: 36000, arvTot: 190000 },
-    stale: { score: 70, fascia: 'Alto', prezzoTarget: 98000, giorniOnline: 200, ribassi: 1, keyword: ['trattabil'] },
+    candidato: true, roi: 24.5, margineNetto: 28000, maxOffer: 105000, maxOfferBase: 109000, scontoNegoziazionePct: 3.7, semaforo: 'verde', tipoLavori: 'ristrutturazione', costoLavori: 36000, arvTot: 190000,
+    giorniDaAggiornamento: 200, keyword: ['trattabil'], motivoPool: 'Da ristrutturare',
   },
   ledger: { nuovo: false, ribassatoOggi: true, firstSeen: '2026-05-01' },
   ...over,
@@ -37,11 +37,11 @@ const data = {
         urlOrigine: 'https://www.wikicasa.it/immobili/444555666/',
         fonti: [{ portale: 'idealista', id: '37361246', url: 'https://www.idealista.it/immobile/37361246/' }],
       }),
-      ad({ id: 'x2', comune: 'San Lazzaro di Savena', zona: 'San Lazzaro di Savena / Borgatella', prezzo: 129000, superficieMq: 75, prezzoMq: 1720, camere: 2, flip: { reno: { candidato: true, roi: 31, margineNetto: 40000, maxOffer: 118000, semaforo: 'verde' }, stale: { score: 40, fascia: 'Medio', prezzoTarget: 116000, giorniOnline: 90, ribassi: 0 } } }),
-      ad({ id: 'x3', prezzo: 160000, stato: 'ottimo / ristrutturato', esito: 'Selezionato', flip: { reno: { candidato: false, motivoPool: 'stato senza margine' }, stale: { score: 10, fascia: 'Basso' } } }),
+      ad({ id: 'x2', comune: 'San Lazzaro di Savena', zona: 'San Lazzaro di Savena / Borgatella', prezzo: 129000, superficieMq: 75, prezzoMq: 1720, camere: 2, flip: { candidato: true, roi: 31, margineNetto: 40000, maxOffer: 118000, maxOfferBase: 120000, scontoNegoziazionePct: 1.7, semaforo: 'verde', giorniDaAggiornamento: 90, keyword: [] } }),
+      ad({ id: 'x3', prezzo: 160000, stato: 'ottimo / ristrutturato', esito: 'Selezionato', flip: { candidato: false, motivoPool: 'stato senza margine', maxOffer: null, maxOfferBase: null, scontoNegoziazionePct: 0, giorniDaAggiornamento: 10, keyword: [] } }),
       ad({ id: 'x4', motivazione: 'Affitto, non vendita', prezzo: 600 }),
       ad({ id: 'x5', comune: 'Imola', zona: 'Imola / Centro', url: 'https://www.immobiliare.it/annunci/999888777/' }),
-      ad({ id: 'x6', prezzo: 99000, superficieMq: 45, prezzoMq: 2200, camere: null, camereAI: 1, ascensore: '', flip: { reno: { candidato: true, roi: 12, margineNetto: 9000, maxOffer: 90000, semaforo: 'giallo' }, stale: { score: 62, fascia: 'Alto', prezzoTarget: 81000, giorniOnline: 300, ribassi: 2 } } }),
+      ad({ id: 'x6', prezzo: 99000, superficieMq: 45, prezzoMq: 2200, camere: null, camereAI: 1, ascensore: '', flip: { candidato: true, roi: 12, margineNetto: 9000, maxOffer: 90000, maxOfferBase: 96000, scontoNegoziazionePct: 6.3, semaforo: 'giallo', giorniDaAggiornamento: 300, keyword: ['urgent'] } }),
     ],
   },
 };
@@ -129,7 +129,7 @@ await ok('compactRow: solo campi reali, niente descrizione', () => {
   const r = compactRow(chatPool(data)[0]);
   assert.equal(r.prezzo, 120000);
   assert.equal(r.roi, 24.5);
-  assert.equal(r.staleScore, 70);
+  assert.equal(r.scontoNegoziazionePct, 3.7);
   assert.ok(!('descrizione' in r));
 });
 
@@ -139,7 +139,7 @@ await ok('datasetSummary: conteggi e zone deterministiche', () => {
   assert.equal(s.prezzoMin, 99000);
   assert.equal(s.prezzoMax, 129000);
   assert.ok(s.zone.includes('Borgatella'));
-  assert.equal(s.candidatiReno, 3);
+  assert.equal(s.candidatiFlip, 3);
 });
 
 await ok('matchFilter: AND tra criteri, campo mancante non passa il filtro', () => {

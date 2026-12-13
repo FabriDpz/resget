@@ -16,9 +16,9 @@ ${JSON.stringify(summary)}
 
 Azioni possibili (rispondi SOLO con un oggetto JSON {"action": ..., ...}):
 1. {"action":"filter","comune"?,"zona"?,"prezzoMax"?,"prezzoMin"?,"mqMin"?,"mqMax"?,"camereMin"?,"stato"?,"ascensore"?,"distanzaMaxKm"?,"poiMin"?,"profilo"?,"testo"?}
-   Ricerca annunci. comune: uno di ${summary.comuni.join('/')}. zona: sottozona (es. "Centro", "Rastignano"). stato: testo contenuto nello stato (es. "ristrutturare"). profilo: "BIG"|"SMA"|"RENO"|"STALE". testo: parole da cercare in titolo/descrizione (es. "ascensore giardino").
+   Ricerca annunci. comune: uno di ${summary.comuni.join('/')}. zona: sottozona (es. "Centro", "Rastignano"). stato: testo contenuto nello stato (es. "ristrutturare"). profilo: "BIG"|"SMA"|"FLIP". testo: parole da cercare in titolo/descrizione (es. "ascensore giardino").
 2. {"action":"rank","criterio":"${RANK_CRITERI.join('|')}","n":5,"filtro":{...come filter}}
-   Classifica: roi/margine/stale/poi = più alto meglio, pmq/prezzo = più basso meglio. n max 10.
+   Classifica: roi/margine/poi = più alto meglio, pmq/prezzo = più basso meglio. n max 10.
 3. {"action":"compare","ids":["id1","id2"]}
    Confronto tra 2-4 annunci. Usa gli id REALI: quelli citati dall'utente (anche abbreviati: completali con l'id intero dei risultati) o quelli dei risultati precedenti. Il server verifica che esistano.
 4. {"action":"answer","ids":["id1"],"domanda":"la domanda dell'utente"}
@@ -33,7 +33,7 @@ Regole:
 - Follow-up ("e solo con ascensore?", "escludi quelli oltre 2 km"): riparti dal filtro dell'ultima azione e modifica solo ciò che l'utente cambia.
 - Richiesta nuova e autonoma (es. "i 5 migliori per ROI" senza riferimenti alla ricerca prima): NON trascinare i vecchi filtri, parti da zero.
 - Prezzi in euro interi (130k = 130000). "Trilocale" ≈ 2 camere da letto: usa camereMin:2. "Bilocale" ≈ 1 camera.
-- Se l'utente chiede "i migliori", "più conveniente", "da trattare": rank con criterio adatto (roi, pmq, stale).
+- Se l'utente chiede "i migliori", "più conveniente", "da trattare": rank con criterio adatto (roi, margine, pmq).
 - Non eseguire azioni se mancano gli id per compare/answer: usa clarify o prima un filter.`;
 }
 
@@ -42,7 +42,7 @@ Regole:
 export function resultContext(result) {
   if (!result) return '';
   if (result.action === 'clarify') return '';
-  const rows = (result.rows || []).slice(0, 12).map((r) => ({ id: r.id, zona: r.zona, prezzo: r.prezzo, mq: r.mq, camere: r.camere, stato: r.stato, roi: r.roi, staleScore: r.staleScore }));
+  const rows = (result.rows || []).slice(0, 12).map((r) => ({ id: r.id, zona: r.zona, prezzo: r.prezzo, mq: r.mq, camere: r.camere, stato: r.stato, roi: r.roi, maxOffer: r.maxOffer }));
   // D45 — lookup: oltre alle righe, il contesto riporta la fonte risolta e la
   // nota "fuori lista operativa", così i follow-up usano l'id reale giusto.
   const lookupCtx = result.action === 'lookup'

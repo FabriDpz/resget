@@ -101,6 +101,42 @@ await test('deletePipeline rimuove tutte le chiavi del cluster', async () => {
   if (Object.keys(p).length) throw new Error('righe residue');
 });
 
+console.log('Fix 1 — scrittura non regressiva (sync 🏠 → pipeline)');
+await test('nonRegredire: «visitato» non riporta indietro una trattativa più avanti', async () => {
+  const { db } = freshDb();
+  await saveFase(db, ['p:1'], { fase: 'offerta', data: '2026-12-15', note: 'offerta 120k', offerta: { importo: 120000 } });
+  await saveFase(db, ['p:1'], { fase: 'visitato', data: '2026-12-16', nonRegredire: true });
+  const p = (await listPipeline(db))['p:1'];
+  if (p.fase !== 'offerta') throw new Error(`fase regredita a ${p.fase}`);
+  if (p.storico.length !== 1) throw new Error('lo storico non deve registrare il passo scartato');
+  if (p.offerta.importo !== 120000) throw new Error('offerta persa');
+});
+await test('nonRegredire: scrive quando la fase corrente è indietro o uguale', async () => {
+  const { db } = freshDb();
+  // Nessuna riga: la sync del 🏠 deve poter aprire la pipeline.
+  await saveFase(db, ['p:1'], { fase: 'visitato', nonRegredire: true });
+  if ((await listPipeline(db))['p:1'].fase !== 'visitato') throw new Error('riga non creata');
+  // Riga indietro (appuntamento): «visitato» è un avanzamento lecito.
+  await saveFase(db, ['p:2'], { fase: 'appuntamento' });
+  await saveFase(db, ['p:2'], { fase: 'visitato', nonRegredire: true });
+  if ((await listPipeline(db))['p:2'].fase !== 'visitato') throw new Error('avanzamento legittimo bloccato');
+  // Parità di fase: passa (aggiorna la nota del passaggio, non duplica).
+  await saveFase(db, ['p:2'], { fase: 'visitato', data: '2026-12-16', note: 'nota nuova', nonRegredire: true });
+  const p = (await listPipeline(db))['p:2'];
+  if (p.note !== 'nota nuova') throw new Error('parità di fase non aggiornata');
+});
+
+console.log('Fix 3 — ripristino «sbagliato» vs «trattativa chiusa»');
+await test('«trattativa chiusa»: fase chiuso con storico preservato; «sbagliato»: delete', async () => {
+  const { db } = freshDb();
+  await saveFase(db, ['p:1'], { fase: 'offerta', note: 'offerta 120k' });
+  await saveFase(db, ['p:1'], { fase: 'chiuso', note: 'non se ne fa nulla' });
+  let p = (await listPipeline(db))['p:1'];
+  if (p.fase !== 'chiuso' || p.storico.length !== 2) throw new Error('chiusura non tracciata');
+  await deletePipeline(db, ['p:1']);
+  if ((await listPipeline(db))['p:1']) throw new Error('delete non applicata');
+});
+
 console.log('D40 — origine agente ed esito visita');
 await test('origine default manuale; agente preservata solo sulla riga nuova', async () => {
   const { db } = freshDb();

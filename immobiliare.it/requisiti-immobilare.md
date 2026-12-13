@@ -238,15 +238,16 @@ sia come filtro (**rank minimo 25**, D17 — sotto l'etichetta "Discreto" ≥35;
 8. **Esecuzione**: `node poi.mjs --resume output\annunci-….json [--refresh]`
    → calcola il rank, aggiorna il JSON e rigenera il sito.
 
-## 2quinquies. Analisi FLIP: RENO e STALE (valide su QUALSIASI sito)
+## 2quinquies. Analisi FLIP: margine + negoziazione (valide su QUALSIASI sito)
 
 Oltre alla selezione per residenza (BIG/SMA), ogni annuncio dei comuni target
 riceve un'analisi di opportunità **flip** (compra → valorizza → rivendi),
 indipendente dagli esiti BIG/SMA. Parametri economici e override in
-`flip-config.mjs`; logica in `flip.mjs`; risultato nel campo `flip` del JSON
-(`flip.reno` + `flip.stale`). **Tutti i margini sono stime indicative, non perizie.**
+`flip-config.mjs`; logica in `flip.mjs`; risultato nel campo `flip` del JSON,
+che è un **oggetto piatto** (`flip.candidato`, `flip.roi`, `flip.maxOffer`…).
+**Tutti i margini sono stime indicative, non perizie.**
 
-### FLIP RENO (ristruttura e rivendi)
+### Margine flip (ristruttura e rivendi)
 
 1. **Pool candidati**: stato "Da ristrutturare"; in più "Buono/Abitabile"
    (e affini) SOLO se il prezzo/m² è scontato ≥ **15%** vs il valore di zona
@@ -272,24 +273,25 @@ indipendente dagli esiti BIG/SMA. Parametri economici e override in
    a parità di ARV e costi (formula inversa, arrotondata ai 1.000 €).
    È il numero operativo per la trattativa.
 
-### FLIP STALE (annunci fermi, venditori motivati)
+### Negoziazione (ex FLIP STALE, ora solo dentro il flip)
 
-1. **Score 0–100** = giorni online (max 40 pt, lineare fino a 180 giorni,
-   da `pubblicatoIl`) + ribassi prezzo osservati (15 pt/ribasso, max 30) +
-   keyword da venditore motivato nel titolo/descrizione (10 pt/keyword, max 30:
-   trattabile, urgente, successione, erede, trasferimento, libero subito,
-   occasione, ribassato, da vedere, vendita rapida).
-2. **Storico prezzi obbligatorio**: `output/prezzi-storico.json`
-   ({id: [{data, prezzo}]}), aggiornato a ogni run/scraping/reapply; una voce
-   per giorno, registrati solo i cambi. I ribassi si vedono solo rieseguendo
-   lo scraping nel tempo (il sito non espone lo storico).
-3. **Fasce di negoziabilità**: Alto ≥ 60, Medio ≥ 35, Basso sotto.
-4. **Prezzo target suggerito**: sconto sul richiesto del 18% (Alto),
-   10% (Medio), 5% (Basso), arrotondato ai 1.000 €. Punto di partenza
-   per l'offerta, non un valore di perizia.
-5. Lo score STALE è calcolato per TUTTI gli annunci target (anche non
-   candidati RENO): un annuncio fermo può essere un affare a prescindere
-   dai lavori.
+Due segnali informativi, **nessun punteggio e nessun effetto sull'ordinamento**
+(che resta per ROI netto): abbassano solo l'offerta massima, perché un venditore
+motivato accetta meno del prezzo richiesto.
+
+1. **Keyword di venditore motivato** nel titolo/descrizione (trattabile, urgente,
+   successione, erede, trasferimento, libero subito, occasione, ribassato, da
+   vedere, vendita rapida): **2%** di sconto ciascuna, fino a un tetto del 5%.
+2. **Giorni dall'ultimo aggiornamento** dell'annuncio (`aggiornatoIl`, altrimenti
+   `dateModified` dal JSON-LD): **3%** di sconto da 90 giorni, **5%** da 180 giorni
+   (la soglia più alta vince).
+3. **Sconto complessivo** = min(8%, sconto keyword + sconto giorni); si applica
+   all'offerta massima del margine, arrotondato ai 1.000 €.
+4. **Solo per i candidati**: un annuncio fuori dal pool non ha un'offerta da
+   correggere, quindi `maxOfferBase` e `maxOffer` restano vuoti.
+5. Lo **storico prezzi** (`prezzi-storico.json` / store D1 `prezzi_storico`) è
+   stato **eliminato**: i ribassi non entrano nella negoziazione. L'anzianità
+   osservata dal radar resta nel ledger ed è mostrata come memoria del radar.
 
 ## 3. Area geografica
 
@@ -370,15 +372,15 @@ Certificazione energetica (classe APE, es. "Esente", "G", ecc.).
 
 - **Webapp statica locale — unica interfaccia di analisi**
   (`site/index.html`, doppio clic, nessun server):
-  - Dashboard con KPI cliccabili; viste **BIG / SMA / FLIP RENO / FLIP STALE /
+  - Dashboard con KPI cliccabili; viste **BIG / SMA / Flip /
     Tutti gli annunci target**.
   - Menu a sinistra multi-portale: Immobiliare.it attivo; Idealista e Casa.it
     segnaposto "in arrivo" (per future fonti dati).
   - Ricerca testuale, filtri zona/stato + filtro specifico per vista
-    (Esito BIG, Esito SMA, Semaforo RENO, Negoziabilità STALE), ordinamento
+      (Esito BIG, Esito SMA, Semaforo flip), ordinamento
     per colonna, righe espandibili con **dettaglio completo** (foto,
-    planimetria + verifica camere, POI, conto economico RENO, breakdown score
-    STALE, caratteristiche, descrizione, link all'annuncio
+      planimetria + verifica camere, POI, conto economico flip, margine di
+      negoziazione, caratteristiche, descrizione, link all'annuncio
     `https://www.immobiliare.it/annunci/<id>/`).
   - **Export CSV** della vista corrente (righe filtrate e ordinate, colonne
     visibili + link annuncio; separatore `;` e BOM UTF-8, apribile in
@@ -404,20 +406,15 @@ Certificazione energetica (classe APE, es. "Esente", "G", ecc.).
   dedicata ai POI (rimossa su richiesta dell'utente). Il dettaglio completo
   (distanze e nomi per categoria) è nel pannello di dettaglio e nel campo
   `poi` del JSON grezzo.
-- **Vista FLIP RENO**: solo i candidati (§2quinquies), ordinata per ROI netto
+- **Vista Flip**: solo i candidati (§2quinquies), ordinata per ROI netto
   decrescente. Prima colonna **Esito** (VERDE/GIALLO/ROSSO con badge colorato),
   poi ROI netto, margine netto, offerta max, dati annuncio, sconto vs zona,
-  ARV, lavori. Il dettaglio espanso mostra il conto economico completo
-  (ARV €/m² e totale, fonte ARV, lavori, costi accessori, capitale, plusvalenza).
-- **Vista FLIP STALE**: tutti gli annunci target, ordinata per score
-  decrescente. Prima colonna **Negoziabilità** (fascia Alto/Medio/Basso con
-  badge colorato), poi score, giorni online, ribassi osservati, prezzo target
-  suggerito, eventuale candidabilità RENO. Il dettaglio espanso mostra il
-  breakdown dello score (keyword incluse).
+  ARV, lavori, colonna **Negoziazione** (sconto da keyword + giorni di
+  aggiornamento e offerta corretta). Il dettaglio espanso mostra il conto
+  economico completo (ARV €/m² e totale, fonte ARV, lavori, costi accessori,
+  capitale, plusvalenza) e la riga di negoziazione.
 - Backup dati grezzi in JSON (per rielaborazioni senza ri-scraping): contiene
   TUTTI gli annunci raccolti, anche quelli dei comuni non target.
-- **Storico prezzi**: `output/prezzi-storico.json` (§2quinquies), base per il
-  rilevamento dei ribassi tra run successivi.
 
 ## 7. Login e credenziali
 
@@ -465,17 +462,16 @@ Certificazione energetica (classe APE, es. "Esente", "G", ecc.).
 - **Doppio esito nel JSON**: ogni annuncio ha `esito`/`motivazione`/`convertibile`
   (profilo BIG) e `esitoSma`/`motivazioneSma` (profilo SMA), calcolati da
   `applyProfiles` a ogni raccolta, `--reapply-filters` ed `--enrich`.
-- **Analisi flip nel JSON**: campo `flip` (`reno` + `stale`, §2quinquies),
-  calcolato da `flip.mjs` a ogni raccolta, `--reapply-filters`, `--enrich`
-  e `--rebuild-site` (se assente). Lo storico prezzi si aggiorna solo nei run
-  che raccolgono/rivalutano dati, non nel rebuild-site.
+- **Analisi flip nel JSON**: campo `flip` (oggetto piatto: margine + negoziazione,
+  §2quinquies), calcolato da `flip.mjs` a ogni raccolta, `--reapply-filters`,
+  `--enrich` e `--rebuild-site` (se assente).
 - **Sito**: `node build-site.mjs --resume output\annunci-….json` rigenera
   `site/` da un JSON esistente (default: JSON più recente); invocato anche
   automaticamente da `scrape.mjs`. Modificare gli asset in `site-src/`,
   mai in `site/` (rigenerata).
 - **Ordinamento di default delle viste**: BIG/SMA/Tutti per **€/m² crescente**
-  (valori mancanti in fondo), FLIP RENO per ROI netto decrescente, FLIP STALE
-  per score decrescente; ogni colonna è riordinabile con un clic.
+  (valori mancanti in fondo), Flip per ROI netto decrescente; ogni colonna è
+  riordinabile con un clic. La negoziazione non entra nell'ordinamento.
 - **Il login NON è necessario**: ricerche e annunci sono pubblici; lo script parte
   come ospite di default. L'URL della ricerca salvata contiene già tutti i filtri.
 - Login assistito: `npm run login`.
@@ -516,13 +512,13 @@ immobiliare.it/
 ├── package.json
 ├── scrape.mjs                # script principale (login, listing+paging, dettagli, filtri, sito)
 ├── poi.mjs / poi-config.mjs  # censimento POI Overpass + rank (§2quater)
-├── flip.mjs / flip-config.mjs# analisi FLIP RENO/STALE + parametri (§2quinquies)
+├── flip.mjs / flip-config.mjs # analisi FLIP (margine + negoziazione) + parametri (§2quinquies)
 ├── build-site.mjs            # generatore del sito statico
 ├── site-src/                 # sorgenti UI del sito (index.html, app.js, style.css)
 ├── site/                     # sito generato (doppio clic su index.html)
 ├── .gitignore
 ├── profile/                  # profilo browser persistente (ignorato da git)
-└── output/                   # json + prezzi-storico.json + poi-cache.json
+└── output/                   # json + poi-cache.json
 ```
 
 ## 10. Note tecniche rilevate durante la sessione (specifiche Immobiliare.it)
@@ -598,7 +594,7 @@ immobiliare.it/
   - `filters.mjs` — criteri BIG/SMA (fonte di verità, §2/§2bis/§2ter).
   - `enrich.mjs` + `geocode-nominatim.mjs` — POI Overpass, geocode con filtro
     omònimi (`plausible()`, ≤12km dai centri target).
-  - `flip.mjs` — analisi RENO/STALE (§2quinquies).
+  - `flip.mjs` — analisi flip, margine + negoziazione (§2quinquies).
   - `dedup.mjs` — deduplicazione cross-portale (§11.3).
   - `runner.mjs` — orchestrazione scraping headed, backoff, `--resume`/`--reapply-filters`.
   - `poi-cache.json` — cache POI/geocode condivisa tra portali.
@@ -636,7 +632,7 @@ immobiliare.it/
 - `build-site.mjs` (root) aggrega i portali attivi, deduplica, genera
   `site/data.js` + copia `site-src/{index,app,style}`.
 - **Sezione GLOBAL**: KPI (lordi, duplicati, unici, multi-portale, €/m² mediano),
-  breakdown per-portale e per-comune, viste dashboard/BIG/SMA/RENO/STALE/multi/tutti.
+  breakdown per-portale e per-comune, viste dashboard/BIG/SMA/flip/multi/tutti.
 - Dettaglio annuncio con tabella fonti ("Presente su" + prezzi per portale).
 - Export CSV (BOM, separatore `;`), filtri, ordinamento, info Aste/Differiti.
 - **Modificare sempre `site-src/`, mai `site/`** (generato).
@@ -644,6 +640,6 @@ immobiliare.it/
 ### 11.5 Criteri invariati
 - I criteri business (§2–§2quinquies) sono **identici** per tutti i portali
   attivi: BIG ≤160k ≥2 camere, SMA ≤150k 1 camera, superficie ≥45 m², whitelist comuni, ≤3km centri
-  (o dentro il poligono D16), POI rank ≥25, RENO ROI verde ≥20%, STALE score.
+  (o dentro il poligono D16), POI rank ≥25, flip con ROI verde ≥20%.
 - Le aste/NPL **non entrano** in BIG/SMA/FLIP/dedup standard (modello di vendita
   diverso, prezzo base ≠ prezzo di vendita, rischi legali).

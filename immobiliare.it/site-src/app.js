@@ -52,35 +52,21 @@
         col('motivazioneSma', 'Motivazione', (a) => esc(a.motivazioneSma), (a) => a.motivazioneSma),
       ],
     },
-    reno: {
-      title: 'FLIP RENO — compra, ristruttura, rivendi',
-      rows: () => targetAds().filter((a) => a.flip?.reno?.candidato),
+    flip: {
+          title: 'FLIP — compra, ristruttura, rivendi',
+          rows: () => targetAds().filter((a) => a.flip?.candidato),
       sortKey: 'roi', sortDir: -1,
-      extra: { label: 'Semaforo', get: (a) => a.flip.reno.semaforo, options: ['verde', 'giallo', 'rosso'] },
+          extra: { label: 'Semaforo', get: (a) => a.flip.semaforo, options: ['verde', 'giallo', 'rosso'] },
       cols: () => [
-        col('semaforo', 'Esito', (a) => badge(a.flip.reno.semaforo.toUpperCase(), a.flip.reno.semaforo), (a) => a.flip.reno.semaforo),
-        col('roi', 'ROI netto', (a) => num(a.flip.reno.roi, 1) + '%', (a) => a.flip.reno.roi, true),
-        col('margineNetto', 'Margine netto', (a) => eur(a.flip.reno.margineNetto), (a) => a.flip.reno.margineNetto, true),
-        col('maxOffer', 'Offerta max', (a) => eur(a.flip.reno.maxOffer), (a) => a.flip.reno.maxOffer, true),
+            col('semaforo', 'Esito', (a) => badge(a.flip.semaforo.toUpperCase(), a.flip.semaforo), (a) => a.flip.semaforo),
+            col('roi', 'ROI netto', (a) => num(a.flip.roi, 1) + '%', (a) => a.flip.roi, true),
+            col('margineNetto', 'Margine netto', (a) => eur(a.flip.margineNetto), (a) => a.flip.margineNetto, true),
+            col('maxOffer', 'Offerta max', (a) => eur(a.flip.maxOffer), (a) => a.flip.maxOffer, true),
         ...baseCols(),
-        col('sconto', 'Sconto zona', (a) => a.flip.reno.scontoVsZona == null ? '' : num(a.flip.reno.scontoVsZona, 1) + '%', (a) => a.flip.reno.scontoVsZona, true),
-        col('arvTot', 'ARV', (a) => eur(a.flip.reno.arvTot), (a) => a.flip.reno.arvTot, true),
-        col('costoLavori', 'Lavori', (a) => eur(a.flip.reno.costoLavori), (a) => a.flip.reno.costoLavori, true),
-      ],
-    },
-    stale: {
-      title: 'FLIP STALE — annunci fermi, venditori motivati',
-      rows: () => targetAds().filter((a) => a.flip?.stale),
-      sortKey: 'score', sortDir: -1,
-      extra: { label: 'Negoziabilità', get: (a) => a.flip.stale.fascia, options: ['Alto', 'Medio', 'Basso'] },
-      cols: () => [
-        col('fascia', 'Negoziabilità', (a) => badge(a.flip.stale.fascia, a.flip.stale.fascia), (a) => a.flip.stale.fascia),
-        col('score', 'Score', (a) => num(a.flip.stale.score), (a) => a.flip.stale.score, true),
-        col('giorni', 'Giorni online', (a) => num(a.flip.stale.giorniOnline), (a) => a.flip.stale.giorniOnline, true),
-        col('ribassi', 'Ribassi', (a) => a.flip.stale.ribassi ? `${a.flip.stale.ribassi} (−${num(a.flip.stale.ribassoTot)} €)` : '—', (a) => a.flip.stale.ribassi, true),
-        ...baseCols(),
-        col('prezzoTarget', 'Prezzo target', (a) => eur(a.flip.stale.prezzoTarget), (a) => a.flip.stale.prezzoTarget, true),
-        col('candReno', 'RENO', (a) => a.flip.reno?.candidato ? badge(num(a.flip.reno.roi, 1) + '%', a.flip.reno.semaforo) : '—', (a) => a.flip.reno?.candidato ? a.flip.reno.roi : null, true),
+            col('sconto', 'Sconto zona', (a) => a.flip.scontoVsZona == null ? '' : num(a.flip.scontoVsZona, 1) + '%', (a) => a.flip.scontoVsZona, true),
+            col('neg', 'Negoziazione', (a) => a.flip.scontoNegoziazionePct ? `−${num(a.flip.scontoNegoziazionePct, 1)}%` : '—', (a) => a.flip.scontoNegoziazionePct, true),
+            col('arvTot', 'ARV', (a) => eur(a.flip.arvTot), (a) => a.flip.arvTot, true),
+            col('costoLavori', 'Lavori', (a) => eur(a.flip.costoLavori), (a) => a.flip.costoLavori, true),
       ],
     },
     tutti: {
@@ -91,8 +77,7 @@
         col('esito', 'BIG', (a) => badge(a.esito, a.esito), (a) => a.esito),
         col('esitoSma', 'SMA', (a) => a.esito === 'Selezionato' ? '—' : badge(a.esitoSma, a.esitoSma), (a) => a.esitoSma),
         ...baseCols(),
-        col('reno', 'RENO', (a) => a.flip?.reno?.candidato ? badge(num(a.flip.reno.roi, 1) + '%', a.flip.reno.semaforo) : '—', (a) => a.flip?.reno?.candidato ? a.flip.reno.roi : null, true),
-        col('stale', 'STALE', (a) => a.flip?.stale ? badge(String(a.flip.stale.score), a.flip.stale.fascia) : '—', (a) => a.flip?.stale?.score, true),
+        col('flip', 'FLIP', (a) => a.flip?.candidato ? badge(num(a.flip.roi, 1) + '%', a.flip.semaforo) : '—', (a) => a.flip?.candidato ? a.flip.roi : null, true),
       ],
     },
   };
@@ -119,20 +104,19 @@
     for (const p of D.portals) {
       const div = document.createElement('div');
       div.className = 'portal' + (p.active ? '' : ' disabled');
-      const counts = { dashboard: '', big: '', sma: '', reno: '', stale: '', tutti: '' };
+      const counts = { dashboard: '', big: '', sma: '', flip: '', tutti: '' };
       if (p.active) {
         const saved = state.portal; state.portal = p.id;
         counts.big = VIEWS.big.rows().length;
         counts.sma = VIEWS.sma.rows().length;
-        counts.reno = VIEWS.reno.rows().length;
-        counts.stale = VIEWS.stale.rows().length;
+        counts.flip = VIEWS.flip.rows().length;
         counts.tutti = VIEWS.tutti.rows().length;
         state.portal = saved;
       }
       let html = `<div class="portal-name">${esc(p.name)}${p.active ? '' : '<span class="soon">in arrivo</span>'}</div>`;
       if (p.active) {
         for (const [id, v] of Object.entries(VIEWS)) {
-          const label = { dashboard: 'Dashboard', big: 'BIG', sma: 'SMA', reno: 'FLIP RENO', stale: 'FLIP STALE', tutti: 'Tutti' }[id];
+          const label = { dashboard: 'Dashboard', big: 'BIG', sma: 'SMA', flip: 'FLIP', tutti: 'Tutti' }[id];
           html += `<button class="nav-item${state.portal === p.id && state.view === id ? ' active' : ''}" data-portal="${p.id}" data-view="${id}">${label}${counts[id] !== '' ? `<span class="n">${counts[id]}</span>` : ''}</button>`;
         }
       }
@@ -205,10 +189,10 @@
     }
 
     let flipHtml = '';
-    const r = a.flip?.reno;
+        const r = a.flip;
     if (r?.candidato) {
       const row = (l, v, cls) => `<div><span>${l}</span><span class="${cls || ''}">${v}</span></div>`;
-      flipHtml = `<h4>FLIP RENO — ${badge(r.semaforo.toUpperCase(), r.semaforo)} ROI netto ${num(r.roi, 1)}%</h4>
+          flipHtml = `<h4>FLIP — ${badge(r.semaforo.toUpperCase(), r.semaforo)} ROI netto ${num(r.roi, 1)}%</h4>
       <div class="cost-table">
         ${row('Prezzo richiesto', eur(a.prezzo))}
         ${row(`Lavori (${esc(r.tipoLavori)}, ${num(r.costoLavoriMq)} €/m²)`, '− ' + eur(r.costoLavori))}
@@ -221,13 +205,7 @@
         ${row('Offerta max per ROI ≥ 20%', eur(r.maxOffer), 'tot')}
       </div>`;
     } else if (r) {
-      flipHtml = `<h4>FLIP RENO — non candidato</h4><div class="motiv" style="margin-bottom:10px">${esc(r.motivoPool)}</div>`;
-    }
-    const s = a.flip?.stale;
-    let staleHtml = '';
-    if (s) {
-      staleHtml = `<h4>FLIP STALE — ${badge(s.fascia, s.fascia)} score ${num(s.score)}/100</h4>
-      <div class="motiv" style="margin-bottom:10px">Online da ${num(s.giorniOnline)} giorni (${num(s.puntiGiorni)} pt) · ribassi: ${s.ribassi || 0} (${num(s.puntiRibassi)} pt) · keyword: ${esc((s.keyword || []).join(', ') || 'nessuna')} (${num(s.puntiKeyword)} pt)<br>Prezzo target suggerito: <strong>${eur(s.prezzoTarget)}</strong></div>`;
+          flipHtml = `<h4>FLIP — non candidato</h4><div class="motiv" style="margin-bottom:10px">${esc(r.motivoPool)}</div>`;
     }
 
     const imgs = [];
@@ -248,7 +226,7 @@
         <div class="chips">${chips.join('')}</div>
         ${poiHtml}
         ${motiv.length ? `<div class="motiv" style="margin-bottom:10px">${motiv.join('<br>')}</div>` : ''}
-        ${flipHtml}${staleHtml}
+        ${flipHtml}
         <h4>Descrizione</h4><div class="desc">${esc(a.descrizione || 'n/d')}</div>
         <a href="${esc(a.url)}" target="_blank" rel="noopener">Apri l'annuncio su Immobiliare.it ↗</a>
       </div>
@@ -260,8 +238,7 @@
     const ads = targetAds();
     const selBig = ads.filter((a) => a.esito === 'Selezionato');
     const selSma = ads.filter((a) => a.esito !== 'Selezionato' && a.esitoSma === 'Selezionato');
-    const reno = ads.filter((a) => a.flip?.reno?.candidato).sort((a, b) => b.flip.reno.roi - a.flip.reno.roi);
-    const stale = ads.filter((a) => a.flip?.stale).sort((a, b) => b.flip.stale.score - a.flip.stale.score);
+    const flipCand = ads.filter((a) => a.flip?.candidato).sort((a, b) => b.flip.roi - a.flip.roi);
     const fuori = portalAds().length - ads.length;
     const kpi = (v, l, view) => `<div class="kpi${view ? ' clickable' : ''}" ${view ? `data-view="${view}"` : ''}><div class="v">${v}</div><div class="l">${l}</div></div>`;
     const mini = (a, right, view) => `<div class="mini-row" data-view="${view}" data-id="${esc(a.id)}"><span class="t">${esc(a.id)} — ${esc(subzona(a.zona) || a.comune)} · ${eur(a.prezzo)}</span><span class="v">${right}</span></div>`;
@@ -270,16 +247,15 @@
         ${kpi(ads.length, `Annunci target (+${fuori} fuori comune)`, 'tutti')}
         ${kpi(selBig.length, 'Selezionati BIG', 'big')}
         ${kpi(selSma.length, 'Selezionati SMA', 'sma')}
-        ${kpi(reno.length, 'Candidati FLIP RENO', 'reno')}
-        ${kpi(reno.filter((a) => a.flip.reno.semaforo !== 'rosso').length, 'RENO verdi/gialli', 'reno')}
-        ${kpi(stale.filter((a) => a.flip.stale.score >= 60).length, 'STALE negoziabilità alta', 'stale')}
+        ${kpi(flipCand.length, 'Candidati FLIP', 'flip')}
+                ${kpi(flipCand.filter((a) => a.flip.semaforo !== 'rosso').length, 'FLIP verdi/gialli', 'flip')}
       </div>
       <div class="dash-grid">
-        <div class="card"><h3>Migliori FLIP RENO (ROI netto)</h3>
-          ${reno.slice(0, 6).map((a) => mini(a, `${num(a.flip.reno.roi, 1)}% · offerta max ${eur(a.flip.reno.maxOffer)}`, 'reno')).join('') || '<div class="motiv">Nessun candidato</div>'}
+                <div class="card"><h3>Migliori FLIP (ROI netto)</h3>
+                  ${flipCand.slice(0, 6).map((a) => mini(a, `${num(a.flip.roi, 1)}% · offerta max ${eur(a.flip.maxOffer)}`, 'flip')).join('') || '<div class="motiv">Nessun candidato</div>'}
         </div>
-        <div class="card"><h3>Più negoziabili (FLIP STALE)</h3>
-          ${stale.slice(0, 6).map((a) => mini(a, `score ${num(a.flip.stale.score)} · target ${eur(a.flip.stale.prezzoTarget)}`, 'stale')).join('') || '<div class="motiv">Nessun dato</div>'}
+                <div class="card"><h3>Margine di negoziazione</h3>
+                  ${flipCand.filter((a) => (a.flip.scontoNegoziazionePct ?? 0) > 0).sort((a, b) => b.flip.scontoNegoziazionePct - a.flip.scontoNegoziazionePct).slice(0, 6).map((a) => mini(a, `−${num(a.flip.scontoNegoziazionePct, 1)}% · target ${eur(a.flip.maxOffer)}`, 'flip')).join('') || '<div class="motiv">Nessun venditore motivato</div>'}
         </div>
       </div>`;
     $('#dashboard').querySelectorAll('[data-view]').forEach((el) => el.addEventListener('click', () => {

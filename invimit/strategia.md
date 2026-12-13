@@ -16,4 +16,4 @@
 - Adattatore dedicato da costruire (tabella WordPress → JSON ridotto). Non entra in BIG/SMA/dedup standard.
 
 ## FLIP
-- Aste pubbliche: potenziale sconto ma rischi legali/occupazione. Richiede perizia e analisi legale, non ROI RENO automatico.
+- Aste pubbliche: potenziale sconto ma rischi legali/occupazione. Richiede perizia e analisi legale, non ROI del flip automatico.

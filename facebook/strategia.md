@@ -221,7 +221,7 @@ Il portale è tecnicamente scrapeable da autenticato (URL stabile, DOM leggibile
 - il mix è dominato da **auto, affitti e mercatini**; gli annunci immobiliari reali sono pochi;
 - la maggioranza dei **gruppi** "vendita case" è in realtà **affitto** o spam di agenti.
 
-→ **DIFFERITO come fonte P2P complementare** (eventuale flip STALE), **non** per blocco tecnico.
+→ **DIFFERITO come fonte P2P complementare** (eventuale fonte per il flip), **non** per blocco tecnico.
 Nessun adapter costruito: resa nulla rispetto al costo. Login **non** richiesto per il resto del sistema.
 Le sezioni seguenti conservano la cronologia della ricognizione (pre-login → post-login → gruppi → esito).
 
@@ -248,7 +248,7 @@ Le sezioni seguenti conservano la cronologia della ricognizione (pre-login → p
 1. Impostare Location = Bologna, raggio ~20 km.
 2. Aprire categoria Home Sales (`category_id=1270772586445798`); verificare quanti annunci immobiliari
    reali (case/appartamenti) sono accessibili e se il DOM è strutturato (prezzo, titolo, luogo, link item).
-3. Se i dati sono strutturati → valutare adapter dedicato (fonte P2P per flip **STALE**, privati senza
+3. Se i dati sono strutturati → valutare adapter dedicato (fonte P2P per il **flip**, privati senza
    provvigione). Dedup in GLOBAL: fonte minore, perde contro le fonti primarie (no ID stabile).
 4. Nessun aggiramento di login/CAPTCHA/WAF (fail-closed §8).
 
@@ -299,8 +299,8 @@ Circa 59 gruppi trovati; la maggioranza sono **affitto** (scartati: interesse so
 - **Dedup GLOBAL**: nessun ID stabile per i post-testo → fonte minore; i listing embedded hanno `product_id`
   (dedup migliore). Matching cross-portale difficile (no indirizzo normalizzato).
 
-### Valutazione per il flip (BIG / SMA / RENO / STALE)
-- **Fonte P2P per STALE**: privati senza provvigione, potenziale margine. Ma **resa bassa e alto rumore**:
+### Valutazione per il flip (BIG / SMA / flip)
+- **Fonte P2P per il flip**: privati senza provvigione, potenziale margine. Ma **resa bassa e alto rumore**:
   il rapporto segnale/rumore è sfavorevole rispetto ai portali primari.
 - **Raccomandazione**: usare i gruppi come **fonte complementare manuale/assistita**, NON come scraper
   automatico primario. Se si automatizza: partire dai gruppi con **listing Marketplace embedded**
@@ -376,7 +376,7 @@ usati come gate da `probe/filter-marketplace.mjs`.
   **zero BIG/SMA**. Il costo di verifica del dettaglio (obbligatorio, vedi sopra) è alto rispetto alla resa.
   → **fonte complementare, non adapter primario**. Ricognizione chiusa, rivalutabile su nuova raccolta.
 - Se l'utente fornisce sessione manuale (profilo persistente con login Facebook), valutare adapter dedicato con impostazione luogo Bologna.
-- **Gruppi**: feed pubblici leggibili senza iscrizione (post-login). Fonte P2P complementare per STALE,
+- **Gruppi**: feed pubblici leggibili senza iscrizione (post-login). Fonte P2P complementare per il flip,
   resa bassa e alto rumore → priorità ai listing Marketplace embedded nei gruppi "Acquisti e vendite".
   ~~Nessun adapter automatico finché non si valida la resa su un gruppo pulito (raccomandazione, correggibile).~~
   **→ 26/11: raccomandazione superata su richiesta del PO**, adapter gruppi costruito e validato
@@ -384,7 +384,7 @@ usati come gate da `probe/filter-marketplace.mjs`.
   in cima e D3/Log 26/11 in `DECISIONI.md`.
 
 ## BIG / SMA / FLIP
-- P2P puro → potenziale valore per STALE (privati, no provvigione). Ma dati non strutturati, alta variabilità.
+- P2P puro → potenziale valore per il flip (privati, no provvigione). Ma dati non strutturati, alta variabilità.
 
 ## DOM dei gruppi — rilevamento 2026-11-26 (profilo autenticato, chromium, 1366×900, it-IT, Europe/Rome)
 Misure sul feed reale di `109764239152` (headless, ≤4 scroll, D4). Da queste cifre nasce `adapter.mjs`:

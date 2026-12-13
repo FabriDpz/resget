@@ -48,8 +48,8 @@
 - Superset server-side, profili lato script. Esito test: 8 annunci, 0 BIG / 0 SMA (fascia alta).
 
 ## FLIP
-- **RENO**: stato da descrizione; ARV mediane zona.
-- **STALE**: date limitate → score da keyword/ribassi.
+- **Flip**: stato da descrizione; ARV mediane zona.
+- **Negoziazione**: date limitate → sconto quasi solo da keyword.
 
 ## Dedup
 - Fonte primaria. Coordinate native → matching indirizzo preciso. In GLOBAL vince su aggregatori.
