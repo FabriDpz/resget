@@ -34,7 +34,7 @@ import { UNUSABLE_URL, trovitOwnPhotos } from './media-normalize.mjs';
 import { acquireRunLock } from './run-lock.mjs';
 import { startHeartbeat } from './heartbeat.mjs';
 import { fetchMarksSnapshot, marksIndex, decisioneCard, matchMarcato } from './marks-snapshot.mjs';
-import { loadSettings } from './settings.mjs';
+import { loadSettings, settingsEnv } from './settings.mjs';
 import { loadLearnedRules } from './filters-learned-load.mjs';
 import { d1Client } from './d1-api.mjs';
 import { deleteMark } from './marks-db.mjs';
@@ -75,7 +75,8 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
   --force              ignora il cooldown 24h (mai i blocchi live, D4)
   --no-verify --no-geocode --no-poi --refresh-poi
   --no-marks-skip      non saltare i dettagli già scartati/visitati (D38)
-  --marks-env prod|dev ambiente dei marks (default prod: dove operi dal sito)
+  --marks-env prod|dev ambiente dei marks (default RADAR_ENV, ovvero prod:
+                       l'ambiente dove operi dal sito)
   --max-km N --min-poi N              soglie dei filtri`);
     return;
   }
@@ -128,10 +129,11 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
   const COLLI = adapter.profile === 'colli';
 
   // Ponte marks → raccolta (D38): UNA lettura a inizio run dei registri
-  // azioni dell'ambiente servito dal sito (default prod). Fail-open: snapshot
-  // assente = nessuno skip, si scarica tutto (in dubbio, import — regola PO).
-  // Le settings (soglia ribasso, interruttore) arrivano dal D1 dev, fail-open.
-  const MARKS_ENV = getOpt('--marks-env', 'prod');
+  // azioni dell'ambiente servito dal sito (default RADAR_ENV = prod). Fail-open:
+  // snapshot assente = nessuno skip, si scarica tutto (in dubbio, import — regola PO).
+  // Le settings (soglia ribasso, interruttore) arrivano dallo STESSO ambiente,
+  // fail-open: un'unica variabile governa dati umani, così non possono divergere.
+  const MARKS_ENV = getOpt('--marks-env', settingsEnv());
   const NO_MARKS_SKIP = hasFlag('--no-marks-skip') || COLLI;
   let marksIdx = null;
   let marksSettings = { riaperturaRibassoPct: 10, skipMarcatiAttivo: true, retryMaxTentativi: 3 };
@@ -139,7 +141,7 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
   const riaperti = [];
   // D40: le settings servono anche al retry falliti (tetto tentativi), quindi
   // si caricano SEMPRE (fail-open coi default), non solo col ponte attivo.
-  try { marksSettings = await loadSettings('dev'); } catch { /* default */ }
+  try { marksSettings = await loadSettings(settingsEnv()); } catch { /* default */ }
   // D41: regole imparate attive (una lettura per processo, fail-open → []).
   const regoleImparate = await loadLearnedRules({ log });
   if (!NO_MARKS_SKIP && !REAPPLY) {

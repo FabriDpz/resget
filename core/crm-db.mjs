@@ -456,6 +456,12 @@ export async function syncAgentPipeline(db, item, answer, request, nowMs = now()
       data: new Date(nowMs).toISOString().slice(0, 10),
       note: `Selezionato dal supporter ${chi}${nota ? ` — ${nota}` : ''}. Contattare l'agenzia che gestisce l'annuncio per fissare la visita.`,
       url: item.url || '', titolo: item.title || '', origine: 'agente',
+      // D55: scrittura di SERVIZIO, non un clic umano: la macchina a stati è
+      // pensata per i passaggi del sito e qui non si applica. In pratica la
+      // riga non esiste mai (vedi il `continue` sopra) quindi sarebbe comunque
+      // un ingresso lecito, ma allowAnyPhase rende l'intenzione esplicita e
+      // tiene la sync al riparo da futuri inasprimenti di transizioneValida.
+      allowAnyPhase: true,
     }, nowMs);
   }
 }
@@ -464,6 +470,12 @@ export async function syncAgentPipeline(db, item, answer, request, nowMs = now()
 // una fase dell'agente ('selezionato' o 'contattato') E di origine 'agente'.
 // Una trattativa lavorata dall'utente (fase avanzata, appuntamento, offerta o
 // salvataggio manuale) resta, sempre.
+// D55 — interazione con la macchina a stati: la rimozione CANCELLA la riga, non
+// la sposta, quindi non è una transizione e non passa da TRANSIZIONI. L'effetto
+// voluto è che un successivo accetta dell'agente rientri come riga nuova
+// ('selezionato' = ingresso sempre ammesso): senza la cancellazione il
+// rientro sarebbe stato un passaggio 'contattato' → 'selezionato', lecito ma
+// con uno storico spurio.
 export async function removeAgentPipeline(db, keys) {
   if (!keys.length) return;
   const ph = keys.map(() => '?').join(',');

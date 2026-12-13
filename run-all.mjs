@@ -31,10 +31,12 @@ import {
   buildPostMortem, writePostMortem, systemMemoryMB, terminateChild,
 } from './core/watchdog.mjs';
 import { TETTO_D4, MAX_ADS_DEROGA } from './core/runner.mjs';
-import { loadSettings } from './core/settings.mjs';
+import { loadSettings, settingsEnv } from './core/settings.mjs';
 import { d1Client } from './core/d1-api.mjs';
 import { kvStore } from './core/registry-store.mjs';
 import { loadLedgerD1 } from './core/ledger-store.mjs';
+import { scartoKey } from './core/scarti.mjs';
+import { campionaRevisione, funnel, persistiFunnel } from './core/scarti-revisione.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 
@@ -377,7 +379,8 @@ async function uploadReportD1(reportFile, settings, fase = '') {
 
 async function main() {
   // Settings globali (D38, sezione Admin): fail-open sui default se D1 tace.
-  const settings = await loadSettings('dev');
+  // Ambiente = RADAR_ENV (default prod), lo stesso del sito Admin.
+  const settings = await loadSettings();
   let targets = ONLY.length ? ONLY : PORTALS;
   targets = targets.filter((p) => !EXCLUDE.includes(p));
   // Portali disabilitati dall'Admin (settings): mai con --only esplicito.

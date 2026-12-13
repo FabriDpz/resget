@@ -134,9 +134,11 @@ console.log('Fix 3 — ripristino «sbagliato» vs «trattativa chiusa»');
 await test('«trattativa chiusa»: fase chiuso con storico preservato; «sbagliato»: delete', async () => {
   const { db } = freshDb();
   await saveFase(db, ['p:1'], { fase: 'offerta', note: 'offerta 120k' });
+  // D55: 'chiuso' è raggiungibile solo da 'risposta' (nessun salto di 2 livelli).
+  await saveFase(db, ['p:1'], { fase: 'risposta', note: 'rifiutata dall\'agenzia' });
   await saveFase(db, ['p:1'], { fase: 'chiuso', note: 'non se ne fa nulla' });
   let p = (await listPipeline(db))['p:1'];
-  if (p.fase !== 'chiuso' || p.storico.length !== 2) throw new Error('chiusura non tracciata');
+  if (p.fase !== 'chiuso' || p.storico.length !== 3) throw new Error('chiusura non tracciata');
   await deletePipeline(db, ['p:1']);
   if ((await listPipeline(db))['p:1']) throw new Error('delete non applicata');
 });
@@ -181,7 +183,10 @@ await test('syncAgentPipeline apre selezionato-agente; non sovrascrive; removeAg
   await removeAgentPipeline(db, ['subito:9']);
   if ((await listPipeline(db))['subito:9']) throw new Error('riga agente non rimossa');
   // Una trattativa avanzata dall'utente NON si rimuove.
+  // D55: l'avanzamento procede di un livello alla volta (selezionato →
+  // contattato → appuntamento); un salto di due livelli verrebbe rifiutato.
   await syncAgentPipeline(db, item, {}, req);
+  await saveFase(db, ['subito:9'], { fase: 'contattato' });
   await saveFase(db, ['subito:9'], { fase: 'appuntamento' });
   await removeAgentPipeline(db, ['subito:9']);
   if (!(await listPipeline(db))['subito:9']) throw new Error('trattativa utente rimossa!');

@@ -388,7 +388,10 @@ await test("D42: cambio esito rimuove la pipeline agente solo se ancora 'selezio
   const item = (await agentState(db, req)).items[0];
   await saveAnswer(db, req, { itemId: item.id, esito: 'accetta', rev: 1 });
   // L'utente fa avanzare la trattativa: da qui l'agente non la tocca più.
+  // D55: la macchina a stati ammette solo il passo di un livello, quindi
+  // selezionato → contattato → appuntamento (il salto diretto darebbe errore).
   const { saveFase } = await import('./core/pipeline-db.mjs');
+  await saveFase(db, ['immobiliare.it:immobiliare-123'], { fase: 'contattato', data: '2026-12-13' });
   await saveFase(db, ['immobiliare.it:immobiliare-123'], { fase: 'appuntamento', data: '2026-12-14' });
   await saveAnswer(db, req, { itemId: item.id, esito: 'scarta', note: 'ripensato', rev: 2 });
   const pipe = (await db.prepare('SELECT * FROM pipeline').bind().all()).results;

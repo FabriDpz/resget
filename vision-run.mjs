@@ -34,6 +34,7 @@ import { visionReadyImage, trovitOwnPhotos } from './core/media-normalize.mjs';
 import { VISION_TASKS } from './core/vision-tasks.mjs';
 import { pdfToImages } from './core/pdf.mjs';
 import { detectAffitto } from './core/filters.mjs';
+import { settingsEnv } from './core/settings.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -134,7 +135,8 @@ const done = (a) => {
 // Ponte marks (D38): gli annunci già scartati/visitati dal PO non si
 // rianalizzano (nessuna eccezione ribasso: il runner l'ha già riaperto a
 // monte). Snapshot UNA lettura, fail-open: assente = si analizza tutto.
-const marksSnap = await fetchMarksSnapshot(process.env.RADAR_MARKS_ENV || 'prod');
+// Ambiente: override esplicito RADAR_MARKS_ENV, altrimenti settingsEnv().
+const marksSnap = await fetchMarksSnapshot(settingsEnv(process.env.RADAR_MARKS_ENV));
 const marksIdx = marksSnap ? marksIndex(marksSnap) : null;
 let skipMarcati = 0;
 const candidates = allAds

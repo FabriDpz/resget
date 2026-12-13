@@ -157,7 +157,11 @@
       if (!res.ok) {
         // 404/405 = server solo statico: l'endpoint non esiste qui, l'operazione
         // non potrà mai partire → si scarta (niente coda eterna su Live Server).
-        if (res.status === 404 || res.status === 405) outboxWrite(outboxRead().filter((x) => x.id !== item.id));
+        if (res.status === 404 || res.status === 405) { outboxWrite(outboxRead().filter((x) => x.id !== item.id)); break; }
+        // D55: il 409 è un rifiuto DEFINITIVO della transizione (rigiocarla dà
+        // lo stesso esito): si scarta la voce, ma la rete funziona quindi si
+        // prosegue con le altre in coda invece di fermare il replay.
+        if (res.status === 409) { outboxWrite(outboxRead().filter((x) => x.id !== item.id)); continue; }
         break; // rete assente: si ferma, riproverà al prossimo trigger
       }
       outboxWrite(outboxRead().filter((x) => x.id !== item.id));
@@ -772,7 +776,17 @@
         for (const k of keys) PIPE.byKey[k] = { ...(prevPe || {}), ...pv, offerta: prevPe?.offerta || { importo: null, data: '', esito: '' }, storico: prevPe?.storico || [], visitaEsito: prevPe?.visitaEsito || '', updatedAt: Date.now() };
         pipeCacheSave();
       }
-      pipePush({ op: 'save', keys, v: pv });
+      // D55: 'visitato' da una fase lontana (es. 'selezionato') è un salto in
+      // avanti → il server lo rifiuta con 409. Il 🏠 resta comunque marcato
+      // (registry marks) e resta il fallback di isVisitato; qui si annulla solo
+      // lo stato ottimistico e si dice all'utente perché la fase non è avanzata,
+      // così la cache locale non resta in contraddizione col server.
+      pipePush({ op: 'save', keys, v: pv }).then((res) => {
+        if (res.ok || res.status !== 409) return;
+        for (const k of keys) { if (prevPe) PIPE.byKey[k] = prevPe; else delete PIPE.byKey[k]; }
+        pipeCacheSave();
+        openAdsToast(esc(pipeTransizioneMsg(res.body)), 12000);
+      });
     } else {
       for (const k of keys) delete visitati[k];
       const u = SC.urlConfrontabile(a.url);
@@ -1106,6 +1120,19 @@
   const PIPE_LABELS = ['Selezionato', 'Contattato', 'Appuntamento', 'Visitato', 'Offerta', 'Risposta', 'Chiuso'];
   const PIPE_ESITI = ['', 'accettata', 'rifiutata', 'trattativa'];
   const pipeLabel = (f) => PIPE_LABELS[PIPE_FASI.indexOf(f)] || f || '';
+  // D55: testo leggibile per il 409 del server (transizione rifiutata dalla
+  // macchina a stati). Usa i campi del corpo { da, a, ammesse } con le
+  // etichette locali; senza corpo spiega la regola in generale. Va nello span
+  // inline del pannello (stesso posto degli altri errori): niente alert.
+  function pipeTransizioneMsg(body) {
+    const da = body?.da ? pipeLabel(body.da) : '';
+    const a = body?.a ? pipeLabel(body.a) : '';
+    const ammesse = Array.isArray(body?.ammesse) ? body.ammesse.filter((f) => PIPE_FASI.includes(f)).map((f) => pipeLabel(f)) : [];
+    const elenco = ammesse.length ? ` Le fasi raggiungibili sono: ${ammesse.join(', ')}.` : '';
+    return da
+      ? `⚠ Passaggio non ammesso: da «${da}» non si può andare direttamente a «${a}».${elenco}`
+      : `⚠ Passaggio non ammesso: ${body?.error || 'transizione rifiutata dal server'}.${elenco}`;
+  }
   const oggiIso = () => new Date().toISOString().slice(0, 10);
   let PIPE = { loaded: false, failed: false, fromCache: false, fasi: PIPE_FASI.slice(), byKey: {}, queue: Promise.resolve() };
   // Esiti visita tipizzati (D40): campo visitaEsito dell'entry pipeline.
@@ -1144,13 +1171,16 @@
   }
   // Scritture in coda (come marksPush): niente corse tra salvataggi ravvicinati.
   // D40: POST fallita → outbox persistente (replay al ritorno della rete).
+  // D55: il 409 (transizione di fase rifiutata) è un rifiuto DEFINITIVO del
+  // server, non un problema di rete: metterlo in coda lo farebbe rigiocare per
+  // sempre con lo stesso esito. Come per 404/405 non entra nell'outbox e non
+  // segna la pipeline come "offline": il messaggio lo mostra chi ha salvato.
+  const pipeRifiuto = (res) => res.status === 404 || res.status === 405 || res.status === 409;
   function pipePush(op) {
     PIPE.queue = PIPE.queue.then(async () => {
       const res = await pipeFetch('', { method: 'POST', body: JSON.stringify(op) });
-      // 404/405 = server solo statico (ambiente noto, come per i marks):
-      // niente outbox (non c'è nessuna API che potrà mai riceverla).
-      PIPE.failed = !res.ok && res.status !== 404 && res.status !== 405;
-      if (!res.ok && res.status !== 404 && res.status !== 405) { outboxEnqueue('pipeline', op); pipeCacheSave(); }
+      PIPE.failed = !res.ok && !pipeRifiuto(res);
+      if (!res.ok && !pipeRifiuto(res)) { outboxEnqueue('pipeline', op); pipeCacheSave(); }
       return res;
     });
     return PIPE.queue;
@@ -1254,7 +1284,15 @@
       const v = { fase: 'chiuso', data: oggiIso(), note: entry.note || '', url: a.url || '', titolo: a.titolo || '', offerta: entry.offerta };
       for (const k of SC.chiaviAd(a)) PIPE.byKey[k] = { ...entry, fase: 'chiuso', data: v.data, updatedAt: Date.now() };
       pipeCacheSave();
-      pipePush({ op: 'save', keys: SC.chiaviAd(a), v });
+      const res = await pipePush({ op: 'save', keys: SC.chiaviAd(a), v });
+      // D55: 'chiuso' è raggiungibile solo da 'risposta'. Se il server rifiuta
+      // il passaggio si annulla lo stato ottimistico: altrimenti la vista
+      // mostrerebbe una trattativa chiusa che sul server non esiste.
+      if (!res.ok) {
+        for (const k of SC.chiaviAd(a)) PIPE.byKey[k] = entry;
+        pipeCacheSave();
+        if (res.status === 409) openAdsToast(esc(pipeTransizioneMsg(res.body)), 12000);
+      }
     } else if (scelta === 'sbaglio' && !oltreVisita) {
       // Nessuna trattativa reale oltre la visita: si toglie anche il segno.
       pipeElimina(a);
@@ -1386,20 +1424,30 @@
       const res = await pipePush({ op: 'save', keys, v });
       if (!res.ok) {
         const err = box.querySelector('[data-pipe-err]');
+        // D55: il 409 è un rifiuto definitivo del server → rollback immediato
+        // (lo stato ottimistico non deve restare visibile) e messaggio che
+        // spiega la transizione e le fasi ammesse.
+        const rifiutata = res.status === 409;
         // D40: con l'outbox attiva la scrittura NON è persa: niente rollback,
         // lo stato ottimistico resta e il banner mostra la coda. Su file:// e
         // server solo statico (404/405) resta il comportamento storico.
-        const inCoda = location.protocol !== 'file:' && res.status !== 404 && res.status !== 405;
+        const inCoda = !rifiutata && location.protocol !== 'file:' && res.status !== 404 && res.status !== 405;
         if (!inCoda) {
           for (const k of keys) { if (prev) PIPE.byKey[k] = prev; else delete PIPE.byKey[k]; }
+          if (rifiutata) pipeCacheSave(); // la cache locale segue il rollback
         }
         if (err) {
           err.classList.remove('hidden');
-          err.textContent = inCoda
-            ? '⚠ Salvataggio in coda offline: si invia al ritorno della rete.'
-            : (res.status === 0 ? '⚠ Salvataggio non riuscito: server non raggiungibile.' : `⚠ Salvataggio non riuscito: ${res.body?.error || 'errore ' + res.status}`);
+          err.textContent = rifiutata
+            ? pipeTransizioneMsg(res.body)
+            : (inCoda
+              ? '⚠ Salvataggio in coda offline: si invia al ritorno della rete.'
+              : (res.status === 0 ? '⚠ Salvataggio non riuscito: server non raggiungibile.' : `⚠ Salvataggio non riuscito: ${res.body?.error || 'errore ' + res.status}`));
         }
         save.disabled = false;
+        // Nessun render() sul rifiuto: rifare la vista distruggerebbe il box
+        // (e con esso il messaggio appena scritto nello span inline). Lo stato
+        // locale è già tornato a quello del server.
         return;
       }
       // D40: visita con esito 'scartare' → proposta di scarto, MAI automatica.

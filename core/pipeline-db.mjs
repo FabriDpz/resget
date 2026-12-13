@@ -27,11 +27,91 @@ export const FASI_AGENTE = ['selezionato', 'contattato'];
 export const NOTA_MAX = 2000;
 const MAX_KEYS_PER_WRITE = 50;
 
+// ---------------------------------------------------------------------------
+// D55 — Macchina a stati delle fasi.
+// Forma scelta: mappa esplicita `fase → fasi raggiungibili`, scritta a mano e
+// non derivata, perché deve poter essere letta (e citata nei messaggi d'errore)
+// senza ricostruire la regola; la coerenza con le regole è garantita da un test
+// (test-pipeline-transizioni.mjs) che la ricalcola e la confronta.
+// Le regole sono TRE:
+//   1. passo avanti naturale di UN livello (+1);
+//   2. passo indietro di UN livello (-1) = correzione di un clic sbagliato;
+//   3. ripartenza da capo: 'chiuso' → 'selezionato' (trattativa riaperta).
+// Niente salti in avanti di più di un livello: era il buco per cui un clic
+// sbagliato (o una POST duplicata) portava 'selezionato' → 'chiuso' senza
+// lasciare traccia del perché.
+// La stessa fase (da === a) NON è in tabella: è ammessa a priori da
+// transizioneValida perché è la correzione della nota sullo stesso passaggio,
+// già prevista dallo storico append-only.
+// ---------------------------------------------------------------------------
+export const TRANSIZIONI = {
+  selezionato: ['contattato'],
+  contattato: ['selezionato', 'appuntamento'],
+  appuntamento: ['contattato', 'visitato'],
+  visitato: ['appuntamento', 'offerta'],
+  offerta: ['visitato', 'risposta'],
+  risposta: ['offerta', 'chiuso'],
+  chiuso: ['risposta', 'selezionato'],
+};
+
+// Codice stabile dell'errore di transizione: l'API lo mappa su 409 senza fare
+// parsing del messaggio (che resta leggibile per i log e per il client).
+export const ERR_TRANSIZIONE = 'TRANSIZIONE_NON_VALIDA';
+
 const now = () => Date.now();
 const KEY_RE = /^[a-z0-9._-]+:.+$/i;
 const isoDay = (ms) => new Date(ms).toISOString().slice(0, 10);
 
 export function isFase(f) { return FASI.includes(String(f || '')); }
+
+// Fasi raggiungibili da `da`, nell'ordine di FASI (include `da` stessa: la
+// correzione della nota è sempre ammessa). `da` vuoto = riga nuova → tutte.
+export function fasiAmmesse(da) {
+  const d = String(da || '').trim();
+  if (!isFase(d)) return FASI.slice();
+  return FASI.filter((f) => f === d || (TRANSIZIONI[d] || []).includes(f));
+}
+
+// Pura: dice se il passaggio `da → a` è ammesso.
+//   • `da` nullo/vuoto (riga nuova)  → qualunque fase valida: è l'ingresso;
+//   • `da === a`                     → ammessa (correzione nota/data);
+//   • `da` non è una fase nota       → ammessa: un dato legacy/corrotto non
+//                                      deve bloccare la trattativa per sempre;
+//   • altrimenti                     → consulta TRANSIZIONI.
+export function transizioneValida(da, a) {
+  const arrivo = String(a || '');
+  if (!isFase(arrivo)) return false;
+  const d = String(da || '').trim();
+  if (!d || !isFase(d)) return true;
+  if (d === arrivo) return true;
+  return (TRANSIZIONI[d] || []).includes(arrivo);
+}
+
+// Motivo leggibile in italiano (usato come `error` del 409 e nei log).
+export function motivoTransizione(da, a) {
+  const d = String(da || '').trim();
+  const arrivo = String(a || '');
+  const quote = (f) => `'${f}'`;
+  if (!isFase(d)) {
+    return `Nessuna fase registrata: ${quote(arrivo)} è ammessa come ingresso della trattativa.`;
+  }
+  const ammesse = fasiAmmesse(d).map(quote).join(', ');
+  return `Da ${quote(d)} si può passare solo a ${ammesse} (richiesta: ${quote(arrivo)}).`;
+}
+
+// Errore distinguibile per il rifiuto di una transizione: `code` fisso più i
+// dati che servono al client (da/a/ammesse), così l'API non fa parsing.
+export class TransizioneNonValida extends Error {
+  constructor({ da = '', a = '', chiave = '' } = {}) {
+    super(motivoTransizione(da, a));
+    this.name = 'TransizioneNonValida';
+    this.code = ERR_TRANSIZIONE;
+    this.da = String(da || '') || null;
+    this.a = String(a || '');
+    this.ammesse = fasiAmmesse(da);
+    this.chiave = String(chiave || '');
+  }
+}
 
 // Normalizza un salvataggio di fase. `v` = { fase, data?, note?, offerta?, url?, titolo? }.
 // Lancia su fase/chiave non valide (l'API traduce in 400).
@@ -53,6 +133,10 @@ export function normalizeFase(k, v = {}, nowMs = now()) {
       // Scrittura non regressiva: la sync del 🏠 deve poter registrare «visitato»
       // senza riportare indietro una trattativa già a offerta/risposta/chiuso.
       nonRegredire: v.nonRegredire === true,
+      // D55: via di fuga NOMINATA per le scritture di servizio (sync agente):
+      // salta il controllo di transizione. NON è attivabile dall'esterno:
+      // functions/api/pipeline.js la rimuove dal body del client.
+      allowAnyPhase: v.allowAnyPhase === true,
   };
   if (v.offerta && typeof v.offerta === 'object') {
     const imp = Number(v.offerta.importo);
@@ -89,16 +173,32 @@ export async function listPipeline(db) {
 // Lo storico è append-only: una riga per passaggio {fase,data,note}; ripetere
 // la stessa fase con stessa data aggiorna la nota dell'ultimo passaggio
 // (correzione), non duplica. L'offerta si conserva tra le fasi.
+//
+// D55 — due passi, per atomicità: il PRIMO legge lo stato corrente di ogni
+// chiave e valida la transizione, il SECONDO costruisce gli statement. Una
+// transizione non ammessa lancia TransizioneNonValida prima di qualsiasi
+// scrittura: su chiavi multiple o passano tutte o non si scrive nulla (un
+// batch parziale lascerebbe lo stesso annuncio con chiavi in fasi diverse).
 export async function saveFase(db, keys, v, nowMs = now()) {
   if (!Array.isArray(keys) || !keys.length) throw new Error('nessuna chiave');
   if (keys.length > MAX_KEYS_PER_WRITE) throw new Error('troppe chiavi per scrittura');
-  const stmts = [];
+  const righe = [];
   for (const k of keys) {
     const m = normalizeFase(k, v, nowMs);
     const prev = (await db.prepare('SELECT * FROM pipeline WHERE k = ?').bind(m.k).all()).results?.[0] || null;
-        // Fix 1: nonRegredire salta la chiave se la fase corrente è più avanti.
-        // A parità di fase si passa (aggiorna la nota del passaggio).
-        if (m.nonRegredire && prev && FASI.indexOf(prev.fase) > FASI.indexOf(m.fase)) continue;
+    // Fix 1: nonRegredire salta la chiave se la fase corrente è più avanti.
+    // A parità di fase si passa (aggiorna la nota del passaggio).
+    if (m.nonRegredire && prev && FASI.indexOf(prev.fase) > FASI.indexOf(m.fase)) continue;
+    // Macchina a stati: si applica solo alle scritture "umane". Le scritture di
+    // servizio (sync dell'agente) passano allowAnyPhase e la saltano: scrivono
+    // 'selezionato' come ingresso e non devono dipendere dai clic del sito.
+    if (!m.allowAnyPhase && !transizioneValida(prev?.fase || '', m.fase)) {
+      throw new TransizioneNonValida({ da: prev?.fase || '', a: m.fase, chiave: m.k });
+    }
+    righe.push({ m, prev });
+  }
+  const stmts = [];
+  for (const { m, prev } of righe) {
     let storico = [];
     try { storico = JSON.parse(prev?.storico || '[]'); } catch { storico = []; }
     const last = storico[storico.length - 1];
@@ -131,7 +231,9 @@ export async function saveFase(db, keys, v, nowMs = now()) {
          origine = excluded.origine, visita_esito = excluded.visita_esito, chi = excluded.chi`
     ).bind(m.k, m.fase, m.data, m.note, off.importo, off.data, off.esito, JSON.stringify(storico), m.url, m.titolo, m.updated_at, origine, visitaEsito, chi));
   }
-  await db.batch(stmts);
+  // Tutte le chiavi saltate da nonRegredire → nessuna scrittura: un batch vuoto
+  // è un errore per il binding D1 (per node:sqlite è indifferente).
+  if (stmts.length) await db.batch(stmts);
   return keys;
 }
 
@@ -152,4 +254,69 @@ export async function deletePipeline(db, keys) {
   const ph = keys.map(() => '?').join(',');
   await db.batch([db.prepare(`DELETE FROM pipeline WHERE k IN (${ph})`).bind(...keys)]);
   return { ok: true };
+}
+
+// ---------------------------------------------------------------------------
+// D55 — UNA sola verità per «visitato».
+//
+// Il concetto esisteva in due posti che potevano contraddirsi: il mark
+// 'visitato' (🏠, core/marks-db.mjs MARK_KINDS) e la fase 'visitato' della
+// pipeline. Regola decisa: la fonte primaria è la FASE, perché è quella che ha
+// data, nota, operatore e storico; il mark è il fallback per gli annunci
+// marcati prima dell'introduzione della pipeline (o con la riga rimossa).
+//
+// Contano come «già visitati» anche visitato/offerta/risposta/chiuso: la visita
+// è un fatto accaduto, non si disfa quando la trattativa va avanti.
+//
+// Chi dovrebbe usarla: core/marks-snapshot.mjs (ponte marks→raccolta,
+// marksIndex/matchMarcato/decisioneCard) — oggi indice solo i marks e quindi
+// salta il ri-dettaglio in base a una verità incompleta. L'aggancio è
+// pianificato in un'onda successiva: questa funzione NON viene chiamata da
+// nessuna parte della raccolta, per ora.
+// ---------------------------------------------------------------------------
+const SOGLIA_VISITATO = FASI.indexOf('visitato');
+
+// Dettaglio per chiave: Map chiave → { visitato, fonte, fase }.
+//   fonte = 'pipeline' | 'mark' | 'nessuna'   ('nessuna' → visitato false)
+export async function dettaglioVisitato(db, chiavi) {
+  const keys = [...new Set((Array.isArray(chiavi) ? chiavi : [chiavi]).map((k) => String(k || '').trim()).filter(Boolean))];
+  const out = new Map(keys.map((k) => [k, { visitato: false, fonte: 'nessuna', fase: '' }]));
+  if (!keys.length) return out;
+  const ph = keys.map(() => '?').join(',');
+  const pipeRows = (await db.prepare(`SELECT k, fase FROM pipeline WHERE k IN (${ph})`).bind(...keys).all()).results || [];
+  for (const r of pipeRows) {
+    const voce = out.get(r.k);
+    if (!voce) continue;
+    const i = FASI.indexOf(r.fase);
+    voce.fase = r.fase || '';
+    // Riga pipeline presente → decide la fase, anche se dice "non visitato":
+    // un mark 🏠 più vecchio non può contraddire una trattativa più avanti.
+    voce.visitato = i >= 0 && i >= SOGLIA_VISITATO;
+    voce.fonte = 'pipeline';
+  }
+  // Fallback solo per le chiavi senza riga pipeline: lettura in sola lettura su
+  // `marks` (stessa forma di core/marks-db.mjs listMarks, ma limitata alle
+  // chiavi richieste: niente tabella intera in memoria).
+  const mancanti = keys.filter((k) => out.get(k).fonte === 'nessuna');
+  if (mancanti.length) {
+    const mph = mancanti.map(() => '?').join(',');
+    const markRows = (await db.prepare(`SELECT k FROM marks WHERE kind = 'visitato' AND k IN (${mph})`).bind(...mancanti).all()).results || [];
+    for (const r of markRows) {
+      const voce = out.get(r.k);
+      if (!voce) continue;
+      voce.visitato = true;
+      voce.fonte = 'mark';
+    }
+  }
+  return out;
+}
+
+// Forma semplice: Map chiave → booleano. È il contratto da usare nei punti di
+// decisione (skip del runner, conteggi del sito) perché non lascia scegliere
+// quale delle due verità guardare.
+export async function isVisitato(db, chiavi) {
+  const dettaglio = await dettaglioVisitato(db, chiavi);
+  const out = new Map();
+  for (const [k, v] of dettaglio) out.set(k, v.visitato);
+  return out;
 }

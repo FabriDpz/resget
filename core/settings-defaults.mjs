@@ -40,4 +40,15 @@ export const SETTINGS_DEFAULTS = {
   // ri-lanciato UNA sola volta (mai di più: ritmo D4).
   workerTimeoutMinuti: 45,
   workerRespawnMax: 1,
+  // D56 — Revisione degli scarti automatici. Il run pesca a caso N annunci tra
+  // quelli scartati e li mette in coda «da verificare» su D1 (tabella
+  // revisione_scarti): così una regola imparata che sbaglia si vede. Il
+  // campione resta PICCOLO di proposito (policy D4: controllo umano su volumi
+  // personali, mai un riesame di massa) e comunque ≤ 20.
+  revisioneAttiva: true,
+  revisioneCampioneRun: 8,
+  // Persistenza del funnel aggregato (store registry 'funnel'): i conteggi
+  // visti→scartati→selezionati→…→chiusi sopravvivono al report.json del
+  // singolo run e restano leggibili dal cruscotto Admin.
+  funnelPersistito: true,
 };

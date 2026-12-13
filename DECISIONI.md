@@ -3414,7 +3414,8 @@ passa, tolleranza ZERO (nessun selezionato attuale può essere toccato).
   copertura VERIFICATA sui testi reali ≥3 → NON-REGRESSIONE ZERO su tutti
   i Selezionati BIG/SMA/MIC degli ultimi JSON → passa: 'attiva'; anche una
   sola vittima: 'quarantena' (attivabile a mano dall'Admin). Registro su
-  D1 dev store `filters_learned`; bilancio in `run_reports/affina-ultimo`.
+  D1 **prod** store `filters_learned` (D54: dati umani, revocabili dall'Admin che
+  scrive su prod); bilancio in `run_reports/affina-ultimo` (dev).
   `--dry-run` (non scrive), `--list`, `--max-calls N`. `--no-affina` in run-all.
 - **Applicazione**: `applyFilters`/`applyProfiles`/`valuta` accettano
   `{regoleImparate}` opzionale; runner e build le caricano UNA volta per
@@ -4332,3 +4333,67 @@ invalida, normalizzazione, select nel login, gate admin 401/403,
 Le liste MIGRAZIONI dei test db includono `0011_operatore.sql` (e
 `test-pipeline.mjs` carica anche `0003_marks.sql`, perché la 0011 altera
 `marks`).
+
+## D54 — Un'unica `RADAR_ENV` per i dati umani (default prod) (13/12/2026)
+
+**Contesto.** L'audit a 3 vie (12/2026) ha certificato lo split-brain degli
+ambienti: il sito (Cloudflare Pages) legge e scrive marks, pipeline e settings
+sul D1 **prod**, mentre `run-all.mjs`, `core/runner.mjs` e
+`scripts/filtri-affina.mjs` caricavano `settings` e `filters_learned` dal D1
+**dev**. Conseguenza reale: le soglie cambiate dall'Admin sul telefono non
+arrivavano al run successivo (il run leggeva un altro database), e le regole
+imparate revocate dall'Admin restavano attive per il radar. I marks erano già
+su prod di default (`--marks-env prod`), ma con una variabile separata
+(`RADAR_MARKS_ENV`) che poteva divergere dalle settings.
+
+**Decisione (PO, vincolante).** Una sola variabile governa i DATI UMANI:
+`RADAR_ENV`, default **`prod`**. Dati umani = `marks`, `pipeline`, `settings`,
+`filters_learned`. I REGISTRI MACCHINA restano su **dev** (D38 invariata):
+`vision`, `decision`, `dedup_ai`, `ai_cache`, `residui`, `lead_verifiche`,
+`affitti_vision`, `run_reports`, tabella `sync_jobs`.
+
+**Risoluzione dell'ambiente** — `settingsEnv(explicit)` in `core/settings.mjs`,
+funzione pura (nessun I/O, collaudata in `test-settings.mjs`):
+1. `explicit` valido (`'prod'`/`'dev'`, con trim) vince sempre — i chiamanti
+   storici `loadSettings('dev')` continuano a funzionare;
+2. altrimenti `process.env.RADAR_ENV` se vale `'prod'` o `'dev'` esatti
+   (case-sensitive: un valore assurdo non rompe nulla, ricade sul default);
+3. altrimenti **`prod`**.
+
+**Punti di applicazione.**
+- `loadSettings(env)` / `saveSettings(env, patch)`: default risolto da
+  `settingsEnv(env)` — ciò che l'Admin salva è ciò che il run legge.
+- `loadLearnedRules({ env })` (`core/filters-learned-load.mjs`): idem.
+- `core/runner.mjs`: `MARKS_ENV = getOpt('--marks-env', settingsEnv())` —
+  l'override CLI resta, il default segue la variabile unica; le settings del
+  ponte marks si caricano dallo stesso ambiente.
+- `decision-pilot.mjs` / `vision-run.mjs`: `settingsEnv(process.env.RADAR_MARKS_ENV)`
+  (override esplicito mantenuto, default unificato).
+- `scripts/filtri-affina.mjs`: `--env` / `RADAR_ENV` per settings +
+  `filters_learned`; i motivi (marks scarto + answers agente) restano letti da
+  prod, dove operano PO e agente.
+
+**Migrazione.** `scripts/env-migrate.mjs` (una tantum, dev→prod per
+`settings`+`filters_learned`): `--dry-run` è il comportamento di default,
+`--yes` per scrivere, merge non distruttivo (chiave già presente a
+destinazione conservata senza `--force-key`), snapshot di sicurezza della
+destinazione PRIMA di ogni scrittura e fail-closed se lo snapshot fallisce.
+Exit: 0 ok / 1 errore / 2 niente da fare. Ricognizione del 13/12: `settings`
+su dev è vuoto (le impostazioni erano già solo su prod) e `filters_learned`
+ha 1 regola (`rl-f68b1598`) da portare su prod.
+
+**Effetti visibili.**
+- Il run legge le settings dell'Admin senza più riavvii o copie manuali.
+- `RADAR_ENV=dev` è la via per provare l'intera catena dati umani contro il D1
+  di sviluppo (test locali, collaudi).
+- `scripts/sync-dev.mjs` (prod→dev) continua a copiare anche `settings`/
+  `filters_learned` su dev: la copia resta utile solo con `RADAR_ENV=dev`.
+
+**Ordine operativo.** Eseguire `node scripts/env-migrate.mjs --yes` prima del
+primo run post-onda-2, così la regola imparata su dev non resta orfana.
+
+**Test.** `test-settings.mjs` (37): `settingsEnv` (esplicito/env/default,
+valori assurdi, precedenza), ambiente realmente interrogato da
+`loadSettings`/`saveSettings`/`loadLearnedRules` (trasporto REST intercettato,
+nessuna rete), fail-open invariato, `parseArgv`/`pianoMigrazione`/`totalePiano`
+di env-migrate. Suite completa 52/52 verde.

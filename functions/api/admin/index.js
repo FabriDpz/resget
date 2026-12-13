@@ -14,10 +14,18 @@
 //        ?view=settings          → impostazioni globali correnti
 //        ?view=sync              → ultimi job di sync prod→dev (sync_jobs)
 //        ?view=filters-learned   → regole imparate dai motivi di scarto (D41)
+//        ?view=revisione         → coda di revisione degli scarti + funnel (D56)
 //        ?view=accesso           → chi sono e cosa posso fare (per il client)
 //   POST { op:'snapshot' }       → snapshot D1 con retention
 //        { op:'settings', patch } → salva impostazioni (solo chiavi note)
 //        { op:'filters-learned', id, azione } → revoca|attiva|quarantena (D41)
+//        { op:'revisione', chiave, esito, nota } → esito della revisione (D56)
+//
+// op:'revisione' registra SOLO l'esito sulla coda e restituisce il segnale di
+// cosa fare dopo ({ rientraNelFunnel, segnalaRegola, azioneRegola, azioni }):
+// le scritture conseguenti restano esplicite e separate, così l'operatore le
+// conferma una per una — cancellare lo scarto è POST /api/marks op:'delete',
+// mettere in quarantena la regola è POST qui con op:'filters-learned'.
 //
 // Il sync prod→dev si avvia dalla macchina locale (scripts/sync-dev.mjs):
 // il Worker non può leggere l'altro database. Qui si legge solo lo stato.
@@ -26,6 +34,12 @@
 import { jsonResponse, readJson } from '../../../core/crm.mjs';
 import { cruscotto, dumpSql, dumpJson, snapshot } from '../../../core/admin-db.mjs';
 import { transizione } from '../../../core/filters-learned.mjs';
+// D56: coda di revisione degli scarti e funnel persistito. Modulo dbLike,
+// senza import Node → sicuro nel Worker.
+import {
+  ESITI_REVISIONE, STATI_REVISIONE, NOTA_MAX,
+  listaRevisione, applicaEsitoRevisione, funnel, funnelPersistito,
+} from '../../../core/scarti-revisione.mjs';
 // Modulo puro: settings.mjs importa il trasporto CLI wrangler (d1-api),
 // che nel Worker esploderebbe a top level (fileURLToPath di import.meta.url).
 import { SETTINGS_DEFAULTS } from '../../../core/settings-defaults.mjs';
@@ -76,6 +90,14 @@ export async function onRequestGet({ request, env }) {
       const regole = [];
       for (const r of rows) { try { regole.push({ ...JSON.parse(r.v), updatedAt: Number(r.updated_at) }); } catch { /* riga corrotta */ } }
       return jsonResponse({ ok: true, regole });
+    }
+    if (view === 'revisione') {
+      // D56: coda di revisione degli scarti + funnel (calcolato ora e
+      // persistito a fine run). `stati`/`esiti` sono i vocabolari chiusi: la
+      // UI li usa per i bottoni invece di riscriverli lato client.
+      const p = new URL(request.url).searchParams;
+      const coda = await listaRevisione(db, { stato: p.get('stato') || '', limite: Number(p.get('limite')) || 50 });
+      return jsonResponse({ ok: true, operatore: g.operatore, stati: STATI_REVISIONE, esiti: ESITI_REVISIONE, coda, funnel: await funnel(db), funnelPersistito: await funnelPersistito(db) });
     }
     return jsonResponse({ error: `view ignota: ${view}` }, 400);
   } catch (err) {
@@ -131,7 +153,34 @@ export async function onRequestPost({ request, env }) {
       ).bind(id, JSON.stringify(next), Date.now()).run();
       return jsonResponse({ ok: true, regola: next });
     }
-    return jsonResponse({ error: 'op non valida: snapshot | settings | filters-learned.' }, 400);
+    if (body.op === 'revisione') {
+      // D56: esito della revisione di uno scarto campionato. `chi` arriva dal
+      // cookie firmato (gate), MAI dal body: come in marks.js/pipeline.js dopo
+      // la D53 un client non può attribuire l'azione a un altro operatore.
+      const chiave = String(body.chiave || '');
+      if (!chiave) return jsonResponse({ error: 'chiave mancante' }, 400);
+      if (!ESITI_REVISIONE.includes(String(body.esito || ''))) {
+        return jsonResponse({ error: `esito non ammesso: ${body.esito || '(vuoto)'} — attesi: ${ESITI_REVISIONE.join(', ')}` }, 400);
+      }
+      let res;
+      try {
+        res = await applicaEsitoRevisione(db, chiave, {
+          esito: body.esito, nota: String(body.nota || '').slice(0, NOTA_MAX), chi: g.operatore,
+        });
+      } catch (err) {
+        if (err?.code === 'chiave_non_trovata') return jsonResponse({ error: String(err.message) }, 404);
+        throw err;
+      }
+      // Il segnale di cosa fare dopo viene restituito ma NON eseguito qui: il
+      // rientro nel funnel (cancellazione del mark 'scarto') e la quarantena
+      // della regola restano chiamate esplicite dell'operatore.
+      return jsonResponse({
+        ok: true, chiave: res.chiave, esito: res.esito, stato: res.stato, chi: g.operatore,
+        rientraNelFunnel: res.rientraNelFunnel, segnalaRegola: res.segnalaRegola,
+        azioneRegola: res.azioneRegola, confermaRegola: res.confermaRegola, azioni: res.azioni,
+      });
+    }
+    return jsonResponse({ error: 'op non valida: snapshot | settings | filters-learned | revisione.' }, 400);
   } catch (err) {
     return jsonResponse({ error: String(err.message || 'Operazione non riuscita.') }, 400);
   }

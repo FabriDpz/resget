@@ -3,13 +3,18 @@
 //   motivi affinabili (marks prod + answers agente) → cluster per categoria
 //   → decision-model propone regex di esclusione → validazione statica
 //   → copertura ≥3 scarti reali → NON-REGRESSIONE ZERO sui Selezionati
-//   → attivazione automatica (o quarantena) → store D1 `filters_learned`.
+//   → attivazione automatica (o quarantena) → store D1 `filters_learned`
+//     (ambiente RADAR_ENV, default prod = dove le revoca l'Admin dal sito).
 //
 // Uso:
 //   node scripts/filtri-affina.mjs                ciclo reale (ad ogni run)
 //   node scripts/filtri-affina.mjs --dry-run      propone e valida, NON scrive
 //   node scripts/filtri-affina.mjs --max-calls 3  budget chiamate (default settings)
 //   node scripts/filtri-affina.mjs --list         mostra il registro corrente
+//   node scripts/filtri-affina.mjs --env dev      ambiente di settings+filters_learned
+//                                                 (default RADAR_ENV=prod; i motivi
+//                                                 si leggono sempre da prod, dove
+//                                                 operano PO e agente)
 //
 // Le regole deterministiche (core/filters.mjs) NON si toccano: le regole
 // imparate sono esclusioni additive, revocabili dall'Admin. Fail-open: senza
@@ -22,7 +27,7 @@ import { fileURLToPath } from 'node:url';
 import { d1Client } from '../core/d1-api.mjs';
 import { kvStore } from '../core/registry-store.mjs';
 import { listMarks } from '../core/marks-db.mjs';
-import { loadSettings } from '../core/settings.mjs';
+import { loadSettings, settingsEnv } from '../core/settings.mjs';
 import { loadAiConfig } from '../core/ai-config.mjs';
 import { aiJson } from '../core/ai.mjs';
 import { sintetizza, unisci, vociDaRisposteAgente } from '../core/motivi-report.mjs';
@@ -128,11 +133,14 @@ function userPrompt(categoria, voci, esempi) {
 // Ciclo.
 // ---------------------------------------------------------------------------
 async function main() {
-  const settings = await loadSettings('dev').catch(() => ({}));
+  // Dati umani (settings + regole imparate) sullo stesso ambiente del sito:
+  // RADAR_ENV, default prod. I run_reports restano su dev (registri macchina).
+  const ENV = settingsEnv(getOpt('--env', null));
+  const settings = await loadSettings(ENV).catch(() => ({}));
   const maxCalls = Math.max(0, Number(getOpt('--max-calls', String(settings.affinaMaxCalls ?? 5))));
   const dryRun = hasFlag('--dry-run');
 
-  const store = kvStore(d1Client('dev'), 'filters_learned');
+  const store = kvStore(d1Client(ENV), 'filters_learned');
   const registro = await store.load();
 
   if (hasFlag('--list')) {
@@ -226,7 +234,7 @@ async function main() {
   }
   if (!dryRun && store.pending()) {
     await store.flush();
-    log(`registro salvato su D1 dev (${store.store}): ${Object.keys(registro).length} regole totali, ${activeRules(registro).length} attive`);
+    log(`registro salvato su D1 ${ENV} (${store.store}): ${Object.keys(registro).length} regole totali, ${activeRules(registro).length} attive`);
   }
   log(`bilancio: ${report.proposte} proposte, ${report.attivate.length} attivate, ${report.quarantena.length} quarantena, ${report.scartate.length} scartate, ${report.calls} chiamate AI${dryRun ? ' (DRY-RUN: nulla scritto)' : ''}`);
   // Il report finisce nello store run_reports per il cruscotto (chiave dedicata).

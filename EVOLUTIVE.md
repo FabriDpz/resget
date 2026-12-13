@@ -436,3 +436,25 @@ Onda 1 dell'audit a 3 vie (gap A4 operatore / A3 gate admin). Decisione D53.
 - **Test**: `test-site-auth.mjs` 11 → 27, `test-marks.mjs` 14 → 18,
   `test-pipeline.mjs` 14 → 18 (incluse le API con cookie finto e
   `?view=accesso`).
+
+
+### E19 — Un'unica `RADAR_ENV` per i dati umani (default prod) · FATTA (13/12)
+
+**Problema.** Split-brain degli ambienti certificato dall'audit: il sito legge
+e scrive `settings`/`filters_learned` su prod, il run le caricava da dev. Le
+soglie cambiate dall'Admin non arrivavano al run e le regole imparate revocate
+dal sito restavano attive per il radar. I marks avevano già il default prod ma
+con una variabile separata (`RADAR_MARKS_ENV`) che poteva divergere.
+
+**Soluzione (D54).** `settingsEnv(explicit)` in `core/settings.mjs`: funzione
+pura, esplicito > `RADAR_ENV` > **prod**. Applicata a `loadSettings`,
+`saveSettings`, `loadLearnedRules`, `MARKS_ENV` del runner, `decision-pilot`,
+`vision-run` e `scripts/filtri-affina.mjs`. I registri macchina restano su dev
+(D38). Migrazione una-tantum `scripts/env-migrate.mjs` (dry-run di default,
+snapshot di sicurezza fail-closed, merge non distruttivo).
+
+**Effetto.** Una sola variabile governa i dati umani; `RADAR_ENV=dev` prova
+l'intera catena contro il D1 di sviluppo. Da eseguire `env-migrate.mjs --yes`
+prima del primo run post-onda-2 (1 regola imparata su dev da portare su prod).
+
+**Test.** `test-settings.mjs` nuovo (37); suite completa 52/52 verde.

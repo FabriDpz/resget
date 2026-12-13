@@ -23,6 +23,7 @@ import { fetchMarksSnapshot, marksIndex, matchMarcato } from './core/marks-snaps
 import { detectNonResidential, applyProfiles } from './core/filters.mjs';
 import { applyVisionRegistry } from './core/vision-apply.mjs';
 import { analyzeAffittiOpportunities } from './core/affitto.mjs';
+import { settingsEnv } from './core/settings.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -93,7 +94,9 @@ const registro = await sReg.load();
 
 // Ponte marks (D38): scartati/visitati dal PO fuori dal pool (il runner ha
 // già gestito l'eventuale riapertura al ribasso). Fail-open senza snapshot.
-const marksSnap = await fetchMarksSnapshot(process.env.RADAR_MARKS_ENV || 'prod');
+// Ambiente: RADAR_MARKS_ENV come override esplicito, altrimenti settingsEnv()
+// — le settings e i marks non possono più divergere (stessa variabile).
+const marksSnap = await fetchMarksSnapshot(settingsEnv(process.env.RADAR_MARKS_ENV));
 const marksIdx = marksSnap ? marksIndex(marksSnap) : null;
 let skipMarcati = 0;
 const pool = (ONLY_ID

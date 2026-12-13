@@ -11,16 +11,32 @@
 //   restoreDaSnapshot(db, s) → riversa uno snapshot sulle tabelle vive
 //   restoreDaDump(db, dump)  → ripristina da un JSON di dumpJson (ultimo noto)
 //   impostazioni             → vedi core/settings.mjs (store 'settings')
+//   funnel / revisione       → vedi core/scarti-revisione.mjs (D56): esposti dal
+//                              cruscotto come chiavi AGGIUNTIVE
 //
 // Il sync prod→dev NON vive qui: il Worker non ha accesso all'altro D1.
 // Lo esegue lo script locale scripts/sync-dev.mjs (d1-api su entrambi),
 // avviato dalla macchina del radar; la UI mostra lo stato da sync_jobs.
 // ---------------------------------------------------------------------------
 
+// Funnel persistito e coda di revisione degli scarti (D56): modulo dbLike
+// come questo, quindi il Worker lo può importare.
+import { conteggiRevisione, funnel, funnelPersistito } from './scarti-revisione.mjs';
+
 // Tabelle dati del CRM/marks/pipeline (escluse le *_snap_* e sync_jobs).
-export const TABELLE_DATI = ['requests', 'request_items', 'answers', 'invites', 'agent_sessions', 'marks', 'pipeline'];
+// `revisione_scarti` (migrazione 0012) è qui perché è DATO UMANO: la coda di
+// revisione è scritta dall'operatore dal sito, quindi va negli snapshot
+// giornalieri, nel ripristino e nel sync prod→dev esattamente come marks e
+// pipeline. Conseguenza da tenere presente: snapshot() fa CREATE TABLE … AS
+// SELECT e scripts/sync-dev.mjs fa SELECT * → la tabella DEVE esistere su
+// entrambi i D1 (migrazione 0012 applicata) prima di usare quelle funzioni,
+// altrimenti il passo fallisce. Fail-closed è voluto: meglio un sync che si
+// ferma che una coda di revisione persa in silenzio.
+export const TABELLE_DATI = ['requests', 'request_items', 'answers', 'invites', 'agent_sessions', 'marks', 'pipeline', 'revisione_scarti'];
 // registry e blobs sono KV: si copiano per store, non per tabella intera.
-export const STORE_SYNC = ['vision', 'decision', 'dedup_ai', 'ai_cache', 'residui', 'lead_verifiche', 'affitti_vision', 'run_reports', 'settings'];
+// 'funnel' è lo store del funnel persistito (core/scarti-revisione.mjs):
+// seguirlo nel sync porta sul dev anche l'aggregato mostrato dal cruscotto.
+export const STORE_SYNC = ['vision', 'decision', 'dedup_ai', 'ai_cache', 'residui', 'lead_verifiche', 'affitti_vision', 'run_reports', 'settings', 'funnel'];
 export const BLOB_SYNC = ['ledger', 'ledger_affitti'];
 
 const q = async (db, sql, ...args) => (await db.prepare(sql).bind(...args).all()).results || [];
@@ -45,7 +61,22 @@ export async function cruscotto(db, { limite = 30 } = {}) {
   }
   const marksPerKind = await q(db, 'SELECT kind, origine, COUNT(*) AS n FROM marks GROUP BY kind, origine');
   const pipelinePerFase = await q(db, 'SELECT fase, COUNT(*) AS n FROM pipeline GROUP BY fase');
-  return { runs, counts, marksPerKind, pipelinePerFase };
+  // D56 — chiavi AGGIUNTIVE: `runs`, `counts`, `marksPerKind` e
+  // `pipelinePerFase` restano identiche perché site-src/app.js le consuma
+  // così come sono. Il funnel è quello PERSISTITO (store registry 'funnel',
+  // scritto da persistiFunnel a fine run) più il calcolo live, così il
+  // cruscotto resta utile anche prima del primo run con il funnel attivo.
+  // Fail-open: se la migrazione 0012 non è ancora applicata sul D1, il
+  // cruscotto risponde comunque con il resto (null al posto dei nuovi blocchi).
+  let revisione = null;
+  let funnelOra = null;
+  let funnelSalvato = null;
+  try {
+    revisione = await conteggiRevisione(db);
+    funnelOra = await funnel(db);
+    funnelSalvato = await funnelPersistito(db, { limite: Number(limite) });
+  } catch { /* tabella 0012 assente o store non inizializzato */ }
+  return { runs, counts, marksPerKind, pipelinePerFase, revisione, funnel: funnelOra, funnelPersistito: funnelSalvato };
 }
 
 const sqlLit = (v) => {

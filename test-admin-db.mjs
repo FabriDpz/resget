@@ -12,8 +12,9 @@ import { dbLike } from './core/crm-db.mjs';
 import {
   cruscotto, dumpSql, dumpJson, snapshot, TABELLE_DATI,
   elencoSnapshot, restoreDaSnapshot, restoreDaDump,
-  normalizzaSuffisso, giornoSicurezza, RESTORE_CHUNK,
+  normalizzaSuffisso, giornoSicurezza, RESTORE_CHUNK, STORE_SYNC,
 } from './core/admin-db.mjs';
+import { campionaRevisione, persistiFunnel } from './core/scarti-revisione.mjs';
 
 let passed = 0;
 const test = async (name, fn) => {
@@ -27,7 +28,10 @@ const test = async (name, fn) => {
   }
 };
 
-const MIGRAZIONI = ['0001_crm.sql', '0002_crm_note_tags.sql', '0003_marks.sql', '0004_marks_origine.sql', '0005_marks_prezzo_accettato.sql', '0006_pipeline.sql', '0007_registry.sql'];
+// 0012 (revisione_scarti) è necessaria perché la tabella è in TABELLE_DATI:
+// snapshot()/restore iterano quell'elenco e senza la tabella il DB finto
+// esploderebbe (come sul D1 vero se la migrazione non è applicata).
+const MIGRAZIONI = ['0001_crm.sql', '0002_crm_note_tags.sql', '0003_marks.sql', '0004_marks_origine.sql', '0005_marks_prezzo_accettato.sql', '0006_pipeline.sql', '0007_registry.sql', '0012_revisione_scarti.sql'];
 function freshDb() {
   const sqlite = new DatabaseSync(':memory:');
   for (const f of MIGRAZIONI) sqlite.exec(readFileSync(new URL(`./migrations/${f}`, import.meta.url), 'utf8'));
@@ -361,6 +365,88 @@ await test('ciclo completo: snapshot → danno → restore riporta lo stato iden
   // Idempotenza: un secondo restore dallo stesso snapshot non duplica nulla
   await restoreDaSnapshot(db, SUFF_X);
   if (conta(sqlite, 'SELECT COUNT(*) c FROM marks') !== 1) throw new Error('restore non idempotente');
+  sqlite.close();
+});
+
+// ── D56: coda di revisione e funnel nel cruscotto ────────────────────────────
+console.log('Cruscotto: revisione e funnel');
+
+await test('cruscotto espone revisione/funnel/funnelPersistito senza toccare le chiavi storiche', async () => {
+  const { db, sqlite } = freshDb();
+  await seed(db);
+  const c = await cruscotto(db);
+  for (const k of ['runs', 'counts', 'marksPerKind', 'pipelinePerFase']) {
+    if (!(k in c)) throw new Error('chiave storica persa: ' + k);
+  }
+  if (c.runs.length !== 1 || c.counts.marks !== 1 || c.counts.pipeline !== 1) throw new Error('blocchi storici alterati');
+  // Funnel sul seed: p:1 scartato, p:2 in pipeline già visitato.
+  if (c.funnel.visti !== 2) throw new Error('visti: ' + c.funnel.visti);
+  if (c.funnel.scartati !== 1 || c.funnel.selezionati !== 1) throw new Error('scartati/selezionati errati');
+  if (c.funnel.contattati !== 1 || c.funnel.visitati !== 1) throw new Error('fasi avanzate errate');
+  if (c.funnel.offerta !== 0 || c.funnel.chiusi !== 0 || c.funnel.vinti !== 0 || c.funnel.rientrati !== 0) throw new Error('code del funnel non a zero');
+  if (c.funnel.tassi.scartoPct !== 50 || c.funnel.tassi.chiusuraPct !== null) throw new Error('tassi: ' + JSON.stringify(c.funnel.tassi));
+  if (c.revisione.totale !== 0 || c.revisione.daVerificare !== 0) throw new Error('coda non vuota');
+  if (c.funnelPersistito.ultimo !== null || c.funnelPersistito.totale !== 0) throw new Error('funnel persistito atteso vuoto: ' + JSON.stringify(c.funnelPersistito));
+  sqlite.close();
+});
+
+await test('cruscotto rilegge il funnel persistito e la coda campionata', async () => {
+  const { db, sqlite } = freshDb();
+  await seed(db);
+  await campionaRevisione(db, {
+    scarti: { 'p:3': { motivo: 'piano terra', data: '2026-12-10' }, 'p:4': { motivo: 'fuori zona', data: '2026-12-10' } },
+    n: 2, stamp: 'run-2026-12-12', nowMs: Date.parse('2026-12-12T10:00:00Z'), rnd: () => 0.5,
+  });
+  await persistiFunnel(db, await cruscotto(db).then((c) => c.funnel), 'run-2026-12-12');
+  const c = await cruscotto(db);
+  if (c.revisione.totale !== 2 || c.revisione.daVerificare !== 2) throw new Error('coda: ' + JSON.stringify(c.revisione));
+  if (c.funnel.visti !== 4) throw new Error('visti con la coda: ' + c.funnel.visti);
+  if (!c.funnelPersistito || !c.funnelPersistito.ultimo) throw new Error('funnel persistito non riletto');
+  if (c.funnelPersistito.ultimo.stamp !== 'run-2026-12-12') throw new Error('stamp: ' + c.funnelPersistito.ultimo.stamp);
+  if (c.funnelPersistito.ultimo.visti !== 4) throw new Error('valore salvato errato');
+  if (c.funnelPersistito.totale !== 1) throw new Error('storico: ' + c.funnelPersistito.totale);
+  sqlite.close();
+});
+
+await test('TABELLE_DATI include revisione_scarti e STORE_SYNC include funnel', async () => {
+  if (!TABELLE_DATI.includes('revisione_scarti')) throw new Error('revisione_scarti fuori da TABELLE_DATI');
+  if (!STORE_SYNC.includes('funnel')) throw new Error('funnel fuori da STORE_SYNC');
+  if (!STORE_SYNC.includes('run_reports') || !STORE_SYNC.includes('settings')) throw new Error('store storici persi');
+});
+
+await test('snapshot/restore coprono la coda di revisione e lo store funnel', async () => {
+  const { db, sqlite } = freshDb();
+  await seed(db);
+  await campionaRevisione(db, { scarti: { 'p:3': { motivo: 'piano terra', data: '2026-12-10' } }, n: 1, stamp: 'run-2026-12-12', nowMs: G_X, rnd: () => 0.5 });
+  await persistiFunnel(db, (await cruscotto(db)).funnel, 'run-2026-12-12', G_X);
+  await snapshot(db, 7, G_X);
+  if (conta(sqlite, 'SELECT COUNT(*) c FROM revisione_scarti' + SUFF_X) !== 1) throw new Error('coda non copiata nello snapshot');
+  if (conta(sqlite, "SELECT COUNT(*) c FROM registry WHERE store='funnel" + SUFF_X + "'") !== 2) throw new Error('store funnel non copiato (ultimo + stamp)');
+  // Danno sui soli dati vivi
+  await db.prepare('DELETE FROM revisione_scarti').bind().run();
+  await db.prepare("DELETE FROM registry WHERE store='funnel'").bind().run();
+  await restoreDaSnapshot(db, SUFF_X);
+  if (conta(sqlite, 'SELECT COUNT(*) c FROM revisione_scarti') !== 1) throw new Error('coda non ripristinata');
+  if (sqlite.prepare("SELECT stato, esito, stamp FROM revisione_scarti WHERE chiave='p:3'").get().stato !== 'da_verificare') throw new Error('riga ripristinata male');
+  const c = await cruscotto(db);
+  if (c.revisione.totale !== 1) throw new Error('cruscotto non vede la coda ripristinata');
+  if (!c.funnelPersistito.ultimo || c.funnelPersistito.ultimo.stamp !== 'run-2026-12-12') throw new Error('funnel persistito non ripristinato');
+  sqlite.close();
+});
+
+await test('dumpSql/dumpJson includono revisione_scarti e il dump resta rieseguibile', async () => {
+  const { db, sqlite } = freshDb();
+  await seed(db);
+  await campionaRevisione(db, { scarti: { 'p:3': { motivo: "l'escluso", data: '2026-12-10' } }, n: 1, stamp: 'run-2026-12-12', nowMs: G_X, rnd: () => 0.5 });
+  const j = await dumpJson(db);
+  if (j.tabelle.revisione_scarti.length !== 1) throw new Error('dumpJson: righe coda errate');
+  const sql = await dumpSql(db);
+  if (!sql.includes('CREATE TABLE revisione_scarti')) throw new Error('dumpSql: schema della coda assente');
+  if (!sql.includes("'l''escluso'")) throw new Error("dumpSql: apice non escaped nella coda");
+  const sqlite2 = new DatabaseSync(':memory:');
+  sqlite2.exec(sql);
+  if (sqlite2.prepare('SELECT COUNT(*) c FROM revisione_scarti').get().c !== 1) throw new Error('dump non rieseguibile per la coda');
+  sqlite2.close();
   sqlite.close();
 });
 
