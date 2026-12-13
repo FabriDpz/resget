@@ -29,7 +29,7 @@ const test = async (name, fn) => {
   }
 };
 
-const MIG = (nome, checksum = null) => ({ nome, checksum });
+const MIG = (nome, checksum = null) => ({ nome, file: '/mig/' + nome, checksum });
 // DB in memoria con SOLO la tabella del registro (la 0000 reale).
 function dbRegistro() {
   const sqlite = new DatabaseSync(':memory:');
@@ -96,6 +96,13 @@ await test('registro vuoto → tutte da applicare, nessuna saltata', async () =>
   if (p.daApplicare.length !== 2) throw new Error('attese 2 da applicare');
   if (p.saltate.length || p.checksumDiversi.length) throw new Error('saltate/checksum inattesi');
   if (p.daApplicare[0].checksum !== 'aa') throw new Error('checksum perso nel piano');
+});
+await test('il piano CONSERVA il campo file di ogni migrazione da applicare (regressione --file undefined)', async () => {
+  const p = pianoMigrazioni([MIG('0001_a.sql', 'aa'), MIG('0002_b.sql', 'bb')], [{ nome: '0001_a.sql', checksum: 'aa' }]);
+  if (p.daApplicare.length !== 1 || p.daApplicare[0].nome !== '0002_b.sql') throw new Error('piano errato: ' + JSON.stringify(p.daApplicare));
+  if (p.daApplicare[0].file !== '/mig/0002_b.sql') {
+    throw new Error('campo file perso nel piano (eseguiFile passerebbe --file undefined): ' + JSON.stringify(p.daApplicare[0]));
+  }
 });
 await test('migrazioni già registrate → saltate e in ordine', async () => {
   const disp = [MIG('0001_a.sql', 'aa'), MIG('0002_b.sql', 'bb'), MIG('0003_c.sql', 'cc')];

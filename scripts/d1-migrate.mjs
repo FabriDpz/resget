@@ -57,10 +57,11 @@ export function elencoMigrazioni(dir = MIG_DIR) {
 }
 
 // Cuore testabile: decide COSA applicare senza toccare il database.
-//   disponibili  → [{nome, checksum}] (elencoMigrazioni)
+//   disponibili  → [{nome, file, checksum}] (elencoMigrazioni)
 //   giaApplicate → [{nome, checksum}] righe di schema_migrations
 //                  (checksum null = backfill registrato prima del checksum)
-// Ritorna { daApplicare, saltate, checksumDiversi }.
+// Ritorna { daApplicare, saltate, checksumDiversi }; ogni voce di daApplicare
+// conserva il campo `file`, che è ciò che eseguiFile passa a wrangler --file.
 export function pianoMigrazioni(disponibili = [], giaApplicate = []) {
   const registro = new Map();
   for (const r of giaApplicate || []) {
@@ -71,7 +72,7 @@ export function pianoMigrazioni(disponibili = [], giaApplicate = []) {
   const saltate = [];
   const checksumDiversi = [];
   for (const m of disponibili || []) {
-    if (!registro.has(m.nome)) { daApplicare.push({ nome: m.nome, checksum: m.checksum }); continue; }
+    if (!registro.has(m.nome)) { daApplicare.push({ nome: m.nome, file: m.file, checksum: m.checksum }); continue; }
     saltate.push(m.nome);
     const registrato = registro.get(m.nome);
     if (registrato !== null && m.checksum && registrato !== m.checksum) {
