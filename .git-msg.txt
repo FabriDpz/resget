@@ -1,0 +1,14 @@
+D42 + D46: supporter e fase Selezionato, schede espandibili in Valutazioni, semplificazione interfaccia
+
+D42 (supporter / Selezionato / schede):
+- terminologia 'supporter' al posto di 'agente immobiliare' per chi valuta
+- nuova fase pipeline 'selezionato' fra approvazione e contatto agenzia
+- schede immobile espandibili nella vista Valutazioni (detailBody riusato)
+- guardia anti-ricostruzione della vista: crmLoaded/crmLoading evitano che
+  render() rifaccia la GET e cancelli dettaglio e schede espanse
+
+D46 (semplificazione interfaccia):
+- rimozione ridondanze, compattazione spazi, sidebar a sezioni, slot unico
+  #view-toolbar, cella di servizio unica nella tabella
+
+Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>

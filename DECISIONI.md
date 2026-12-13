@@ -65,6 +65,7 @@ cambio di policy da un nuovo annuncio.
 | Contatto telefonico sempre evidente (utente 09/12): mai inventato, precedenza adapter>JSON-LD>tel:>testo | tutti | vigente | `core/phone.mjs` | `test-qualita-dati.mjs` |
 | D10 chat: LLM interprete, codice esecutore, stessi predicati della vista; D11 date best-effort, firstSeen distinto | sito | vigenti | `core/chat-actions.mjs`, `core/dates.mjs` | `test-chat-core.mjs`, `test-dates.mjs` |
 | D45 lookup per URL nella chat: perimetro **tutti** gli annunci (non solo lista operativa), confronto su `url`/`urlOrigine`/`fonti[].url` con regola D36, nota «fuori lista», zero match → spiegazione deterministica | sito | vigente (estende D10) | `core/chat-actions.mjs` (`lookupByUrl`), `core/chat-core.mjs` | `test-chat.mjs`, `test-chat-core.mjs` |
+| D46 semplificazione dell'interfaccia: nessuna informazione duplicata, cella di servizio unica (★/🏠/🗑/✔), sidebar a sezioni con viste per-portale solo se hanno dati, slot unico `#view-toolbar`, filtri in popover e chip/diagnostica collassati nel dettaglio | sito | vigente | `site-src/index.html`, `site-src/app.js`, `site-src/style.css` | `test-sito-selezione.mjs`, `test-sito-visitati.mjs`, `test-sito-scarti-agente.mjs`, `test-font-mobile.mjs` |
 | D12 radar solo locale + Pages; **D13 supera la clausola "sito pubblico" di D12**: gate password sull'INTERO sito | deploy | vigente | `core/site-auth.mjs`, `functions/_middleware.js` | `test-site-auth.mjs` |
 | AI budget/cache: vision cloud qwen4-max default (utente 08/12 "il più accurato"); decision-model SOLO ranking additivo, mai veto; cache per state-hash/URL+task+modello | AI | vigenti (voci 08/12 sera 2-4, catena notturna 09/12) | `core/ai.mjs`, `core/decision.mjs`, registri vision/decision | `test-ai.mjs`, `test-ai-vision.mjs`, `test-decision.mjs` |
 
@@ -3458,6 +3459,12 @@ l'annuncio**; il valutatore non è l'agenzia, quindi cambia nome.
   ripristinano con ↩ **Ripristina**; il badge «selezionato/accettato» è un
   registro indipendente e resta. Nessuna modifica di codice: chiarimento
   d'uso, ora esplicito anche nel manuale utente.
+- **Guardia anti-ricostruzione**: `render()` è richiamato da `loadPipeline()` e
+  dai registri marks a ogni giro (boot, replay offline, sync). Senza guardia la
+  vista Valutazioni rifaceva la `GET /requests` e riscriveva `#crm-section`,
+  cancellando il dettaglio aperto e le schede espanse. Il flag `crmLoaded` fa
+  uscire `renderValutazioni()` senza ricostruire; il reset è esplicito in
+  ↻ Aggiorna, nuovo invito, revoca/riemissione. Il primo render resta pieno.
 - Test: `test-pipeline.mjs` 11 ok (fasi + `FASI_AGENTE` + sync/rimozione),
   `test-crm.mjs` 37 ok, `test-sito-scarti-agente.mjs` aggiornato; suite pura
   completa **47/47**.
@@ -3585,3 +3592,125 @@ modalità offline/Ollama dedicata (la chat resta quella configurata).
   con nota fuori lista, `compare`/`answer` su id fuori pool e id di fonte),
   `test-chat-core.mjs` 13 (+5: turno lookup 200 con `matched`/`card`, fuori
   lista, zero match, testo senza URL → clarify, `resultContext`). Suite 46/46.
+
+## D46 — Semplificazione dell'interfaccia: ridondanze, spazi, riordino (12/12/2026)
+
+**Richiesta utente**: «quali sono gli interventi che possono semplificare
+l'interfaccia, eliminando anche gli elementi ridondanti ed organizzando in
+maniera più compatta gli spazi?». L'analisi ha prodotto tre famiglie —
+**A** ridondanze, **B** compattazioni, **C** riorganizzazioni — ordinate per
+beneficio/costo; il Product Owner ha confermato **tutto il perimetro**
+(`quick-win`, `css-spazi`, `topbar`, `azioni`, `nav`, `colonne`) con verifica
+finale tramite test. I tre file toccati (`site-src/index.html`,
+`site-src/app.js`, `site-src/style.css`) non sono disgiunti: lavoro **seriale**,
+nessun fork.
+
+**Principio guida**: nessuna informazione duplicata, un solo posto per ogni
+azione, e il contenuto decide lo spazio (non il contrario). Le etichette di
+vista restano una sola volta (`VIEW_LABELS`/`VIEW_HINTS` + `viewLabel()`,
+`viewHint()`, `setViewTitle()`): titolo della vista con hint d'uso, niente
+ripetizione nel corpo.
+
+### Ridondanze rimosse (A)
+
+- **A1** `#btn-crm`: via il suffisso `(N)` dall'etichetta, il conteggio resta
+  nel `title` (il dato era già nel badge della sidebar).
+- **A4** `#f-extra` (filtri avanzati) nascosto nella vista `oggi`, dove non ha
+  effetto.
+- **A6** uscita dalla mappa: `#map-exit` spostato nella `.title-row` e **Esc**
+  chiude il map-mode. Non è stato toccato il contenitore `.mapview`
+  (`position:fixed; inset:0; z-index:500`): spostarlo avrebbe rotto il
+  fullscreen, quindi si è agita solo sull'uscita.
+- **A7** rimosse le colonne `motivazione*` dalla tabella (il motivo vive nella
+  scheda e nei filtri).
+- **A8** `.sidebar-footer` su una riga sola.
+- **A9** `VIEW_HINTS` come unica fonte degli hint di vista.
+- **A2 non applicabile**: la voce «Match completi» non esiste più nel codice
+  corrente; l'intervento è confluito in **B2** (dashboard).
+
+### Compattazioni (B)
+
+- **B1** `#count` in forma corta + spiegazione in `#count-help-body`
+  (apribile), invece di una frase lunga sempre visibile.
+- **B2** `renderDashboard` riscritto: **6 tile** + una card «Copertura dati»;
+  eliminati i KPI ripetuti tra tile e tabelle.
+- **B3 cella di servizio unica**: i controlli ★ / 🏠 / 🗑 / ✔ non occupano più
+  quattro colonne. `svcCells()` emette **un solo** `<td class="svc">` con i
+  quattro controlli dentro un wrapper `<span class="svc-in">`; nell'intestazione
+  un solo `<th class="svc svc-grp" data-key="__sel"
+  data-keys="__sel __pref __vis __scarta">` conserva l'ordinamento multiplo.
+- **B4/B5** compattazione generale di padding/gap e utility di layout
+  (`.stack`, `.stack-sm`, `.stack-lg`, `.full-w`) al posto di CSS ripetuto.
+- **B6** barra delle azioni in `.azioni` con `.toggle-grp` per gli interruttori.
+- **B7** filtri in popover `<details id="f-pop">` con `updateFilterBadge()` che
+  riassume i filtri attivi sul pulsante (chiuso = un bottone, non un pannello).
+- **B8** topbar e pannello chat più compatti.
+
+### Riorganizzazioni (C)
+
+- **C1 viste per-portale solo se sensate**: nel ciclo sui portali le viste di
+  analisi (`big`, `sma`, `mic`, `reno`, `stale`, `lead`, `affitto`) compaiono
+  solo se hanno righe — `keep(id, n) = n || on(id)`, così la vista **attiva**
+  non sparisce quando è a zero risultati. Le viste global-only (`multi`,
+  `valutazioni`, `admin`, `pipeline`, `scarti`, `preferiti`, `visitati`) non
+  sono duplicate dentro i portali.
+- **C2 sidebar GLOBAL a sezioni**: nuova `navSec(label)` →
+  `<div class="nav-sec" aria-hidden="true">` (non interattiva, senza listener).
+  Sei sezioni: **Operatività** (dashboard/oggi/novita/mappa), **Selezione**
+  (big/sma/mic/tutti/multi), **Flip** (reno/stale), **Contatti manuali**
+  (lead/affitto), **Memoria** (preferiti/visitati/pipeline/scarti), **Sistema**
+  (valutazioni/admin).
+- **C3 slot unico `#view-toolbar`**: le toolbar specifiche di vista
+  (`renderScartiToolbar`, `ensureOggiPendSection`, `ensurePipeToolsSection`)
+  sono ancorate allo slot dichiarato in `index.html`, con fallback al
+  comportamento precedente se lo slot manca. Una sola posizione per gli
+  strumenti di vista, invece di inserimenti sparsi nel DOM.
+- **C5 dettaglio**: chip e diagnostica separati in `chips[]` e `diag[]` →
+  griglia compatta `.chip-grid` + `<details class="diag-fold">` per la
+  diagnostica (apribile, non sempre in vista).
+- **A5 dettaglio**: barra `.detail-actions` unica con `.acc-inline`; l'editor di
+  scarto è collassato in `.scarto-fold` **restando nel DOM** (vincolo dei test
+  visitati: `.scarto-editor` presente, `.scarto-testo[required]` falso).
+- **C4 decaduta**: la voce `vzone` non esiste nel codice corrente (rimossa da
+  D43).
+
+### Fix obbligato: cliccabilità della cella di servizio
+
+`tbody td { overflow:hidden; text-overflow:ellipsis }` si applica anche a
+`td.svc`: con una `max-width` fissa i quattro controlli inline superavano il
+bordo della cella e l'ultimo pulsante risultava **non cliccabile** (Playwright:
+«`<td class="svc">` intercepts pointer events»). Soluzione: la cella aderisce al
+contenuto (`width:1%; max-width:none; min-width:84px; padding:5px 4px`), i
+controlli stanno in `.svc-in { display:inline-flex; gap:3px }`, i bottoni
+perdono padding interno (`padding:0; font-size:13px`); su mobile
+(`max-width:760px`) `min-width:70px` e `gap:2px`. **`display:grid` su un `<td>`
+resta vietato**: annulla `table-cell`. Diagnosi riproducibile con
+`document.elementFromPoint()` sul centro del bottone + `getBoundingClientRect()`.
+
+### Vincoli preservati
+
+Nessun selettore usato dai test è stato rinominato: `#portal-nav .nav-item`
+(con `data-portal`/`data-view`), badge `.n` su `[data-view="visitati" |
+"preferiti" | "scarti"]`, `.scarta-btn[data-scarta|data-ripristina]`,
+`.da-agente`, `.agente-mark`, `.visita-btn`. `refreshVisitatiCounts()` e
+`refreshPrefCounts()` creano/rimuovono `.n` in-place sui selettori
+`[data-view=…]`, quindi funzionano anche con le sezioni nuove. `test-sito-
+selezione.mjs` è stato aggiornato dove l'asserzione descriveva la struttura
+vecchia (cella di servizio unica, indice colonna `nth(5)`→`nth(2)`, tre
+asserzioni su `#btn-crm` spostate sul `title`).
+
+### Ambiente di verifica
+
+Il D1 **locale** era fermo a `0003`: `/api/pipeline` rispondeva 500
+(`no such table: pipeline`) e `POST /api/marks` 400
+(`table marks has no column named origine`). Applicate `migrations/0004` …
+`0009` con `wrangler d1 execute radar-crm --local --file …`. Il worker di test
+va avviato sulla porta **8789** (`wrangler pages dev dist-cf --port 8789`):
+`npm run cf:dev` usa 8788 e `crmShowError()` riconosce il worker locale solo su
+`127.0.0.1:8789`, altrimenti il sito mostra il link «Apri questa vista sul
+worker locale» e l'asserzione «nessun link ridondante» fallisce.
+
+**Test**: `node --check site-src/app.js` OK; suite pura
+`scripts/test-all.mjs` **46/46**; `test-font-mobile.mjs` **19/19**;
+`test-sito-selezione.mjs` **73 ok / 0 ko**; `test-sito-visitati.mjs`
+**38 ok / 0 ko**; `test-sito-scarti-agente.mjs` **14 ok / 0 ko**.

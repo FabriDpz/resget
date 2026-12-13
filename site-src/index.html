@@ -24,22 +24,31 @@
       <div class="title-row">
         <button id="nav-toggle" class="nav-toggle" type="button" aria-label="Apri il menu di navigazione" aria-expanded="false">☰</button>
         <h1 id="view-title">Dashboard</h1>
-        <button id="map-exit" type="button" class="mapview-btn hidden" title="Torna alla dashboard (Esc)">✕ Esci dalla mappa</button>
+        <button id="map-exit" type="button" class="hidden" title="Torna alla vista elenco (Esc)">✕ Esci dalla mappa</button>
       </div>
       <div class="controls">
         <input type="search" id="q" placeholder="Cerca (zona, titolo, ID, agenzia…)">
-        <select id="f-zona"><option value="">Tutte le zone</option></select>
-        <select id="f-stato"><option value="">Tutti gli stati</option></select>
-        <select id="f-extra" class="hidden"></select>
-        <button id="btn-csv" type="button" title="Esporta la vista corrente (righe filtrate e ordinate) in CSV">⬇ CSV</button>
-        <button id="btn-open-ads" type="button" title="Apre gli annunci originali (sui portali) delle righe selezionate in nuove schede; senza selezione, della vista corrente. Chrome può chiedere di consentire i popup per questo sito.">🔗 Apri annunci</button>
-        <button id="btn-crm" type="button" disabled title="Invia gli immobili selezionati al tuo supporter per una valutazione">📤 Invia in valutazione (0)</button>
-        <div id="sel-bar" class="sel-bar hidden" title="Righe selezionate con la checkbox: la selezione resta passando tra le viste (SMA + MIC insieme); CSV e invio usano tutte le selezionate">
-          <span id="sel-count">0 selez.</span>
-          <button id="btn-sel-clear" type="button" title="Azzera la selezione">✕</button>
+        <details id="f-pop" class="f-pop">
+          <summary id="f-pop-sum" title="Filtra per zona, stato e criteri della vista">⚙ Filtri</summary>
+          <div class="f-pop-body">
+            <select id="f-zona"><option value="">Tutte le zone</option></select>
+            <select id="f-stato"><option value="">Tutti gli stati</option></select>
+            <select id="f-extra" class="hidden"></select>
+          </div>
+        </details>
+        <div class="azioni">
+          <button id="btn-csv" type="button" title="Esporta la vista corrente (righe filtrate e ordinate) in CSV">⬇ CSV</button>
+          <button id="btn-open-ads" type="button" title="Apre gli annunci originali (sui portali) delle righe selezionate in nuove schede; senza selezione, della vista corrente. Chrome può chiedere di consentire i popup per questo sito.">🔗 Apri annunci</button>
+          <button id="btn-crm" type="button" disabled title="Invia gli immobili selezionati al tuo supporter per una valutazione">📤 Invia in valutazione</button>
+          <div id="sel-bar" class="sel-bar hidden" title="Righe selezionate con la checkbox: la selezione resta passando tra le viste (SMA + MIC insieme); CSV e invio usano tutte le selezionate">
+            <span id="sel-count">0 selez.</span>
+            <button id="btn-sel-clear" type="button" title="Azzera la selezione">✕</button>
+          </div>
         </div>
-        <label id="lbl-visitati" class="toggle-scarti hidden" title="Mostra temporaneamente anche gli immobili già visitati (restano esclusi dalle liste operative)"><input type="checkbox" id="chk-visitati"> mostra visitati</label>
-        <label id="lbl-scarti" class="toggle-scarti hidden" title="Mostra temporaneamente anche gli annunci scartati (restano esclusi dai conteggi operative)"><input type="checkbox" id="chk-scarti"> mostra scarti</label>
+        <div class="toggle-grp">
+          <label id="lbl-visitati" class="toggle-scarti hidden" title="Mostra temporaneamente anche gli immobili già visitati (restano esclusi dalle liste operative)"><input type="checkbox" id="chk-visitati"> 🏠 visti</label>
+          <label id="lbl-scarti" class="toggle-scarti hidden" title="Mostra temporaneamente anche gli annunci scartati (restano esclusi dai conteggi operative)"><input type="checkbox" id="chk-scarti"> 🗑 scarti</label>
+        </div>
       </div>
       <div class="topbar-right">
         <button id="btn-chat" type="button" title="Assistente: cerca e confronta annunci in linguaggio naturale" aria-expanded="false">💬</button>
@@ -49,14 +58,23 @@
     </header>
     <section id="dashboard" class="hidden"></section>
     <section id="table-wrap">
-      <div id="count" class="count"></div>
+      <div class="count-row">
+        <div id="count" class="count"></div>
+        <details id="count-help" class="count-help hidden">
+          <summary title="Come funziona questa vista">ⓘ</summary>
+          <div id="count-help-body" class="count-help-body"></div>
+        </details>
+      </div>
+      <!-- C3: slot unico per le toolbar dipendenti dalla vista (Scarti, Oggi,
+           Pipeline). Le sezioni create in JS si ancorano qui, non più sparse
+           prima di #table-wrap: una sola posizione, zero salti di layout. -->
+      <div id="view-toolbar"></div>
       <div class="table-scroll"><table id="tbl"><thead></thead><tbody></tbody></table></div>
     </section>
   </main>
   <div id="mapview" class="mapview hidden">
     <div id="mapview-canvas"></div>
     <div class="mapview-ctrls">
-      <button id="mapview-back" type="button" class="mapview-btn">← Dashboard</button>
       <div class="mapview-info">
         <div id="mapview-counts" class="mapview-counts"></div>
         <div class="mapview-legend">
@@ -64,7 +82,7 @@
           <span><i class="dot dot-sma"></i>SMA</span>
           <span><i class="dot dot-mic"></i>MIC</span>
           <span><i class="dot dot-reno"></i>ROI% FLIP RENO</span>
-          <span class="mapview-hint">Clic = dettaglio · Ctrl+rotella = zoom</span>
+          <span class="mapview-hint">Clic = dettaglio · Ctrl+rotella = zoom · Esc = esci</span>
         </div>
       </div>
     </div>

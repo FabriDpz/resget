@@ -89,13 +89,14 @@ await page.waitForSelector('#portal-nav .nav-item', { timeout: 90000 });
 await page.evaluate(() => { location.hash = '#/global/big'; });
 await page.waitForSelector('#tbl tbody tr.row', { timeout: 90000 });
 
-// --- 1. struttura: celle di servizio in testa e in ogni riga
+// --- 1. struttura: cella di servizio unica (B3) in testa e in ogni riga
 const head = await page.evaluate(() => Array.from(document.querySelectorAll('#tbl thead th')).map((th) => th.dataset.key || th.textContent.trim()));
-t('thead: prime quattro colonne di servizio __sel/__pref/__vis/__scarta', head[0] === '__sel' && head[1] === '__pref' && head[2] === '__vis' && head[3] === '__scarta', JSON.stringify(head.slice(0, 5)));
+const svcKeys = await page.evaluate(() => (document.querySelector('#tbl thead th.svc')?.dataset.keys || '').split(' '));
+t('thead: colonna di servizio unica con __sel/__pref/__vis/__scarta', head[0] === '__sel' && !head.slice(1).some((h) => h.startsWith('__')) && svcKeys.length === 4 && svcKeys[1] === '__pref' && svcKeys[2] === '__vis' && svcKeys[3] === '__scarta', JSON.stringify(head.slice(0, 3)));
 const rowCount = await page.locator('#tbl tbody tr.row').count();
-const svcOk = await page.evaluate(() => Array.from(document.querySelectorAll('#tbl tbody tr.row')).every((tr) => tr.querySelectorAll('td.svc').length === 4 && tr.querySelector('.row-sel') && tr.querySelector('.star') && tr.querySelector('.visita-btn') && tr.querySelector('.scarta-btn')));
+const svcOk = await page.evaluate(() => Array.from(document.querySelectorAll('#tbl tbody tr.row')).every((tr) => tr.querySelectorAll('td.svc').length === 1 && tr.querySelector('td.svc .row-sel') && tr.querySelector('td.svc .star') && tr.querySelector('td.svc .visita-btn') && tr.querySelector('td.svc .scarta-btn')));
 t('ogni riga ha checkbox + stella + visitato + scarta', svcOk && rowCount > 0, `righe=${rowCount}`);
-t('CSV non contiene le colonne di servizio', !head.slice(4).some((h) => h.includes('__')));
+t('CSV non contiene le colonne di servizio', !head.slice(1).some((h) => h.includes('__')));
 
 // --- 2. stella: segna un preferito senza aprire il dettaglio
 const firstId = await page.locator('#tbl tbody tr.row .star').first().getAttribute('data-pref');
@@ -161,8 +162,8 @@ await page.locator('#sel-all').check();
 await page.waitForTimeout(200);
 const allSel = await page.evaluate(() => ({ n: document.querySelectorAll('#tbl tbody tr.row.is-selected').length, tot: document.querySelectorAll('#tbl tbody tr.row').length, lbl: document.querySelector('#sel-count').textContent }));
 t('#sel-all seleziona tutte le righe visibili', allSel.n === allSel.tot && allSel.tot > 2, `${allSel.n}/${allSel.tot}`);
-const nth = await page.locator('#tbl thead th').nth(5).getAttribute('data-key');
-await page.locator('#tbl thead th').nth(5).click();
+const nth = await page.locator('#tbl thead th').nth(2).getAttribute('data-key');
+await page.locator('#tbl thead th').nth(2).click();
 await page.waitForSelector('#tbl tbody tr.row');
 await page.waitForTimeout(200);
 const afterSort = await page.evaluate(() => ({ n: document.querySelectorAll('#tbl tbody tr.row.is-selected').length, lbl: document.querySelector('#sel-count').textContent }));
@@ -223,13 +224,15 @@ const crossSel = await page.evaluate(() => ({
   bar: document.querySelector('#sel-bar').className,
   lbl: document.querySelector('#sel-count').textContent,
   crm: document.querySelector('#btn-crm').textContent,
+  crmTitle: document.querySelector('#btn-crm').title,
+  crmDis: document.querySelector('#btn-crm').disabled,
 }));
-t('cambio vista SMA→MIC: la selezione SMA resta', !crossSel.bar.includes('hidden') && crossSel.crm.includes(`(${smaCount})`), JSON.stringify(crossSel));
+t('cambio vista SMA→MIC: la selezione SMA resta', !crossSel.bar.includes('hidden') && crossSel.crmDis === false && crossSel.crmTitle.includes(`i ${smaCount} immobili`), JSON.stringify(crossSel));
 t('toolbar: conteggio dichiara le righe in altre viste', crossSel.lbl.includes('altre viste'), crossSel.lbl);
 await page.locator('#sel-all').check();
 await page.waitForTimeout(200);
-const bothSel = await page.evaluate(() => document.querySelector('#btn-crm').textContent);
-t('SMA + MIC selezionati insieme nel pulsante invio', bothSel.includes(`(${smaCount + micCount})`), `${bothSel} attesi=${smaCount + micCount}`);
+const bothSel = await page.evaluate(() => document.querySelector('#btn-crm').title);
+t('SMA + MIC selezionati insieme nel pulsante invio', bothSel.includes(`i ${smaCount + micCount} immobili`), `${bothSel} attesi=${smaCount + micCount}`);
 // il modale prende TUTTE le selezionate, anche quelle fuori vista
 await page.locator('#btn-crm').click();
 await page.waitForSelector('#crm-modal:not(.hidden)', { timeout: 30000 });
@@ -349,8 +352,8 @@ if (!(await page.evaluate(() => document.querySelector('#sel-bar').classList.con
 const viewRows = await page.locator('#tbl tbody tr.row').count();
 await page.locator('#tbl tbody tr.row .row-sel').first().check();
 await page.waitForTimeout(150);
-const crmBtn = await page.evaluate(() => ({ txt: document.querySelector('#btn-crm').textContent, dis: document.querySelector('#btn-crm').disabled }));
-t('#btn-crm attivo con 1 riga selezionata', crmBtn.dis === false && /\(1\)/.test(crmBtn.txt), JSON.stringify(crmBtn));
+const crmBtn = await page.evaluate(() => ({ txt: document.querySelector('#btn-crm').textContent, dis: document.querySelector('#btn-crm').disabled, title: document.querySelector('#btn-crm').title }));
+t('#btn-crm attivo con 1 riga selezionata', crmBtn.dis === false && /i 1 immobili/.test(crmBtn.title), JSON.stringify(crmBtn));
 await page.locator('#btn-crm').click();
 await page.waitForSelector('#crm-modal:not(.hidden)', { timeout: 30000 });
 const modal1 = await page.evaluate(() => ({
