@@ -829,3 +829,42 @@ tr.row.is-selected > td { background: var(--accent-soft); }
 @media (max-width: 620px) {
   .adm-set-row { grid-template-columns: 1fr; gap: 4px; }
 }
+
+/* Duplicate review: grouped sources, evidence and explicit rejection proposals. */
+#dup-modal .crm-sheet { max-width: 1000px; }
+body.map-mode #dup-modal { z-index: 1320; }
+#dup-body { overscroll-behavior: contain; }
+.dup-reference { border: 1px solid var(--accent); border-radius: 10px; padding: 12px; background: var(--bg); }
+.dup-reference h3 { margin: 6px 0; font-size: calc(15px * var(--fs, 1)); }
+.dup-group { border-top: 1px solid var(--line); padding: 12px 0; }
+.dup-group > summary { cursor: pointer; font-weight: 600; }
+.dup-group .dup-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 10px; }
+.dup-group .dup-row { min-width: 0; overflow-wrap: anywhere; }
+.dup-description { margin-top: 6px; font-size: calc(12px * var(--fs, 1)); }
+.dup-description summary { color: var(--accent); cursor: pointer; }
+.dup-description p { max-height: 220px; overflow: auto; white-space: pre-wrap; line-height: 1.5; }
+.dup-review-status { min-height: 20px; padding: 6px 0; }
+.dup-apply { border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin: 10px 0; }
+.dup-apply h3 { margin: 0 0 6px; }
+.dup-proposal { display: flex; gap: 10px; padding: 10px 0; cursor: pointer; border-top: 1px solid var(--line); }
+.dup-proposal input { flex: 0 0 auto; align-self: flex-start; margin-top: 4px; accent-color: var(--accent); }
+.dup-proposal .motiv { display: block; margin-top: 4px; }
+.dup-apply button { margin-top: 10px; max-width: 100%; white-space: normal; }
+.dup-apply button:disabled { opacity: .5; cursor: not-allowed; }
+@media (max-width: 640px) {
+  .dup-group .dup-list { grid-template-columns: minmax(0, 1fr); }
+  .dup-apply button { width: 100%; }
+}
+body.dup-open { overflow: hidden; }
+
+.dup-ai { border: 1px solid var(--accent); border-radius: 10px; padding: 12px; margin: 12px 0; }
+.dup-ai h3 { margin: 0 0 10px; }
+.dup-ai-providers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
+.dup-ai-providers .motiv { display: block; margin-top: 4px; }
+.dup-ai-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.dup-ai-verdict { min-width: 0; border: 1px solid var(--line); border-radius: 8px; padding: 8px; overflow-wrap: anywhere; }
+.dup-conflict { color: var(--rosso); font-size: calc(12px * var(--fs, 1)); margin-top: 4px; }
+@media (max-width: 640px) {
+  .dup-ai-providers, .dup-ai-grid { grid-template-columns: minmax(0, 1fr); }
+  #dup-ai-start { width: 100%; white-space: normal; }
+}

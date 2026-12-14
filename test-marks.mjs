@@ -27,7 +27,7 @@ const test = async (name, fn) => {
   }
 };
 
-const MIGRAZIONI = ['0001_crm.sql', '0002_crm_note_tags.sql', '0003_marks.sql', '0004_marks_origine.sql', '0005_marks_prezzo_accettato.sql', '0006_pipeline.sql', '0007_registry.sql', '0011_operatore.sql'];
+const MIGRAZIONI = ['0001_crm.sql', '0002_crm_note_tags.sql', '0003_marks.sql', '0004_marks_origine.sql', '0005_marks_prezzo_accettato.sql', '0006_pipeline.sql', '0007_registry.sql', '0011_operatore.sql', '0013_marks_identita.sql'];
 function freshDb() {
   const sqlite = new DatabaseSync(':memory:');
   for (const f of MIGRAZIONI) sqlite.exec(readFileSync(new URL(`./migrations/${f}`, import.meta.url), 'utf8'));

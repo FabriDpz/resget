@@ -374,6 +374,7 @@
   const entryScarto = (a) => voceScarto(a)?.entry || null;
   const scartaAd = (a, motivo, categorie) => {
     const entry = {
+      identita: SC.referenzaScarto(a),
       motivo: String(motivo || '').slice(0, MOTIVO_MAX),
       categorie: RM.normalizzaCategorie(categorie),
       data: new Date().toISOString().slice(0, 10),
@@ -386,7 +387,10 @@
     const keys = SC.chiaviAd(a);
     for (const k of keys) scarti[k] = { ...entry };
     saveScarti();
-    marksPush({ op: 'save', kind: 'scarto', keys, entry });
+    // The API accepts up to 50 keys per write, including large source groups.
+    const writes = [];
+    for (let i = 0; i < keys.length; i += 50) writes.push(marksPush({ op: 'save', kind: 'scarto', keys: keys.slice(i, i + 50), entry }));
+    return Promise.all(writes).then((results) => results.find((r) => !r.ok) || { ok: true });
   };
   // Aggiorna testo/categorie senza toccare la data dello scarto originale.
   const aggiornaMotivo = (a, motivo, categorie) => {
@@ -414,14 +418,14 @@
     return n;
   };
   const ripristinaAd = (a) => {
-    const keys = SC.chiaviAd(a);
+    const keys = SC.chiaviRipristino(a, scarti);
     for (const k of keys) delete scarti[k];
     // Anche eventuali entry salvate col solo URL (versioni future/altro device):
     // solo URL confrontabili (D36), mai redirect di tracciamento generici.
     const u = SC.urlConfrontabile(a.url);
     for (const [k, s] of Object.entries(scarti)) if (u && SC.urlConfrontabile(s.url) === u) delete scarti[k];
     saveScarti();
-    marksPush({ op: 'delete', kind: 'scarto', keys, url: a.url || '' });
+    for (let i = 0; i < keys.length; i += 50) marksPush({ op: 'delete', kind: 'scarto', keys: keys.slice(i, i + 50), url: a.url || '' });
   };
   const scartiCountFor = (portalId) => (portalId === 'colli' ? (D.colli?.ads || []) : (D.global?.ads || [])).filter(isScartato).length;
   // Come per i visitati: il registro ha più chiavi per annuncio (id + fonti),
@@ -943,7 +947,7 @@
 
   function dupPool(tutto) {
     if (!DUP) return null;
-    const stamp = `${window.RADAR_DATA?.generatedAt || ''}|${tutto ? 'all' : 'win'}`;
+    const stamp = window.RADAR_DATA?.generatedAt || '';
     if (dupState.stamp !== stamp) {
       dupState.stamp = stamp;
       const corpus = DUP.corpus(window.RADAR_DATA);
@@ -973,7 +977,7 @@
     if (!DUP) return [];
     const pool = dupPool(true);
     const target = pool.find((x) => dupKey(x) === dupKey(a)) || DUP.normalizzaAd(a, 'global');
-    return DUP.candidatiDi(target, pool).slice(0, 3);
+    return DUP.candidatiDi(target, pool);
   }
 
   function dupCol() {
@@ -993,9 +997,11 @@
   function dupHtml(a) {
     if (!DUP) return '';
     const cand = dupCandidati(a);
-    if (!cand.length) {
-      return `<h4>Possibili duplicati</h4><div class="motiv">Nessun altro annuncio del corpus somiglia a questo (soglia ${Math.round(DUP.SOGLIA_SOSPETTO * 100)}%).</div>`;
-    }
+    const pool = dupPool(true), target = pool.find((x) => dupKey(x) === dupKey(a)) || DUP.normalizzaAd(a, 'global');
+    const known = new Set(target.fontiChiavi.filter((k) => k !== dupKey(target))).size;
+    const summary = known ? 'Gia raggruppato con altri ' + known + ' annunci. ' : '';
+    const check = '<button type="button" class="btn-ghost-sm" data-dup-check>Verifica duplicati</button>';
+    if (!cand.length) return '<h4>Duplicati</h4><div class="motiv">' + esc(summary) + 'Nessun ulteriore duplicato sospetto nei dati disponibili.</div>' + check;
     const riga = (c) => {
       const ad = c.ad;
       const pct = Math.round(c.punteggio * 100);
@@ -1021,8 +1027,278 @@
         <div class="dup-more hidden motiv">${esteso || 'Nessun altro dato disponibile.'}</div>
       </div>`;
     };
-    return `<h4>Possibili duplicati <span class="badge info" title="Confronto ricalcolato nel browser con le stesse regole del build (core/dedup.mjs), su tutto il corpus: ${dupState.corpus?.length || 0} annunci inclusi quelli già scartati">${cand.length}${cand.length >= 3 ? '+' : ''}</span></h4>
-      <div class="dup-list">${cand.map(riga).join('')}</div>`;
+    return `<h4>Possibili duplicati <span class="badge info" title="Confronto ricalcolato nel browser con le stesse regole del build (core/dedup.mjs), su tutto il corpus: ${dupState.corpus?.length || 0} annunci inclusi quelli già scartati">${cand.length}</span></h4>
+      <p class="motiv">${esc(summary)}</p>${check}<div class="dup-list">${cand.slice(0, 3).map(riga).join('')}</div>`;
+  }
+
+  // Read-only classification. A plan always checks each destination directly
+  // against a marked source; similarities never propagate through a chain.
+  function dupAdWithSources(ad) {
+    const raw = ad._raw || ad;
+    return { ...raw, fonti: (ad.fontiChiavi || []).map((key) => {
+      const i = key.indexOf(':'); return { portale: key.slice(0, i), id: key.slice(i + 1) };
+    }).concat(raw.fonti || []) };
+  }
+  function dupMark(ad) {
+    const raw = dupAdWithSources(ad);
+    const rejected = SC.voceMarcato(raw, scarti);
+    if (rejected) return { ...rejected, kind: 'scarto' };
+    const visited = SC.voceMarcato(raw, visitati);
+    return visited ? { ...visited, kind: 'visitato' } : null;
+  }
+  function dupPairKey(a, b) { return [dupKey(a), dupKey(b)].sort().join('|'); }
+  function dupIdentityProof(a, b) {
+    const proof = DUP.verificaIdentita(a, b);
+    if (typeof dupReview === 'undefined') return proof;
+    const pair = dupReview.aiRows?.find((r) => [r.aKey, r.bKey].sort().join('|') === dupPairKey(a, b));
+    if (pair && ['conflict', 'disagreement', 'different'].includes(pair.summary)) {
+      return { ...proof, comprovata: false, conflitti: [...proof.conflitti, 'Giudizi AI contrari o discordanti'] };
+    }
+    if (!proof.comprovata && !proof.conflitti.length && pair && dupReview.aiAccepted.has(dupPairKey(a, b))
+      && ['agreement', 'single-positive'].includes(pair.summary)) {
+      return { ...proof, comprovata: true, prove: ['Identita confermata dall\'operatore dopo confronto AI; verifica ' + dupReview.aiJobId,
+        ...[pair.alibaba, pair.openai].filter((r) => r.status === 'ok').map((r) => r.model + ': ' + r.evidence.join('; '))] };
+    }
+    return proof;
+  }
+  function dupAiHtml() {
+    const ai = dupReview.aiStatus;
+    const providers = [['alibaba', 'Alibaba decision-model'], ['openai', 'OpenAI / Codex con ChatGPT']].map(([key, title]) => {
+      const p = ai?.providers?.[key];
+      return `<div><b>${title}</b> ${badge(p?.available && ai.online ? 'Disponibile' : 'Non disponibile', p?.available && ai.online ? 'verde' : 'giallo')}`
+        + `<span class="motiv">${esc(p?.message || (!ai?.online ? 'Processo AI locale non collegato.' : p?.model || ''))}</span></div>`;
+    }).join('');
+    const labels = { agreement: 'I due modelli concordano', 'single-positive': 'Un giudizio favorevole: conferma umana richiesta',
+      disagreement: 'Giudizi discordanti', different: 'I modelli indicano immobili diversi', conflict: 'Contraddizioni: non propagare lo scarto', uncertain: 'Dati insufficienti o giudizio incerto' };
+    const verdictHtml = (label, r) => `<div class="dup-ai-verdict"><b>${label}</b> ${badge(r.status !== 'ok' ? r.status === 'unavailable' ? 'Non configurato' : 'Errore' : r.sameProperty == null ? 'Dati insufficienti' : r.sameProperty ? 'Stesso immobile' : 'Immobile diverso', r.status === 'ok' && r.sameProperty ? 'verde' : 'info')}`
+      + `<div class="motiv">${esc(r.model)}${r.confidence != null ? ' \u00b7 fiducia dichiarata ' + Math.round(r.confidence * 100) + '%' : ''}</div>`
+      + `<div class="motiv">${esc(r.message || r.evidence.join('; ') || 'Nessuna prova concreta restituita.')}</div>`
+      + (r.contradictions.length ? `<div class="dup-conflict">${esc(r.contradictions.join('; '))}</div>` : '') + '</div>';
+    const rows = dupReview.aiRows.map((r, i) => {
+      const other = dupPool(true).find((a) => dupKey(a) === r.bKey);
+      if (!other) return '';
+      const proof = DUP.verificaIdentita(dupReview.target, other);
+      const canConfirm = !proof.comprovata && !proof.conflitti.length && ['agreement', 'single-positive'].includes(r.summary);
+      return `<article class="dup-row"><div class="dup-head"><b>${esc(other.titolo)}</b> ${badge(labels[r.summary] || 'Da verificare', canConfirm ? 'giallo' : 'info')}</div>`
+        + `${dupMarkHtml(other)}<div class="motiv">${dupDataLine(other)}</div>`
+        + `<details class="dup-description"><summary>Confronta descrizione e indirizzo</summary><p>${esc(DUP.indirizzoVerifica(other).text)}\n${esc(other.descrizione)}</p></details>`
+        + `<div class="dup-ai-grid"><div class="dup-ai-verdict"><b>Deterministico</b><div class="motiv">${esc(proof.comprovata ? proof.prove.join('; ') : proof.conflitti.join('; ') || 'Identita non comprovata dalle sole regole.')}</div></div>`
+        + verdictHtml('Alibaba', r.alibaba) + verdictHtml('OpenAI / Codex', r.openai) + '</div>'
+        + (canConfirm ? `<label class="dup-proposal"><input type="checkbox" data-dup-ai-confirm="${i}"${dupReview.aiAccepted.has(dupPairKey(dupReview.target, other)) ? ' checked' : ''}><span>Ho confrontato le prove e confermo che si tratta dello stesso immobile</span></label>` : '') + '</article>';
+    }).join('');
+    return `<section class="dup-ai"><h3>Approfondimento AI</h3><div class="dup-ai-providers">${providers}</div>`
+      + '<p class="motiv">Confronta fino a 3 coppie, includendo candidati sotto la soglia delle regole. Usa la quota Codex del tuo account ChatGPT; riutilizza i risultati sui dati invariati. Ogni modello mantiene il proprio giudizio.</p>'
+      + `<button type="button" class="crm-primary" id="dup-ai-start"${dupReview.aiBusy ? ' disabled' : ''}>${dupReview.aiBusy ? 'Analisi AI in corso...' : 'Analizza con gli strumenti AI disponibili'}</button>`
+      + `<p class="motiv" role="status" aria-live="polite">${esc(dupReview.aiMessage || '')}</p><div class="dup-list">${rows}</div></section>`;
+  }
+  function dupBindAi() {
+    $('#dup-ai-start')?.addEventListener('click', dupAiStart);
+    $('#dup-body').querySelectorAll('[data-dup-ai-confirm]').forEach((el) => el.addEventListener('change', () => {
+      const row = dupReview.aiRows[Number(el.dataset.dupAiConfirm)];
+      const pairKey = [row.aKey, row.bKey].sort().join('|');
+      if (el.checked) dupReview.aiAccepted.add(pairKey); else dupReview.aiAccepted.delete(pairKey);
+      dupRenderReview('Identita aggiornata dopo il confronto AI: controlla le proposte di scarto.');
+    }));
+  }
+  function dupAiUpdateRegion() {
+    const region = $('#dup-ai-region');
+    if (!region || !dupReview.target) return;
+    region.innerHTML = dupAiHtml(); dupBindAi(); dupUpdateApply();
+  }
+  async function dupAiStart() {
+    if (!dupReview.target || dupReview.aiBusy || dupReview.busy) return;
+    const epoch = dupReview.epoch;
+    dupReview.aiBusy = true; dupReview.aiMessage = 'Accodamento della verifica. Nessuno scarto viene eseguito.';
+    dupReview.aiAccepted.clear(); dupReview.aiRows = []; dupReview.aiJobId = null;
+    dupRenderReview('Analisi AI accodata: attendi i giudizi prima di selezionare gli scarti.');
+    $('#dup-close')?.focus();
+    const res = await apiFetch('/api/duplicates', { method: 'POST', body: JSON.stringify({ action: 'start', key: dupKey(dupReview.target), stamp: D.generatedAt }) });
+    if (epoch !== dupReview.epoch || !dupReview.target) return;
+    if (!res.ok || !res.body?.job) {
+      dupReview.aiBusy = false; dupReview.aiMessage = res.body?.error || 'Analisi AI non raggiungibile. Verifica che il processo locale sia avviato.';
+      dupAiUpdateRegion(); return;
+    }
+    dupReview.aiJobId = res.body.job.id;
+    dupAiReceive(res.body.job, epoch, res.body.cached);
+  }
+  function dupAiReceive(job, epoch, cached = false) {
+    if (epoch !== dupReview.epoch || !dupReview.target) return;
+    if (job.state === 'done') {
+      dupReview.aiBusy = false; dupReview.aiRows = job.result || [];
+      dupReview.aiMessage = job.pairCount ? (cached ? 'Risultati riutilizzati dalla cache.' : 'Confronto AI completato. Verifica prove e differenze prima di confermare l\'identita.') : 'Nessun ulteriore candidato adatto: gli annunci gia raggruppati sono esclusi dalle chiamate AI.';
+      const existing = new Set([dupKey(dupReview.target), ...dupReview.report.raggruppati.map((r) => r.chiave), ...dupReview.report.comprovati.map((r) => r.chiave), ...dupReview.report.sospetti.map((r) => r.chiave), ...dupReview.report.indirizzo.map((r) => r.chiave)]);
+      for (const row of dupReview.aiRows) {
+        if (existing.has(row.bKey)) continue;
+        const ad = dupPool(true).find((a) => dupKey(a) === row.bKey);
+        if (ad) dupReview.report.sospetti.push({ ad, chiave: row.bKey, punteggio: row.deterministic.score, verifica: DUP.verificaIdentita(dupReview.target, ad) });
+      }
+      dupRenderReview('Risultati AI disponibili. Le proposte richiedono identita verificata e conferma esplicita.');
+      return;
+    }
+    if (job.state === 'error') { dupReview.aiBusy = false; dupReview.aiMessage = 'La verifica AI e scaduta. Riprova.'; dupAiUpdateRegion(); return; }
+    dupReview.aiMessage = job.state === 'running' ? 'Confronto dei modelli in corso. Puoi chiudere la finestra e riprendere la stessa verifica in seguito.' : 'Richiesta in coda al processo locale.';
+    dupAiUpdateRegion();
+    clearTimeout(dupReview.aiTimer);
+    dupReview.aiTimer = setTimeout(async () => {
+      if (epoch !== dupReview.epoch || !dupReview.target) return;
+      const res = await apiFetch('/api/duplicates?id=' + encodeURIComponent(job.id));
+      if (epoch !== dupReview.epoch || !dupReview.target) return;
+      if (!res.ok || !res.body?.job) { dupReview.aiBusy = false; dupReview.aiMessage = 'Aggiornamento AI interrotto. Riapri la verifica per riprendere il risultato salvato.'; dupAiUpdateRegion(); return; }
+      dupAiReceive(res.body.job, epoch);
+    }, 2000);
+  }
+
+  function dupDiscardPlan(report) {
+    const ads = [report.target, ...report.raggruppati.map((r) => r.ad), ...report.comprovati.map((r) => r.ad), ...report.sospetti.map((r) => r.ad), ...report.indirizzo.map((r) => r.ad)];
+    const sources = ads.map((ad) => ({ ad, mark: dupMark(ad) })).filter((s) => s.mark);
+    const plan = [], used = new Set();
+    for (const ad of ads) {
+      if (dupMark(ad)) continue;
+      const keys = SC.chiaviAd(dupAdWithSources(ad));
+      if (!keys.length || keys.some((k) => used.has(k))) continue;
+      for (const source of sources) {
+        const proof = dupIdentityProof(source.ad, ad);
+        if (!proof.comprovata) continue;
+        const mark = source.mark, oldPrice = Number(mark.entry.prezzo);
+        if (mark.kind === 'scarto' && (mark.entry.categorie || []).includes('prezzo')
+          && oldPrice > 0 && ad.prezzo > 0 && ad.prezzo <= oldPrice * 0.9) continue;
+        const state = mark.kind === 'scarto' ? 'scartato' : 'visitato';
+        const reason = `Duplicato comprovato di ${dupKey(source.ad)} gia ${state}${mark.entry.data ? ' il ' + mark.entry.data : ''}.`
+          + (mark.chiave !== dupKey(source.ad) ? ' Stato registrato su ' + mark.chiave + '.' : '')
+          + ' Prove: ' + proof.prove.join('; ') + '.'
+          + (mark.entry.motivo ? ' Motivo originale: ' + mark.entry.motivo : '');
+        plan.push({ ad, keys, source, proof, reason, categorie: ['duplicato', ...(mark.kind === 'scarto' ? mark.entry.categorie || [] : [])],
+          fingerprint: JSON.stringify([keys, source.mark.chiave, source.mark.kind, source.mark.entry, proof.prove]) });
+        keys.forEach((k) => used.add(k));
+        break;
+      }
+    }
+    return plan;
+  }
+  const dupReview = { target: null, report: null, plan: [], ready: false, busy: false, epoch: 0, focus: null, aiStatus: null, aiRows: [], aiAccepted: new Set(), aiJobId: null, aiBusy: false, aiMessage: '', aiTimer: null };
+  function dupDataLine(ad) {
+    return [eur(ad.prezzo), ad.superficieMq != null ? ad.superficieMq + ' m\u00b2' : '',
+      ad.camere != null ? ad.camere + (ad.camere === 1 ? ' camera' : ' camere') : '', ad.piano ? (/piano/i.test(ad.piano) ? ad.piano : 'Piano ' + ad.piano) : '', ad.comune]
+      .filter(Boolean).map(esc).join(' \u00b7 ');
+  }
+  function dupMarkHtml(ad) {
+    const mark = dupMark(ad);
+    if (!mark) return '<span class="badge info">Da valutare</span>';
+    const label = mark.kind === 'scarto' ? 'Gia scartato' : 'Gia visitato';
+    return `<span class="badge ${mark.kind === 'scarto' ? 'rosso' : 'info'}">${label}</span>`
+      + `<div class="motiv">${esc(mark.entry.data || '')}${mark.entry.motivo ? ' \u00b7 ' + esc(mark.entry.motivo) : ''}</div>`;
+  }
+  function dupReviewCard(row) {
+    const ad = row.ad, proof = row.verifica;
+    const link = /^https?:\/\//i.test(ad.url || '')
+      ? `<a href="${esc(ad.url)}" target="_blank" rel="noopener">Apri annuncio \u2197</a>` : '';
+    const signals = [...proof.prove.map((t) => badge(t, 'verde')), ...proof.conflitti.map((t) => badge(t, 'rosso'))];
+    if (!signals.length) signals.push(badge(proof.stessoIndirizzo ? 'Stesso indirizzo: identita da verificare' : 'Somiglianza da verificare', 'giallo'));
+    return `<article class="dup-row"><div class="dup-head"><b>${esc(portalName(ad.portale))}</b> ${esc(shortId(ad.id))}`
+      + ` <span class="badge info" title="Indice di somiglianza, non probabilita di identita">Somiglianza ${Math.round(row.punteggio * 100)}%</span></div>`
+      + `<div class="dup-tit">${esc(ad.titolo)}</div>${dupMarkHtml(ad)}<div class="motiv">${dupDataLine(ad)}</div>`
+      + `<div class="motiv">${esc(DUP.indirizzoVerifica(ad).text || 'Indirizzo non dichiarato')}</div>`
+      + `<div class="dup-motivi">${signals.join(' ')}</div>`
+      + `<details class="dup-description"><summary>Confronta descrizione</summary><p>${esc(ad.descrizione || 'Descrizione non disponibile')}</p></details>${link}</article>`;
+  }
+  function dupRenderReview(message = '') {
+    if (!dupReview.target) return;
+    const report = dupReview.report, plan = dupDiscardPlan(report);
+    dupReview.plan = plan;
+    const group = (title, rows, open) => !rows.length ? '' : `<details class="dup-group"${open ? ' open' : ''}><summary>${esc(title)} <span class="badge info">${rows.length}</span></summary>`
+      + (rows.length ? `<div class="dup-list">${rows.map(dupReviewCard).join('')}</div>` : '<p class="motiv">Nessun candidato in questo gruppo.</p>') + '</details>';
+    const proposals = plan.map((item, i) => `<label class="dup-proposal"><input type="checkbox" data-dup-discard="${i}">`
+      + `<span><b>Scarta: ${esc(item.ad.titolo || item.ad.id)}</b><span class="motiv">${esc(portalName(item.ad.portale))} \u00b7 ${dupDataLine(item.ad)}</span>`
+      + `<span class="motiv">Riscontro: ${esc(dupKey(item.source.ad))}, gia ${item.source.mark.kind === 'scarto' ? 'scartato' : 'visitato'}.</span>`
+      + `<span class="motiv">${esc(item.proof.prove.join('; '))}</span></span></label>`).join('');
+    const hasMarked = [report.target, ...report.raggruppati.map((r) => r.ad), ...report.comprovati.map((r) => r.ad), ...report.sospetti.map((r) => r.ad), ...report.indirizzo.map((r) => r.ad)].some(dupMark);
+    const applySection = `<section class="dup-apply"><h3>Scarti proposti</h3><p class="motiv">Seleziona le copie da scartare. L'annuncio gia visitato o scartato conserva il suo stato e la sua trattativa.</p>`
+      + (proposals || `<p class="motiv">${hasMarked ? 'Nessuno scarto propagabile: le copie sono gia gestite, le prove non bastano oppure il prezzo e sceso rispetto allo scarto originale.' : 'Nessun candidato risulta gia scartato o visitato.'}</p>`)
+      + `<button type="button" class="crm-primary" id="dup-apply" disabled>Seleziona le copie da scartare</button></section>`;
+    $('#dup-modal-title').textContent = 'Verifica duplicati';
+    $('#dup-body').innerHTML = `<section class="dup-reference"><span class="badge info">Annuncio in esame</span><h3>${esc(report.target.titolo)}</h3>`
+      + `<div>${dupDataLine(report.target)}</div>${dupMarkHtml(report.target)}`
+      + `<p class="motiv">${report.raggruppati.length ? 'Gia raggruppato con altri ' + report.raggruppati.length + ' annunci.' : 'Nessun altro annuncio gia raggruppato.'} `
+      + `${report.comprovati.length + report.sospetti.length} ulteriori candidati.</p>`
+      + `<details class="dup-description"><summary>Descrizione dell'annuncio in esame</summary><p>${esc(report.target.descrizione || 'Descrizione non disponibile')}</p></details></section>`
+      + `<p class="dup-review-status motiv" role="status" aria-live="polite">${esc(message || (dupReview.ready ? 'Stati aggiornati dal server. La verifica non modifica gli annunci.' : 'Verifica degli stati sul server in corso...'))}</p>`
+      + group('Identita comprovata', report.comprovati, true) + group('Sospetti da verificare', report.sospetti, true)
+      + group('Corrispondenze di indirizzo', report.indirizzo, true) + group('Gia raggruppati', report.raggruppati, !report.comprovati.length && !report.sospetti.length && !report.indirizzo.length)
+      + `<div id="dup-ai-region">${dupAiHtml()}</div>` + applySection + '<button type="button" class="btn-ghost-sm" id="dup-refresh">Ricalcola verifica e stati</button>';
+    $('#dup-body').scrollTop = 0;
+    dupBindAi();
+    $('#dup-body').querySelectorAll('[data-dup-discard]').forEach((el) => el.addEventListener('change', dupUpdateApply));
+    $('#dup-apply').addEventListener('click', dupApplyDiscards);
+    $('#dup-refresh').disabled = dupReview.busy;
+    $('#dup-refresh').addEventListener('click', () => dupReviewOpen(dupReview.target._raw || dupReview.target));
+  }
+  function dupUpdateApply() {
+    const n = $('#dup-body').querySelectorAll('[data-dup-discard]:checked').length, button = $('#dup-apply');
+    if (!button) return;
+    button.disabled = !n || !dupReview.ready || dupReview.busy || dupReview.aiBusy;
+    button.textContent = n ? `Conferma scarto di ${n} ${n === 1 ? 'copia' : 'copie'}` : 'Seleziona le copie da scartare';
+  }
+  async function dupRefreshMarks() {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const queue = MARKS.queue;
+      await queue;
+      if (outboxCount() || SYNC.authRequired) return false;
+      const res = await marksFetch('');
+      if (queue !== MARKS.queue) continue;
+      if (!res.ok || !res.body?.registri) return false;
+      applyRegistri(res.body.registri);
+      MARKS.loaded = true; MARKS.failed = false;
+      return true;
+    }
+    return false;
+  }
+  async function dupReviewOpen(ad) {
+    if (!DUP || dupReview.busy) return;
+    dupReview.focus ||= document.activeElement;
+    const epoch = ++dupReview.epoch;
+    clearTimeout(dupReview.aiTimer);
+    dupReview.aiRows = []; dupReview.aiAccepted.clear(); dupReview.aiBusy = false; dupReview.aiJobId = null; dupReview.aiMessage = '';
+    const pool = dupPool(true), target = pool.find((a) => dupKey(a) === dupKey(ad)) || DUP.normalizzaAd(ad, 'global');
+    dupReview.target = target; dupReview.ready = false;
+    dupReview.report = DUP.verificaDi(target, pool);
+    dupRenderReview();
+    document.body.classList.add('dup-open');
+    $('#dup-modal').classList.remove('hidden');
+    $('#dup-close')?.focus();
+    try {
+      const [fresh, ai] = await Promise.all([dupRefreshMarks(), apiFetch('/api/duplicates')]);
+      if (epoch !== dupReview.epoch || !dupReview.target) return;
+      dupReview.ready = fresh;
+      dupReview.aiStatus = ai.ok ? ai.body : null;
+      dupRenderReview(fresh ? '' : 'Stati non verificabili ora. Consulta i confronti e riprova dopo la sincronizzazione: gli scarti proposti sono disabilitati.');
+    } catch {
+      if (epoch === dupReview.epoch && dupReview.target) dupRenderReview('Impossibile aggiornare gli stati. Riprova: nessuno scarto eseguito.');
+    }
+  }
+  async function dupApplyDiscards() {
+    if (!dupReview.ready || dupReview.busy || dupReview.aiBusy) return;
+    const selected = [...$('#dup-body').querySelectorAll('[data-dup-discard]:checked')].map((el) => dupReview.plan[Number(el.dataset.dupDiscard)]).filter(Boolean);
+    if (!selected.length) return;
+    dupReview.busy = true; dupUpdateApply();
+    $('#dup-refresh').disabled = true;
+    const status = $('#dup-body .dup-review-status'); status.textContent = 'Ricontrollo degli stati prima dello scarto...';
+    try {
+      const fresh = await dupRefreshMarks();
+      if (!fresh) { dupReview.ready = false; dupRenderReview('Stati non aggiornabili: nessuno scarto eseguito. Riprova dopo la sincronizzazione.'); return; }
+      const current = dupDiscardPlan(dupReview.report);
+      if (selected.some((item) => !current.some((next) => next.fingerprint === item.fingerprint))) {
+        dupRenderReview('Gli stati sono cambiati: controlla di nuovo le proposte e seleziona le copie da scartare. Nessuno scarto eseguito.'); return;
+      }
+      const results = [];
+      for (const item of selected) results.push(await scartaAd(dupAdWithSources(item.ad), item.reason, item.categorie));
+      render();
+      const synced = results.every((r) => r?.ok);
+      dupRenderReview(synced ? `${selected.length} copie scartate e sincronizzate. Motivo e riferimento salvati.`
+        : 'Scarti salvati localmente e in attesa di sincronizzazione. Controlla il banner di stato.');
+      marksBanner();
+    } catch {
+      dupRenderReview('Operazione interrotta. Controlla gli stati e il banner di sincronizzazione prima di riprovare.');
+    } finally { dupReview.busy = false; dupUpdateApply(); if ($('#dup-refresh')) $('#dup-refresh').disabled = false; }
   }
 
   function baseCols() {
@@ -1206,6 +1482,7 @@
   // Stella e checkbox dentro i pannelli di dettaglio (riga espansa e vista Mappa).
   function bindDetailActions(root, a) {
     if (!root) return;
+    root.querySelectorAll('[data-dup-check]').forEach((btn) => btn.addEventListener('click', (ev) => { ev.stopPropagation(); dupReviewOpen(a); }));
     root.querySelectorAll('[data-pref]').forEach((btn) => btn.addEventListener('click', (ev) => {
       ev.stopPropagation();
       const on = togglePreferito(a);
@@ -2806,7 +3083,7 @@
     const selOn = isSelected(a);
     const visOn = isVisitato(a);
     const accEntry = isAccettato(a) ? voceAccettato(a)?.entry : null;
-    const azioniHtml = `<div class="detail-actions stack">
+    const azioniHtml = `<div class="detail-actions stack">${DUP ? '<button type="button" class="btn-ghost-sm" data-dup-check>Verifica duplicati</button>' : ''}
       <button type="button" class="btn-pref${prefOn ? ' on' : ''}" data-pref="${esc(a.id)}" aria-pressed="${prefOn}">${prefOn ? '★ Preferito' : '☆ Segna come preferito'}</button>
       <button type="button" class="btn-visita${visOn ? ' on' : ''}" data-visita="${esc(a.id)}" aria-pressed="${visOn}">${visOn ? '🏠 Visitato' : '🏠 Segna come visitato'}</button>
       <label class="sel-label" title="Seleziona per l'export CSV"><input type="checkbox" data-sel="${esc(a.id)}"${selOn ? ' checked' : ''}> seleziona per l'export</label>
@@ -3963,12 +4240,17 @@
   // Ricerca su TUTTI i titoli del corpus (anche annunci scartati o assenti
   // dalla vista corrente): risponde a "lo stesso immobile è già stato preso?".
   function dupSearchOpen() {
-    if (!DUP) return;
+    if (!DUP || dupReview.busy) return;
+    dupReview.epoch++; dupReview.target = null; clearTimeout(dupReview.aiTimer);
+    dupReview.focus ||= document.activeElement;
+    $('#dup-modal-title').textContent = 'Ricerca in tutti i titoli';
     const q = $('#q').value.trim();
     const el = $('#dup-body');
     if (!q) {
       el.innerHTML = '<div class="motiv">Scrivi qualcosa nella casella di ricerca (indirizzo, zona o parole del titolo) e premi di nuovo 🔍.</div>';
-      $('#dup-modal').classList.remove('hidden');
+      document.body.classList.add('dup-open');
+    $('#dup-modal').classList.remove('hidden');
+    $('#dup-close')?.focus();
       return;
     }
     const pool = dupPool(true);
@@ -3991,12 +4273,18 @@
       </div>`;
     }).join('');
     el.innerHTML = `<div class="motiv">«${esc(q)}» — ${hit.length} risultat${hit.length === 1 ? 'o' : 'i'} su ${pool.length} annunci del corpus (inclusi scartati e gemelli già fusi). Confronto in ${ms} ms.</div>
-      ${hit.length ? `<div class="dup-list">${righe}</div>` : '<div class="motiv">Nessun titolo, indirizzo o zona contiene questo testo.</div>'}`;
+      ${hit.length ? `<div class="dup-list">${righe}</div>` : '<div class="motiv">Nessun risultato con tutte le parole e i numeri indicati.</div>'}`;
+    document.body.classList.add('dup-open');
     $('#dup-modal').classList.remove('hidden');
+    $('#dup-close')?.focus();
   }
   function dupSearchClose() {
+    if (dupReview.busy) return;
+    dupReview.epoch++; dupReview.target = null;
+    if (dupReview.focus?.isConnected) dupReview.focus.focus(); else $('#q')?.focus(); dupReview.focus = null;
     const el = $('#dup-modal');
     if (el) el.classList.add('hidden');
+    document.body.classList.remove('dup-open');
   }
 
   // ------------------------------------------------------------ modale invio
@@ -5023,7 +5311,17 @@
   if (dupModalEl) {
     $('#dup-close')?.addEventListener('click', () => dupSearchClose());
     dupModalEl.addEventListener('click', (ev) => { if (ev.target === dupModalEl) dupSearchClose(); });
-    document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') dupSearchClose(); });
+    document.addEventListener('keydown', (ev) => {
+      if (dupModalEl.classList.contains('hidden')) return;
+      if (ev.key === 'Escape') { ev.stopImmediatePropagation(); dupSearchClose(); }
+      if (ev.key === 'Tab') {
+        const controls = [...dupModalEl.querySelectorAll('button:not([disabled]), a[href], input:not([disabled]), summary')].filter((el) => el.getClientRects().length);
+        const first = controls[0], last = controls.at(-1);
+        if (!dupModalEl.contains(document.activeElement)) { ev.preventDefault(); first?.focus(); return; }
+        if (ev.shiftKey && document.activeElement === first) { ev.preventDefault(); last?.focus(); }
+        else if (!ev.shiftKey && document.activeElement === last) { ev.preventDefault(); first?.focus(); }
+      }
+    });
   }
   for (const id of ['#f-zona', '#f-stato']) $(id).addEventListener('change', () => render());
   $('#f-extra').addEventListener('change', () => { state.extra = $('#f-extra').value; render(); });

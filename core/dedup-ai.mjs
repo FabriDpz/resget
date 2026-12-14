@@ -12,10 +12,11 @@
 //      (soglia più alta del ranking: una fusione sbagliata NASCONDE un
 //      annuncio). Sotto soglia la coppia resta separata, registrata.
 //   5. l'AI può solo UNIRE, mai separare ciò che le regole hanno già fuso.
-// Trasporto primario: decision-model (noul tipizzato, Token Plan); fallback
-// aiJson (chat OpenAI-compatibile) se bl non è disponibile — il pilot
-// decision-model-preview scade il 14/12/2026.
+// Trasporto: API Alibaba standard e Codex/ChatGPT con giudizi indipendenti.
+// Il Token Plan non viene usato nel percorso di esecuzione.
 
+import { modelConfig, evaluateModels } from './dup-ai-local.mjs';
+import { resultForJob, compactAd } from './dup-ai-jobs.mjs';
 import crypto from 'node:crypto';
 import { callDecision } from './decision.mjs';
 import { coordDistanceM } from './dedup.mjs';
@@ -240,12 +241,24 @@ Un prezzo diverso entro il 15% può essere un ribasso non propagato tra portale 
 Prove di identità: stesso indirizzo/civico, testo copiato o quasi, stessi mq/vani/piano/pertinenze. Prove di diversità: civici diversi, mq diversi, interni incompatibili.
 Rispondi SOLO con JSON: {"stesso_immobile": <true|false>, "confidence": <0..1>, "evidenza": "<max 20 parole>"}. Nel dubbio: false e confidence bassa.`;
 
-// Una domanda alla coppia. Primario decision-model (noul); se il trasporto
-// bl fallisce (auth/CLI assente), fallback su aiJson del provider configurato.
-// Ritorna {ok, value, probability, via, error?} — mai throw.
+// Due giudizi indipendenti dopo i controlli deterministici; nessun Token Plan.
+// Ritorna anche i giudizi separati. Mai throw verso il chiamante.
 export async function judgePair(a, b, { cfg = DEDUP_AI_CONFIG, exec, aiCfg = null, log = () => {} } = {}) {
   const state = buildPairState(a, b);
-  const r = await callDecision(state, PAIR_QUESTION, exec ? { exec } : {});
+  if (!exec) {
+    const proof = globalThis.RADAR_DUP.verificaIdentita(a, b);
+    const pair = { id: 'p0', aKey: a.portale + ':' + a.id, bKey: b.portale + ':' + b.id, a: compactAd(a), b: compactAd(b), deterministic: proof };
+    if (proof.conflitti.length) return { ok: true, value: false, probability: 1, via: 'deterministico', state, evidenza: proof.conflitti.join('; ') };
+    const outputs = await evaluateModels([pair], modelConfig());
+    const [review] = resultForJob({ pairs: [pair] }, outputs);
+    const valid = [review.alibaba, review.openai].filter((r) => r.status === 'ok' && r.sameProperty !== null);
+    if (!valid.length) return { ok: false, error: 'Nessun giudice AI disponibile.', state, judgements: review };
+    const usable = review.summary === 'agreement' || review.summary === 'single-positive' && proof.comprovata;
+    return { ok: true, value: usable, probability: usable ? Math.min(...valid.map((r) => r.confidence)) : null,
+      via: 'ensemble-v1', state, evidenza: valid.flatMap((r) => r.evidence).join('; '), judgements: review };
+  }
+  // Legacy injected transport retained for offline adapters/tests only.
+  const r = await callDecision(state, PAIR_QUESTION, { exec });
   if (r.ok && r.answers?.stesso_immobile) {
     const ans = r.answers.stesso_immobile;
     return { ok: true, value: ans.value === true, probability: ans.probability, via: 'decision-model', state };

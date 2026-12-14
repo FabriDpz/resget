@@ -20,6 +20,7 @@ import { INVITE_TTL_MS, newToken, sha256Hex, readCookie, sameHash, AGENT_COOKIE,
   canAgentWrite, tally, snapshotItems } from './crm.mjs';
 import { normalizzaCategorie } from './motivi-scarto.mjs';
 import { saveMark, deleteMark, normalizeMark } from './marks-db.mjs';
+import { publishedReference } from './scarti-memoria.mjs';
 import { saveFase, FASI_AGENTE, normalizeFase } from './pipeline-db.mjs';
 
 const SESSION_TTL_MS = INVITE_TTL_MS; // la sessione agente vive quanto l'invito
@@ -346,7 +347,8 @@ export async function saveAnswer(db, request, { itemId, esito, note = null, tags
      WHERE excluded.rev >= answers.rev`
   ).bind(item.id, ctx.request.id, clean, noteText ?? '', nextTags, incoming, nowMs,
     esito === undefined ? 1 : 0, noteText === null ? 1 : 0, keepTags ? 1 : 0);
-  await db.batch([write, ...agentAnswerSyncStatements(db, item, ctx.request, incoming, nowMs)]);
+  const identita = await publishedReference(agentScartoKeys(item), item.url);
+  await db.batch([write, ...agentAnswerSyncStatements(db, item, ctx.request, incoming, nowMs, identita)]);
   const actual = await one(db, 'SELECT * FROM answers WHERE request_item_id = ?', item.id);
   return {
     ok: true,
@@ -359,7 +361,7 @@ export async function saveAnswer(db, request, { itemId, esito, note = null, tags
 // Proiezioni condizionate all'esito effettivo della revisione appena scritta.
 // Una revisione superata non modifica neppure marks o pipeline. Gli helper
 // pubblici di backfill restano disponibili, con la stessa normalizzazione.
-function agentAnswerSyncStatements(db, item, request, rev, nowMs) {
+function agentAnswerSyncStatements(db, item, request, rev, nowMs, identita) {
   const keys = agentScartoKeys(item);
   if (!keys.length) return [];
   const k = keys[0];
@@ -370,18 +372,19 @@ function agentAnswerSyncStatements(db, item, request, rev, nowMs) {
     ['scarto', 'scarta', `Scartato dal supporter ${chi} (valutazione senza nota)`],
     ['accettato', 'accetta', `Selezionato dal supporter ${chi}`],
   ]) {
-    const m = normalizeMark(kind, k, { ...agentScartoEntry(item, {}, request, nowMs), prezzo: item.price }, nowMs);
+    const m = normalizeMark(kind, k, { ...agentScartoEntry(item, {}, request, nowMs), prezzo: item.price, identita: kind === 'scarto' ? identita : null }, nowMs);
     stmts.push(db.prepare(
-      `INSERT INTO marks (kind, k, motivo, categorie, data, url, titolo, origine, prezzo, chi, updated_at)
+      `INSERT INTO marks (kind, k, motivo, categorie, data, url, titolo, origine, prezzo, chi, updated_at, identita)
        SELECT ?, ?, substr(CASE WHEN trim(a.note) != '' THEN trim(a.note) ELSE ? END, 1, ?),
          CASE WHEN ? = 'scarto' AND a.note_tags = '[]' THEN '["altro"]' ELSE a.note_tags END,
-         ?, ?, ?, 'agente', ?, ?, ?
+         ?, ?, ?, 'agente', ?, ?, ?, ?
        FROM answers a WHERE a.request_item_id = ? AND a.rev = ? AND a.esito = ?
        ON CONFLICT(kind, k) DO UPDATE SET motivo = excluded.motivo, categorie = excluded.categorie,
          data = excluded.data, url = excluded.url, titolo = excluded.titolo,
-         prezzo = excluded.prezzo, chi = excluded.chi, updated_at = excluded.updated_at
+         prezzo = excluded.prezzo, chi = excluded.chi, updated_at = excluded.updated_at,
+         identita = COALESCE(marks.identita, excluded.identita)
        WHERE marks.origine = 'agente'`
-    ).bind(kind, k, fallback, 2000, kind, m.data, m.url, m.titolo, m.prezzo, m.chi, nowMs, item.id, rev, esito));
+    ).bind(kind, k, fallback, 2000, kind, m.data, m.url, m.titolo, m.prezzo, m.chi, nowMs, m.identita, item.id, rev, esito));
     stmts.push(db.prepare(
       `DELETE FROM marks WHERE kind = ? AND k = ? AND origine = 'agente'
        AND EXISTS (${active} AND esito IS NOT ?)`

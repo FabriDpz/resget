@@ -7,6 +7,20 @@
   else if (root) root.RADAR_SCARTI = factory();
 }(typeof self !== 'undefined' ? self : typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
+  function identityApi() { return typeof globalThis !== 'undefined' ? globalThis.RADAR_SCARTI_IDENTITA : null; }
+  function referenzaScarto(ad) { return identityApi() ? identityApi().fromAd(ad) : null; }
+  function normalizzaIdentitaScarto(value) { return identityApi() ? identityApi().reference(value) : null; }
+  function voceIdentitaScarto(ad, registro) { return identityApi() ? identityApi().find(ad, registro) : null; }
+  function chiaviRipristino(ad, registro) {
+    var keys = chiaviAd(ad), hit = voceMarcato(ad, registro);
+    if (hit) keys = keys.concat(hit.chiave, hit.entry.identita && hit.entry.identita.keys || []);
+    var url = urlConfrontabile(hit && hit.entry.url || ad && ad.url);
+    Object.keys(registro || {}).forEach(function (k) {
+      var entry = registro[k];
+      if ((url && urlConfrontabile(entry.url) === url) || entry.identita && identityApi() && identityApi().match(ad, entry.identita)) keys.push(k);
+    });
+    return keys.filter(function (k, i, all) { return all.indexOf(k) === i; });
+  }
 
   function scartoKey(x) {
     var p = String((x && x.portale) || '').trim();
@@ -49,11 +63,11 @@
     for (var i = 0; i < chiavi.length; i++) if (scarti[chiavi[i]]) return true;
     var urls = [a.url, a.urlOrigine].concat(((a.fonti || []).map(function (f) { return f.url; })))
       .map(urlConfrontabile).filter(Boolean);
-    if (!urls.length) return false;
-    return Object.keys(scarti).some(function (k) {
+    var urlHit = urls.length && Object.keys(scarti).some(function (k) {
       var s = scarti[k];
       return s && s.url && urls.indexOf(urlConfrontabile(s.url)) >= 0;
     });
+    return Boolean(urlHit || voceIdentitaScarto(a, scarti));
   }
 
   // Nome neutro della stessa regola: usato dai registri che condividono le
@@ -70,14 +84,13 @@
     for (var i = 0; i < chiavi.length; i++) if (registro[chiavi[i]]) return { chiave: chiavi[i], entry: registro[chiavi[i]] };
     var urls = [a.url, a.urlOrigine].concat(((a.fonti || []).map(function (f) { return f.url; })))
       .map(urlConfrontabile).filter(Boolean);
-    if (!urls.length) return null;
     var ks = Object.keys(registro);
     for (var j = 0; j < ks.length; j++) {
       var s = registro[ks[j]];
       var u = urlConfrontabile(s && s.url);
       if (u && urls.indexOf(u) >= 0) return { chiave: ks[j], entry: s };
     }
-    return null;
+    return voceIdentitaScarto(a, registro);
   }
 
   function normalizeScarti(raw) {
@@ -96,9 +109,11 @@
         origine: v.origine === 'agente' ? 'agente' : 'manuale',
       };
       if (isFinite(p) && p > 0) out[k].prezzo = Math.round(p);
+      var identita = normalizzaIdentitaScarto(v.identita);
+      if (identita) out[k].identita = identita;
     });
     return out;
   }
 
-  return { scartoKey: scartoKey, normUrl: normUrl, urlConfrontabile: urlConfrontabile, chiaviAd: chiaviAd, isScartato: isScartato, isMarcato: isMarcato, voceMarcato: voceMarcato, normalizeScarti: normalizeScarti };
+  return { scartoKey: scartoKey, normUrl: normUrl, urlConfrontabile: urlConfrontabile, chiaviAd: chiaviAd, isScartato: isScartato, isMarcato: isMarcato, voceMarcato: voceMarcato, normalizeScarti: normalizeScarti, referenzaScarto: referenzaScarto, normalizzaIdentitaScarto: normalizzaIdentitaScarto, voceIdentitaScarto: voceIdentitaScarto, chiaviRipristino: chiaviRipristino };
 }));

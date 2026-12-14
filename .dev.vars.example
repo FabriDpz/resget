@@ -5,3 +5,7 @@ CHAT_PASSWORD=
 ADMIN_PASSWORD=
 # Necessaria per la chat AI con il provider configurato in wrangler.toml.
 AI_API_KEY=
+
+# Dedicated local AI executor credential. npm run dev generates it locally.
+# Also configure it as a Pages secret if connecting the executor to a remote site.
+DUP_WORKER_TOKEN=

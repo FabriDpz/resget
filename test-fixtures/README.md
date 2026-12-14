@@ -12,3 +12,7 @@ verificare che i casi riproducano ancora lo stesso comportamento.
 
 Per nuovi difetti aggiungere casi minimi espliciti e verifiche del risultato
 atteso. Non rigenerare questi file dall'ultimo output durante i test.
+
+dup-fonti.json: caso Via delle Fonti 22, Idealista 37775451 e cinque copie gia
+raggruppate su altri portali, snapshot del 14/12/2026. Campione ridotto ai campi
+di confronto; serve a mantenere coerenti dettaglio, gruppi e ricerca per titolo.

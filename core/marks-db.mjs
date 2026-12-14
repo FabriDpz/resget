@@ -12,7 +12,7 @@
 // chiave e lunghezza dei campi: nessuna fiducia nel client.
 // ---------------------------------------------------------------------------
 
-import { scartoKey, urlConfrontabile } from './scarti.mjs';
+import { scartoKey, urlConfrontabile, normalizzaIdentitaScarto } from './scarti.mjs';
 import { normalizzaCategorie } from './motivi-scarto.mjs';
 // Identità operatore: la whitelist/normalizzazione di `chi` sta in un solo
 // punto (core/site-auth.mjs), lo stesso che legge l'etichetta dal cookie.
@@ -69,17 +69,20 @@ export function normalizeMark(kind, k, v = {}, nowMs = now()) {
     // Identità dell'operatore: normalizzata larga (≤32) perché il server la
     // deriva dal cookie firmato, ma qui arriva anche da migrazioni storiche.
     chi: normalizzaChi(v.chi),
+    identita: v.identita && normalizzaIdentitaScarto(v.identita) ? JSON.stringify(normalizzaIdentitaScarto(v.identita)) : null,
     updated_at: nowMs,
   };
 }
 
 // Voce nella forma del registro client (categorie come array, non JSON).
+const readIdentity = (value) => { try { return value ? normalizzaIdentitaScarto(JSON.parse(value)) : null; } catch { return null; } };
 const toEntry = (r) => ({
   motivo: r.motivo, categorie: JSON.parse(r.categorie || '[]'),
   data: r.data, url: r.url, titolo: r.titolo,
   origine: r.origine || 'manuale',
   chi: r.chi || CHI_DEFAULT,
   ...(r.prezzo != null ? { prezzo: Number(r.prezzo) } : {}),
+  ...(readIdentity(r.identita) ? { identita: readIdentity(r.identita) } : {}),
   updatedAt: Number(r.updated_at),
 });
 
@@ -102,14 +105,15 @@ export async function saveMark(db, kind, keys, entry, nowMs = now()) {
   const stmts = keys.map((k) => {
     const m = normalizeMark(kind, k, entry, nowMs);
     return db.prepare(
-      `INSERT INTO marks (kind, k, motivo, categorie, data, url, titolo, origine, prezzo, chi, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO marks (kind, k, motivo, categorie, data, url, titolo, origine, prezzo, chi, updated_at, identita)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(kind, k) DO UPDATE SET
          motivo = excluded.motivo, categorie = excluded.categorie, data = excluded.data,
          url = excluded.url, titolo = excluded.titolo, origine = excluded.origine,
-         prezzo = excluded.prezzo, chi = excluded.chi, updated_at = excluded.updated_at
+         prezzo = excluded.prezzo, chi = excluded.chi, updated_at = excluded.updated_at,
+         identita = COALESCE(marks.identita, excluded.identita)
        WHERE excluded.origine != 'agente' OR marks.origine = 'agente'`
-    ).bind(m.kind, m.k, m.motivo, m.categorie, m.data, m.url, m.titolo, m.origine, m.prezzo, m.chi, m.updated_at);
+    ).bind(m.kind, m.k, m.motivo, m.categorie, m.data, m.url, m.titolo, m.origine, m.prezzo, m.chi, m.updated_at, m.identita);
   });
   await db.batch(stmts);
   return keys;
@@ -148,10 +152,10 @@ export async function migrateMarks(db, registri, nowMs = now()) {
       let m;
       try { m = normalizeMark(kind, k, v || {}, nowMs); } catch { continue; /* chiave corrotta: si salta */ }
       stmts.push(db.prepare(
-        `INSERT INTO marks (kind, k, motivo, categorie, data, url, titolo, origine, prezzo, chi, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO marks (kind, k, motivo, categorie, data, url, titolo, origine, prezzo, chi, updated_at, identita)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(kind, k) DO NOTHING`
-      ).bind(m.kind, m.k, m.motivo, m.categorie, m.data, m.url, m.titolo, m.origine, m.prezzo, m.chi, m.updated_at));
+      ).bind(m.kind, m.k, m.motivo, m.categorie, m.data, m.url, m.titolo, m.origine, m.prezzo, m.chi, m.updated_at, m.identita));
     }
   }
   if (stmts.length) {

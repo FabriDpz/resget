@@ -97,6 +97,7 @@ La struttura `<portale>/` è un modello comune, non uniforme: alcune fonti diffe
 | [scripts/import-agent-accettati.mjs](scripts/import-agent-accettati.mjs) | Backfill one-shot (D38): esiti `accetta` dell'agente → marks `kind='accettato'` con prezzo. `--dev`, `--dry`. |
 | [scripts/registri-import.mjs](scripts/registri-import.mjs) | Import one-shot (D38) dei JSON legacy nei registri D1 dev (vision/decision/dedup/cache/ledger/prezzi…) via bulk SQL idempotente. `--dry` per il solo conteggio. |
 | [scripts/sync-dev.mjs](scripts/sync-dev.mjs) | Copia le tabelle operative e i soli store umani `settings` e `filters_learned` da prod a dev. Registri AI, cache, report e ledger di sviluppo restano intatti. `--only` rifiuta i registri macchina. Snapshot preliminare e avanzamento su `sync_jobs`. |
+| [scripts/dedup-snapshot.mjs](scripts/dedup-snapshot.mjs) | Analisi Codex in sola lettura del dataset pubblicato in produzione: snapshot locale, una coppia per gruppi distinti, veti fisici, priorita alle prove piu forti, cache e ripresa. Tre coppie per processo, budget massimo 25 chiamate; report JSON/Markdown senza scritture D1, build o deploy. |
 | [scripts/filtri-affina.mjs](scripts/filtri-affina.mjs) | Auto-affinamento filtri (D41): motivi affinabili → cluster per categoria → regex proposte dal modello → copertura ≥3 + non-regressione ZERO → attivazione automatica o quarantena. `--dry-run`, `--list`, `--max-calls N`. Fase di run-all dopo dedup-AI (`--no-affina` per saltare). |
 | [scripts/test-all.mjs](scripts/test-all.mjs) | `npm test`: suite unitarie in serie, timeout predefinito 120000 ms per suite (`--timeout-ms N`). `--only` seleziona per sottostringa e rifiuta selettori senza corrispondenze; nessuna suite trovata produce errore. Esclusi `test-sito-*`, `*-e2e` e `test-font-mobile`. |
 | [functions/](functions/) | Pages Functions: `api/chat.js`, `api/marks.js` (D33: `chi` dal cookie, D53), `api/pipeline.js` (D39: `chi` dal cookie, D53), `api/admin/index.js` (D39: cruscotto/dump/snapshot/sync/settings; da D53 gate su 3 livelli fail-closed 401/403 + vista `?view=accesso`), `api/admin-local/bundle.js` (zip del bundle via `env.ASSETS` + manifest `__bundle-manifest.json` scritto dal build), `api/_middleware.js` (gate password, fail-closed), `_middleware.js` (login: scelta operatore + eventuale `admin_password` → cookie `radar_site` a 3 segmenti e cookie `radar_admin`). Sito intero protetto da Cloudflare Access (D12). |
@@ -422,3 +423,164 @@ I 152 controlli di qualita conservano i casi storici che avevano causato bug.
 Il test del form Pipeline usa il sorgente e non richiede piu `site/app.js`.
 Le fixture non cambiano quando viene eseguita una nuova raccolta; aggiungere
 nuovi casi in modo esplicito, conservando quelli che riproducono le regressioni.
+
+## Verifica duplicati dalla scheda
+
+Il pulsante Verifica duplicati si trova nella barra azioni del dettaglio e nel
+riepilogo duplicati. Apre una finestra con annuncio di riferimento, dati di
+confronto, descrizioni espandibili, indizi e contraddizioni. I gruppi distinguono
+Gia raggruppati, Identita comprovata, Sospetti da verificare e Corrispondenze di
+indirizzo. I gruppi vuoti non occupano spazio. L'apertura non scrive registri.
+
+La scheda esplicita quanti annunci sono gia raggruppati; il messaggio Nessun
+ulteriore duplicato sospetto riguarda soltanto nuove corrispondenze. Anche le
+schede per-portale riconoscono le altre fonti del gruppo. La ricerca per titolo
+richiede tutte le parole significative e i numeri indicati: Fonti 22 non trova
+Fonti 222 o altre vie soltanto perche contengono delle/via.
+
+Il controllo di identita per proporre uno scarto e piu restrittivo del punteggio
+di somiglianza: usa identificativi di origine, due foto identiche con dati
+compatibili, oppure una copia sostanziale della descrizione con riscontri
+fisici. Via, civico, piano, comune, camere o superficie discordanti impediscono
+la proposta anche quando il punteggio di somiglianza e alto. Stesso stabile e
+titolo simile, da soli, non autorizzano lo scarto.
+
+Se trova una fonte gia scartata o visitata, propone le copie comprovate nella
+sezione Scarti proposti. L'utente seleziona le copie e preme Conferma scarto.
+Il confronto di ogni copia avviene direttamente con la fonte marcata, senza
+propagazioni transitive. Gli stati vengono riletti all'apertura e prima della
+conferma; cambiamenti nel riscontro richiedono una nuova selezione. Stati non
+verificabili o operazioni offline pendenti disabilitano la conferma.
+
+Gli scarti salvano categoria duplicato, riferimento alla fonte, prove e motivo
+originale, conservando le categorie dello scarto originale. Un ribasso di
+almeno il 10% rispetto a uno scarto per prezzo richiede rivalutazione e non
+produce una proposta. L'annuncio originale gia visitato/scartato e la sua
+pipeline restano invariati. Le scritture seguono la normale outbox persistente;
+gruppi con oltre 50 chiavi sono suddivisi entro il limite dell'API.
+
+Il confronto riguarda gli annunci del corpus caricato nel sito; non effettua
+nuove raccolte o chiamate AI. Test puri: node test-dup-review.mjs. Test browser
+offline su desktop/mobile e API simulate: node test-dup-review-e2e.mjs.
+La fixture test-fixtures/dup-fonti.json conserva il caso Via delle Fonti 22.
+
+## Giudizi AI aggiuntivi sui duplicati (ChatGPT/Codex e Alibaba standard)
+
+Nella finestra Verifica duplicati, Approfondimento AI avvia una richiesta
+esplicita. Il server cerca anche candidati sotto la soglia del pannello,
+confronta al massimo tre coppie rappresentative di gruppi diversi e conserva
+i giudizi deterministico, Alibaba e OpenAI separati. Gli annunci gia riuniti
+nello stesso gruppo non consumano altre chiamate AI.
+
+Il sito accoda il lavoro in D1 (store registry dup_ai_jobs); un processo Node
+locale legge la coda ed esegue le chiamate, senza aprire porte in ingresso.
+I risultati sono riutilizzati per 24 ore a parita di dati, versione del confronto
+e configurazione dei modelli. Una richiesta identica in due tab non crea due
+analisi. Limiti: tre job aperti, sei nuovi job per ora, un solo invio Codex per
+le tre coppie. Lease e confronto della versione impediscono a un esecutore
+scaduto di sovrascrivere quello corrente. I risultati gia ottenuti ma non
+consegnati restano nella cache locale .wrangler/dup-ai-results per il retry,
+senza rieseguire il modello a ogni errore di rete.
+
+OpenAI usa codex exec con l'account ChatGPT gia autenticato (anche Plus).
+Il processo forza il login ChatGPT e rimuove OPENAI_API_KEY/CODEX_API_KEY dal
+figlio: questo flusso usa il plafond del piano, con i suoi limiti, e non passa
+silenziosamente alla fatturazione API. Il modello e quello configurato in
+Codex; non esiste un modello OpenAI chiamato decision-model. Le risposte sono
+JSON con esito, fiducia dichiarata, prove e contraddizioni; non fanno rete o
+ricerche aggiuntive per trovare annunci fuori dal corpus.
+
+Alibaba e un giudizio aggiuntivo indipendente, non un fallback. Richiede una
+chiave Model Studio standard in RADAR_ALIBABA_API_KEY oppure DASHSCOPE_API_KEY.
+Le chiavi sk-sp- del Token Plan vengono escluse. ALIBABA_DECISION_URL consente
+di impostare l'endpoint HTTPS /systemone della propria regione/workspace.
+Senza chiave standard il pannello mostra Non disponibile e Codex prosegue.
+Questa configurazione riguarda la verifica duplicati; chat del sito e ranking
+decision-pilot hanno configurazioni distinte.
+
+Avvio locale: npm run dev prepara DUP_WORKER_TOKEN in .dev.vars e avvia anche
+il processo AI. Per avviarlo separatamente: npm run ai:worker. Il token del
+processo non viene esposto al browser; distingue chi puo creare una richiesta
+da chi puo assegnarla o completarla. Per un sito remoto configurare lo stesso
+DUP_WORKER_TOKEN come secret Pages e nel processo locale, insieme alla password
+del sito, poi usare npm run ai:worker -- --url https://<proprio-sito>.
+Il PC deve restare acceso per eseguire Codex; le richieste sono persistite su D1.
+Dopo aver cambiato credenziali locali riavviare il processo AI.
+
+La risposta positiva di un modello non produce scarti automatici. In assenza
+di prova deterministica l'operatore deve confrontare i dati e spuntare Confermo
+che si tratta dello stesso immobile; solo dopo compaiono le eventuali copie
+nella sezione Scarti proposti, con una seconda selezione e conferma di scarto.
+Contraddizioni fisiche o giudizi contrari/discordanti impediscono la
+propagazione. Motivi, fonte, riferimento alla verifica AI e categorie vengono
+salvati insieme allo scarto. Gli annunci originali gia gestiti restano tali.
+
+Anche dedup-ai.mjs usa ora i due giudici disponibili: una sola risposta AI non
+basta per una fusione automatica senza una prova deterministica aggiuntiva.
+La cache batch usa uno spazio di chiavi distinto dai giudizi storici.
+
+Test: test-dup-ai.mjs (coda, modelli simulati e protezione abbonamento),
+test-dup-ai-api.mjs (autorizzazioni API) e test-dup-review-e2e.mjs (browser).
+
+Analisi batch degli annunci gia pubblicati (scripts/dedup-snapshot.mjs):
+
+- npm run dedup:snapshot -- --from-prod --out logs/dedup-prod: scarica il dataset
+  autenticato di produzione e prepara solo il piano. I dati non vengono eseguiti
+  come JavaScript: parseSiteData accetta soltanto l'assegnazione JSON generata.
+- npm run dedup:snapshot -- --snapshot logs/dedup-prod/data.json --run --max-calls 5:
+  analizza fino a 15 coppie in cinque processi Codex. Richiede login ChatGPT,
+  senza fallback API o Alibaba. Budget esplicito tra 1 e 25 chiamate.
+- Ripetere lo stesso comando riprende dalle coppie non concluse. Anche i no
+  sono in cache; variazioni di dati, modello o versione invalidano la cache.
+  Un batch completamente fallito interrompe i consumi e puo essere riprovato.
+- plan.json conserva snapshotHash e candidati; codex-cache.json viene salvato
+  atomicamente dopo ogni batch; report.json/report.md mostrano giudizi separati,
+  prove e contrasti. analysis.lock impedisce due processi sulla stessa cartella;
+  dopo un arresto forzato rimuoverlo soltanto se il processo non e piu attivo.
+
+Si confrontano coppie tra gruppi distinti del sito: per ciascuna viene scelto
+il confronto con piu prove disponibili, dando precedenza alle prove
+deterministiche. Non e un confronto esaustivo di ogni coppia possibile: si
+usano i criteri di candidatePairs (testo significativo, comune, mq e prezzo).
+I casi senza dati sufficienti possono non entrare nel piano. La sezione
+Colli e separata dalla deduplicazione ordinaria e non viene inclusa.
+
+Questo comando NON importa risultati su D1, NON rigenera il sito e NON scarta
+annunci. Un positivo resta da confermare; contrasti hanno precedenza sulla
+fiducia dichiarata. Dopo la revisione le sole identita approvate possono essere
+registrate in dedup_ai su dev e applicate dal build; prod cambia solo al deploy.
+La sincronizzazione prod->dev di marks/pipeline e indipendente: non serve per
+analizzare lo snapshot e sovrascrive i corrispondenti dati umani di dev.
+Test offline: node test-dedup-snapshot.mjs (selezione, budget, cache, ripresa,
+autenticazione e precedenza dei contrasti).
+
+Memoria persistente degli scarti (migrazione 0013_marks_identita.sql):
+
+- Lo scarto conserva un riferimento immutabile ai dati dell'immobile
+  (descrizione limitata a 4000 caratteri, indirizzo, piano, mq, origini e hash
+  foto). Si salva sul mark, quindi segue snapshot, restore e sync prod->dev.
+  Nuovi scarti manuali e del supporter ricevono il riferimento dal sito
+  pubblicato; le modifiche successive al motivo non lo cancellano.
+- core/scarti-identita.js usa verificaIdentita del motore duplicati: copie
+  comprovate restano scartate anche con nuovi ID, URL o portali e anche se
+  l'annuncio originale non compare piu nel dataset. Il prezzo non modifica
+  l'identita fisica. Via/titolo/mq simili senza prova non nascondono nulla;
+  piani, civici o altri fatti incompatibili bloccano il riaggancio. Descrizioni
+  condivise da piu unita dello stesso intervento non bastano.
+- Il runner verifica i marks prima del dettaglio e nuovamente dopo la lettura:
+  uno scarto con categoria prezzo riapre dopo un ribasso di almeno il 10%
+  (soglia settings), rimuovendo anche gli alias. Gli altri scarti persistono.
+  Il ripristino dalla UI della nuova copia rimuove il vecchio mark e gli alias.
+- npm run scarti:memoria -- --snapshot <data.json|data.js> --env prod --archives
+  prepara il piano storico in logs/scarti-memoria-prod-plan.json senza
+  scritture D1. Usa solo ID/URL noti; --archives recupera gli output locali
+  annunci-*.json. Nessuna inferenza dal solo titolo. --apply aggiunge soltanto
+  i riferimenti mancanti, con backup preliminare e guardia updated_at contro
+  modifiche concorrenti. Non cambia motivi, categorie, prezzi o decisioni.
+- Applicare la migrazione 0013 sull'ambiente destinatario prima di attivare
+  la nuova API. Gli scarti storici privi di riferimento conservano il matching
+  per ID/URL; per proteggerli anche su ripubblicazioni serve il backfill.
+
+Test: test-scarti-memoria.mjs (persistenza, nuovo scrape senza vecchia fonte,
+ripristino, prezzo -10%, unita multiple, backfill concorrente) e il caso browser
+nuovo scrape in test-dup-review-e2e.mjs.

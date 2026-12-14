@@ -23,6 +23,11 @@ const DEV = path.join(ROOT, 'wrangler.dev.toml');
 const WRANGLER = path.join(ROOT, 'node_modules', 'wrangler', 'bin', 'wrangler.js');
 
 const argv = process.argv.slice(2);
+if (fs.existsSync(path.join(ROOT, 'core', 'dup-ai-local.mjs'))) {
+  const { ensureDupWorkerToken } = await import('../core/dup-ai-local.mjs');
+  ensureDupWorkerToken(ROOT);
+}
+let aiChild = null;
 if (!argv.includes('--skip-build')) {
   execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'build-cf.mjs')], { stdio: 'inherit', cwd: ROOT });
 }
@@ -52,6 +57,7 @@ let ripristinato = false;
 const ripristina = () => {
   if (ripristinato) return;
   ripristinato = true;
+  try { aiChild?.kill(); } catch { /* already stopped */ }
   try {
     fs.writeFileSync(TOML, produzione);
     // Il backup si rimuove solo se il toml è tornato produzione: un altro
@@ -76,4 +82,8 @@ const child = spawn(process.execPath, [
   '--port', '8789', '--ip', '127.0.0.1',
   ...argv.filter((a) => a !== '--skip-build'),
 ], { stdio: 'inherit', cwd: ROOT });
+if (fs.existsSync(path.join(ROOT, 'scripts', 'duplicate-worker.mjs'))) {
+  aiChild = spawn(process.execPath, [path.join(ROOT, 'scripts', 'duplicate-worker.mjs')], { stdio: 'inherit', cwd: ROOT, windowsHide: true });
+  aiChild.on('error', () => console.warn('[dup-ai] Avvio non riuscito: usa npm run ai:worker.'));
+}
 child.on('exit', (code) => { ripristina(); process.exit(code ?? 0); });

@@ -30,6 +30,7 @@ function freshDb() {
   sqlite.exec(readFileSync(new URL('./migrations/0006_pipeline.sql', import.meta.url), 'utf8'));
   sqlite.exec(readFileSync(new URL('./migrations/0008_pipeline_origine_visita.sql', import.meta.url), 'utf8'));
   sqlite.exec(readFileSync(new URL('./migrations/0011_operatore.sql', import.meta.url), 'utf8'));
+  sqlite.exec(readFileSync(new URL('./migrations/0013_marks_identita.sql', import.meta.url), 'utf8'));
   return { sqlite, db: dbLike(sqlite) };
 }
 

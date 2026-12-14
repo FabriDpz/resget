@@ -16,6 +16,7 @@ import { listMarks, saveMark, deleteMark, migrateMarks, MOTIVO_MAX } from '../..
 // Identità operatore: l'autore di una marcatura si legge dal cookie firmato,
 // MAI dal body (un client potrebbe spacciarsi per un altro operatore).
 import { operatorFromRequest } from '../../core/site-auth.mjs';
+import { publishedReference } from '../../core/scarti-memoria.mjs';
 
 export async function onRequestGet({ env }) {
   const db = env.CRM_DB;
@@ -50,7 +51,9 @@ export async function onRequestPost({ request, env }) {
     // vale 'sconosciuto', e l'eventuale `chi` nel body viene comunque scartato.
     const chi = await operatorFromRequest(request, env.CHAT_PASSWORD);
     if (body.op === 'save') {
-      const keys = await saveMark(db, body.kind, body.keys, { ...(body.entry || {}), chi });
+      const entry = { ...(body.entry || {}), chi };
+      if (body.kind === 'scarto' && !entry.identita && Array.isArray(body.keys)) entry.identita = await publishedReference(body.keys, entry.url);
+      const keys = await saveMark(db, body.kind, body.keys, entry);
       return jsonResponse({ ok: true, keys, chi });
     }
     if (body.op === 'delete') {

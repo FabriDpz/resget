@@ -1,3 +1,4 @@
+import { modelConfig, publicProviders } from './core/dup-ai-local.mjs';
 import { latestPortalOutput } from './core/output-files.mjs';
 // Fase 3 dell'imbuto AI — giudice "stesso_immobile" sulle coppie ambigue.
 // Uso: node dedup-ai.mjs [--dry-run] [--max <n>] [--force] [--pair p:id,p:id]
@@ -14,7 +15,6 @@ import { deduplicate } from './core/dedup.mjs';
 import { detectAffitto, detectAuction } from './core/filters.mjs';
 import { loadPhotoHashCache, hashesForAd, buildPhotoIndex } from './core/photo-hash.mjs';
 import { DEDUP_AI_CONFIG, candidatePairs, buildPairState, pairCacheKey, judgePair, verifiedPairsFromRegistry } from './core/dedup-ai.mjs';
-import { DECISION_CONFIG } from './core/decision.mjs';
 import { openRegistro } from './core/registri.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -23,6 +23,7 @@ const getOpt = (n, d) => { const i = args.indexOf(n); return i >= 0 && args[i + 
 const DRY = args.includes('--dry-run');
 const FORCE = args.includes('--force');
 const MAX = Number(getOpt('--max', String(DEDUP_AI_CONFIG.maxPairsPerRun))) || DEDUP_AI_CONFIG.maxPairsPerRun;
+const ENSEMBLE_MODEL = 'ensemble-v1|' + JSON.stringify(publicProviders(modelConfig()));
 const ONLY_PAIR = getOpt('--pair', null); // "portale:id,portale:id"
 
 // D38: registro dedup-ai su D1 (fail-closed: load che lancia = script fermo).
@@ -93,11 +94,11 @@ if (ONLY_PAIR) {
 const todo = [];
 for (const { a, b } of pairs) {
   const state = buildPairState(a, b);
-  const key = pairCacheKey(a, b, state, DECISION_CONFIG.model);
+  const key = pairCacheKey(a, b, state, ENSEMBLE_MODEL);
   if (!FORCE && registro[key]) continue; // già decisa (anche NO): non si ripaga
   todo.push({ a, b, state, key });
 }
-const limited = todo.slice(0, MAX);
+const limited = todo.slice(0, Math.min(MAX, modelConfig().openai.chatgptMaxCallsPerRun || 25));
 console.log(`Dedup-AI: ${allAds.length} annunci, ${pairs.length} coppie ambigue, ${limited.length} da chiedere (cache ${pairs.length - todo.length}, registro ${Object.keys(registro).length}).`);
 if (!limited.length) { console.log('Niente da fare.'); process.exit(0); }
 
@@ -125,11 +126,11 @@ for (const { a, b, state, key } of limited) {
   registro[key] = {
     a: `${a.portale}:${a.id}`, b: `${b.portale}:${b.id}`,
     value: r.value, probability: r.probability, model: r.via,
-    evidenza: r.evidenza || '', data: new Date().toISOString().slice(0, 10),
+    evidenza: r.evidenza || '', judgements: r.judgements || null, data: new Date().toISOString().slice(0, 10),
   };
   sReg.set(key, registro[key]);
   await sReg.flush(); // crash-safe per coppia (loop sequenziale: niente mutex)
-  console.log(`[dedup-ai ${stats.ok}/${limited.length}] ${a.portale}:${a.id} ↔ ${b.portale}:${b.id}: ${r.value ? 'STESSO' : 'diversi'} (p=${r.probability?.toFixed(2) ?? '?'})${usable ? ' → FUSIONE al prossimo build' : ''}`);
+  console.log(`[dedup-ai ${stats.ok}/${limited.length}] ${a.portale}:${a.id} ↔ ${b.portale}:${b.id}: ${r.value ? 'STESSO' : 'non confermato'} (p=${r.probability?.toFixed(2) ?? '?'})${usable ? ' → FUSIONE al prossimo build' : ''}`);
 }
 console.log(`\nFine: ${stats.ok} risposte, ${stats.fused} fusioni confermate, ${stats.errors} errori. Registro: D1 store 'dedup_ai'.`);
 console.log('Ora: node build-site.mjs per applicare le fusioni al sito.');

@@ -110,7 +110,7 @@ export function materializeImages(dataUrls, dir) {
 }
 
 // Una esecuzione del CLI. Ritorna {ok, text, usage, error}; mai throw.
-export function runCodex({ prompt, imageFiles = [], timeoutMs = 180000, model = null, reasoningEffort = null }) {
+export function runCodex({ prompt, imageFiles = [], timeoutMs = 180000, model = null, reasoningEffort = null, subscriptionOnly = false, spawnFn = spawn }) {
   return new Promise((resolve) => {
     const bin = resolveCodexBin();
     if (!bin) {
@@ -126,9 +126,12 @@ export function runCodex({ prompt, imageFiles = [], timeoutMs = 180000, model = 
     for (const f of imageFiles) args.push('-i', f);
     args.push('-');
 
+    if (subscriptionOnly) args.push('-c', 'model_provider="openai"', '-c', 'forced_login_method="chatgpt"');
+    const childEnv = { ...process.env };
+    if (subscriptionOnly) { delete childEnv.OPENAI_API_KEY; delete childEnv.CODEX_API_KEY; }
     let child;
     try {
-      child = spawn(bin, args, { cwd: dir, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+      child = spawnFn(bin, args, { cwd: dir, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'], env: childEnv });
     } catch (e) {
       cleanup();
       resolve({ ok: false, error: String(e.message || e) });
@@ -181,6 +184,7 @@ export async function codexJson(cfg, system, user, { log = () => {}, timeoutMs =
     timeoutMs: timeoutMs || cfg.timeoutMs || 180000,
     model: cfg.model,
     reasoningEffort: cfg.reasoningEffort || null,
+    subscriptionOnly: cfg.subscriptionOnly === true,
   });
   if (!r.ok) { log(`[ai-codex] ${r.error}`); return { ok: false, error: r.error }; }
   const data = parseJsonLoose(r.text);

@@ -12,7 +12,7 @@
 // (portale:id + URL confrontabile), senza dipendere dal DOM.
 // ---------------------------------------------------------------------------
 
-import { urlConfrontabile } from './scarti.mjs';
+import { urlConfrontabile, voceIdentitaScarto } from './scarti.mjs';
 import { d1Client } from './d1-api.mjs';
 import { listMarks } from './marks-db.mjs';
 
@@ -28,7 +28,7 @@ export async function fetchMarksSnapshot(env = 'prod') {
 
 // Indice compatto per il matching O(1): chiavi scarto/visitato + URL.
 export function marksIndex(registri) {
-  const idx = { scarto: new Map(), visitato: new Map(), urlScarto: new Map(), urlVisitato: new Map() };
+  const idx = { scarto: new Map(), visitato: new Map(), urlScarto: new Map(), urlVisitato: new Map(), registri };
   for (const kind of ['scarto', 'visitato']) {
     for (const [k, v] of Object.entries(registri?.[kind] || {})) {
       idx[kind].set(k, v);
@@ -57,6 +57,8 @@ export function matchMarcato(idx, ad) {
       const hit = idx[kind === 'scarto' ? 'urlScarto' : 'urlVisitato'].get(u);
       if (hit) return { kind, chiave: hit.k, entry: hit.entry };
     }
+    const identity = voceIdentitaScarto(ad, idx.registri?.[kind]);
+    if (identity) return { kind, ...identity };
   }
   return null;
 }

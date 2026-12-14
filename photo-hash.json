@@ -393,22 +393,6 @@
       "b2b2b2b1152f1969"
     ]
   },
-  "subito:666129251": {
-    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/2e/2e12bb01-c192-473d-ad32-623db2df1532?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/c3/c3962daf-12ee-4291-982f-6e96797bfdcc?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/54/544a3df9-d5b8-4a20-bda5-468c5c44b5f1?rule=large-fixed-card-2x-auto&format=jpg",
-    "sha": [
-      "136abe6b60aa2c37",
-      "a8e783bca0fd75d6",
-      "56bd8d6b6ce6ef82"
-    ],
-    "d": [
-      "babcb0e0c3c3ccde",
-      "a2c2f2f83c3ccc84",
-      "e7ededadeded6575",
-      "1848484a48485951",
-      "c3838b8b8fcec6c6",
-      "3c3e2e2e0e8c9c9c"
-    ]
-  },
   "subito:666046265": {
     "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/13/1380f026-0cdb-4be0-a62b-858f5e22ac32?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/77/77c9a413-3fff-4bce-9986-b0b84ada20e7?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/42/42b67862-de82-41f3-908b-e6323ca4752c?rule=large-fixed-card-2x-auto&format=jpg",
     "sha": [
@@ -1147,16 +1131,6 @@
       "1c9a9a9a9e8c1d05"
     ]
   },
-  "toscano:1197837": {
-    "sig": "https://cdn.toscano.it/imm/rsw400_311c8240-f769-415e-b0d1-a22d2f158df7.webp",
-    "sha": [
-      "1c978f75583cadf7"
-    ],
-    "d": [
-      "2b03632335862637",
-      "2b3f393b539e9b13"
-    ]
-  },
   "millecase:ab03721b-4ec7-4a7a-9d5f-58a9f4f4a035": {
     "sig": "https://uxpqdfkyzotqnxvquayp.supabase.co/storage/v1/object/public/properties/ab03721b-4ec7-4a7a-9d5f-58a9f4f4a035/8ebad68a-e6d6-4a11-96bd-d8aefe36dc49.jpg",
     "sha": [
@@ -1661,22 +1635,6 @@
       "78188e3a3222061e",
       "ca9fbc6367672e8e",
       "ac06c23919198b8e"
-    ]
-  },
-  "trovit:trovit-IT-8910000789813012599": {
-    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fODA1MDAwMDc5NjI5MzE4MTUyMC5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fODA1MDAwMDc5NjI5MzE4MTUyMGkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fODA1MDAwMDc5NjI5MzE4MTUyMGkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
-    "sha": [
-      "508a020d9b7fb996",
-      "91de0021f1cab8d9",
-      "4478613fa03ddca8"
-    ],
-    "d": [
-      "0d0d0f4e1e4ccccf",
-      "4f4f0f8d87cdcc0c",
-      "d3cbc0c8c8c8c8c0",
-      "342cfcececececfc",
-      "6868f87165617169",
-      "e9e9e07159797169"
     ]
   },
   "trovit:trovit-IT-8060000794565140255": {
@@ -3338,16 +3296,6 @@
       "60684e664e0e0fd8"
     ]
   },
-  "attico:55367988": {
-    "sig": "https://images-1.casa.it/655x483/listing/0/a1/c6/8b/866382022.jpg|https://images-1.casa.it/70x50/listing/0/a1/c6/8b/866382022.jpg|https://images-1.casa.it/70x50/listing/0/22/a0/a6/866382203.jpg",
-    "sha": [
-      "7e035710bf407abc"
-    ],
-    "d": [
-      "f3f9addd19091e86",
-      "30604a44676f879e"
-    ]
-  },
   "attico:55356285": {
     "sig": "https://images-1.casa.it/655x483/listing/0/c3/f5/51/864500137.jpg|https://images-1.casa.it/70x50/listing/0/c3/f5/51/864500137.jpg|https://images-1.casa.it/70x50/listing/0/12/39/5d/864500136.jpg",
     "sha": [
@@ -4702,16 +4650,6 @@
       "381013dacacb5bb7"
     ]
   },
-  "trovacasa:bo-tc-9260-73626391": {
-    "sig": "https://pic.trovacasa.it/image/2070422857/l-c.jpg",
-    "sha": [
-      "f6ce8d8293761846"
-    ],
-    "d": [
-      "0d0d0f4e1e4dce4f",
-      "4f4f0f8d874d8c0d"
-    ]
-  },
   "trovacasa:bo-tc-81167-73630026": {
     "sig": "https://pic.trovacasa.it/image/2028185128/l-c.jpg",
     "sha": [
@@ -5458,26 +5396,6 @@
       "0f1f9f9f99396fcf"
     ]
   },
-  "trovacasa:bo-tc-3427-67255400": {
-    "sig": "https://pic.trovacasa.it/image/2068321041/l-c.jpg",
-    "sha": [
-      "f91c689c577d1cc0"
-    ],
-    "d": [
-      "1c0924043d3d7f3e",
-      "c76fdbdf43430183"
-    ]
-  },
-  "trovacasa:bo-tc-84092-71141442": {
-    "sig": "https://pic.trovacasa.it/image/2074332401/l-c.jpg",
-    "sha": [
-      "ef67112020043078"
-    ],
-    "d": [
-      "f1e6462586c65667",
-      "70989d5b9e9c9519"
-    ]
-  },
   "trovacasa:bo-tc-94639-73147927": {
     "sig": "https://pic.trovacasa.it/image/2074332401/l-c.jpg",
     "sha": [
@@ -5486,26 +5404,6 @@
     "d": [
       "f1e6462586c65667",
       "70989d5b9e9c9519"
-    ]
-  },
-  "trovit:trovit-IT-3210001759749448816": {
-    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMzIxMDAwMTc1OTc0OTQxNDU4Mi5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://statics.trovit.com/front/2694124d/adform/assets/images/trovit/flags/it.png",
-    "sha": [
-      "c8a8d0afb53958e2"
-    ],
-    "d": [
-      "d4c8c88cc8d8dada",
-      "d4ececceece4a4a4"
-    ]
-  },
-  "trovit:trovit-IT-7260000775566753833": {
-    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNzI2MDAwMDc3NTU2NjcxOTU5OS5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://statics.trovit.com/front/2694124d/adform/assets/images/trovit/flags/it.png",
-    "sha": [
-      "8254daaa715132b2"
-    ],
-    "d": [
-      "b5b2b536d945a494",
-      "52b25293645ddad6"
     ]
   },
   "trovit:trovit-IT-6790002796206492034": {
@@ -6908,19 +6806,6 @@
       "0f130f0481272707"
     ]
   },
-  "trovit:trovit-IT-2020000796898801547": {
-    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMjAyMDAwMDc5Njg5ODc2NzMxMy5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://statics.trovit.com/front/2694124d/adform/assets/images/trovit/flags/it.png",
-    "sha": [
-      "cec476bb9a32cc4b",
-      "1eda42402b4a08ba"
-    ],
-    "d": [
-      "9f33ec948aba50c9",
-      "0633c8d6aea2f56c",
-      "0f0e4d8e8e4d0e0f",
-      "0f8f4d8e8e4d8f0f"
-    ]
-  },
   "trovit:trovit-IT-7120000774347965028": {
     "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNDUxMDAwMDc5Mzk2MDQ2ODg3NS5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNDUxMDAwMDc5Mzk2MDQ2ODg3NWkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNDUxMDAwMDc5Mzk2MDQ2ODg3NWkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
     "sha": [
@@ -7602,22 +7487,6 @@
       "b3332b2b3b3b2b0f",
       "47463ccc9efe0607",
       "1d9dc3cc86809f1f"
-    ]
-  },
-  "attico:55411625": {
-    "sig": "https://images-1.casa.it/655x483/listing/0/c2/99/a7/866956849.jpg|https://images-1.casa.it/70x50/listing/0/c2/99/a7/866956849.jpg|https://images-1.casa.it/70x50/listing/0/69/4e/96/866957007.jpg",
-    "sha": [
-      "690df0089a960674",
-      "b7e0a88fc2444482",
-      "ff09796729f0e119"
-    ],
-    "d": [
-      "050b3e35052f3c55",
-      "5f2f83535f0bc355",
-      "060b7a36476e7a16",
-      "9f2fa1931d89a197",
-      "26347a584aa23c7f",
-      "9bd3a1e5adbac301"
     ]
   },
   "attico:55409116": {
@@ -9565,6 +9434,1851 @@
     "d": [
       "4c64a4e48cac3a3e",
       "cdd9dad8cecaa383"
+    ]
+  },
+  "trovit:trovit-IT-2490000793787617722": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMjQ5MDAwMDc5Mzc4NzU4MzQ4OC5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMjQ5MDAwMDc5Mzc4NzU4MzQ4OGkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMjQ5MDAwMDc5Mzc4NzU4MzQ4OGkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "0d22fc4102b4b788",
+      "0e65451b9ca210f3",
+      "6d2e10271106422a"
+    ],
+    "d": [
+      "595b6ae9d9c4274f",
+      "6525a96864dc1b0d",
+      "339fe3d35333e7c7",
+      "330638343533181c",
+      "18ae87878d9d9e0f",
+      "e78a1e1e4e46860f"
+    ]
+  },
+  "trovit:trovit-IT-3210001759749448816": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMzIxMDAwMTc1OTc0OTQxNDU4Mi5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://statics.trovit.com/front/301bfb84/adform/assets/images/trovit/flags/it.png",
+    "sha": [
+      "c8a8d0afb53958e2",
+      "1eda42402b4a08ba"
+    ],
+    "d": [
+      "d4c8c88cc8d8dada",
+      "d4ececceece4a4a4",
+      "0f0e4d8e8e4d0e0f",
+      "0f8f4d8e8e4d8f0f"
+    ]
+  },
+  "trovit:trovit-IT-2800000793614845562": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMjgwMDAwMDc5MzYxNDgxMTMyOC5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMjgwMDAwMDc5MzYxNDgxMTMyOGkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMjgwMDAwMDc5MzYxNDgxMTMyOGkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "a4f1a254869bf140",
+      "27c4e64079226291",
+      "e707843bfd6702b2"
+    ],
+    "d": [
+      "49791f4e6f733369",
+      "6d61078d09313369",
+      "a4a4a4a200a4a430",
+      "dadadabaffdadaf3",
+      "c98e97b337373232",
+      "6c8e16321313b3b3"
+    ]
+  },
+  "trovit:trovit-IT-2260000772188494820": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMjI2MDAwMDc3MjE4ODQ2MDU4Ni5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMjI2MDAwMDc3MjE4ODQ2MDU4NmkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMjI2MDAwMDc3MjE4ODQ2MDU4NmkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "e1c1be325ec8349b",
+      "f9750e0471dfa516",
+      "74dbd29e943bf23a"
+    ],
+    "d": [
+      "c9a79c386e1e1f0b",
+      "6c1ac6e38987072f",
+      "6c94c7ffdb9d4c4b",
+      "c9d61c002446cd2d",
+      "82e0600e0c8e4219",
+      "bef8f98fcf8ebd67"
+    ]
+  },
+  "trovit:trovit-IT-2780000793614845560": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMjc4MDAwMDc5MzYxNDgxMTMyNi5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMjc4MDAwMDc5MzYxNDgxMTMyNmkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMjc4MDAwMDc5MzYxNDgxMTMyNmkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "2d4b753fe4b56f28",
+      "6c195e43e53c641f",
+      "8c9acbf8500211bd"
+    ],
+    "d": [
+      "b49cdccc8cc4cc9c",
+      "d2c6c4cccedcccc6",
+      "b49cccc484e4c49c",
+      "d2c6ccdcded8dcc6",
+      "ad9cde9e8f8797bf",
+      "4ac684860e1e1602"
+    ]
+  },
+  "trovit:trovit-IT-6450000794997065641": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNjQ1MDAwMDc5NDk5NzAzMTQwNy5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNjQ1MDAwMDc5NDk5NzAzMTQwN2kyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNjQ1MDAwMDc5NDk5NzAzMTQwN2kzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "cfbf1dc74ae63d99",
+      "80b6ef8f5428c013",
+      "19b791aa200e4133"
+    ],
+    "d": [
+      "999c4d5699d64b4c",
+      "66c64d9566942dcd",
+      "fe7075faea6bf1fa",
+      "80f151a0a82970a0",
+      "9ed5e6e665664b6f",
+      "8654989859992d09"
+    ]
+  },
+  "trovit:trovit-IT-4250000797073221102": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNDI1MDAwMDc5NzA3MzE4Njg2OC5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNDI1MDAwMDc5NzA3MzE4Njg2OGkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNDI1MDAwMDc5NzA3MzE4Njg2OGkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "d851f25028b70534",
+      "cf59892fc0788365",
+      "a80f2ceda5ba7b5d"
+    ],
+    "d": [
+      "4903032564743c3e",
+      "6d3f3f5bd9d1c383",
+      "9ed69aeeba324ede",
+      "8694a688a2b38d84",
+      "01434f7060601c1d",
+      "7f3d0df1f9f9c747"
+    ]
+  },
+  "trovit:trovit-IT-3610000776939381842": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMzYxMDAwMDc3NjkzOTM0NzYwOC5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMzYxMDAwMDc3NjkzOTM0NzYwOGkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMzYxMDAwMDc3NjkzOTM0NzYwOGkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "b426e802abd55529",
+      "6e637ef849d10b02",
+      "55420a3f71e97ca0"
+    ],
+    "d": [
+      "998b2d3373232f17",
+      "662e4b33313b0b17",
+      "33b385a6a4a50f8f",
+      "33325e9ada5a0f0e",
+      "b6139b1b137beb1c",
+      "92372627372128c7"
+    ]
+  },
+  "trovit:trovit-IT-1850000796986792239": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMTg1MDAwMDc5Njk4Njc1ODAwNS5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMTg1MDAwMDc5Njk4Njc1ODAwNWkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMTg1MDAwMDc5Njk4Njc1ODAwNWkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "d116478fd4e825e1",
+      "47a58b827799e0da",
+      "46fb9394c140e3e1"
+    ],
+    "d": [
+      "80e5b4ccc8998cce",
+      "fe58d2ccec66ce8c",
+      "94d0a1ebe16c6cee",
+      "d6f47a2878c9c988",
+      "d979296794b0e3d2",
+      "64616b19d6f238b4"
+    ]
+  },
+  "trovit:trovit-IT-7180000794565139702": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNzE4MDAwMDc5NDU2NTEwNTQ2OC5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNzE4MDAwMDc5NDU2NTEwNTQ2OGkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNzE4MDAwMDc5NDU2NTEwNTQ2OGkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "aac151f5f3382da4",
+      "2936d936a23903cd",
+      "2cf9e3ddbb720a8f"
+    ],
+    "d": [
+      "068440cc8ed6963c",
+      "9fdefdcc8e9496c3",
+      "26ce8eece4ece2f2",
+      "9b8c8ec8d8c8b8b0",
+      "48223c3d35848e93",
+      "edbbc34353de8e36"
+    ]
+  },
+  "trovit:trovit-IT-6880000792232390758": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNjg4MDAwMDc5MjIzMjM1NjUyNC5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNjg4MDAwMDc5MjIzMjM1NjUyNGkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNjg4MDAwMDc5MjIzMjM1NjUyNGkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "088edc8fed702d26",
+      "8e39a8e987b91040",
+      "ef27789f8c7cbfc0"
+    ],
+    "d": [
+      "246972db98a1c085",
+      "db69b124e67afc5e",
+      "63c9d9d9d9c9c9c9",
+      "396c6464646c6c6c",
+      "1313130f1b93a3a6",
+      "3737370f27363a9a"
+    ]
+  },
+  "trovit:trovit-IT-4140000779185553704": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNDE0MDAwMDc3OTE4NTUxOTQ3MC5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNDE0MDAwMDc3OTE4NTUxOTQ3MGkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNDE0MDAwMDc3OTE4NTUxOTQ3MGkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "46a432dbc7ca6a67",
+      "b298733a74250d6b",
+      "96a63996aff21c52"
+    ],
+    "d": [
+      "bbef898b9b93120f",
+      "22086e2e2636b70f",
+      "9eccece5f135f3f9",
+      "86ccc85870533060",
+      "2979939f87838f9b",
+      "6b6136061e3e0e26"
+    ]
+  },
+  "trovit:trovit-IT-3260000795688280123": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMzI2MDAwMDc5NTY4ODI0NTg4OS5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMzI2MDAwMDc5NTY4ODI0NTg4OWkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMzI2MDAwMDc5NTY4ODI0NTg4OWkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "0a26d3e9351434b4",
+      "7ff8469ca480a5ea",
+      "07e5f842f3c1fb20"
+    ],
+    "d": [
+      "1f85cd8da9af4727",
+      "075e4c4e6a0a1d1b",
+      "4463a6858a828707",
+      "dd399a5eaebe1e1f",
+      "8eccb464858e7bf1",
+      "8eccd2d95e8e2170"
+    ]
+  },
+  "trovit:trovit-IT-2090000796986790289": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMjA5MDAwMDc5Njk4Njc1NjA1NS5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMjA5MDAwMDc5Njk4Njc1NjA1NWkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMjA5MDAwMDc5Njk4Njc1NjA1NWkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "7e4071d22fda33d9",
+      "96c9240ef325b089",
+      "f78369ade0bdd70b"
+    ],
+    "d": [
+      "80e5b4ccc88d8cce",
+      "fe58d2ccec4ece8c",
+      "e2767c6c58646466",
+      "b891c1c9e5d9d999",
+      "bc80a2a2a1ccc4a7",
+      "c2febaba7accdc1a"
+    ]
+  },
+  "trovit:trovit-IT-1320000791281737209": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMTMyMDAwMDc5MTI4MTcwMjk3NS5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMTMyMDAwMDc5MTI4MTcwMjk3NWkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMTMyMDAwMDc5MTI4MTcwMjk3NWkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "fc9f4a035004adf4",
+      "66f67df034d43a7a",
+      "b2903bf9fdb2c73c"
+    ],
+    "d": [
+      "c767139395f4b40e",
+      "1c19373656d0d28f",
+      "fffffbb7f35d9ccc",
+      "000020123045c6cc",
+      "e0e06065e5e4e4c3",
+      "f8f8f95958d8d83c"
+    ]
+  },
+  "trovit:trovit-IT-6730000795256527399": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNjczMDAwMDc5NTI1NjQ5MzE2NS5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNjczMDAwMDc5NTI1NjQ5MzE2NWkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNjczMDAwMDc5NTI1NjQ5MzE2NWkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "7883c2feb70d4beb",
+      "37ca988fe135e556",
+      "82e50917e83607f9"
+    ],
+    "d": [
+      "a1c9c9407030b0a0",
+      "7a6c6cfdf1f3f2fa",
+      "4040206098983a3a",
+      "fdfdfbf9e6e6a3a3",
+      "6a5a5a13b1d3d4d4",
+      "a9a5a5377234d4d4"
+    ]
+  },
+  "trovit:trovit-IT-5700000793701022578": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNTcwMDAwMDc5MzcwMDk4ODM0NC5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNTcwMDAwMDc5MzcwMDk4ODM0NGkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNTcwMDAwMDc5MzcwMDk4ODM0NGkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "a37bb2db871c2e57",
+      "0fa23804a501ed17",
+      "45b957f3f31a9534"
+    ],
+    "d": [
+      "0f0f4d6d49cc0e0f",
+      "0f0f4d496dcc8f0f",
+      "0f0f0f8b1a8d1f0e",
+      "0f0f0f2ea74e078f",
+      "afcfe56425c5cf0f",
+      "0a0c58d95b5c0c0f"
+    ]
+  },
+  "trovit:trovit-IT-3530000784801776138": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMzUzMDAwMDc4NDgwMTc0MTkwNC5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMzUzMDAwMDc4NDgwMTc0MTkwNGkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMzUzMDAwMDc4NDgwMTc0MTkwNGkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "0c35e5decfb8b187",
+      "8c8b822028ebbf44",
+      "03f689275bd58183"
+    ],
+    "d": [
+      "6f2767272d5dc227",
+      "091b191b4b45bc1b",
+      "839bc2c5cdd3e3e1",
+      "3e26bc5c4c343878",
+      "191839382c986a4e",
+      "67e763e3cbe6a98d"
+    ]
+  },
+  "trovit:trovit-IT-8910000789813012599": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMjc4MDAwMDc5Njk4Njc1NTQzNS5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMjc4MDAwMDc5Njk4Njc1NTQzNWkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMjc4MDAwMDc5Njk4Njc1NTQzNWkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "c0c65927b9f7574b",
+      "91de0021f1cab8d9",
+      "4478613fa03ddca8"
+    ],
+    "d": [
+      "ff97e72727fdfc3f",
+      "0016181b1b40c003",
+      "d3cbc0c8c8c8c8c0",
+      "342cfcececececfc",
+      "6868f87165617169",
+      "e9e9e07159797169"
+    ]
+  },
+  "trovit:trovit-IT-8520000796120347345": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fODUyMDAwMDc5NjEyMDMxMzExMS5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fODUyMDAwMDc5NjEyMDMxMzExMWkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fODUyMDAwMDc5NjEyMDMxMzExMWkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "b85fd11bbc3cb7d1",
+      "00b76bae248edd63",
+      "f4f82fd911644db2"
+    ],
+    "d": [
+      "87396969e9010e9f",
+      "1e636969687f8f06",
+      "9c8a9b9a988c8e23",
+      "c6ae26a6e6ce8e3b",
+      "4f694c4c65ad0bc9",
+      "0d69cdcd594a2f6c"
+    ]
+  },
+  "trovit:trovit-IT-7300002767783503761": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNzMwMDAwMjc2Nzc4MzQ2OTUyNy5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNzMwMDAwMjc2Nzc4MzQ2OTUyN2kyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNzMwMDAwMjc2Nzc4MzQ2OTUyN2kzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "bc0f907f40099362",
+      "51aa7484a9b9b0f0",
+      "31b4bf4e17016399"
+    ],
+    "d": [
+      "918f1e188c811c1e",
+      "760e87e7ce7ec787",
+      "b7462666665959fd",
+      "129d9b9999656540",
+      "725276646c2421b1",
+      "b1b591d9c9db7b72"
+    ]
+  },
+  "trovit:trovit-IT-7260000775566753833": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNzI2MDAwMDc3NTU2NjcxOTU5OS5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://statics.trovit.com/front/301bfb84/adform/assets/images/trovit/flags/it.png",
+    "sha": [
+      "8254daaa715132b2",
+      "1eda42402b4a08ba"
+    ],
+    "d": [
+      "b5b2b536d945a494",
+      "52b25293645ddad6",
+      "0f0e4d8e8e4d0e0f",
+      "0f8f4d8e8e4d8f0f"
+    ]
+  },
+  "trovit:trovit-IT-4190000796206769350": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNDE5MDAwMDc5NjIwNjczNTExNi5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNDE5MDAwMDc5NjIwNjczNTExNmkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNDE5MDAwMDc5NjIwNjczNTExNmkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "69aa25fa1d4edb2a",
+      "732e9f2f6be3af34",
+      "6076d0aa7d7495b3"
+    ],
+    "d": [
+      "43b4909119881707",
+      "3dd2f67667ee171f",
+      "070480a9c9990672",
+      "1fdffe6a6c669fb1",
+      "3c3d6766654d3636",
+      "c3431999594d9393"
+    ]
+  },
+  "trovit:trovit-IT-3460000792663848282": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMzQ2MDAwMDc5MjY2MzgxNDA0OC5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMzQ2MDAwMDc5MjY2MzgxNDA0OGkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMzQ2MDAwMDc5MjY2MzgxNDA0OGkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "b22bec36ab62f9ab",
+      "ab732a3c58457cc5",
+      "138b8b6d4e2400d6"
+    ],
+    "d": [
+      "23280e595a882f53",
+      "3beb8f65a5ee0b35",
+      "1841e1c6c6617b9e",
+      "e77d789c9c792186",
+      "35498981a11d6542",
+      "536d6e7e7a4759bd"
+    ]
+  },
+  "trovit:trovit-IT-2990000784283395119": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMjk5MDAwMDc4NDI4MzM2MDg4NS5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMjk5MDAwMDc4NDI4MzM2MDg4NWkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMjk5MDAwMDc4NDI4MzM2MDg4NWkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "ee897d54ed243980",
+      "bf38a65879779b34",
+      "3377d754eb18b28b"
+    ],
+    "d": [
+      "69396f6671728a9d",
+      "6963099971b1ae46",
+      "7f929e8e879d934f",
+      "01b6868e1e46360d",
+      "5869691989c98190",
+      "e56969676e6c7ef6"
+    ]
+  },
+  "trovit:trovit-IT-7420000796986790035": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNzQyMDAwMDc5Njk4Njc1NTgwMS5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNzQyMDAwMDc5Njk4Njc1NTgwMWkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNzQyMDAwMDc5Njk4Njc1NTgwMWkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "0d129a33eb66a9cb",
+      "55e08c27b470c6ab",
+      "d5c53157a068872f"
+    ],
+    "d": [
+      "a58d6d6ae1535135",
+      "5a4e49a978357553",
+      "6d776367dbd3664e",
+      "491139192434998d",
+      "8a9998c2c6a2cc8e",
+      "ae66e6bc9cbacc8e"
+    ]
+  },
+  "trovit:trovit-IT-6760000795256525353": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNjc2MDAwMDc5NTI1NjQ5MTExOS5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNjc2MDAwMDc5NTI1NjQ5MTExOWkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNjc2MDAwMDc5NTI1NjQ5MTExOWkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "915d48632ebc20c6",
+      "49c9ccca63266157",
+      "b7287a193705ac5a"
+    ],
+    "d": [
+      "6462c85476163205",
+      "d9b9ecd59197b35f",
+      "e7f49b5b5818b939",
+      "18d02625e5e76263",
+      "4f4d656d65f3f371",
+      "0d4d594959303071"
+    ]
+  },
+  "trovit:trovit-IT-2170000792750672578": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMjE3MDAwMDc5Mjc1MDYzODM0NC5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMjE3MDAwMDc5Mjc1MDYzODM0NGkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMjE3MDAwMDc5Mjc1MDYzODM0NGkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "2a5c75fbc786963a",
+      "0e1698e5a17a6485",
+      "bcf07943a5095223"
+    ],
+    "d": [
+      "597bcf2e9e0f1315",
+      "65210c8b860f3757",
+      "0d09292654db8309",
+      "4f6f6b9bd5243e6f",
+      "c1c6e6c2c28e8c01",
+      "7c9c98bcbc8ece7f"
+    ]
+  },
+  "trovit:trovit-IT-4210000795515444884": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNDIxMDAwMDc5NTUxNTQxMDY1MC5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNDIxMDAwMDc5NTUxNTQxMDY1MGkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNDIxMDAwMDc5NTUxNTQxMDY1MGkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "0ec8905ee8c91696",
+      "30055828112e0a49",
+      "1d7dc31ec3109406"
+    ],
+    "d": [
+      "f3e9a97165a4a080",
+      "30686a7159dafafe",
+      "680e4c8c4a4a7ad2",
+      "e98fcdceadada1b4",
+      "9b9e8d7f7eef7b7c",
+      "26864e01810821c1"
+    ]
+  },
+  "trovit:trovit-IT-2020000796898801547": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMjAyMDAwMDc5Njg5ODc2NzMxMy5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://statics.trovit.com/front/301bfb84/adform/assets/images/trovit/flags/it.png",
+    "sha": [
+      "cec476bb9a32cc4b",
+      "1eda42402b4a08ba"
+    ],
+    "d": [
+      "9f33ec948aba50c9",
+      "0633c8d6aea2f56c",
+      "0f0e4d8e8e4d0e0f",
+      "0f8f4d8e8e4d8f0f"
+    ]
+  },
+  "trovit:trovit-IT-1640000797073219040": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMTY0MDAwMDc5NzA3MzE4NDgwNi5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMTY0MDAwMDc5NzA3MzE4NDgwNmkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMTY0MDAwMDc5NzA3MzE4NDgwNmkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "2aa9c0405bad9689",
+      "150277350db75286",
+      "f6a3cd921ea9447b"
+    ],
+    "d": [
+      "2fa7c7450d4d6f4b",
+      "0b1a1c5d4f4d092d",
+      "073399999e59198d",
+      "1f3366668665674e",
+      "8b89cedee6797030",
+      "2e6e8c849861f1f3"
+    ]
+  },
+  "trovit:trovit-IT-1220001752058803506": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMTIyMDAwMTc1MjA1ODc2OTI3Mi5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMTIyMDAwMTc1MjA1ODc2OTI3MmkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMTIyMDAwMTc1MjA1ODc2OTI3MmkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "5f9e8f1df68ba354",
+      "55763bc75ca2b8ae",
+      "7708b0b94276516f"
+    ],
+    "d": [
+      "797bb97078b63efe",
+      "612162f1e1928380",
+      "060c1f474b8d0c1e",
+      "9fcf071d2d4ecf87",
+      "03cd614143878f0f",
+      "3f4c797d3d1e0e0f"
+    ]
+  },
+  "trovit:trovit-IT-6450000793442032605": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNjQ1MDAwMDc5MzQ0MTk5ODM3MS5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNjQ1MDAwMDc5MzQ0MTk5ODM3MWkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNjQ1MDAwMDc5MzQ0MTk5ODM3MWkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "f9fa352ef1e240c9",
+      "a324abdc88d8e9c2",
+      "995e4c63566d547f"
+    ],
+    "d": [
+      "8f8d8d8ccccd2b3b",
+      "0e4e4ececc4c2b23",
+      "03872db5b6b48713",
+      "3f1e4b5292d21e37",
+      "1b9cdcedbcba373b",
+      "27c6c448c2a21323"
+    ]
+  },
+  "trovit:trovit-IT-5960000796206769984": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNTk2MDAwMDc5NjIwNjczNTc1MC5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNTk2MDAwMDc5NjIwNjczNTc1MGkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNTk2MDAwMDc5NjIwNjczNTc1MGkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "2bf4a5665474d5cb",
+      "d2571b5ccee8f594",
+      "fab406b7f8218fb8"
+    ],
+    "d": [
+      "8fdf958fa2a0a68c",
+      "0e04560ebafa9ace",
+      "ec3cbb7b19981818",
+      "c8c3222167e6e7e7",
+      "3134343435323ab0",
+      "73d3d3d353b3a3f2"
+    ]
+  },
+  "trovit:trovit-IT-5280000788948969748": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNTI4MDAwMDc4ODk0ODkzNTUxNC5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNTI4MDAwMDc4ODk0ODkzNTUxNGkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNTI4MDAwMDc4ODk0ODkzNTUxNGkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "e9a8b87872ab7086",
+      "82f7fd3ba19a269e",
+      "e176501df4c2e3f6"
+    ],
+    "d": [
+      "fc9b8b9a82377398",
+      "c0262ea6be1331e6",
+      "7393838786834373",
+      "31363e1e9e3e3d31",
+      "a03a2ca09e8de9c7",
+      "faa3cbfa864e681c"
+    ]
+  },
+  "trovit:trovit-IT-5870000790072218505": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNTg3MDAwMDc5MDA3MjE4NDI3MS5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNTg3MDAwMDc5MDA3MjE4NDI3MWkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNTg3MDAwMDc5MDA3MjE4NDI3MWkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "c16a787a32c1ab1d",
+      "4a5c3b2b5db933a8",
+      "ff54be86a63bf2b8"
+    ],
+    "d": [
+      "424e6d6767c0264f",
+      "bd8d491919fc9b0d",
+      "8d8d909ecc640f9e",
+      "4e4ef686ccd90f86",
+      "961d999995564fcd",
+      "9647666656950d4c"
+    ]
+  },
+  "trovit:trovit-IT-3760001760612533279": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMzc2MDAwMTc2MDYxMjQ5OTA0NS5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMzc2MDAwMTc2MDYxMjQ5OTA0NWkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMzc2MDAwMTc2MDYxMjQ5OTA0NWkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "d2542a290659bb77",
+      "b9b6b7c58a254349",
+      "555b6c4a21436517"
+    ],
+    "d": [
+      "24272709c98f8fc7",
+      "db1b1b6f6c0e0e1c",
+      "0f98b3b3b3b191b3",
+      "0fe6323232727632",
+      "0f90b3b3b3b193b3",
+      "0ff6323232723632"
+    ]
+  },
+  "trovit:trovit-IT-3120000794393203400": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMzEyMDAwMDc5NDM5MzE2OTE2Ni5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMzEyMDAwMDc5NDM5MzE2OTE2NmkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMzEyMDAwMDc5NDM5MzE2OTE2NmkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "d92f78a30cd3010d",
+      "b08be7c8ec2d1812",
+      "5550a677466c7eca"
+    ],
+    "d": [
+      "c6c6e6e6e6f2e8ca",
+      "9c9c989898b0e8ac",
+      "61ab1296b3b1a084",
+      "792ab7963272fade",
+      "0dadcecf8d23e383",
+      "4f4a8c0c4e3b383e"
+    ]
+  },
+  "trovit:trovit-IT-2420000790072219751": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMjQyMDAwMDc5MDA3MjE4NTUxNy5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMjQyMDAwMDc5MDA3MjE4NTUxN2kyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMjQyMDAwMDc5MDA3MjE4NTUxN2kzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "e9febbe206a826ab",
+      "9866cec68876fdb1",
+      "a0895efbf4a83b70"
+    ],
+    "d": [
+      "234f5e5e1e064e0e",
+      "3b0d8585879f8d8f",
+      "4c446565676c7c5e",
+      "cddd595919c9c185",
+      "1c1494842478e4e6",
+      "c7d7d6dedbe1d898"
+    ]
+  },
+  "trovit:trovit-IT-1690002756465256139": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMTY5MDAwMjc1NjQ2NTIyMTkwNS5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMTY5MDAwMjc1NjQ2NTIyMTkwNWkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMTY5MDAwMjc1NjQ2NTIyMTkwNWkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "f315fd2aa4704cac",
+      "de8777ea83d5af23",
+      "181be278f0628dde"
+    ],
+    "d": [
+      "3030121911c70101",
+      "f3f3b767771c7f7f",
+      "3f3c3e3e78787f7f",
+      "03c38383e1e10101",
+      "4743634393e78597",
+      "1d3d393d36185e16"
+    ]
+  },
+  "trovit:trovit-IT-9100000793096441439": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fOTEwMDAwMDc5MzA5NjQwNzIwNS5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fOTEwMDAwMDc5MzA5NjQwNzIwNWkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fOTEwMDAwMDc5MzA5NjQwNzIwNWkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "c4a3b8f718597573",
+      "a4ddab3201e87cc4",
+      "62bf3f091a2cde5d"
+    ],
+    "d": [
+      "3266656f21361e39",
+      "b39959097b938763",
+      "4444646441745c5c",
+      "ddddd9d97dd1c5c5",
+      "33333337b761b236",
+      "333333131279b293"
+    ]
+  },
+  "trovit:trovit-IT-8890000792664341655": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fODg5MDAwMDc5MjY2NDMwNzQyMS5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fODg5MDAwMDc5MjY2NDMwNzQyMWkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fODg5MDAwMDc5MjY2NDMwNzQyMWkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "5efacfdd888f06ec",
+      "f40579844b44c14e",
+      "c80844a43a9dafff"
+    ],
+    "d": [
+      "cc8491a9ccecac84",
+      "ccde766accc8cade",
+      "928219399b15a170",
+      "b6be676326577af1",
+      "661ed9636363730c",
+      "99876439393931cf"
+    ]
+  },
+  "trovit:trovit-IT-8140000789985836150": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fODE0MDAwMDc4OTk4NTgwMTkxNi5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fODE0MDAwMDc4OTk4NTgwMTkxNmkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fODE0MDAwMDc4OTk4NTgwMTkxNmkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "f39f6ac90f518671",
+      "12ad53c8d7857ea8",
+      "e59d9f92ee2a216d"
+    ],
+    "d": [
+      "6860391233534b4c",
+      "e9f963b733352dcd",
+      "6478191a32434d0c",
+      "d9e167a7b33d4dcf",
+      "dc13534d6f2e0c4e",
+      "c437354d098bcf8d"
+    ]
+  },
+  "trovit:trovit-IT-4330000794478804271": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNDMzMDAwMDc5NDQ3ODc3MDAzNy5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNDMzMDAwMDc5NDQ3ODc3MDAzN2kyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNDMzMDAwMDc5NDQ3ODc3MDAzN2kzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "edd0904d69dc2f65",
+      "587a44da0a5cba5b",
+      "022313d850e1f5ec"
+    ],
+    "d": [
+      "1333333327a5e5e5",
+      "373333331b5a5858",
+      "7161616b6776e6e6",
+      "7179792919919898",
+      "39313161627272e2",
+      "63737379b9b1b1b8"
+    ]
+  },
+  "trovit:trovit-IT-4020000793442024620": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNjI2MDAwMDc5NjEyMDU5ODIxNy5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNjI2MDAwMDc5NjEyMDU5ODIxN2kyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNjI2MDAwMDc5NjEyMDU5ODIxN2kzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "0f246c951545a51c",
+      "8259b79d9896e087",
+      "cf2531e0478a49cd"
+    ],
+    "d": [
+      "3961f064644723fd",
+      "6379f0d9d91d3b40",
+      "6545890919610e0f",
+      "595d6e6f67798f0f",
+      "3408492402401008",
+      "d3ef6ddbbffdf7ef"
+    ]
+  },
+  "trovit:trovit-IT-1260000761477446066": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMTI2MDAwMDc2MTQ3NzQxMTgzMi5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMTI2MDAwMDc2MTQ3NzQxMTgzMmkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMTI2MDAwMDc2MTQ3NzQxMTgzMmkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "50d659567d1c8314",
+      "ef63567909b02214",
+      "a1e34cefa6ab788c"
+    ],
+    "d": [
+      "381c591310583f3f",
+      "e3c76537f7e50303",
+      "4367474f6f3739bc",
+      "3d191d0d091363c2",
+      "7cfcddd9f9f88ce8",
+      "c1c0446460e0cee8"
+    ]
+  },
+  "trovit:trovit-IT-7910000784456276699": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNzkxMDAwMDc4NDQ1NjI0MjQ2NS5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNzkxMDAwMDc4NDQ1NjI0MjQ2NWkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNzkxMDAwMDc4NDQ1NjI0MjQ2NWkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "560220d544a2a757",
+      "6b3c54e933237077",
+      "6afcf0173521ccf3"
+    ],
+    "d": [
+      "212387654b9af2e2",
+      "7b3b1e592da6b0b8",
+      "2382ccc9c3c38d84",
+      "3bbecc6c3c3c4ede",
+      "783a38381e2e2e5c",
+      "e1a3e3e3878b8bc5"
+    ]
+  },
+  "trovit:trovit-IT-7080000791973054594": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNzA4MDAwMDc5MTk3MzAyMDM2MC5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNzA4MDAwMDc5MTk3MzAyMDM2MGkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNzA4MDAwMDc5MTk3MzAyMDM2MGkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "106e50f792f7adfe",
+      "7d3f13522a8f825b",
+      "4f34641b3fc2467f"
+    ],
+    "d": [
+      "16c66f0f1f1ec6a7",
+      "979c090f07879c1a",
+      "8d63626161272e64",
+      "4e39b979791b8bd9",
+      "0f3b3f1616333606",
+      "0f2303979733939f"
+    ]
+  },
+  "trovit:trovit-IT-4590000791886525589": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNDU5MDAwMDc5MTg4NjQ5MTM1NS5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNDU5MDAwMDc5MTg4NjQ5MTM1NWkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNDU5MDAwMDc5MTg4NjQ5MTM1NWkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "f79654aa91b7819e",
+      "296abf3754bc752b",
+      "c1f45f7f8eba65ed"
+    ],
+    "d": [
+      "3895c5c575f1958c",
+      "e3565c5c517056ce",
+      "3885d5e5f1310e66",
+      "e35e545870738f99",
+      "888cb2322e7a6061",
+      "eeceb2b38ba1f979"
+    ]
+  },
+  "trovit:trovit-IT-4140000789726612334": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNDE0MDAwMDc4OTcyNjU3ODEwMC5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNDE0MDAwMDc4OTcyNjU3ODEwMGkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fNDE0MDAwMDc4OTcyNjU3ODEwMGkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
+    "sha": [
+      "022525a55cf685f2",
+      "7456d2aaebcef872",
+      "64359abbdf9ba0ba"
+    ],
+    "d": [
+      "ad2d6d6e22860e36",
+      "4a4b4989bb9e8f93",
+      "4a88693eb7b1da5b",
+      "adee69831272a425",
+      "8e008a0cb4b4234d",
+      "8effaecfd2d23b4d"
+    ]
+  },
+  "subito:671606915": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/09/0979350c-b43d-47a3-a9dd-a9a087ca89c9?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/d6/d64b0442-5f12-4394-a35b-2f3a0f619b10?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/db/db6de695-1701-4b99-9e66-6442235ea3b7?rule=large-fixed-card-2x-auto&format=jpg",
+    "sha": [
+      "df966cf529209d11",
+      "1d61b617b485a353",
+      "205e7854985a9c0f"
+    ],
+    "d": [
+      "4e9a93232f2e2703",
+      "8da6363b0b8b1b3f",
+      "8999098989a12594",
+      "6e666f6e6e7a5bd6",
+      "4761676549498583",
+      "1d7919596d6d5e3e"
+    ]
+  },
+  "subito:671605792": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/3b/3bda1947-0a77-43dd-9f3c-6d3766d4b7d4?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/57/57d81869-1f48-41fc-8696-0b898f80c0ae?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/d8/d87aca12-4800-4e77-8110-2d7617d04802?rule=large-fixed-card-2x-auto&format=jpg",
+    "sha": [
+      "0285f14a5ae42c8b",
+      "6015bf09a687b897",
+      "ecc04ddacdca879f"
+    ],
+    "d": [
+      "84c1d191c4ccd929",
+      "de7c7476dccc646b",
+      "b67d3736f48fae96",
+      "92411393d00e8a96",
+      "7614f5e6e66673f9",
+      "91d7509898993160"
+    ]
+  },
+  "subito:671494472": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/09/09888588-28d7-4b12-82a7-07439d8d0371?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/ec/ecdb9359-7ab4-4f81-9c63-e1b0638a9f3a?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/77/7792f91c-31b4-4c0e-b53d-e4edcac9fefc?rule=large-fixed-card-2x-auto&format=jpg",
+    "sha": [
+      "ff24d0d24898b2b1",
+      "a179b21ed5f03c7a",
+      "36533acd0b7c80e8"
+    ],
+    "d": [
+      "c6cce1cf6e6e4d5c",
+      "9ccc780c89894dc5",
+      "334e4e2e26242c1c",
+      "338d8d8b9bdbcbc7",
+      "3e3e3e3e3a3e3e9c",
+      "83838383a38383c6"
+    ]
+  },
+  "subito:666129251": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/54/544a3df9-d5b8-4a20-bda5-468c5c44b5f1?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/e3/e3a810f5-b95f-4664-8103-ceb15775fd6b?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/bc/bc661544-04bf-44b4-856a-43178974c822?rule=large-fixed-card-2x-auto&format=jpg",
+    "sha": [
+      "56bd8d6b6ce6ef82",
+      "a0473814aba2b1f2",
+      "2bdfb189deac643f"
+    ],
+    "d": [
+      "c3838b8b8fcec6c6",
+      "3c3e2e2e0e8c9c9c",
+      "cccccc4c6cec6cca",
+      "cccccccdc9c8c9ac",
+      "cccc9c88dcccc8c4",
+      "ccccc6eec4ccecdc"
+    ]
+  },
+  "attico:55430753": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/8d/b0/50/867757091.jpg|https://images-1.casa.it/70x50/listing/0/8d/b0/50/867757091.jpg|https://images-1.casa.it/70x50/listing/0/75/34/7b/867757103.jpg",
+    "sha": [
+      "f5c07bd4a6880e10",
+      "38f7ee6df868dcdb",
+      "7bee4c440cd40857"
+    ],
+    "d": [
+      "89c3a31430e28701",
+      "6e3c3ad7f3b81e7f",
+      "89c3a39418e28709",
+      "6e3c3ad6e7b81e6f",
+      "3535357555151143",
+      "535353515557773d"
+    ]
+  },
+  "attico:55430186": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/d7/45/f2/867733879.jpg|https://images-1.casa.it/70x50/listing/0/d7/45/f2/867733879.jpg|https://images-1.casa.it/70x50/listing/0/4f/71/c2/867733881.jpg",
+    "sha": [
+      "983d5f3a2c17e26e",
+      "aa42471d8569dad8",
+      "f90f6a061b153eee"
+    ],
+    "d": [
+      "1a0c16a7ac970335",
+      "a7cf971aca163f53",
+      "1a0c0687a5bf2303",
+      "a7cf9f1e5a023b3f",
+      "180c2687a6978383",
+      "e7cf9b1e9a163e3e"
+    ]
+  },
+  "attico:55411625": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/15/67/0a/867780903.jpg|https://images-1.casa.it/70x50/listing/0/15/67/0a/867780903.jpg|https://images-1.casa.it/70x50/listing/0/99/f7/b6/867780881.jpg",
+    "sha": [
+      "6edc5aa7ed29a338",
+      "b54223811b8c7d5c",
+      "1d8b6d171225a70e"
+    ],
+    "d": [
+      "00a5ad2c66269989",
+      "ff5a4acb999b666e",
+      "00aaaa2e66223088",
+      "ffaaaa8b99bbf3ee",
+      "50165e665a5a5a5b",
+      "f5978599a5a5a525"
+    ]
+  },
+  "attico:55393803": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/9e/d9/a1/867637261.jpg|https://images-1.casa.it/70x50/listing/0/9e/d9/a1/867637261.jpg|https://images-1.casa.it/70x50/listing/0/49/6f/c7/867637265.jpg",
+    "sha": [
+      "677b59167a2e05e3",
+      "947e7ab896beab5b",
+      "9c59af6206257691"
+    ],
+    "d": [
+      "31c3b4b4b4b4b4b4",
+      "733cd2d2d2d2d2d2",
+      "3cd3b2b2b2b2b232",
+      "c334b2b2b2b2b2b3",
+      "d3d3f1ebe2f9ef67",
+      "34347028b8600819"
+    ]
+  },
+  "attico:55367988": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/a4/c9/64/868053839.jpg|https://images-1.casa.it/70x50/listing/0/a4/c9/64/868053839.jpg|https://images-1.casa.it/70x50/listing/0/e1/bd/ce/868053849.jpg",
+    "sha": [
+      "b7a55fd543c2b084",
+      "b8f1fa2c144d30d0",
+      "15951e3ad63ddd3f"
+    ],
+    "d": [
+      "33b130151515c530",
+      "3372f35757575cf3",
+      "33b1301415150531",
+      "3372f3d757575f73",
+      "06a8ac6c6c244818",
+      "9feacac9c9dbede7"
+    ]
+  },
+  "trovacasa:bo-tc-37336-74483538": {
+    "sig": "https://pic.trovacasa.it/image/2063618415/l-c.jpg",
+    "sha": [
+      "19a63b16f076a226"
+    ],
+    "d": [
+      "0d8e2c0c0e9b3585",
+      "4f8ecbcf8f26535e"
+    ]
+  },
+  "trovacasa:bo-tc-51677-74492892": {
+    "sig": "https://pic.trovacasa.it/image/2073060083/l-c.jpg",
+    "sha": [
+      "c0a0e0c9be0e4499"
+    ],
+    "d": [
+      "1306ac891095e331",
+      "379fca6ef7563873"
+    ]
+  },
+  "trovacasa:bo-tc-52537-74515932": {
+    "sig": "https://pic.trovacasa.it/image/2070143849/l-c.jpg",
+    "sha": [
+      "0ed573dbb98c8895"
+    ],
+    "d": [
+      "8f468686f6f6eea6",
+      "0e9d9e9e9090889a"
+    ]
+  },
+  "trovacasa:bo-tc-33159-74516697": {
+    "sig": "https://pic.trovacasa.it/image/2069522791/l-c.jpg",
+    "sha": [
+      "5d1ad9dca03033ac"
+    ],
+    "d": [
+      "4390901119081607",
+      "3df6f67767ef971f"
+    ]
+  },
+  "trovacasa:bo-tc-8583-74529421": {
+    "sig": "https://pic.trovacasa.it/image/1843214093/l-c.jpg",
+    "sha": [
+      "7005c412886b0466"
+    ],
+    "d": [
+      "918e5e188c811c1f",
+      "768e85e7ce7ec707"
+    ]
+  },
+  "trovacasa:bo-tc-19840-74537889": {
+    "sig": "https://pic.trovacasa.it/image/2070318415/l-c.jpg",
+    "sha": [
+      "72b36efbbffcea8f"
+    ],
+    "d": [
+      "8ee86839498c8e0f",
+      "8ee8e9636dce8e0f"
+    ]
+  },
+  "trovacasa:bo-tc-90541-74545338": {
+    "sig": "https://pic.trovacasa.it/image/2069717289/l-c.jpg",
+    "sha": [
+      "29ecfa5bae0b1a14"
+    ],
+    "d": [
+      "33828bf1a43149c9",
+      "33be2e70da736d6c"
+    ]
+  },
+  "trovacasa:bo-tc-1472-74568201": {
+    "sig": "https://pic.trovacasa.it/image/2072605149/l-c.jpg",
+    "sha": [
+      "a17040536f4893ac"
+    ],
+    "d": [
+      "1a191b0f871f8f8b",
+      "a767270f1e070e2e"
+    ]
+  },
+  "trovacasa:bo-tc-51736-74625077": {
+    "sig": "https://pic.trovacasa.it/image/2075363953/l-c.jpg",
+    "sha": [
+      "aaedc8506e4ec04d"
+    ],
+    "d": [
+      "1c18101414121292",
+      "c7e7f7d7d7b7b7b6"
+    ]
+  },
+  "trovacasa:bo-tc-19840-74351993": {
+    "sig": "https://pic.trovacasa.it/image/2061581461/l-c.jpg",
+    "sha": [
+      "06faa5435d938ecc"
+    ],
+    "d": [
+      "6572c8d472123204",
+      "59b1ecd4b1b7b3df"
+    ]
+  },
+  "trovacasa:bo-tc-52409-74352231": {
+    "sig": "https://pic.trovacasa.it/image/2063618415/l-c.jpg",
+    "sha": [
+      "19a63b16f076a226"
+    ],
+    "d": [
+      "0d8e2c0c0e9b3585",
+      "4f8ecbcf8f26535e"
+    ]
+  },
+  "trovacasa:bo-tc-69048-74364689": {
+    "sig": "https://pic.trovacasa.it/image/2070312891/l-c.jpg",
+    "sha": [
+      "bf0138421b51a867"
+    ],
+    "d": [
+      "8f87733b3b7b4f99",
+      "0e1e312323210d66"
+    ]
+  },
+  "trovacasa:bo-tc-20259-74401923": {
+    "sig": "https://pic.trovacasa.it/image/2063390767/l-c.jpg",
+    "sha": [
+      "d4d72953a8cec567"
+    ],
+    "d": [
+      "f2f0aab2a2a4e0c0",
+      "b0f0aab2badaf8fc"
+    ]
+  },
+  "trovacasa:bo-tc-4505-74436478": {
+    "sig": "https://pic.trovacasa.it/image/2065177021/l-c.jpg",
+    "sha": [
+      "4e1189e0cb224db1"
+    ],
+    "d": [
+      "eb333b1b0fcf9b87",
+      "283323270f0c261e"
+    ]
+  },
+  "trovacasa:bo-tc-26597-74438305": {
+    "sig": "https://pic.trovacasa.it/image/2065320125/l-c.jpg",
+    "sha": [
+      "896e0c64ab8593b4"
+    ],
+    "d": [
+      "1f04cc0c2d2f4727",
+      "07dfcccf4b0b1d1b"
+    ]
+  },
+  "trovacasa:bo-tc-49044-74439189": {
+    "sig": "https://pic.trovacasa.it/image/2066034229/l-c.jpg",
+    "sha": [
+      "b52b335a771e9570"
+    ],
+    "d": [
+      "ac2478fc646e2ce3",
+      "cadbe1c0d989cb38"
+    ]
+  },
+  "trovacasa:bo-tc-91412-74440389": {
+    "sig": "https://pic.trovacasa.it/image/2065778955/l-c.jpg",
+    "sha": [
+      "1d1c7e10a9ce2e40"
+    ],
+    "d": [
+      "ffdf7b39cacf8dcd",
+      "00042163ac0c4e4c"
+    ]
+  },
+  "trovacasa:bo-tc-88473-74173571": {
+    "sig": "https://pic.trovacasa.it/image/1936405758/l-c.jpg",
+    "sha": [
+      "9bd756bc89a53ce2"
+    ],
+    "d": [
+      "cecbcb4309a7b321",
+      "8c2c2c3d6f1a327b"
+    ]
+  },
+  "trovacasa:bo-tc-4505-74182951": {
+    "sig": "https://pic.trovacasa.it/image/2054274049/l-c.jpg",
+    "sha": [
+      "b89da87036e7ac23"
+    ],
+    "d": [
+      "1b33333327a5a4e4",
+      "273333331b5adad8"
+    ]
+  },
+  "trovacasa:bo-tc-49044-74220908": {
+    "sig": "https://pic.trovacasa.it/image/2055269025/l-c.jpg",
+    "sha": [
+      "e44e2fe815caa5d5"
+    ],
+    "d": [
+      "06c440cc8cd6963c",
+      "9fdcfdccce9496c3"
+    ]
+  },
+  "trovacasa:bo-tc-81476-74302848": {
+    "sig": "https://pic.trovacasa.it/image/2059104057/l-c.jpg",
+    "sha": [
+      "d6bb077b135294bb"
+    ],
+    "d": [
+      "989a565699534bcc",
+      "e6a6959566352dcc"
+    ]
+  },
+  "trovacasa:bo-tc-54170-73997416": {
+    "sig": "https://pic.trovacasa.it/image/2047191777/l-c.jpg",
+    "sha": [
+      "038127c743092931"
+    ],
+    "d": [
+      "c9795bd3c4565e9a",
+      "6c612534dc9585a6"
+    ]
+  },
+  "trovacasa:bo-tc-63241-73999525": {
+    "sig": "https://pic.trovacasa.it/image/2046110845/l-c.jpg",
+    "sha": [
+      "40a672a4f9982442"
+    ],
+    "d": [
+      "dcf9bf4e4f73296d",
+      "c460028d0d316b49"
+    ]
+  },
+  "trovacasa:bo-tc-63241-73999526": {
+    "sig": "https://pic.trovacasa.it/image/2046111067/l-c.jpg",
+    "sha": [
+      "c14cc1ed6969e101"
+    ],
+    "d": [
+      "d4d4ccccccc4cc9a",
+      "d4d4ccccccdccca6"
+    ]
+  },
+  "trovacasa:bo-tc-71776-74001471": {
+    "sig": "https://pic.trovacasa.it/image/2045438555/l-c.jpg",
+    "sha": [
+      "4f12ac0f3a9b6005"
+    ],
+    "d": [
+      "8e0d8c8ccecdab39",
+      "8e4fcece8c4c2a63"
+    ]
+  },
+  "trovacasa:bo-tc-96292-74015781": {
+    "sig": "https://pic.trovacasa.it/image/2047393399/l-c.jpg",
+    "sha": [
+      "ae85e1c8570a6633"
+    ],
+    "d": [
+      "98f9ede9d986674f",
+      "e6604868649e190d"
+    ]
+  },
+  "trovacasa:bo-tc-4505-73778410": {
+    "sig": "https://pic.trovacasa.it/image/2033972298/l-c.jpg",
+    "sha": [
+      "738fdb18557e4189"
+    ],
+    "d": [
+      "cd0495248ccc6e24",
+      "4cdf56dbcecc89db"
+    ]
+  },
+  "trovacasa:bo-tc-44021-73783866": {
+    "sig": "https://pic.trovacasa.it/image/1857155617/l-c.jpg",
+    "sha": [
+      "866920d5cbaac1f4"
+    ],
+    "d": [
+      "65680c995b2c2f51",
+      "59e9cf6625cb0b75"
+    ]
+  },
+  "trovacasa:bo-tc-88626-73842275": {
+    "sig": "https://pic.trovacasa.it/image/2034978378/l-c.jpg",
+    "sha": [
+      "6becda12041b2f16"
+    ],
+    "d": [
+      "597bef2e9e0f0315",
+      "6521088b860f3f57"
+    ]
+  },
+  "trovacasa:bo-tc-3427-73883568": {
+    "sig": "https://pic.trovacasa.it/image/2036677546/l-c.jpg",
+    "sha": [
+      "3fa7dd7f6781d439"
+    ],
+    "d": [
+      "64735a3a26300000",
+      "d931a5a39bf3ffff"
+    ]
+  },
+  "trovacasa:bo-tc-61926-73915280": {
+    "sig": "https://pic.trovacasa.it/image/2037287877/l-c.jpg",
+    "sha": [
+      "95a209d731771298"
+    ],
+    "d": [
+      "a3b5998b2b070f0f",
+      "3a52662e2b1f0f0f"
+    ]
+  },
+  "trovacasa:bo-tc-63035-73915389": {
+    "sig": "https://pic.trovacasa.it/image/2037057276/l-c.jpg",
+    "sha": [
+      "ccd8c7dba2b8ef8f"
+    ],
+    "d": [
+      "3b66676f20263f3d",
+      "23991909fb9b0343"
+    ]
+  },
+  "trovacasa:bo-tc-3427-73928841": {
+    "sig": "https://pic.trovacasa.it/image/2040716377/l-c.jpg",
+    "sha": [
+      "4726c11840b7e1e4"
+    ],
+    "d": [
+      "e7f15b4a2e8e1f2f",
+      "187025ad8b8e070b"
+    ]
+  },
+  "trovacasa:bo-tc-25435-73608380": {
+    "sig": "https://pic.trovacasa.it/image/2027434458/l-c.jpg",
+    "sha": [
+      "4476400a78dc8964"
+    ],
+    "d": [
+      "781494d4f4f0948e",
+      "e1d7d6d4d0f0d68e"
+    ]
+  },
+  "trovacasa:bo-tc-65279-73611186": {
+    "sig": "https://pic.trovacasa.it/image/2027898358/l-c.jpg",
+    "sha": [
+      "c48cbb9496f160f8"
+    ],
+    "d": [
+      "16866b0f0f3ec6a7",
+      "979e290f0f839c1a"
+    ]
+  },
+  "trovacasa:bo-tc-9260-73626391": {
+    "sig": "https://pic.trovacasa.it/image/2076680187/l-c.jpg",
+    "sha": [
+      "8a528e88b63b0470"
+    ],
+    "d": [
+      "3fbfe72727fcbe3f",
+      "0302181b1bc08203"
+    ]
+  },
+  "trovacasa:bo-tc-3351-73726609": {
+    "sig": "https://pic.trovacasa.it/image/2059870909/l-c.jpg",
+    "sha": [
+      "9cffe1eb4f44286c"
+    ],
+    "d": [
+      "246873d89ba4c68d",
+      "dbe931e426da9c4e"
+    ]
+  },
+  "trovacasa:bo-tc-8716-73749598": {
+    "sig": "https://pic.trovacasa.it/image/2031705868/l-c.jpg",
+    "sha": [
+      "3d465e84e468776d"
+    ],
+    "d": [
+      "da7adaf2e044e282",
+      "a4a1a4b0f8ddb8be"
+    ]
+  },
+  "trovacasa:bo-tc-34661-73481215": {
+    "sig": "https://pic.trovacasa.it/image/2024260688/l-c.jpg",
+    "sha": [
+      "f55ee6c35d123dcb"
+    ],
+    "d": [
+      "1f2c240417c62f2d",
+      "07cbdbdf179c0b4b"
+    ]
+  },
+  "trovacasa:bo-tc-72321-73483600": {
+    "sig": "https://pic.trovacasa.it/image/2022329864/l-c.jpg",
+    "sha": [
+      "a49b98a4497b57c4"
+    ],
+    "d": [
+      "87c71b9396b6b61e",
+      "1e1c273696929287"
+    ]
+  },
+  "trovacasa:bo-tc-62716-73565319": {
+    "sig": "https://pic.trovacasa.it/image/2025875588/l-c.jpg",
+    "sha": [
+      "e06bf46719d3a3bb"
+    ],
+    "d": [
+      "890a467c78383c3c",
+      "6eaf9dc1e1e3c3c3"
+    ]
+  },
+  "trovacasa:bo-tc-8208-73226945": {
+    "sig": "https://pic.trovacasa.it/image/2008808804/l-c.jpg",
+    "sha": [
+      "c1210d3caac1d59b"
+    ],
+    "d": [
+      "014bd79f1e164c0e",
+      "7f2d14068797cd8f"
+    ]
+  },
+  "trovacasa:bo-tc-80643-73265230": {
+    "sig": "https://pic.trovacasa.it/image/2010978188/l-c.jpg",
+    "sha": [
+      "ad9b8be366bf3778"
+    ],
+    "d": [
+      "0f0f4d4d49cc0e0f",
+      "0f0f4d4d6dcc8f0f"
+    ]
+  },
+  "trovacasa:bo-tc-74126-64899719": {
+    "sig": "https://pic.trovacasa.it/image/2022121830/l-c.jpg",
+    "sha": [
+      "fa4dc1e332981281"
+    ],
+    "d": [
+      "2a4e4e8c96a4b636",
+      "ab8d8dce96da9293"
+    ]
+  },
+  "trovacasa:bo-tc-74126-64899720": {
+    "sig": "https://pic.trovacasa.it/image/2067067079/l-c.jpg",
+    "sha": [
+      "347e24e6ac647fa1"
+    ],
+    "d": [
+      "030d1c1c9ccca4f4",
+      "3f4fc7c7c6ccdad0"
+    ]
+  },
+  "trovacasa:bo-tc-3427-67255400": {
+    "sig": "https://pic.trovacasa.it/image/2040658761/l-c.jpg",
+    "sha": [
+      "a72aee88817cceda"
+    ],
+    "d": [
+      "773e0b0a28437938",
+      "11832fafeb3d61e3"
+    ]
+  },
+  "trovacasa:bo-tc-3427-67367154": {
+    "sig": "https://pic.trovacasa.it/image/1712848018/l-c.jpg",
+    "sha": [
+      "f5c32f3177b2bd21"
+    ],
+    "d": [
+      "6447470b4b5bcbfb",
+      "d91d1d2f2d252c20"
+    ]
+  },
+  "trovacasa:bo-tc-77419-67516023": {
+    "sig": "https://pic.trovacasa.it/image/1817610863/l-c.jpg",
+    "sha": [
+      "711419854e508b3f"
+    ],
+    "d": [
+      "7b6ff1992979786f",
+      "210970666b61e109"
+    ]
+  },
+  "trovacasa:bo-tc-6208-67904687": {
+    "sig": "https://pic.trovacasa.it/image/2047331203/l-c.jpg",
+    "sha": [
+      "bac820e1831eb84a"
+    ],
+    "d": [
+      "87810d49999f8f0f",
+      "1e7e4f6d66060e0f"
+    ]
+  },
+  "trovacasa:bo-tc-6967-68318513": {
+    "sig": "https://pic.trovacasa.it/image/1951811394/l-c.jpg",
+    "sha": [
+      "3e0ba734d7b43cec"
+    ],
+    "d": [
+      "812b1b9b191bf3c1",
+      "7e2b27266727307c"
+    ]
+  },
+  "trovacasa:bo-tc-10614-68623293": {
+    "sig": "https://pic.trovacasa.it/image/1826106175/l-c.jpg",
+    "sha": [
+      "5a88239657280662"
+    ],
+    "d": [
+      "937faf9797909f03",
+      "36010a1616f6063f"
+    ]
+  },
+  "trovacasa:bo-tc-10614-68631958": {
+    "sig": "https://pic.trovacasa.it/image/1789008913/l-c.jpg",
+    "sha": [
+      "d6de60d85d36b194"
+    ],
+    "d": [
+      "6226264dc98d87c7",
+      "b99b9b4d6c4e1e1c"
+    ]
+  },
+  "trovacasa:bo-tc-88581-68675038": {
+    "sig": "https://pic.trovacasa.it/image/1791162479/l-c.jpg",
+    "sha": [
+      "128b46cde45852d7"
+    ],
+    "d": [
+      "7133272725653c32",
+      "71331b1b5b59c3b3"
+    ]
+  },
+  "trovacasa:bo-tc-8592-68974688": {
+    "sig": "https://pic.trovacasa.it/image/1766152022/l-c.jpg",
+    "sha": [
+      "c99597943dc39443"
+    ],
+    "d": [
+      "381c591310583f3f",
+      "e3c76537f7e50303"
+    ]
+  },
+  "trovacasa:bo-tc-61713-69439773": {
+    "sig": "https://pic.trovacasa.it/image/1826970349/l-c.jpg",
+    "sha": [
+      "d32e0d3eb3e9b6f0"
+    ],
+    "d": [
+      "5e4f6387031b1d46",
+      "850d391e3f27479d"
+    ]
+  },
+  "trovacasa:bo-tc-3962-69740404": {
+    "sig": "https://pic.trovacasa.it/image/1843845051/l-c.jpg",
+    "sha": [
+      "71dd19017acce0d1"
+    ],
+    "d": [
+      "b0978f8e16171731",
+      "f2160e8e97171773"
+    ]
+  },
+  "trovacasa:bo-tc-20259-69776363": {
+    "sig": "https://pic.trovacasa.it/image/1845323817/l-c.jpg",
+    "sha": [
+      "270ca13e2bd35a60"
+    ],
+    "d": [
+      "2945898999409e07",
+      "6b5d6e6e66fd861f"
+    ]
+  },
+  "trovacasa:bo-tc-48600-70274236": {
+    "sig": "https://pic.trovacasa.it/image/373775312/l-c.jpg",
+    "sha": [
+      "0202fa81b32f9f91"
+    ],
+    "d": [
+      "24ece4d4ccdc2187",
+      "dbc8d8d4ccc47b1e"
+    ]
+  },
+  "trovacasa:bo-tc-9721-70309959": {
+    "sig": "https://pic.trovacasa.it/image/2027922192/l-c.jpg",
+    "sha": [
+      "2ef575b96f890c7a"
+    ],
+    "d": [
+      "6e345d6d0c9c8e0f",
+      "89d34549cfc68e0f"
+    ]
+  },
+  "trovacasa:bo-tc-44238-70485806": {
+    "sig": "https://pic.trovacasa.it/image/1875366525/l-c.jpg",
+    "sha": [
+      "b1ab8931709b0ad0"
+    ],
+    "d": [
+      "6c94c7ffdb9d4c4b",
+      "c9d61c002446cd2d"
+    ]
+  },
+  "trovacasa:bo-tc-84092-71141442": {
+    "sig": "https://pic.trovacasa.it/image/2069092307/l-c.jpg",
+    "sha": [
+      "80288d1128a67a52"
+    ],
+    "d": [
+      "608da52566641c56",
+      "f94e5a5b99d9c795"
+    ]
+  },
+  "trovacasa:bo-tc-59100-71289309": {
+    "sig": "https://pic.trovacasa.it/image/1909918246/l-c.jpg",
+    "sha": [
+      "1d78f1ca7f62cefe"
+    ],
+    "d": [
+      "191b2d3173232f3f",
+      "67274b73313b0b03"
+    ]
+  },
+  "trovacasa:bo-tc-61714-71511953": {
+    "sig": "https://pic.trovacasa.it/image/1931989840/l-c.jpg",
+    "sha": [
+      "5f24fb2d83148bc1"
+    ],
+    "d": [
+      "1f37230f07868683",
+      "07133b0f1f9e9e3e"
+    ]
+  },
+  "trovacasa:bo-tc-61714-71661534": {
+    "sig": "https://pic.trovacasa.it/image/1476008031/l-c.jpg",
+    "sha": [
+      "8eb8594030bb5335"
+    ],
+    "d": [
+      "babb898b9b93030f",
+      "a2226e2e26363f0f"
+    ]
+  },
+  "trovacasa:bo-tc-86740-71964966": {
+    "sig": "https://pic.trovacasa.it/image/1943176382/l-c.jpg",
+    "sha": [
+      "94c8cd5dfc8060b4"
+    ],
+    "d": [
+      "5e66dd977bdaded2",
+      "8599441621a484b4"
+    ]
+  },
+  "trovacasa:bo-tc-3427-72105220": {
+    "sig": "https://pic.trovacasa.it/image/1730741618/l-c.jpg",
+    "sha": [
+      "9f6334493fc9e457"
+    ],
+    "d": [
+      "06cdc3cbcac8c887",
+      "9f4c3c2cacecec1e"
+    ]
+  },
+  "trovacasa:bo-tc-95031-72120217": {
+    "sig": "https://pic.trovacasa.it/image/1950153802/l-c.jpg",
+    "sha": [
+      "53083b8f6230e655"
+    ],
+    "d": [
+      "8f392b69e9030c9f",
+      "0e632b69683fcf06"
+    ]
+  },
+  "trovacasa:bo-tc-21555-72129618": {
+    "sig": "https://pic.trovacasa.it/image/1950970616/l-c.jpg",
+    "sha": [
+      "f57639e02738e7f8"
+    ],
+    "d": [
+      "03b70494b8b01f1f",
+      "3f12dfd6e2f20707"
+    ]
+  },
+  "trovacasa:bo-tc-8716-72142907": {
+    "sig": "https://pic.trovacasa.it/image/1951570938/l-c.jpg",
+    "sha": [
+      "e83cc54bff9d7745"
+    ],
+    "d": [
+      "313094552361f8c8",
+      "73f3d6553b79e0ec"
+    ]
+  },
+  "trovacasa:bo-tc-97171-72206313": {
+    "sig": "https://pic.trovacasa.it/image/2065955697/l-c.jpg",
+    "sha": [
+      "958ddda18484ac3e"
+    ],
+    "d": [
+      "63216d2d09c3470d",
+      "397b494b6f3c1d4f"
+    ]
+  },
+  "trovacasa:bo-tc-97171-72206314": {
+    "sig": "https://pic.trovacasa.it/image/1963499166/l-c.jpg",
+    "sha": [
+      "421538fba066cc33"
+    ],
+    "d": [
+      "18c8e1e566e2c143",
+      "e7ec785899b87c3d"
+    ]
+  },
+  "trovacasa:bo-tc-17665-72248310": {
+    "sig": "https://pic.trovacasa.it/image/1960992582/l-c.jpg",
+    "sha": [
+      "1da86d98ae640b0c"
+    ],
+    "d": [
+      "545757175557d6d6",
+      "d515151755159494"
+    ]
+  },
+  "trovacasa:bo-tc-63035-72422669": {
+    "sig": "https://pic.trovacasa.it/image/1968668460/l-c.jpg",
+    "sha": [
+      "08d5d3d5352219b4"
+    ],
+    "d": [
+      "3f1ba72363373f3e",
+      "03271a3b39130383"
+    ]
+  },
+  "trovacasa:bo-tc-63035-72422670": {
+    "sig": "https://pic.trovacasa.it/image/1968665020/l-c.jpg",
+    "sha": [
+      "16d4666a506605b2"
+    ],
+    "d": [
+      "23eecccdac2e7e7a",
+      "3b88cc4cca8b81a1"
+    ]
+  },
+  "trovacasa:bo-tc-40222-72473475": {
+    "sig": "https://pic.trovacasa.it/image/1971909998/l-c.jpg",
+    "sha": [
+      "e88cd98259318c46"
+    ],
+    "d": [
+      "09095b6362662e36",
+      "6f6f2539b9998b93"
+    ]
+  },
+  "trovacasa:bo-tc-65279-72525515": {
+    "sig": "https://pic.trovacasa.it/image/1972919448/l-c.jpg",
+    "sha": [
+      "72ba86e81ea6fbcf"
+    ],
+    "d": [
+      "512107454b9bd3e3",
+      "757b1f5d2d263438"
+    ]
+  },
+  "trovacasa:bo-tc-44238-72589775": {
+    "sig": "https://pic.trovacasa.it/image/1976367686/l-c.jpg",
+    "sha": [
+      "27df7b4eb5e6c17d"
+    ],
+    "d": [
+      "2c2424841c3a2834",
+      "cbdbdbdec7a3ebd3"
+    ]
+  },
+  "trovacasa:bo-tc-7757-72625743": {
+    "sig": "https://pic.trovacasa.it/image/1977305576/l-c.jpg",
+    "sha": [
+      "f3f635ebd83fd993"
+    ],
+    "d": [
+      "9a79e1e464573f0c",
+      "a66178d8d91503cf"
+    ]
+  },
+  "trovacasa:bo-tc-95031-72626749": {
+    "sig": "https://pic.trovacasa.it/image/1977323666/l-c.jpg",
+    "sha": [
+      "6c628d8df174bc13"
+    ],
+    "d": [
+      "07b1e8587a272d6b",
+      "1f72e8e5a11b4b29"
+    ]
+  },
+  "trovacasa:bo-tc-95016-72695277": {
+    "sig": "https://pic.trovacasa.it/image/1981787570/l-c.jpg",
+    "sha": [
+      "049fcd70aa5d6906"
+    ],
+    "d": [
+      "76b00632587179b8",
+      "91f29fb3e57161e2"
+    ]
+  },
+  "trovacasa:bo-tc-62597-72944482": {
+    "sig": "https://pic.trovacasa.it/image/1996155510/l-c.jpg",
+    "sha": [
+      "c9ff520c5addccd1"
+    ],
+    "d": [
+      "d91ac65252931e76",
+      "64a79cb5b5368791"
+    ]
+  },
+  "trovacasa:bo-tc-77419-73025363": {
+    "sig": "https://pic.trovacasa.it/image/2032387614/l-c.jpg",
+    "sha": [
+      "0e5f6a3352ab1804"
+    ],
+    "d": [
+      "6d6d6f6b69a60f33",
+      "49490929699a0f33"
+    ]
+  },
+  "flatsearch:8d141974-342f-4b12-8737-06ad2327a4da": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/4d/fd/83/868281480.jpg",
+    "sha": [
+      "f3092845a8c6137a"
+    ],
+    "d": [
+      "4f6d593937939912",
+      "0d496563133666b7"
+    ]
+  },
+  "flatsearch:e860fbd0-9c6e-4850-a4e1-970bf2721685": {
+    "sig": "https://pwm.im-cdn.it/image/2078670015/xl-c.jpg",
+    "sha": [
+      "a1d4cdcd7096d44b"
+    ],
+    "d": [
+      "4d6999b9b7939192",
+      "4d696662123676b6"
+    ]
+  },
+  "flatsearch:7806f4e9-1b1c-42ce-86bf-f643ecccafdb": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/19/32/c0/867610766.jpg",
+    "sha": [
+      "54a7fa0a53dde49f"
+    ],
+    "d": [
+      "84d0d091c4dcd96d",
+      "def4f476dcc46449"
+    ]
+  },
+  "flatsearch:d004cccf-1fa8-44b9-bb76-ed8fa2d50fb7": {
+    "sig": "https://pwm.im-cdn.it/image/2077313261/xl-c.jpg",
+    "sha": [
+      "481a1c4a4657599a"
+    ],
+    "d": [
+      "2fa7c7450f4d2f4b",
+      "0b1a1c5d0f4d0b2d"
+    ]
+  },
+  "flatsearch:0dd00950-f771-4b03-acbf-943b5ca564d6": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/ad/ad70ab93-b937-47ec-897e-0de875bc5449?rule=gallery-desktop-3x-auto",
+    "sha": [
+      "70f068e54198c002"
+    ],
+    "d": [
+      "cf8fcf4f8fb53d4c",
+      "0c0e0c0d0e5243cd"
+    ]
+  },
+  "flatsearch:28a0e134-a060-4f7b-92c1-1b07474aebad": {
+    "sig": "https://pwm.im-cdn.it/image/2041217645/xl-c.jpg",
+    "sha": [
+      "9191b7a996afe27a"
+    ],
+    "d": [
+      "df7c96949dbcdeb7",
+      "04c196d646c28412"
+    ]
+  },
+  "flatsearch:e67a4dcf-7593-457f-a205-684d7ee32117": {
+    "sig": "https://pwm.im-cdn.it/image/1791163963/xxs-c.jpg",
+    "sha": [
+      "0edbbff2a910fa4c"
+    ],
+    "d": [
+      "3927673138b432b0",
+      "631b1973e3d2b3f2"
+    ]
+  },
+  "flatsearch:32744499-3f60-4dbe-bd81-91fdd4843636": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/83/8371f3e7-d6ef-4f22-8745-fcedff96ba72?rule=card-desktop-new-large-1x-auto",
+    "sha": [
+      "51ce163aef89c21d"
+    ],
+    "d": [
+      "793c646418343664",
+      "61c3d9d9e7d393d9"
+    ]
+  },
+  "toscano:1197837": {
+    "sig": "https://cdn.toscano.it/imm/rsw400_b25e020b-d8f8-4b55-be36-d83d9c33ed37.webp",
+    "sha": [
+      "cfd072525ba5a6bb"
+    ],
+    "d": [
+      "635d25b37b278f1f",
+      "39455b32211b0e07"
     ]
   }
 }

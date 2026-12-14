@@ -38,6 +38,7 @@ import { loadSettings, settingsEnv } from './settings.mjs';
 import { loadLearnedRules } from './filters-learned-load.mjs';
 import { d1Client } from './d1-api.mjs';
 import { deleteMark } from './marks-db.mjs';
+import { chiaviRipristino, urlConfrontabile } from './scarti.mjs';
 
 // Tetto annunci per run. TETTO_D4 = volume personale ammesso dalla policy D4.
 // MAX_ADS_DEROGA è il limite di sicurezza oltre il quale un --max-ads esplicito
@@ -535,6 +536,18 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
     // con ribasso ≥ soglia → si riscarica E il mark si rimuove (riapertura).
     // Il prezzo card è best-effort: senza prezzo leggibile niente riapertura
     // (fail-closed sul rientro), lo skip resta.
+    const riapriScarto = async (ad, d) => {
+      const keys = chiaviRipristino(ad, marksIdx.registri.scarto);
+      riaperti.push({ chiave: d.chiave, kind: d.kind, prezzoCard: ad.prezzo ?? null, prezzoScarto: d.entry?.prezzo ?? null });
+      try {
+        for (let j = 0; j < keys.length; j += 50) await deleteMark(d1Client(MARKS_ENV), 'scarto', keys.slice(j, j + 50), d.entry?.url || '', '');
+        for (const k of keys) { marksIdx.scarto.delete(k); delete marksIdx.registri.scarto[k]; }
+        for (const [u, hit] of marksIdx.urlScarto) if (keys.includes(hit.k) || u === urlConfrontabile(d.entry?.url)) marksIdx.urlScarto.delete(u);
+        log('[marks] riaperto ' + ad.id + ': ribasso almeno ' + marksSettings.riaperturaRibassoPct + '%; rimossi anche gli alias dello scarto.');
+      } catch (e) {
+        log('[marks] riapertura non completata: ' + String(e.message).slice(0, 100));
+      }
+    };
     const daVisitare = [];
     for (const c of cards) {
       if (doneIds.has(String(c.id))) continue;
@@ -544,15 +557,7 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
         skipMarcati++;
         continue;
       }
-      if (d.azione === 'riapri') {
-        riaperti.push({ chiave: d.chiave, kind: d.kind, prezzoCard: card.prezzo ?? null, prezzoScarto: d.entry?.prezzo ?? null });
-        log(`  ↩ riaperto ${card.id}: ribasso ${card.prezzo} € vs ${d.entry?.prezzo} € allo scarto (≥${marksSettings.riaperturaRibassoPct}%)`);
-        try {
-          await deleteMark(d1Client(MARKS_ENV), 'scarto', [d.chiave], '', '');
-        } catch (e) {
-          log(`  ⚠ riapertura: mark non rimosso (${String(e.message).slice(0, 100)}) — l'annuncio si raccoglie comunque`);
-        }
-      }
+      if (d.azione === 'riapri') await riapriScarto(card, d);
       daVisitare.push(c);
     }
     const targets = daVisitare.slice(0, MAX_ADS);
@@ -592,6 +597,9 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
           fillTelefono(ad, { ld: ph.ld, telHrefs: ph.telHrefs });
         }
         carryOriginText(ad);
+        // A republished ad can be identified only after reading its description.
+        const detailDecision = decisioneCard(marksIdx, ad, { sogliaPct: marksSettings.riaperturaRibassoPct, attivo: !!marksIdx });
+        if (detailDecision.azione === 'riapri') await riapriScarto(ad, detailDecision);
         ads.push(ad);
         await save();
         log(`  ✓ ${ad.comune || '?'} — ${ad.prezzo ?? '?'} € — ${ad.superficieMq ?? '?'} m²`);

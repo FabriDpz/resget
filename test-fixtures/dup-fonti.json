@@ -1,0 +1,280 @@
+{
+  "generatedAt": "2026-12-14T11:21:56.092Z",
+  "source": "test-fonti",
+  "deferred": [],
+  "colli": null,
+  "global": {
+    "ads": [
+      {
+        "id": "37775451",
+        "portale": "idealista",
+        "titolo": "Bilocale in vendita in Via delle Fonti, 22 Corticella, Bologna Vedi mappa",
+        "comune": "Bologna",
+        "zona": "Corticella",
+        "indirizzo": "",
+        "prezzo": 149000,
+        "superficieMq": 60,
+        "locali": 2,
+        "camere": 1,
+        "piano": "1º piano",
+        "agenzia": "BOLOGNA CASE",
+        "descrizione": "Una casa pronta da vivere e uno spazio in più da immaginare: il sottotetto che può diventare la tua seconda camera.Cerchi un appartamento accessibile, ma con quel qualcosa in più che lo rende davvero tuo? In Via delle Fonti, a Corticella, al primo piano di una palazzina senza amministratore e con riscaldamento autonomo, ti aspetta una soluzione che unisce praticità e potenziale: oggi è un comodo appartamento, domani può crescere insieme a te.Si entra nel soggiorno con angolo cottura, un ambiente funzionale pensato per vivere ogni giornata con semplicità, dalla colazione alle serate in casa. Qui trovi la camera matrimoniale, luogo di riposo e privacy, e il bagno, per una zona notte semplice e comoda.E poi c'è il vero valore aggiunto: il ripostiglio con accesso al sottotetto. Oggi il sottotetto è al grezzo, una tela bianca tutta da progettare. Collegando i due livelli con una scala a chiocciola, si potrebbe ricavare una seconda camera da letto (previa verifica tecnica), una soluzione che aumenta gli spazi e il valore della casa senza cambiare indirizzo. Perfetto per chi cerca una camera per un figlio, uno studio, un angolo smart working o una zona ospiti.Un acquisto intelligente anche dal punto di vista della gestione: la palazzina è senza amministratore e il riscaldamento è autonomo, quindi hai maggiore libertà nella gestione dei costi e dei consumi.Perché sceglierlo:Primo piano in palazzina senza amministratoreRiscaldamento autonomoSoggiorno con angolo cotturaCamera matrimoniale e bagnoRipostiglio con accesso al sottotettoSottotetto al grezzo, con possibilità di ricavare una seconda camera collegata da scala a chiocciolaIdeale come prima casa o come investimentoLa posizione. Via delle Fonti si trova nel cuore di Corticella, una zona residenziale e verde del Quartiere Navile, con scuole, negozi, banche, farmacia e supermercato nel raggio di poche centinaia di metri. Il capolinea della linea 11 e la stazione di Bologna Corticella rendono semplice raggiungere il centro di Bologna.Vieni a vederlo di persona: certe case si capiscono solo varcando la porta.Per informazioni e per fissare una visita: · Whatsapp · · · Via G. Goldoni 1, Anzola dell'Emilia. Leggi il commento completo",
+        "lat": 44.5461652,
+        "lon": 11.3564921,
+        "url": "https://www.idealista.it/immobile/37775451/",
+        "esito": "Selezionato",
+        "esitoSma": "Selezionato",
+        "esitoMic": "Escluso",
+        "fonti": [
+          {
+            "portale": "mitula",
+            "id": "mitula-IT-3030000796465976787",
+            "url": "https://clk.thribee.com/click?brand=2&country=it&vertical=1&source=26&page=2&pageViewId=e5766c61-75c5-4f23-b207-b89186baf79b&origin=1&section=1&sectionType=1&adId=mit-IT-3030000796465942553&cookie=92453621-6e8e-4c8d-912d-c2b64d6cd0e4&position=27&detailPageUrl=https%3A%2F%2Fimmobiliare.mitula.it%2Fadclickdetail%2Fmitula-IT-3030000796465976787%3Fsearch_terms%3Dbologna%26page%3D2%26pos%3D27%26t_sec%3D1%26t_pvid%3De5766c61-75c5-4f23-b207-b89186baf79b%26clickin%3Dfalse%26hd%3Dfalse&tracking=%7B%22cmp%22%3A%22d%22%7D&timestamp=1797205761&sign=A9JAx3IXnVrCPlKJOred0Q%3D%3D"
+          },
+          {
+            "portale": "caasa",
+            "id": "caasa-1716237272",
+            "url": "https://www.caasa.it/ClickTag?id=1716237272&c=37006&t=S&d=8cf3784f&pos=49&p=D&r=85376"
+          },
+          {
+            "portale": "idealista",
+            "id": "37775451",
+            "url": "https://www.idealista.it/immobile/37775451/"
+          },
+          {
+            "portale": "subito",
+            "id": "671605792",
+            "url": "https://www.subito.it/appartamenti/appartamento-di-60-m²-con-2-locali-a-bologna-bologna-671605792.htm"
+          },
+          {
+            "portale": "trovacasa",
+            "id": "bo-tc-95538-74589663",
+            "url": "https://www.trovacasa.it/annunci/bo-tc-95538-74589663"
+          },
+          {
+            "portale": "flatsearch",
+            "id": "7806f4e9-1b1c-42ce-86bf-f643ecccafdb",
+            "url": "https://flatsearch.it/property/7806f4e9-1b1c-42ce-86bf-f643ecccafdb"
+          }
+        ]
+      }
+    ],
+    "totaleLordo": 6,
+    "duplicatiRimossi": 5,
+    "multiPortale": 1
+  },
+  "portals": [
+    {
+      "id": "mitula",
+      "name": "Mitula",
+      "active": true,
+      "ads": [
+        {
+          "id": "mitula-IT-3030000796465976787",
+          "portale": "mitula",
+          "titolo": "2 locali a Corticella",
+          "comune": "Bologna",
+          "zona": "Corticella",
+          "indirizzo": "",
+          "prezzo": 149000,
+          "superficieMq": 60,
+          "locali": 2,
+          "camere": 1,
+          "piano": "",
+          "agenzia": "",
+          "descrizione": "Riferimento: T231\n\nCORTICELLA - 2 LOCALI €149.000 T231\n\nUna casa pronta da vivere e uno spazio in più da immaginare: il sottotetto che può diventare la tua seconda camera.\n\nCerchi un appartamento accessibile, ma con quel qualcosa in più che lo rende davvero tuo? In Via delle Fonti, a Corticella, al primo piano di una palazzina senza amministratore e con riscaldamento autonomo, ti aspetta una soluzione che unisce praticità e potenziale: oggi è un comodo appartamento, domani può crescere insieme a te.\n\nSi entra nel soggiorno con angolo cottura, un ambiente funzionale pensato per vivere ogni giornata con semplicità, dalla colazione alle serate in casa. Qui trovi la camera matrimoniale, luogo di riposo e privacy, e il bagno, per una zona notte semplice e comoda.\n\nE poi c'è il vero valore aggiunto: il ripostiglio con accesso al sottotetto. Oggi il sottotetto è al grezzo, una tela bianca tutta da progettare. Collegando i due livelli con una scala a chiocciola, si potrebbe ricavare una seconda camera da letto (previa verifica tecnica), una soluzione che aumenta gli spazi e il valore della casa senza cambiare indirizzo. Perfetto per chi cerca una camera per un figlio, uno studio, un angolo smart working o una zona ospiti.\n\nUn acquisto intelligente anche dal punto di vista della gestione: la palazzina è senza amministratore e il riscaldamento è autonomo, quindi hai maggiore libertà nella gestione dei costi e dei consumi.\n\nPerché sceglierlo:\n\nPrimo piano in palazzina senza amministratore\nRiscaldamento autonomo\nSoggiorno con angolo cottura\nCamera matrimoniale e bagno\nRipostiglio con accesso al sottotetto\nSottotetto al grezzo, con possibilità di ricavare una seconda camera collegata da scala a chiocciola\nIdeale come prima casa o come investimento\n\nLa posizione. Via delle Fonti si trova nel cuore di Corticella, una zona residenziale e verde del Quartiere Navile, con scuole, negozi, banche, farmacia e supermercato nel raggio di poche centinaia di metri. Il capolinea della linea 11 e la stazione di Bologna Corticella rendono semplice raggiungere il centro di Bologna.\n\nVieni a vederlo di persona: certe case si capiscono solo varcando la porta.\n\nPer informazioni e per fissare una visita:\nhttps://bolognacase.net/ · Whatsapp +39 380 782 0199 · +39 051 412 6173 · info@bolognacase.net · Via G. Goldoni 1, Anzola dell'Emilia",
+          "lat": 44.5461652,
+          "lon": 11.3564921,
+          "url": "https://clk.thribee.com/click?brand=2&country=it&vertical=1&source=26&page=2&pageViewId=e5766c61-75c5-4f23-b207-b89186baf79b&origin=1&section=1&sectionType=1&adId=mit-IT-3030000796465942553&cookie=92453621-6e8e-4c8d-912d-c2b64d6cd0e4&position=27&detailPageUrl=https%3A%2F%2Fimmobiliare.mitula.it%2Fadclickdetail%2Fmitula-IT-3030000796465976787%3Fsearch_terms%3Dbologna%26page%3D2%26pos%3D27%26t_sec%3D1%26t_pvid%3De5766c61-75c5-4f23-b207-b89186baf79b%26clickin%3Dfalse%26hd%3Dfalse&tracking=%7B%22cmp%22%3A%22d%22%7D&timestamp=1797205761&sign=A9JAx3IXnVrCPlKJOred0Q%3D%3D",
+          "urlOrigine": "https://www.immobiliare.it/annunci/135375671/?utm_source=lifull-connect&utm_medium=aggregator&utm_campaign=sale_topcities_desktop&thribee_click_id=a464eac7c431e8d9dfe00a060bf0336703392976",
+          "idsOrigine": [
+            {
+              "portale": "immobiliare",
+              "id": "135375671"
+            }
+          ],
+          "esito": "Selezionato",
+          "esitoSma": "Selezionato",
+          "esitoMic": "Escluso"
+        }
+      ]
+    },
+    {
+      "id": "caasa",
+      "name": "Caasa",
+      "active": true,
+      "ads": [
+        {
+          "id": "caasa-1716237272",
+          "portale": "caasa",
+          "titolo": "Appartamento a Corticella, Via delle Fonti",
+          "comune": "Bologna",
+          "zona": "Corticella",
+          "indirizzo": "Via delle Fonti",
+          "prezzo": 149000,
+          "superficieMq": 60,
+          "locali": null,
+          "camere": null,
+          "piano": "1",
+          "agenzia": "",
+          "descrizione": "Appartamento in vendita a Bologna via delle Fonti, 22, Corticella dom 6 dicembre 2026 149.000 € | m² 60 prezzo al m²: 2483 €/m² Via delle Fonti, Corticella, Bologna piano: 1 zona OMI: D22 cantina angolo cottura APPARTAMENTO CORTICELLA VIA DELLE FONTI 149.000 € Una casa pronta da vivere e uno spazio in più da immaginare: il sottotetto che può diventare la tua seconda camera. Cerchi un appartamento accessibile, ma con quel qualcosa in più che lo rende davvero tuo? In Via delle Fonti, a Corticella, al primo piano di una palazzina senza amministratore e con riscal […]",
+          "lat": null,
+          "lon": null,
+          "url": "https://www.caasa.it/ClickTag?id=1716237272&c=37006&t=S&d=8cf3784f&pos=49&p=D&r=85376",
+          "esito": "Escluso",
+          "esitoSma": "Escluso",
+          "esitoMic": "Escluso"
+        }
+      ]
+    },
+    {
+      "id": "idealista",
+      "name": "Idealista",
+      "active": true,
+      "ads": [
+        {
+          "id": "37775451",
+          "portale": "idealista",
+          "titolo": "Bilocale in vendita in Via delle Fonti, 22 Corticella, Bologna Vedi mappa",
+          "comune": "Bologna",
+          "zona": "Corticella",
+          "indirizzo": "",
+          "prezzo": 149000,
+          "superficieMq": 60,
+          "locali": 2,
+          "camere": 1,
+          "piano": "1º piano",
+          "agenzia": "BOLOGNA CASE",
+          "descrizione": "Una casa pronta da vivere e uno spazio in più da immaginare: il sottotetto che può diventare la tua seconda camera.Cerchi un appartamento accessibile, ma con quel qualcosa in più che lo rende davvero tuo? In Via delle Fonti, a Corticella, al primo piano di una palazzina senza amministratore e con riscaldamento autonomo, ti aspetta una soluzione che unisce praticità e potenziale: oggi è un comodo appartamento, domani può crescere insieme a te.Si entra nel soggiorno con angolo cottura, un ambiente funzionale pensato per vivere ogni giornata con semplicità, dalla colazione alle serate in casa. Qui trovi la camera matrimoniale, luogo di riposo e privacy, e il bagno, per una zona notte semplice e comoda.E poi c'è il vero valore aggiunto: il ripostiglio con accesso al sottotetto. Oggi il sottotetto è al grezzo, una tela bianca tutta da progettare. Collegando i due livelli con una scala a chiocciola, si potrebbe ricavare una seconda camera da letto (previa verifica tecnica), una soluzione che aumenta gli spazi e il valore della casa senza cambiare indirizzo. Perfetto per chi cerca una camera per un figlio, uno studio, un angolo smart working o una zona ospiti.Un acquisto intelligente anche dal punto di vista della gestione: la palazzina è senza amministratore e il riscaldamento è autonomo, quindi hai maggiore libertà nella gestione dei costi e dei consumi.Perché sceglierlo:Primo piano in palazzina senza amministratoreRiscaldamento autonomoSoggiorno con angolo cotturaCamera matrimoniale e bagnoRipostiglio con accesso al sottotettoSottotetto al grezzo, con possibilità di ricavare una seconda camera collegata da scala a chiocciolaIdeale come prima casa o come investimentoLa posizione. Via delle Fonti si trova nel cuore di Corticella, una zona residenziale e verde del Quartiere Navile, con scuole, negozi, banche, farmacia e supermercato nel raggio di poche centinaia di metri. Il capolinea della linea 11 e la stazione di Bologna Corticella rendono semplice raggiungere il centro di Bologna.Vieni a vederlo di persona: certe case si capiscono solo varcando la porta.Per informazioni e per fissare una visita: · Whatsapp · · · Via G. Goldoni 1, Anzola dell'Emilia. Leggi il commento completo",
+          "lat": 44.5461652,
+          "lon": 11.3564921,
+          "url": "https://www.idealista.it/immobile/37775451/",
+          "esito": "Selezionato",
+          "esitoSma": "Selezionato",
+          "esitoMic": "Escluso"
+        }
+      ]
+    },
+    {
+      "id": "subito",
+      "name": "Subito.it",
+      "active": true,
+      "ads": [
+        {
+          "id": "671605792",
+          "portale": "subito",
+          "titolo": "Appartamento di 60 m² con 2 locali a Bologna",
+          "comune": "Bologna",
+          "zona": "",
+          "indirizzo": "",
+          "prezzo": 149000,
+          "superficieMq": 60,
+          "locali": 2,
+          "camere": 1,
+          "piano": "1",
+          "agenzia": "",
+          "descrizione": "Rif:T231 (135375671) - Una casa pronta da vivere e uno spazio in più da immaginare: il sottotetto che può diventare la tua seconda camera. Cerchi un appartamento accessibile, ma con quel qualcosa in più che lo rende davvero tuo? In Via delle Fonti, a Corticella, al primo piano di una palazzina senza amministratore e con riscaldamento autonomo, ti aspetta una soluzione che unisce praticità e potenziale: oggi è un comodo appartamento, domani può crescere insieme a te. Si entra nel soggiorno con angolo cottura, un ambiente funzionale pensato per vivere ogni giornata con semplicità, dalla colazione alle serate in casa. Qui trovi la camera matrimoniale, luogo di riposo e privacy, e il bagno, per una zona notte semplice e comoda. E poi c'è il vero valore aggiunto: il ripostiglio con accesso al sottotetto. Oggi il sottotetto è al grezzo, una tela bianca tutta da progettare. Collegando i due livelli con una scala a chiocciola, si potrebbe ricavare una seconda camera da letto (previa verifica tecnica), una soluzione che aumenta gli spazi e il valore della casa senza cambiare indirizzo. Perfetto per chi cerca una camera per un figlio, uno studio, un angolo smart working o una zona ospiti. Un acquisto intelligente anche dal punto di vista della gestione: la palazzina è senza amministratore e il riscaldamento è autonomo, quindi hai maggiore libertà nella gestione dei costi e dei consumi. Perché sceglierlo: Primo piano in palazzina senza amministratore Riscaldamento autonomo Soggiorno con angolo cottura Camera matrimoniale e bagno Ripostiglio con accesso al sottotetto Sottotetto al grezzo, con possibilità di ricavare una seconda camera collegata da scala a chiocciola Ideale come prima casa o come investimento La posizione. Via delle Fonti si trova nel cuore di Corticella, una zona residenziale e verde del Quartiere Navile, con scuole, negozi, banche, farmacia e supermercato nel raggio di poche centinaia di metri. Il capolinea della linea 11 e la stazio",
+          "lat": 44.5461993,
+          "lon": 11.3539328,
+          "url": "https://www.subito.it/appartamenti/appartamento-di-60-m²-con-2-locali-a-bologna-bologna-671605792.htm",
+          "mediaHashes": {
+            "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/3b/3bda1947-0a77-43dd-9f3c-6d3766d4b7d4?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/57/57d81869-1f48-41fc-8696-0b898f80c0ae?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/d8/d87aca12-4800-4e77-8110-2d7617d04802?rule=large-fixed-card-2x-auto&format=jpg",
+            "sha": [
+              "0285f14a5ae42c8b",
+              "6015bf09a687b897",
+              "ecc04ddacdca879f"
+            ],
+            "d": [
+              "84c1d191c4ccd929",
+              "de7c7476dccc646b",
+              "b67d3736f48fae96",
+              "92411393d00e8a96",
+              "7614f5e6e66673f9",
+              "91d7509898993160"
+            ]
+          },
+          "esito": "Selezionato",
+          "esitoSma": "Selezionato",
+          "esitoMic": "Escluso"
+        }
+      ]
+    },
+    {
+      "id": "trovacasa",
+      "name": "Trovacasa",
+      "active": true,
+      "ads": [
+        {
+          "id": "bo-tc-95538-74589663",
+          "portale": "trovacasa",
+          "titolo": "Appartamento in vendita a Bologna via delle Fonti, 22",
+          "comune": "Bologna",
+          "zona": "",
+          "indirizzo": "Via delle Fonti, 22",
+          "prezzo": 149000,
+          "superficieMq": 60,
+          "locali": 2,
+          "camere": 1,
+          "piano": "",
+          "agenzia": "Annunci agenzia Bologna Case srl",
+          "descrizione": "Una casa pronta da vivere e uno spazio in più da immaginare: il sottotetto che può diventare la tua seconda camera. Cerchi un appartamento accessibile, ma con quel qualcosa in più che lo rende davvero tuo? In Via delle Fonti, a Corticella, al primo piano di una palazzina senza amministratore e con riscaldamento autonomo, ti aspetta una soluzione che unisce praticità e potenziale: oggi è un comodo appartamento, domani può crescere insieme a te. Si entra nel soggiorno con angolo cottura, un ambiente funzionale pensato per vivere ogni giornata con semplicità, dalla colazione alle serate in casa. Qui trovi la camera matrimoniale, luogo di riposo e privacy, e il bagno, per una zona notte semplice e comoda. E poi c'è il vero valore aggiunto: il ripostiglio con accesso al sottotetto. Oggi il sottotetto è al grezzo, una tela bianca tutta da progettare. Collegando i due livelli con una scala a chiocciola, si potrebbe ricavare una seconda camera da letto (previa verifica tecnica), una soluzione che aumenta gli spazi e il valore della casa senza cambiare indirizzo. Perfetto per chi cerca una camera per un figlio, uno studio, un angolo smart working o una zona ospiti. Un acquisto intelligente anche dal punto di vista della gestione: la palazzina è senza amministratore e il riscaldamento è autonomo, quindi hai maggiore libertà nella gestione dei costi e dei consumi. Perché sceglierlo: Primo piano in palazzina senza amministratore Riscaldamento autonomo Soggiorno con angolo cottura Camera matrimoniale e bagno Ripostiglio con accesso al sottotetto Sottotetto al grezzo, con possibilità di ricavare una seconda camera collegata da scala a chiocciola Ideale come prima casa o come investimento La posizione. Via delle Fonti si trova nel cuore di Corticella, una zona residenziale e verde del Quartiere Navile, con scuole, negozi, banche, farmacia e supermercato nel raggio di poche centinaia di metri. Il capolinea della linea 11 e la stazione di Bologna Corticella rendono semplice raggiungere il centro di Bologna. Vieni a vederlo di persona: certe case si capiscono solo varcando la porta. Per informazioni e per fissare una visita: https://bolognacase.net/ · Whatsapp +39 380 782 0199 · +39 051 412 6173 · info@bolognacase.net · Via g. Goldoni 1, Anzola dell'Emilia Leggi tutto",
+          "lat": 44.5457,
+          "lon": 11.3535,
+          "url": "https://www.trovacasa.it/annunci/bo-tc-95538-74589663",
+          "mediaHashes": {
+            "sig": "https://pic.trovacasa.it/image/2072998407/l-c.jpg",
+            "sha": [
+              "189c9f3f68a94301"
+            ],
+            "d": [
+              "06509090c4d4d96c",
+              "9ff5f6f6dcd464c9"
+            ]
+          },
+          "esito": "Selezionato",
+          "esitoSma": "Selezionato",
+          "esitoMic": "Escluso"
+        }
+      ]
+    },
+    {
+      "id": "flatsearch",
+      "name": "FlatSearch",
+      "active": true,
+      "ads": [
+        {
+          "id": "7806f4e9-1b1c-42ce-86bf-f643ecccafdb",
+          "portale": "flatsearch",
+          "titolo": "Bilocale in Via delle Fonti, 22, Corticella, Bologna",
+          "comune": "Bologna",
+          "zona": "Navile",
+          "indirizzo": "Via delle Fonti 22",
+          "prezzo": 149000,
+          "superficieMq": 60,
+          "locali": 2,
+          "camere": 1,
+          "piano": "Piano intermedio",
+          "agenzia": "BOLOGNA CASE",
+          "descrizione": "Rif:T231 (135375671) - Una casa pronta da vivere e uno spazio in più da immaginare: il sottotetto che può diventare la tua seconda camera.\n\nCerchi un appartamento accessibile, ma con quel qualcosa in più che lo rende davvero tuo? In Via delle Fonti, a Corticella, al primo piano di una palazzina senza amministratore e con riscaldamento autonomo, ti aspetta una soluzione che unisce praticità e potenziale: oggi è un comodo appartamento, domani può crescere insieme a te.\n\nSi entra nel soggiorno con angolo cottura, un ambiente funzionale pensato per vivere ogni giornata con semplicità, dalla colazione alle serate in casa. Qui trovi la camera matrimoniale, luogo di riposo e privacy, e il bagno, per una zona notte semplice e comoda.\n\nE poi c'è il vero valore aggiunto: il ripostiglio con accesso al sottotetto. Oggi il sottotetto è al grezzo, una tela bianca tutta da progettare. Collegando i due livelli con una scala a chiocciola, si potrebbe ricavare una seconda camera da letto (previa verifica tecnica), una soluzione che aumenta gli spazi e il valore della casa senza cambiare indirizzo. Perfetto per chi cerca una camera per un figlio, uno studio, un angolo smart working o una zona ospiti.\n\nUn acquisto intelligente anche dal punto di vista della gestione: la palazzina è senza amministratore e il riscaldamento è autonomo, quindi hai maggiore libertà nella gestione dei costi e dei consumi.\n\nPerché sceglierlo:\n\nPrimo piano in palazzina senza amministratore\nRiscaldamento autonomo\nSoggiorno con angolo cottura\nCamera matrimoniale e bagno\nRipostiglio con accesso al sottotetto\nSottotetto al grezzo, con possibilità di ricavare una seconda camera collegata da scala a chiocciola\nIdeale come prima casa o come investimento\n\nLa posizione. Via delle Fonti si trova nel cuore di Corticella, una zona residenziale e verde del Quartiere Navile, con scuole, negozi, banche, farmacia e supermercato nel raggio di poche centinaia di metri. Il capolinea della linea 11 e la stazio",
+          "lat": 44.5456419,
+          "lon": 11.3536376,
+          "url": "https://flatsearch.it/property/7806f4e9-1b1c-42ce-86bf-f643ecccafdb",
+          "idsOrigine": [],
+          "mediaHashes": {
+            "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/19/32/c0/867610766.jpg",
+            "sha": [
+              "54a7fa0a53dde49f"
+            ],
+            "d": [
+              "84d0d091c4dcd96d",
+              "def4f476dcc46449"
+            ]
+          },
+          "esito": "Selezionato",
+          "esitoSma": "Selezionato",
+          "esitoMic": "Escluso"
+        }
+      ]
+    }
+  ]
+}

@@ -7,6 +7,7 @@
     "engines": { "node": ">=22.12.0" },
     "scripts":  {
                     "doctor": "node scripts/doctor.mjs",
+                    "ai:worker": "node scripts/duplicate-worker.mjs",
                     "radar":  "node run-all.mjs",
                     "radar:colli":  "node colli/scrape.mjs",
                     "chat":  "node chat-server.mjs",
@@ -25,6 +26,8 @@
                     "vision":  "node vision-run.mjs",
                     "decision":  "node decision-pilot.mjs",
                     "dedup:ai":  "node dedup-ai.mjs",
+                    "dedup:snapshot": "node scripts/dedup-snapshot.mjs",
+                    "scarti:memoria": "node scripts/scarti-memoria.mjs",
                     "login":  "node login-all.mjs",
                     "login:check":  "node login-all.mjs --check",
                     "login:required":  "node login-all.mjs --required",

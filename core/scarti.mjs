@@ -7,6 +7,21 @@
 // L'URL serve solo da ripiego quando l'id cambia tra un run e l'altro, e solo
 // se è "confrontabile" (vedi urlConfrontabile, D36).
 
+import './dup-core.js';
+import './scarti-identita.js';
+export const referenzaScarto = (ad) => globalThis.RADAR_SCARTI_IDENTITA.fromAd(ad);
+export const normalizzaIdentitaScarto = (value) => globalThis.RADAR_SCARTI_IDENTITA.reference(value);
+export const voceIdentitaScarto = (ad, registro) => globalThis.RADAR_SCARTI_IDENTITA.find(ad, registro);
+export function chiaviRipristino(ad, registro) {
+  const keys = chiaviAd(ad), hit = voceMarcato(ad, registro);
+  if (hit) keys.push(hit.chiave, ...(hit.entry.identita?.keys || []));
+  const url = urlConfrontabile(hit?.entry.url || ad?.url);
+  for (const [k, entry] of Object.entries(registro || {})) {
+    if ((url && urlConfrontabile(entry.url) === url) || entry.identita && globalThis.RADAR_SCARTI_IDENTITA.match(ad, entry.identita)) keys.push(k);
+  }
+  return [...new Set(keys)];
+}
+
 // Chiave stabile di un annuncio o di una fonte {portale,id}.
 export function scartoKey(x) {
   const p = String(x?.portale || '').trim();
@@ -62,8 +77,8 @@ export function isScartato(a, scarti) {
   if (!a || !scarti || typeof scarti !== 'object') return false;
   if (chiaviAd(a).some((k) => scarti[k])) return true;
   const urls = [a.url, a.urlOrigine, ...(a.fonti || []).map((f) => f.url)].map(urlConfrontabile).filter(Boolean);
-  if (!urls.length) return false;
-  return Object.values(scarti).some((s) => s?.url && urls.includes(urlConfrontabile(s.url)));
+  if (urls.length && Object.values(scarti).some((s) => s?.url && urls.includes(urlConfrontabile(s.url)))) return true;
+  return Boolean(voceIdentitaScarto(a, scarti));
 }
 
 // D36 — Voce del registro che copre l'annuncio: prima per chiave (principale o
@@ -74,12 +89,11 @@ export function voceMarcato(a, registro) {
   if (!a || !registro || typeof registro !== 'object') return null;
   for (const k of chiaviAd(a)) if (registro[k]) return { chiave: k, entry: registro[k] };
   const urls = [a.url, a.urlOrigine, ...(a.fonti || []).map((f) => f.url)].map(urlConfrontabile).filter(Boolean);
-  if (!urls.length) return null;
   for (const [k, s] of Object.entries(registro)) {
     const u = urlConfrontabile(s?.url);
     if (u && urls.includes(u)) return { chiave: k, entry: s };
   }
-  return null;
+  return voceIdentitaScarto(a, registro);
 }
 
 // Valida/normalizza il registro letto da localStorage: mai throw, entry
@@ -99,6 +113,7 @@ export function normalizeScarti(raw) {
       // D37: 'agente' = scarto importato da una valutazione; default 'manuale'.
       origine: v.origine === 'agente' ? 'agente' : 'manuale',
       ...(Number.isFinite(p) && p > 0 ? { prezzo: Math.round(p) } : {}),
+      ...(normalizzaIdentitaScarto(v.identita) ? { identita: normalizzaIdentitaScarto(v.identita) } : {}),
     };
   }
   return out;

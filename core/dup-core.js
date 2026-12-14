@@ -20,8 +20,10 @@
  * funziona; `lifullImgId` per l'identità trovit↔mitula è replicato uguale.
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory();
-  else if (root) root.RADAR_DUP = factory();
+  var api = factory();
+  var common = typeof module === 'object' && module;
+  if (common && common.exports) common.exports = api;
+  if (root) root.RADAR_DUP = api;
 }(typeof self !== 'undefined' ? self : typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
@@ -626,7 +628,7 @@
       superficieMq: ad.superficieMq != null ? Number(ad.superficieMq) : null,
       locali: ad.locali != null ? Number(ad.locali) : null,
       camere: ad.camere != null ? Number(ad.camere) : null,
-      piano: ad.piano || '',
+      piano: ad.piano != null ? String(ad.piano) : '',
       agenzia: ad.agenzia || '',
       descrizione: ad.descrizione || '',
       lat: ad.lat, lon: ad.lon,
@@ -677,6 +679,13 @@
         out.push(a);
       }
     }
+    // Every member knows the already decided group, including raw portal rows.
+    var groups = {};
+    out.filter(function (ad) { return ad._fonte === 'global'; }).forEach(function (ad) {
+      var keys = [chiave(ad)].concat(ad.fontiChiavi).filter(function (k, i, all) { return all.indexOf(k) === i; });
+      keys.forEach(function (key) { groups[key] = keys; });
+    });
+    out.forEach(function (ad) { if (groups[chiave(ad)]) ad.fontiChiavi = groups[chiave(ad)].slice(); });
     return out;
   }
 
@@ -867,45 +876,105 @@
   // Ricerca libera su TUTTO il corpus (non solo la vista corrente): serve a
   // rispondere a "questo titolo esiste già da qualche altra parte?" anche per
   // gli annunci che il dedup ha già fuso o che sono stati scartati.
+  // Search preserves house numbers and ignores generic street words.
+  function paroleRicerca(text) {
+    var stop = /^(di|del|della|delle|dei|degli|dello|da|dal|dalla|dalle|a|al|alla|alle|in|su|il|la|lo|le|i|gli|un|una)$/;
+    return norm(text).split(/\s+/).filter(function (w) { return w && !stop.test(w); });
+  }
   function cercaTitoli(pool, query, opts) {
-    var o = opts || {};
-    var limite = o.limite == null ? 400 : o.limite;
-    var q = norm(query);
-    if (!q) return [];
-    var qTokens = Object.keys(titleTokens(query));
+    var o = opts || {}, tokens = paroleRicerca(query);
+    if (!tokens.length) return [];
     var out = [];
-    for (var i = 0; i < pool.length; i++) {
-      var ad = pool[i];
-      var titolo = norm(ad.titolo);
-      var indirizzo = norm(ad.indirizzo);
-      var zona = norm(ad.zona);
-      var campo = '';
-      var punteggio = 0;
-      if (titolo.indexOf(q) >= 0) { punteggio = 1; campo = 'titolo'; } else if (indirizzo.indexOf(q) >= 0) { punteggio = 0.95; campo = 'indirizzo'; } else if (zona.indexOf(q) >= 0) { punteggio = 0.9; campo = 'zona'; }
-      if (!campo) {
-        // match per token: tutte le parole della ricerca presenti nel titolo
-        if (qTokens.length) {
-          var tot = titleTokens(ad.titolo);
-          var hits = 0;
-          for (var t = 0; t < qTokens.length; t++) if (tot[qTokens[t]]) hits++;
-          if (hits === qTokens.length) { punteggio = 0.85; campo = 'titolo'; }
-          else if (hits > 0) {
-            var quota = hits / qTokens.length;
-            // token parziali: si accettano solo con almeno metà delle parole e
-            // un titolo abbastanza simile da valere una occhiata
-            var ov = tokenOverlap(ad.titolo, query);
-            if (quota >= 0.5 && ov >= 0.4) { punteggio = 0.5 + ov * 0.3; campo = 'titolo'; }
-          }
+    pool.forEach(function (ad) {
+      var fields = ['titolo', 'indirizzo', 'zona'];
+      for (var i = 0; i < fields.length; i++) {
+        var words = paroleRicerca(ad[fields[i]]);
+        if (tokens.every(function (t) { return words.indexOf(t) >= 0; })) {
+          out.push({ ad: ad, punteggio: norm(ad[fields[i]]) === norm(query) ? 1 : 0.95 - i * 0.05,
+            campo: fields[i], chiave: chiave(ad) });
+          break;
         }
-        if (!campo && indirizzo && indirizzo.indexOf(q.split(' ')[0]) >= 0) { punteggio = 0.4; campo = 'indirizzo'; }
       }
-      if (campo) out.push({ ad: ad, punteggio: punteggio, campo: campo, chiave: chiave(ad) });
-    }
-    out.sort(function (x, y) {
-      if (y.punteggio !== x.punteggio) return y.punteggio - x.punteggio;
-      return String(x.ad.titolo).localeCompare(String(y.ad.titolo), 'it');
     });
-    return out.slice(0, limite);
+    out.sort(function (a, b) { return b.punteggio - a.punteggio || String(a.ad.titolo).localeCompare(String(b.ad.titolo), 'it'); });
+    return out.slice(0, o.limite == null ? 400 : o.limite);
+  }
+
+  function indirizzoVerifica(ad) {
+    var text = String(ad.indirizzo || '').trim();
+    if (!text) {
+      var match = String(ad.titolo || '').match(/\b(?:via|viale|piazza|piazzale|vicolo|largo|strada|corso)\s+[^,;]+?(?:,\s*|\s+)(\d{1,4}[a-z]?(?:\/[a-z0-9]+)?)\b/i);
+      if (match) text = match[0];
+    }
+    var normalized = stripCityTail(norm(text));
+    var civic = normalized.match(/\s(\d{1,4}[a-z]?(?:\s[a-z])?)$/);
+    return { text: text, street: civic ? normalized.slice(0, -civic[0].length) : normalized, civic: civic ? civic[1] : '', normalized: normalized };
+  }
+
+  // Stricter than similarity: a title or a shared building never proves identity.
+  function pianoVerifica(ad) {
+    var p = String(ad.piano ?? '').toLowerCase();
+    if (/seminterr/.test(p)) return -1;
+    if (/interrato/.test(p)) return -2;
+    if (/rialzato/.test(p)) return 0.5;
+    if (/terra/.test(p)) return 0;
+    var match = p.match(/-?\d+/);
+    return match ? Number(match[0]) : null;
+  }
+  function verificaIdentita(a, b) {
+    var conflicts = [], evidence = [], aa = indirizzoVerifica(a), ab = indirizzoVerifica(b);
+    var ca = norm(comuneEffettivo(a)), cb = norm(comuneEffettivo(b));
+    if (ca && cb && ca !== cb) conflicts.push('comuni diversi');
+    if (aa.street && ab.street && aa.street !== ab.street) conflicts.push('vie diverse');
+    if (aa.civic && ab.civic && aa.civic !== ab.civic) conflicts.push('civici diversi');
+    var pa = pianoVerifica(a), pb = pianoVerifica(b);
+    if (pa != null && pb != null && pa !== pb) conflicts.push('piani diversi');
+    var ta = tipologiaTitolo(a), tb = tipologiaTitolo(b);
+    if (ta != null && tb != null && ta !== tb) conflicts.push('tipologie diverse');
+    if (a.camere != null && b.camere != null && a.camere !== b.camere) conflicts.push('camere discordanti');
+    var mqNear = a.superficieMq > 0 && b.superficieMq > 0 && Math.abs(a.superficieMq - b.superficieMq) <= 3;
+    if (a.superficieMq > 0 && b.superficieMq > 0 && !mqNear) conflicts.push('superfici discordanti');
+    var distance = coordDistanceM(a, b);
+    if (distance != null && distance > 1000) conflicts.push('coordinate distanti oltre 1 km');
+    if (sameOriginId(a, b)) evidence.push('stesso annuncio di origine');
+    if (sameSharedDbId(a, b)) evidence.push('stesso ID nel database condiviso');
+    var na = String(a.id || '').match(/(\d{10,})$/), nb = String(b.id || '').match(/(\d{10,})$/);
+    if (sameLifullId(a, b) && na && nb && na[1] === nb[1]) evidence.push('stesso ID Lifull completo');
+    var priceNear = a.prezzo > 0 && b.prezzo > 0 && Math.abs(a.prezzo - b.prezzo) / Math.max(a.prezzo, b.prezzo) <= 0.15;
+    var hashes = {};
+    (a.mediaHashes?.sha || []).forEach(function (h) { if ((b.mediaHashes?.sha || []).indexOf(h) >= 0) hashes[h] = 1; });
+    if (size(hashes) >= 2 && mqNear && priceNear) evidence.push('almeno due foto identiche e dati fisici compatibili');
+    var copied = descContainment(a, b), jaccard = descJaccard(a, b);
+    var location = aa.civic && aa.normalized === ab.normalized || distance != null && distance <= 200;
+    if (mqNear && priceNear && copied.min >= 150 && jaccard >= 0.8 && copied.inter / copied.min >= 0.9
+      && (location || copied.min >= 300 && jaccard >= 0.9)) evidence.push('descrizione quasi identica e dati fisici compatibili');
+    return { comprovata: evidence.length > 0 && conflicts.length === 0, prove: evidence, conflitti: conflicts,
+      stessoIndirizzo: Boolean(aa.street && aa.street === ab.street && aa.civic && aa.civic === ab.civic),
+      stessaVia: Boolean(aa.street && aa.street === ab.street) };
+  }
+
+  function verificaDi(target, pool) {
+    var known = [], proven = [], suspects = [], address = [], candidates = {};
+    var at = indirizzoVerifica(target);
+    candidatiDi(target, pool, { includiFusi: true }).forEach(function (r) { candidates[r.chiave] = r; });
+    pool.forEach(function (ad) {
+      var key = chiave(ad);
+      if (key === chiave(target)) return;
+      var fused = giaFuso(target, ad), match = candidates[key], other = indirizzoVerifica(ad);
+      var identity = sameOriginId(target, ad) || sameSharedDbId(target, ad) || sameLifullId(target, ad) || samePhoto(target, ad);
+      var physical = target.superficieMq > 0 && ad.superficieMq > 0 && Math.abs(target.superficieMq - ad.superficieMq) <= 3
+        && target.prezzo > 0 && ad.prezzo > 0 && Math.abs(target.prezzo - ad.prezzo) / Math.max(target.prezzo, ad.prezzo) <= 0.15
+        && nearCoords(target, ad, 200);
+      if (!fused && !match && !identity && !physical && !(at.street && at.street === other.street)) return;
+      var proof = verificaIdentita(target, ad);
+      var row = { ad: ad, chiave: key, punteggio: match ? match.punteggio : similarity(target, ad),
+        motivi: match ? match.motivi : motivi(target, ad), verifica: proof };
+      if (fused) known.push(row);
+      else if (proof.comprovata) proven.push(row);
+      else if (match || !proof.stessaVia) suspects.push(row);
+      else address.push(row);
+    });
+    return { target: target, raggruppati: known, comprovati: proven, sospetti: suspects, indirizzo: address };
   }
 
   return {
@@ -932,6 +1001,9 @@
     coppieCandidate: coppieCandidate,
     sospetti: sospetti,
     candidatiDi: candidatiDi,
+    verificaDi: verificaDi,
+    verificaIdentita: verificaIdentita,
+    indirizzoVerifica: indirizzoVerifica,
     giaFuso: giaFuso,
     cercaTitoli: cercaTitoli,
   };
