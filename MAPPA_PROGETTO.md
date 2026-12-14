@@ -98,7 +98,7 @@ La struttura `<portale>/` è un modello comune, non uniforme: alcune fonti diffe
 | [scripts/registri-import.mjs](scripts/registri-import.mjs) | Import one-shot (D38) dei JSON legacy nei registri D1 dev (vision/decision/dedup/cache/ledger/prezzi…) via bulk SQL idempotente. `--dry` per il solo conteggio. |
 | [scripts/sync-dev.mjs](scripts/sync-dev.mjs) | Copia le tabelle operative e i soli store umani `settings` e `filters_learned` da prod a dev. Registri AI, cache, report e ledger di sviluppo restano intatti. `--only` rifiuta i registri macchina. Snapshot preliminare e avanzamento su `sync_jobs`. |
 | [scripts/filtri-affina.mjs](scripts/filtri-affina.mjs) | Auto-affinamento filtri (D41): motivi affinabili → cluster per categoria → regex proposte dal modello → copertura ≥3 + non-regressione ZERO → attivazione automatica o quarantena. `--dry-run`, `--list`, `--max-calls N`. Fase di run-all dopo dedup-AI (`--no-affina` per saltare). |
-| [scripts/test-all.mjs](scripts/test-all.mjs) | `npm test`: tutte le suite unit in serie; esclusi i test che richiedono un server vivo (`test-sito-*`, `*-e2e`, `test-font-mobile`). |
+| [scripts/test-all.mjs](scripts/test-all.mjs) | `npm test`: suite unitarie in serie, timeout predefinito 120000 ms per suite (`--timeout-ms N`). `--only` seleziona per sottostringa e rifiuta selettori senza corrispondenze; nessuna suite trovata produce errore. Esclusi `test-sito-*`, `*-e2e` e `test-font-mobile`. |
 | [functions/](functions/) | Pages Functions: `api/chat.js`, `api/marks.js` (D33: `chi` dal cookie, D53), `api/pipeline.js` (D39: `chi` dal cookie, D53), `api/admin/index.js` (D39: cruscotto/dump/snapshot/sync/settings; da D53 gate su 3 livelli fail-closed 401/403 + vista `?view=accesso`), `api/admin-local/bundle.js` (zip del bundle via `env.ASSETS` + manifest `__bundle-manifest.json` scritto dal build), `api/_middleware.js` (gate password, fail-closed), `_middleware.js` (login: scelta operatore + eventuale `admin_password` → cookie `radar_site` a 3 segmenti e cookie `radar_admin`). Sito intero protetto da Cloudflare Access (D12). |
 | [test-deploy-guard.mjs](test-deploy-guard.mjs) | Collaudo offline delle guardie di swap del toml in `scripts/deploy.mjs` e `scripts/dev.mjs`: un toml/backup DEV non deve mai far pubblicare la produzione su `radar-flip-dev` (incidente 13/12). Usa una cartella temporanea con stub di build e wrangler. |
 | [test-chat-core.mjs](test-chat-core.mjs) | Test del nucleo chat condiviso locale/cloud con LLM mockato: contratto fail-closed (503/400/429/502, azioni sconosciute → clarify), lookup per URL (D45) con `matched`/`card`/nota fuori lista e zero-match, `resultContext`. |
@@ -348,3 +348,25 @@ Il piano dry-run richiede accesso in lettura al D1 scelto. I comandi puntuali
 `crm:migrate:tags`, `crm:migrate:marks`, `crm:migrate:local` e
 `crm:migrate:marks:local` restano utility storiche per singole migrazioni:
 per installare o aggiornare lo schema completo usare i due comandi principali.
+
+
+## Runner dei test: selezione e timeout
+
+`npm test` concede fino a 2 minuti a ogni suite. `--timeout-ms N` imposta un
+limite diverso in millisecondi (intero positivo). Una suite in timeout viene
+terminata con SIGKILL, segnalata nel riepilogo e le successive vengono eseguite.
+Timeout, avvio fallito o exit non zero fanno terminare il runner con exit 1.
+
+Ogni selettore di `--only` deve corrispondere ad almeno una suite unitaria:
+una selezione vuota, inesistente o parzialmente errata viene rifiutata prima
+di avviare test. Anche opzioni sconosciute e valori mancanti producono errore.
+Le esclusioni dei test che richiedono un server o browser restano attive.
+
+```powershell
+npm test -- --only marks,ledger
+npm test -- --timeout-ms 180000
+node scripts/test-all.mjs --help
+```
+
+Le regressioni sono verificate offline con `node test-test-runner.mjs`,
+usando suite sintetiche in cartelle temporanee, inclusa una suite appesa.
