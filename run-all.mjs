@@ -1,3 +1,4 @@
+import { latestPortalOutput } from './core/output-files.mjs';
 // Runner centralizzato: lancia gli scraper dei portali in parallelo (grado 8,
 // headed di default) e alla fine rigenera + valida il sito globale.
 //
@@ -104,14 +105,7 @@ if (hasFlag('--help') || hasFlag('-h')) {
 // Ultimo JSON per mtime (non per nome): due run nello stesso giorno possono
 // avere stamp fuori ordine rispetto alla fine reale (incidente 08/12: un run
 // parziale più recente nel nome sovrascriveva il conteggio di quello completo).
-function latestJson(portal) {
-  const dir = path.join(ROOT, portal, 'output');
-  if (!fs.existsSync(dir)) return null;
-  const files = fs.readdirSync(dir).filter((f) => /^annunci-.*\.json$/.test(f))
-    .map((f) => ({ f, m: fs.statSync(path.join(dir, f)).mtimeMs }))
-    .sort((a, b) => a.m - b.m);
-  return files.length ? path.join(dir, files[files.length - 1].f) : null;
-}
+const latestJson = (portal) => latestPortalOutput(ROOT, portal);
 
 // Resume forzato dal watchdog per il respawn: riparte dal JSON parziale del
 // tentativo interrotto invece di rifare la listing da zero.

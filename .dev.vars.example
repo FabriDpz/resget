@@ -1,0 +1,7 @@
+# Solo sviluppo locale: compilare .dev.vars senza committarlo.
+# Per Pages i segreti vanno configurati separatamente tramite Wrangler.
+CHAT_PASSWORD=
+# Password distinta da CHAT_PASSWORD; necessaria per accedere ad Admin.
+ADMIN_PASSWORD=
+# Necessaria per la chat AI con il provider configurato in wrangler.toml.
+AI_API_KEY=

@@ -1,3 +1,4 @@
+import { latestOutputFile } from './output-files.mjs';
 // ---------------------------------------------------------------------------
 // Raccolta dei candidati alla revisione degli scarti durante un run (D56).
 //
@@ -48,14 +49,7 @@ export function idPortaleDaDir(dir) {
 // Ultimo file per MTIME (non per nome): due run nello stesso giorno possono
 // avere stamp fuori ordine rispetto alla fine reale (incidente 08/12).
 export function ultimoFile(dirOutput, re) {
-  try {
-    if (!fs.statSync(dirOutput).isDirectory()) return null;
-    const files = fs.readdirSync(dirOutput)
-      .filter((f) => re.test(f))
-      .map((f) => ({ f, m: fs.statSync(path.join(dirOutput, f)).mtimeMs }))
-      .sort((a, b) => a.m - b.m);
-    return files.length ? path.join(dirOutput, files[files.length - 1].f) : null;
-  } catch { return null; }
+  try { return latestOutputFile(dirOutput, re); } catch { return null; }
 }
 
 export const RE_ANNUNCI = /^annunci-.*\.json$/;

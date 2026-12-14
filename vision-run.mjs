@@ -1,3 +1,4 @@
+import { latestPortalOutput } from './core/output-files.mjs';
 // ---------------------------------------------------------------------------
 // FASE VISION — scarica foto/PDF di TUTTI gli annunci raccolti e li analizza:
 // rendering vs foto vere, stato reale, camere da planimetria, dotazioni,
@@ -77,13 +78,7 @@ function queueFlush(store) {
 
 // Ultimo JSON per mtime, non per nome (stesso fix di run-all/decision-pilot:
 // uno scrape parziale può avere stamp nel nome più recente ma mtime minore).
-function latestJson(dir) {
-  const out = path.join(__dirname, dir, 'output');
-  if (!fs.existsSync(out)) return null;
-  const files = fs.readdirSync(out).filter((f) => /^annunci-.*\.json$/i.test(f))
-    .map((f) => ({ f, m: fs.statSync(path.join(out, f)).mtimeMs })).sort((a, b) => a.m - b.m);
-  return files.length ? path.join(out, files[files.length - 1].f) : null;
-}
+const latestJson = (portal) => latestPortalOutput(__dirname, portal);
 
 // Tutti gli annunci dell'ultimo run di ogni portale (dedup per portale:id).
 // immobiliare.it è uno scraper standalone (niente adapter.mjs): incluso per

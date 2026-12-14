@@ -1,3 +1,4 @@
+import { latestPortalOutput } from './core/output-files.mjs';
 // Fase 3 dell'imbuto AI — giudice "stesso_immobile" sulle coppie ambigue.
 // Uso: node dedup-ai.mjs [--dry-run] [--max <n>] [--force] [--pair p:id,p:id]
 // Registro: dedup-ai-registro.json (cache per coppia+state-hash, anche i NO).
@@ -28,13 +29,7 @@ const ONLY_PAIR = getOpt('--pair', null); // "portale:id,portale:id"
 const sReg = openRegistro('dedup_ai');
 const registro = await sReg.load();
 
-function latestJson(dir) {
-  const out = path.join(__dirname, dir, 'output');
-  if (!fs.existsSync(out)) return null;
-  const files = fs.readdirSync(out).filter((f) => /^annunci-.*\.json$/i.test(f))
-    .map((f) => ({ f, m: fs.statSync(path.join(out, f)).mtimeMs })).sort((a, b) => a.m - b.m);
-  return files.length ? path.join(out, files[files.length - 1].f) : null;
-}
+const latestJson = (portal) => latestPortalOutput(__dirname, portal);
 
 const DIRS = fs.readdirSync(__dirname).filter((d) => {
   try {

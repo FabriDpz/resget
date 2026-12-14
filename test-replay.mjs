@@ -7,7 +7,6 @@
 // Nessuna scrittura sui dati reali: si lavora su copie in memoria.
 //   node test-replay.mjs
 import fs from 'node:fs';
-import path from 'node:path';
 import { valuta } from './core/valutatore.mjs';
 import { bedroomsFromText } from './core/schema.mjs';
 import { correggiPrezzoDaTesto, marcaSottoPrezzo, marcaPrezzoSpesaDaTesto } from './core/text-rules.mjs';
@@ -41,15 +40,9 @@ function replayAd(a, stadio) {
 }
 const esitiDi = (a) => JSON.stringify([a.esito, a.motivazione, a.esitoSma, a.motivazioneSma, a.esitoMic, a.motivazioneMic, a.reasonCodes, a.reasonCodesSma, a.reasonCodesMic]);
 
-const portali = ['trovit', 'subito', 'idealista', 'mitula', 'trovacasa', 'immobiliare.it', 'flatsearch', 'wikicasa'];
+const fixtures = JSON.parse(fs.readFileSync(new URL('./test-fixtures/replay.json', import.meta.url), 'utf8'));
 let totAds = 0;
-for (const dir of portali) {
-  const out = path.join(dir, 'output');
-  if (!fs.existsSync(out)) continue;
-  const files = fs.readdirSync(out).filter((f) => /^annunci-.*\.json$/.test(f))
-    .map((f) => ({ f, m: fs.statSync(path.join(out, f)).mtimeMs })).sort((a, b) => a.m - b.m);
-  if (!files.length) continue;
-  const raw = JSON.parse(fs.readFileSync(path.join(out, files[files.length - 1].f), 'utf8'));
+for (const [dir, raw] of Object.entries(fixtures)) {
   totAds += raw.length;
 
   // 1) determinismo: due replay indipendenti dalla STESSA fonte grezza.

@@ -1,3 +1,4 @@
+import { latestPortalOutput, listOutputFiles, observationTime } from './core/output-files.mjs';
 // ---------------------------------------------------------------------------
 // Generatore del sito statico UNIFICATO multi-portale (punto sintetico GLOBAL).
 // Uso: node build-site.mjs [--out <dir>] [--no-ledger]
@@ -147,16 +148,7 @@ const DEFERRED = [
   { id: 'invimit', name: 'Invimit', motivo: 'Vetrina aste RAN/confronto competitivo (schede PDF): sezione Aste dedicata.' },
 ];
 
-function latestJson(dir) {
-  const out = path.join(__dirname, dir, 'output');
-  if (!fs.existsSync(out)) return null;
-  // mtime, non ordine lessicografico: run paralleli/parziali possono avere
-  // stamp nel nome non allineati alla fine reale (vedi run-all.mjs, 08/12).
-  const files = fs.readdirSync(out).filter((f) => /^annunci-.*\.json$/i.test(f))
-    .map((f) => ({ f, m: fs.statSync(path.join(out, f)).mtimeMs }))
-    .sort((a, b) => a.m - b.m);
-  return files.length ? path.join(out, files[files.length - 1].f) : null;
-}
+const latestJson = (portal) => latestPortalOutput(__dirname, portal);
 
 // Indice storico Lifull per il recupero testo delle card cieche mitula/trovit
 // (gemello informato sparito dal feed: Roveri→CSP, Musiano→locato 2030).
@@ -253,7 +245,7 @@ for (const p of ACTIVE) {
     analyzeFlip(ads, { detectNonResidential });
   const missingFlip = ads.filter((a) => !a.flip).length;
   if (missingFlip) console.warn(`[warn] ${p.id}: ${missingFlip} annunci senza flip`);
-  portals.push({ id: p.id, name: p.name, active: true, source: path.basename(f), ads });
+  portals.push({ id: p.id, name: p.name, active: true, source: path.basename(f), observedAt: observationTime(raw), ads });
   allAds.push(...ads);
   console.log(`[ok] ${p.id}: ${ads.length} annunci`);
 }
@@ -403,15 +395,12 @@ function buildColli() {
         if (s.blocked) blockedNote = { at: s.startedAt, reason: s.blocked };
       } catch { /* summary illeggibile: niente nota */ }
     }
-    const nonVuoti = fs.readdirSync(outDir).filter((x) => /^annunci-.*\.json$/i.test(x))
-      .map((x) => ({ x, m: fs.statSync(path.join(outDir, x)).mtimeMs }))
-      .sort((a, b) => b.m - a.m)
-      .filter(({ x }) => {
-        try { return JSON.parse(fs.readFileSync(path.join(outDir, x), 'utf8')).length > 0; } catch { return false; }
-      });
+    const nonVuoti = listOutputFiles(outDir).filter(({ path: file }) => {
+      try { return JSON.parse(fs.readFileSync(file, 'utf8')).length > 0; } catch { return false; }
+    });
     if (nonVuoti.length) {
-      f = path.join(outDir, nonVuoti[0].x);
-      console.warn(`[colli] ultimo run vuoto/bloccato: mantengo i dati di ${nonVuoti[0].x}`);
+      f = nonVuoti[0].path;
+      console.warn(`[colli] ultimo run vuoto/bloccato: mantengo i dati di ${nonVuoti[0].name}`);
     }
   }
   const clima = (() => {
@@ -444,6 +433,7 @@ function buildColli() {
     quasi: quasi.length,
     esclusi: ads.length - sel.length - quasi.length,
     source: path.basename(f),
+    observedAt: observationTime(raw),
     riferimentoClima: clima,
     comuni: COMUNI_COLLI.length,
     quotaMin: QUOTA_MIN,

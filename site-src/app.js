@@ -1375,26 +1375,49 @@
     render(); // idempotente: aggiorna vista pipeline e dettagli aperti
   }
   // Entry pipeline dell'annuncio: prima chiave presente (come voceVisitato).
-  const vocePipeline = (a) => PIPE.byKey[SC.chiaviAd(a).find((k) => PIPE.byKey[k])] || null;
+  const vocePipeline = (a) => SC.voceMarcato(a, PIPE.byKey)?.entry || a?._pipeEntry || null;
   // Pulizia locale di una entry su TUTTE le chiavi dell'annuncio + URL
   // confrontabile (le scritture server replicano l'entry su tutte le chiavi).
-  function pipeClearLocal(a) {
+  function pipelineKeys(a) {
     const entry = vocePipeline(a);
-    const keys = new Set(SC.chiaviAd(a));
-    if (entry) for (const [k, e] of Object.entries(PIPE.byKey)) if (e === entry) keys.add(k);
-    const u = SC.urlConfrontabile(a?.url);
-    if (u) for (const [k, e] of Object.entries(PIPE.byKey)) if (e && SC.urlConfrontabile(e.url) === u) keys.add(k);
-    for (const k of keys) delete PIPE.byKey[k];
-    pipeCacheSave(); // la cache locale segue anche le rimozioni ottimistiche
+    const initial = a?._soloPipeline ? (a._pipeKeys || [a._pipeKey]) : SC.chiaviAd(a);
+    const keys = new Set(initial.filter(Boolean));
+    const urls = new Set([a?.url, a?.urlOrigine, ...(a?.fonti || []).map((f) => f.url), entry?.url]
+      .map(SC.urlConfrontabile).filter(Boolean));
+    for (const [k, e] of Object.entries(PIPE.byKey)) {
+      if (e && (e === entry || urls.has(SC.urlConfrontabile(e.url)))) keys.add(k);
+    }
+    return [...keys];
   }
-  // Eliminazione senza domande (usata dalla conferma e dal Fix 3).
+  function pipeClearLocal(a) {
+    for (const k of pipelineKeys(a)) delete PIPE.byKey[k];
+    pipeCacheSave();
+  }
   function pipeElimina(a) {
-    const voce = vocePipeline(a);
-    const keys = Object.entries(PIPE.byKey).filter(([, e]) => e === voce).map(([k]) => k);
-    for (const k of SC.chiaviAd(a)) if (!keys.includes(k)) keys.push(k);
+    const keys = pipelineKeys(a);
     if (!keys.length) return;
     pipePush({ op: 'delete', keys });
     pipeClearLocal(a);
+  }
+
+  function pipelineRows() {
+    const ads = (D.global?.ads || []).filter((a) => vocePipeline(a) || isVisitato(a));
+    const used = new Set(ads.flatMap(pipelineKeys));
+    const orphans = [], byUrl = new Map(), byEntry = new Map();
+    for (const [key, entry] of Object.entries(PIPE.byKey)) {
+      if (!entry || used.has(key)) continue;
+      const url = SC.urlConfrontabile(entry.url);
+      const previous = (url && byUrl.get(url)) || byEntry.get(entry);
+      if (previous) { previous._pipeKeys.push(key); continue; }
+      const i = key.indexOf(':');
+      const row = { id: key, titolo: entry.titolo || '', url: entry.url || '',
+        portale: i > 0 ? key.slice(0, i) : key, prezzo: null,
+        _soloPipeline: true, _pipeKey: key, _pipeKeys: [key], _pipeEntry: entry };
+      if (url) byUrl.set(url, row);
+      byEntry.set(entry, row);
+      orphans.push(row);
+    }
+    return [...ads, ...orphans];
   }
   // Rimozione con conferma: usata dal pannello dettaglio e dalla vista Pipeline.
   async function pipeRimuovi(a) {
@@ -1451,14 +1474,14 @@
     segnaVisitato(a, false);
     if (scelta === 'chiuso' && entry) {
       const v = { fase: 'chiuso', data: oggiIso(), note: entry.note || '', url: a.url || '', titolo: a.titolo || '', offerta: entry.offerta };
-      for (const k of SC.chiaviAd(a)) PIPE.byKey[k] = { ...entry, fase: 'chiuso', data: v.data, updatedAt: Date.now() };
+      for (const k of pipelineKeys(a)) PIPE.byKey[k] = { ...entry, fase: 'chiuso', data: v.data, updatedAt: Date.now() };
       pipeCacheSave();
-      const res = await pipePush({ op: 'save', keys: SC.chiaviAd(a), v });
+      const res = await pipePush({ op: 'save', keys: pipelineKeys(a), v });
       // D55: 'chiuso' è raggiungibile solo da 'risposta'. Se il server rifiuta
       // il passaggio si annulla lo stato ottimistico: altrimenti la vista
       // mostrerebbe una trattativa chiusa che sul server non esiste.
       if (!res.ok) {
-        for (const k of SC.chiaviAd(a)) PIPE.byKey[k] = entry;
+        for (const k of pipelineKeys(a)) PIPE.byKey[k] = entry;
         pipeCacheSave();
         if (res.status === 409) openAdsToast(esc(pipeTransizioneMsg(res.body)), 12000);
       }
@@ -1566,7 +1589,7 @@
         v.visitaEsito = VISITA_ESITI.includes(ve) ? ve : '';
       }
       const prev = vocePipeline(a);
-      const keys = SC.chiaviAd(a);
+      const keys = pipelineKeys(a);
       // Conferma solo se la fase CAMBIA: risalvare le note senza toccare lo
       // stato è un'operazione normale e non deve chiedere conferma.
       const faseCambia = (prev?.fase || '') !== fase;
@@ -2076,32 +2099,7 @@
     // pipeline, filtro Fase). Le righe orfane (annuncio sparito) restano quelle
     // con una pipeline ma senza annuncio nei dati.
     pipeline: {
-      rows: () => {
-        const ads = (D.global?.ads || []).filter((a) => vocePipeline(a));
-        // Gli annunci con 🏠 ma senza pipeline (sync persa, altri dispositivi)
-        // entrano lo stesso: il mark visitato È lo stato «Visitato».
-        for (const a of (D.global?.ads || [])) if (!vocePipeline(a) && isVisitato(a)) ads.push(a);
-        const usati = new Set();
-        for (const a of ads) for (const k of SC.chiaviAd(a)) if (PIPE.byKey[k]) usati.add(k);
-        const orfane = [];
-        const visti = new Set();
-        for (const [k, e] of Object.entries(PIPE.byKey)) {
-          if (usati.has(k) || visti.has(e) || !e) continue;
-          visti.add(e);
-          const i = k.indexOf(':');
-          orfane.push({
-            id: k,
-            titolo: e.titolo || '',
-            url: e.url || '',
-            portale: i > 0 ? k.slice(0, i) : k,
-            prezzo: null,
-            _soloPipeline: true,
-            _pipeKey: k,
-            _pipeEntry: e,
-          });
-        }
-        return [...ads, ...orfane];
-      },
+      rows: pipelineRows,
       sortKey: 'pipeData', sortDir: -1,
       extra: {
         label: 'Fase',
@@ -2401,6 +2399,21 @@
   const NAV_VIEW_LS = 'radar-nav-view';
   let lastNavKey = null;
   try { lastNavKey = localStorage.getItem(NAV_VIEW_LS); } catch { /* storage negato */ }
+  // This is the last observed ad, independent of the site's build date.
+  function portalFreshnessHtml(portal, now = Date.now()) {
+    const stamp = typeof portal?.observedAt === 'string' ? Date.parse(portal.observedAt) : NaN;
+    if (!Number.isFinite(stamp) || stamp <= 0 || stamp > now) {
+      return '<div class="portal-meta">Ultima osservazione: non disponibile</div>';
+    }
+    const hours = Math.floor((now - stamp) / 3600000);
+    const days = Math.floor(hours / 24);
+    const age = hours < 1 ? 'meno di 1 ora fa' : hours < 24 ? hours + (hours === 1 ? ' ora fa' : ' ore fa') : days + (days === 1 ? ' giorno fa' : ' giorni fa');
+    const date = new Date(stamp).toLocaleString('it-IT', { timeZone: 'Europe/Rome' });
+    const stale = hours >= 72;
+    return '<div class="portal-meta" title="' + esc(date + ' (Europe/Rome). Ultima data registrata sugli annunci: non garantisce una raccolta completa.') + '">'
+      + 'Ultima osservazione: ' + esc(age) + (stale ? ' <span class="badge giallo">oltre 72 ore</span>' : '') + '</div>';
+  }
+
   // Nodo della sidebar: intestazione cliccabile con caret + corpo di voci.
   function navGroup(key, extraClass, name, badge, bodyHtml, { activeHere = false, metaHtml = '' } = {}) {
     const open = key in navOpen ? Boolean(navOpen[key]) : activeHere;
@@ -2448,10 +2461,10 @@
     // per ritrovare gli annunci nascosti.
     globalBody += navSec('Memoria');
     globalBody += navButton('global', 'preferiti', '★ ' + VIEW_LABELS.preferiti, prefCountFor('global') || '');
-    // Pipeline: badge = chiavi di registro (replicate per annuncio dal server).
+    // Pipeline: badge = righe della vista, inclusi visitati e trattative fuori radar.
     // «Visitato» non ha più una voce propria: è una fase della pipeline, si
     // filtra con il selettore Fase dentro la vista (unificazione 2026-11).
-    globalBody += navButton('global', 'pipeline', '📋 ' + VIEW_LABELS.pipeline, Object.keys(PIPE.byKey).length || '');
+    globalBody += navButton('global', 'pipeline', '📋 ' + VIEW_LABELS.pipeline, pipelineRows().length || '');
     // Badge = righe della vista Scarti (che elenca il pool GLOBAL), non chiavi di registro.
     globalBody += navButton('global', 'scarti', '🗑 ' + VIEW_LABELS.scarti, scartiCountFor('global') || '');
     // Sistema: cruscotto e invii all'agente. Admin è una voce a sé della
@@ -2476,7 +2489,7 @@
       const sottotitolo = D.colli?.totale
         ? `${D.colli.totale} annunci · ${D.colli.comuni || 28} comuni`
         : 'nessun run';
-      let colliMeta = '';
+      let colliMeta = portalFreshnessHtml(D.colli);
       if (D.colli?.ultimoBlocco) {
         const b = D.colli.ultimoBlocco;
         const quando = b.at ? new Date(b.at).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
@@ -2525,7 +2538,7 @@
         const count = id === 'dashboard' ? '' : id === 'novita' ? VIEWS.novita.rows().length : c[id];
         body += navButton(p.id, id, VIEW_LABELS[id], count);
       }
-      html += navGroup(`p:${p.id}`, '', esc(p.name), '', body, { activeHere: state.portal === p.id });
+      html += navGroup(`p:${p.id}`, '', esc(p.name), '', body, { activeHere: state.portal === p.id, metaHtml: portalFreshnessHtml(p) });
     }
 
     // Aste & NPL (informativo).
@@ -2568,7 +2581,7 @@
     const d = new Date(D.generatedAt);
     // A8: footer della sidebar compatto — una sola riga, il disclaimer vive
     // nel title del contenitore (index.html).
-    $('#meta').innerHTML = `${esc(D.source)} · ${d.toLocaleString('it-IT')}`;
+    $('#meta').innerHTML = `${esc(D.source)} · Sito generato ${d.toLocaleString('it-IT', { timeZone: 'Europe/Rome' })}`;
   }
 
   // ------------------------------------------------------------- filtri

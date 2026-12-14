@@ -6,28 +6,16 @@
 //   node test-qualita-dati.mjs
 
 import fs from 'node:fs';
-import path from 'node:path';
 import { detectAuction, applyProfiles, detectNonResidential, detectEstero, pianoNumero, detectPianoAltoSenzaAscensore, detectSeminterratoDaTesto, detectNoResidenza, detectIpoteticoResidenziale, detectAffitto, detectNudaProprieta, leadAffittoPrivato } from './core/filters.mjs';
 import { comuneContraddetto, zonaEsclusa, localitaFuoriMano } from './core/geo.mjs';
 import { bedroomsFromText, sanitizeZona } from './core/schema.mjs';
 import { computeMedians } from './core/flip.mjs';
 
-// Fixture STORICHE: i run nuovi non contengono più gli annunci difettosi
-// originali (rimossi dai portali o fuori budget), ma le regole vanno testate
-// comunque. Si usa il dataset che contiene i casi, non l'ultimo in assoluto.
-const outDir = 'flatsearch/output';
-const file = 'annunci-2026-11-15-13-48.json';
-const ads = JSON.parse(fs.readFileSync(path.join(outDir, file), 'utf8'));
+// Versioned regression cases, independent of local scrape output and cwd.
+const fixture = JSON.parse(fs.readFileSync(new URL('./test-fixtures/quality.json', import.meta.url), 'utf8'));
+const ads = fixture.flatsearch;
 const byId = (p) => ads.find((a) => a.id.startsWith(p));
-// Dataset CORRENTE per i casi recenti.
-const curFile = fs.readdirSync(outDir).filter((f) => f.startsWith('annunci-')).sort().pop();
-const curAds = JSON.parse(fs.readFileSync(path.join(outDir, curFile), 'utf8'));
-const curById = (p) => curAds.find((a) => a.id.startsWith(p));
-// Fixture STORICA con descrizione backfillata: dal run 21/11 flatsearch non
-// copia più la descrizione (ecd8fb7c oggi ha desc vuota). Il caso nuda proprietà
-// si testa sul file che la contiene, non sull'ultimo in assoluto.
-const nudaAds = JSON.parse(fs.readFileSync(path.join(outDir, 'annunci-2026-11-16-08-52.json'), 'utf8'));
-const nudaById = (p) => nudaAds.find((a) => a.id.startsWith(p));
+const nudaById = (p) => fixture.nuda.find((a) => a.id.startsWith(p));
 
 let ok = 0, ko = 0;
 const check = (name, cond, detail = '') => {
@@ -188,8 +176,7 @@ console.log('— Affitti nelle ricerche di vendita (Subito, casi reali) —');
 // 666969652: "€ 800 AL MESE… proponiamo in affitto" a 800 € → era SMA-Selezionato.
 // Fixture STORICA: 667199615 è sparito dai run recenti (rimosso dal portale);
 // come per flatsearch si usa il dataset che contiene TUTTI i casi, non l'ultimo.
-const subFile = 'annunci-2026-11-23-11-35.json';
-const subAds = JSON.parse(fs.readFileSync(path.join('subito/output', subFile), 'utf8'));
+const subAds = fixture.subito;
 const subById = (id) => subAds.find((a) => String(a.id) === id);
 for (const id of ['667199615', '666969652']) {
   const a = subById(id);
@@ -268,7 +255,7 @@ check('nuda nello slug URL riconosciuta',
 console.log('— Planimetria vs portale: fonti documentate discordanti → DA VERIFICARE (10/12/2026) —');
 // Fixture STORICA: 29655698 è uscito dal dataset corrente (rimosso/aggiornato);
 // la verifica planimetria si testa sul run che ha camerePlanimetria annotato.
-const idAds = JSON.parse(fs.readFileSync(path.join('idealista/output', 'annunci-2026-11-16-08-52.json'), 'utf8'));
+const idAds = fixture.idealista;
 const trium = idAds.find((a) => String(a.id) === '29655698');
 check('29655698 camerePlanimetria=1 annotato', trium?.camerePlanimetria === 1);
 const rTrium = applyProfiles({ ...trium }, { maxKm: 3, minPoi: 35 });

@@ -370,3 +370,55 @@ node scripts/test-all.mjs --help
 
 Le regressioni sono verificate offline con `node test-test-runner.mjs`,
 usando suite sintetiche in cartelle temporanee, inclusa una suite appesa.
+
+## Eta dei dati, Pipeline e scelta degli output
+
+La sidebar di ogni portale (incluso Colli) mostra l'ultima osservazione degli
+annunci e segnala quando supera 72 ore. `observedAt` e il massimo `scrapedAt`
+valido presente nel file pubblicato; valori mancanti, invalidi o futuri non
+producono una data inventata. La misura indica l'ultimo annuncio osservato,
+non garantisce che l'intero portale sia stato raccolto: il tooltip lo esplicita.
+La data nel footer e ora etichettata Sito generato. Le date usano Europe/Rome.
+I payload precedenti restano leggibili, con osservazione non disponibile.
+
+Il badge Pipeline usa le stesse righe della vista: comprende i visitati senza
+trattativa e raggruppa le repliche con URL confrontabile, anche dopo averle
+rilette dal JSON. URL assenti e redirect generici non provano che due immobili
+siano uguali. Modifiche e rimozioni della trattativa coinvolgono tutte le chiavi
+riconosciute, comprese quelle delle righe fuori radar.
+
+`core/output-files.mjs` centralizza la selezione per mtime in build, run-all,
+vision, decision, dedup AI e revisione scarti. A parita di mtime vince il nome
+lessicograficamente maggiore; directory con nome JSON non sono file candidati.
+La funzione restituisce null se manca la cartella o un output valido. Il mtime
+serve a scegliere il file, non viene presentato come data di raccolta.
+Test: `test-output-files.mjs` e `test-dashboard-meta.mjs`.
+
+## Controllo locale della configurazione
+
+Il progetto richiede Node >= 22.12.0 (anche in package.json e package-lock.json).
+Dopo `npm ci`, eseguire `npm run doctor`. Il comando controlla runtime e SQLite,
+dipendenze, file Wrangler, separazione D1 prod/dev, variabili di ambiente,
+password locali e presenza delle migrazioni. Exit 1 indica errori bloccanti;
+WARN segnala funzionalita non configurate o verifiche remote ancora necessarie.
+Non esegue richieste di rete, migrazioni o scritture e non stampa i segreti.
+Non verifica le credenziali remote, lo schema D1 installato o i browser Playwright.
+
+Per predisporre un nuovo ambiente copiare `.env.example` in `.env` e
+`.dev.vars.example` in `.dev.vars`, quindi compilare i valori necessari.
+CHAT_PASSWORD protegge il sito locale; ADMIN_PASSWORD deve essere distinta e
+la sua assenza disabilita Admin. AI_API_KEY serve alla chat AI. Il token
+Cloudflare puo essere omesso se Wrangler dispone di una sessione OAuth valida.
+I segreti Pages vanno configurati separatamente tramite Wrangler: i file locali
+non vengono pubblicati. Test offline: `node test-doctor.mjs`.
+
+## Fixture dei test di regressione
+
+`test-qualita-dati.mjs` e `test-replay.mjs` leggono campioni versionati in
+`test-fixtures/`, tramite URL relativi al modulo. Non richiedono gli output
+locali degli scraper. Il replay usa 128 annunci di otto portali e mantiene i
+controlli di determinismo, idempotenza, parita raccolta/build e lettura legacy.
+I 152 controlli di qualita conservano i casi storici che avevano causato bug.
+Il test del form Pipeline usa il sorgente e non richiede piu `site/app.js`.
+Le fixture non cambiano quando viene eseguita una nuova raccolta; aggiungere
+nuovi casi in modo esplicito, conservando quelli che riproducono le regressioni.
