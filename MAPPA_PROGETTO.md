@@ -316,3 +316,17 @@ I controlli non modificano i criteri immobiliari di selezione.
 
 Comandi: `npm run validate`, `node validate-site.mjs percorso/data.js`,
 `node test-site-validation.mjs` (test offline, deploy simulati in cartelle temporanee).
+
+
+## Timeout e sessione delle API operative
+
+Le chiamate `marksFetch` e `pipeFetch` condividono `apiFetch` in `site-src/app.js`.
+Il limite di 15 secondi include connessione e lettura del JSON; allo scadere la
+richiesta viene annullata e le scritture restano nella outbox persistente.
+Errori di rete, timeout e risposte non valide hanno messaggi distinti.
+
+Un HTTP 401 sospende i tentativi automatici e mostra Accedi di nuovo. La pagina
+si ricarica soltanto su richiesta dell'utente e dopo che le code marks/pipeline
+sono concluse o persistite. Dopo il login, il caricamento iniziale riprende la
+sincronizzazione in ordine. Il comportamento riguarda marks e pipeline; i tempi
+della chat AI restano indipendenti. Test offline: `node test-api-sync.mjs`.

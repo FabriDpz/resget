@@ -71,6 +71,69 @@
   // primo tratto (righe leggibili, nessuna cella alta 2000 caratteri).
   const MOTIVO_TRONCA = 120;
 
+  // Limite per le API operative: include fetch e lettura del corpo JSON.
+  const API_TIMEOUT_MS = 15000;
+  const SYNC = { authRequired: false, errors: {} };
+  async function apiFetch(url, opts = {}, timeoutMs = API_TIMEOUT_MS) {
+    if (location.protocol === 'file:') return { ok: false, status: 0, body: null, errorKind: 'static' };
+    if (SYNC.authRequired) return { ok: false, status: 401, body: null, errorKind: 'auth' };
+    const ctrl = new AbortController();
+    let timer;
+    try {
+      const request = (async () => {
+        const r = await fetch(url, {
+          credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+          ...opts, signal: ctrl.signal,
+        });
+        // Il 401 basta a riconoscere la sessione scaduta: non aspettare un
+        // eventuale corpo lento e non confonderlo con un timeout di rete.
+        if (r.status === 401) {
+          ctrl.abort();
+          return { ok: false, status: 401, body: null, errorKind: 'auth' };
+        }
+        let body = null;
+        try { body = await r.json(); }
+        catch {
+          return { ok: false, status: r.status, body: null, errorKind: 'response' };
+        }
+        return { ok: r.ok, status: r.status, body, errorKind: r.ok ? null : 'http' };
+      })();
+      const deadline = new Promise((resolve) => {
+        timer = setTimeout(() => {
+          resolve({ ok: false, status: 0, body: null, errorKind: 'timeout' });
+          ctrl.abort();
+        }, timeoutMs);
+      });
+      const res = await Promise.race([request, deadline]);
+      SYNC.errors[url] = res.errorKind;
+      if (res.status === 401) SYNC.authRequired = true;
+      return res;
+    } catch {
+      SYNC.errors[url] = 'network';
+      return { ok: false, status: 0, body: null, errorKind: 'network' };
+    } finally { clearTimeout(timer); }
+  }
+  function syncMessage() {
+    if (SYNC.authRequired) return 'Sessione scaduta. Le azioni restano salvate su questo dispositivo: accedi di nuovo per sincronizzarle.';
+    const errors = Object.values(SYNC.errors);
+    if (errors.includes('timeout')) return 'Il server non ha risposto entro ' + (API_TIMEOUT_MS / 1000) + ' secondi. Le azioni restano in coda.';
+    if (errors.includes('network')) return 'Connessione non disponibile. Le azioni restano in coda e si inviano al ritorno della rete.';
+    if (errors.includes('response')) return 'Risposta del server non valida. Le azioni restano in coda: riprova.';
+    return 'Azioni non sincronizzate col server. Le modifiche restano nella cache locale.';
+  }
+  async function syncLogin() {
+    const button = $('#marks-login');
+    if (button) { button.disabled = true; button.textContent = 'Attendo le richieste in corso...'; }
+    // Prima del reload, tutte le scritture in corso devono essere concluse o
+    // persistite nell'outbox. Le richieste hanno comunque un tempo massimo.
+    let marksQueue, pipeQueue;
+    do {
+      marksQueue = MARKS.queue; pipeQueue = PIPE.queue;
+      await Promise.allSettled([marksQueue, pipeQueue]);
+    } while (marksQueue !== MARKS.queue || pipeQueue !== PIPE.queue);
+    location.reload();
+  }
+
   // ------------------------------------------------- registri azioni (D1, D33)
   // Cache locale con prefisso dedicato: NON è la fonte di verità, serve solo a
   // non perdere le azioni se il server non risponde (file://, rete assente).
@@ -136,7 +199,7 @@
   // Gira dentro MARKS.queue: pipePush si accoda a sua volta, quindi l'ordine
   // delle scritture resta seriale anche tra le due API.
   async function outboxReplay() {
-    if (location.protocol === 'file:') return;
+    if (location.protocol === 'file:' || SYNC.authRequired) return;
     for (const item of outboxRead()) {
       // La POST pipeline si accoda a PIPE.queue: niente corse con pipePush.
       const res = item.api === 'pipeline'
@@ -170,6 +233,7 @@
   let outboxBusy = false;
   function outboxRetry() {
     if (location.protocol === 'file:') return MARKS.queue; // file://: outbox non usata
+    if (SYNC.authRequired) { marksBanner(); return MARKS.queue; }
     if (outboxBusy) return MARKS.queue; // niente replay sovrapposti
     outboxBusy = true;
     MARKS.queue = MARKS.queue.then(async () => {
@@ -191,39 +255,33 @@
       el = document.createElement('div');
       el.id = 'marks-sync';
       el.className = 'marks-sync hidden';
+      el.setAttribute('role', 'status');
+      el.setAttribute('aria-live', 'polite');
       document.body.appendChild(el);
     }
     const nOut = outboxCount();
-    const show = MARKS.failed || PIPE.failed || nOut > 0;
+    const show = SYNC.authRequired || MARKS.failed || PIPE.failed || nOut > 0;
     el.classList.toggle('hidden', !show);
     if (show) {
-      el.innerHTML = (nOut
-        ? `⚠ ${nOut} azion${nOut === 1 ? 'e' : 'i'} in coda offline — si inviano al ritorno della rete.`
-        : '⚠ Azioni non sincronizzate col server (cache locale attiva).')
-        + ' <button type="button" id="marks-retry">Riprova</button>';
+      el.innerHTML = esc(syncMessage())
+        + (nOut ? ' (' + nOut + (nOut === 1 ? ' azione' : ' azioni') + ' in attesa di sincronizzazione.)' : '')
+        + (SYNC.authRequired
+          ? ' <button type="button" id="marks-login">Accedi di nuovo</button>'
+          : ' <button type="button" id="marks-retry">Riprova</button>');
     }
     $('#marks-retry')?.addEventListener('click', () => outboxRetry());
+    $('#marks-login')?.addEventListener('click', () => syncLogin());
   }
-  async function marksFetch(path, opts = {}) {
-    // file:// = sito statico senza API: niente fetch (errore console evitato).
-    if (location.protocol === 'file:') return { ok: false, status: 0, body: null };
-    try {
-      const r = await fetch(`/api/marks${path || ''}`, {
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        ...opts,
-      });
-      let body = null;
-      try { body = await r.json(); } catch { /* risposta non JSON */ }
-      return { ok: r.ok, status: r.status, body };
-    } catch { return { ok: false, status: 0, body: null }; }
+  function marksFetch(path, opts = {}) {
+    return apiFetch('/api/marks' + (path || ''), opts);
   }
   // Le scritture viaggiano in coda: niente corse tra toggle ravvicinati.
   // D40: se la POST fallisce l'operazione entra nell'outbox persistente.
   function marksPush(op) {
     MARKS.queue = MARKS.queue.then(async () => {
-      const res = outboxCount() > 0
-        ? { ok: false, status: 0, body: null }
+      const res = SYNC.authRequired
+        ? { ok: false, status: 401, body: null, errorKind: 'auth' }
+        : outboxCount() > 0 ? { ok: false, status: 0, body: null }
         : await marksFetch('', { method: 'POST', body: JSON.stringify(op) });
       // 404/405 = server solo statico: niente outbox (ambiente noto, non guasto).
       if (!res.ok && res.status !== 404 && res.status !== 405) outboxEnqueue('marks', op);
@@ -236,6 +294,7 @@
   // Riprova: prima il replay dell'outbox (le azioni in coda non si perdono),
   // poi rilegge dal server e riallinea la cache (fonte di verità).
   function marksRetry() {
+    if (SYNC.authRequired) { marksBanner(); return MARKS.queue; }
     MARKS.queue = MARKS.queue.then(async () => {
       await outboxReplay();
       const res = await marksFetch('');
@@ -1260,20 +1319,8 @@
   const visitaEsitoBadge = (x) => x
     ? badge(VISITA_ESITO_LABELS[x] || x, x === 'interessato' ? 'verde' : x === 'scartare' ? 'rosso' : 'giallo')
     : '';
-  async function pipeFetch(path, opts = {}) {
-    // Su file:// (sito aperto con doppio clic) non c'è API: degrada senza
-    // nemmeno tentare la fetch (scheme "file" non supportato → errore console).
-    if (location.protocol === 'file:') return { ok: false, status: 0, body: null };
-    try {
-      const r = await fetch(`/api/pipeline${path || ''}`, {
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        ...opts,
-      });
-      let body = null;
-      try { body = await r.json(); } catch { /* risposta non JSON */ }
-      return { ok: r.ok, status: r.status, body };
-    } catch { return { ok: false, status: 0, body: null }; }
+  function pipeFetch(path, opts = {}) {
+    return apiFetch('/api/pipeline' + (path || ''), opts);
   }
   // Cache locale di sola lettura (D40): ultimo stato noto della pipeline, così
   // offline la vista mostra le trattative invece di svuotarsi. Aggiornata a
@@ -1297,8 +1344,9 @@
   const pipeRifiuto = (res) => res.status === 404 || res.status === 405 || res.status === 409;
   function pipePush(op) {
     PIPE.queue = PIPE.queue.then(async () => {
-      const res = outboxCount() > 0
-        ? { ok: false, status: 0, body: null }
+      const res = SYNC.authRequired
+        ? { ok: false, status: 401, body: null, errorKind: 'auth' }
+        : outboxCount() > 0 ? { ok: false, status: 0, body: null }
         : await pipeFetch('', { method: 'POST', body: JSON.stringify(op) });
       PIPE.failed = !res.ok && !pipeRifiuto(res);
       if (!res.ok && !pipeRifiuto(res)) { outboxEnqueue('pipeline', op); pipeCacheSave(); }
@@ -1467,11 +1515,13 @@
       : '';
     // Offline con cache (D40): ultimo stato noto, scrivibile (outbox in coda).
     const offlineNote = PIPE.failed
-      ? `<div class="motiv pipe-offline">⚠ Offline: ultimo stato noto${PIPE.fromCache ? ' dalla cache locale' : ''}. Le modifiche si salvano in coda e si inviano al ritorno della rete.</div>`
+      ? '<div class="motiv pipe-offline">' + esc(syncMessage()) + '</div>'
       : '';
-    const body = (!PIPE.loaded || (PIPE.failed && !PIPE.fromCache && !entry))
-      ? '<div class="motiv pipe-offline">Pipeline non disponibile offline: le fasi si possono registrare quando il server è raggiungibile.</div>'
-      : offlineNote + pipeFormHtml(entry);
+    const body = !PIPE.loaded
+      ? '<div class="motiv">Caricamento della pipeline...</div>'
+      : (PIPE.failed && !PIPE.fromCache && !entry)
+        ? '<div class="motiv pipe-offline">Pipeline non disponibile. ' + esc(syncMessage()) + '</div>'
+        : offlineNote + pipeFormHtml(entry);
     const veBadge = entry?.visitaEsito ? ' ' + visitaEsitoBadge(entry.visitaEsito) : '';
     return `<div class="pipeline-box">
       <div class="pipe-head"><span class="pipe-title">📋 Pipeline trattativa</span>${entry ? `<span class="badge info">${esc(pipeLabel(entry.fase))} · ${esc(entry.data || '')}</span>` : '<span class="motiv">nessuna fase registrata</span>'}${veBadge}${offBadge}</div>

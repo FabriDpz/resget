@@ -158,7 +158,7 @@ await test('outbox: save/delete/save e tutte le fasi pipeline conservano ordine 
 
 await test('outbox: un nuovo salvataggio non scavalca le azioni già pendenti', async () => {
   const { context, items } = outboxVm();
-  Object.assign(context, { MARKS: { queue: Promise.resolve() }, PIPE: { queue: Promise.resolve() }, outboxCount: () => items().length,
+  Object.assign(context, { SYNC: { authRequired: false }, MARKS: { queue: Promise.resolve() }, PIPE: { queue: Promise.resolve() }, outboxCount: () => items().length,
     marksFetch: () => { throw Error('POST anticipata'); }, pipeFetch: () => { throw Error('POST anticipata'); },
     marksBanner: () => {}, pipeCacheSave: () => {}, pipeRifiuto: () => false });
   vm.runInContext(slice(app, '  function marksPush(', '  // Riprova:'), context);
