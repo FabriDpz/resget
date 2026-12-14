@@ -1,7 +1,11 @@
 // Test offline del motore AI (nessuna chiamata di rete, nessun costo).
 //   node test-ai.mjs
-import { frasiPertinenti, aiFieldOk, chatUrl } from './core/ai.mjs';
-import { loadAiConfig, AI_MODELS, DEEPSEEK_MODELS, OLLAMA_DEFAULT_URL, DEEPSEEK_DEFAULT_URL } from './core/ai-config.mjs';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { frasiPertinenti, aiFieldOk, chatUrl, providerChain, anyProviderUsable, TRANSPORTS } from './core/ai.mjs';
+import { loadAiConfig, AI_MODELS, DEEPSEEK_MODELS, OLLAMA_DEFAULT_URL, DEEPSEEK_DEFAULT_URL, CODEX_MODELS, codexAuthInfo } from './core/ai-config.mjs';
+import { resolveCodexBin, resetCodexBinCache, parseJsonLoose, materializeImages } from './core/ai-codex.mjs';
 
 let ok = 0, ko = 0;
 const check = (name, cond, detail = '') => {
@@ -62,6 +66,60 @@ check('deepseek: URL chat compatibile', dsUrl === 'https://api.deepseek.com/chat
 delete process.env.DEEPSEEK_API_KEY;
 check('deepseek senza key: enabled dipende solo dal file home', typeof loadAiConfig({ provider: 'deepseek' }).enabled === 'boolean');
 if (prevKey !== undefined) process.env.DEEPSEEK_API_KEY = prevKey;
+
+console.log('— Provider ChatGPT via CLI Codex (D60, nessuna API key) —');
+const prevBinEnv = process.env.RADAR_CODEX_BIN;
+delete process.env.RADAR_AI_PROVIDER;
+// Binario forzato a un percorso inesistente: il provider deve risultare NON
+// utilizzabile e spiegarlo (mai throw, mai fallback silenzioso su un'API key).
+process.env.RADAR_CODEX_BIN = 'C:\\percorso\\che\\non\\esiste\\codex.exe';
+resetCodexBinCache();
+const cNoBin = loadAiConfig({ provider: 'chatgpt' });
+check('chatgpt senza binario: non enabled, nessuna API key', cNoBin.enabled === false && cNoBin.apiKey === '');
+check('chatgpt senza binario: dettaglio parlante', /codex CLI non trovata/.test(cNoBin.detail || ''), cNoBin.detail);
+check('chatgpt: modello default = quello di ~/.codex/config.toml', cNoBin.model === 'default');
+check('chatgpt: catena di fallback verso ollama', JSON.stringify(cNoBin.fallbackProviders) === '["ollama"]', JSON.stringify(cNoBin.fallbackProviders));
+check('chatgpt: tetto chiamate dedicato (plafond 5h)', cNoBin.chatgptMaxCallsPerRun === 25, String(cNoBin.chatgptMaxCallsPerRun));
+check('chatgpt: nessun endpoint HTTP (chatUrl non applicabile)', cNoBin.baseUrl === '');
+check('lista modelli Codex include default', CODEX_MODELS.includes('default'));
+
+// Binario reale (se installato): enabled solo con l'autenticazione dell'abbonamento.
+delete process.env.RADAR_CODEX_BIN;
+resetCodexBinCache();
+const realBin = resolveCodexBin();
+const cReal = loadAiConfig({ provider: 'chatgpt' });
+const auth = codexAuthInfo();
+check('chatgpt: bin risolto se installato', realBin ? fs.existsSync(realBin) : true, String(realBin));
+check('chatgpt: enabled coerente con auth_mode', cReal.enabled === Boolean(realBin) && cReal.authMode === auth.authMode, `enabled=${cReal.enabled} auth=${auth.authMode}`);
+check('chatgpt: auth_info non espone segreti', Object.keys(auth).sort().join(',') === 'authMode,hasApiKey,hasTokens', Object.keys(auth).join(','));
+check('chatgpt: anyProviderUsable è booleano', typeof anyProviderUsable(cReal) === 'boolean');
+
+console.log('— Catena di fallback (transport chatgpt) —');
+check('providerChain: primario + fallback', JSON.stringify(providerChain({ provider: 'chatgpt', fallbackProviders: ['ollama'] })) === '["chatgpt","ollama"]');
+check('providerChain: nessun fallback se lista vuota', JSON.stringify(providerChain({ provider: 'token-plan', fallbackProviders: [] })) === '["token-plan"]');
+check('TRANSPORTS registra json+vision per chatgpt', typeof TRANSPORTS.chatgpt?.json === 'function' && typeof TRANSPORTS.chatgpt?.vision === 'function');
+check('TRANSPORTS non instrada i provider HTTP', TRANSPORTS.ollama === undefined && TRANSPORTS['token-plan'] === undefined);
+
+if (prevBinEnv !== undefined) process.env.RADAR_CODEX_BIN = prevBinEnv; else delete process.env.RADAR_CODEX_BIN;
+resetCodexBinCache();
+
+console.log('— Parser JSON tollerante (output Codex) —');
+check('parseJsonLoose: JSON puro', parseJsonLoose('{"a":1}')?.a === 1);
+check('parseJsonLoose: markdown attorno', parseJsonLoose('Ecco:\n```json\n{"camere":2}\n```')?.camere === 2);
+check('parseJsonLoose: testo senza JSON → null', parseJsonLoose('non lo so') === null);
+check('parseJsonLoose: vuoto → null', parseJsonLoose('') === null);
+
+console.log('— materializeImages: data URL → file (codex exec -i) —');
+const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'radar-test-img-'));
+try {
+  const png1x1 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==';
+  const files = materializeImages([`data:image/png;base64,${png1x1}`, 'non-un-data-url'], tmpDir);
+  check('materializza solo i data URL validi', files.length === 1, String(files.length));
+  check('estensione dal content-type', String(files[0] || '').endsWith('.png'), String(files[0]));
+  check('file scritto non vuoto', Boolean(files[0]) && fs.statSync(files[0]).size > 0);
+} finally {
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+}
 
 console.log(`\n${ok} OK, ${ko} FAIL`);
 process.exit(ko ? 1 : 0);

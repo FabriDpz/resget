@@ -1,21 +1,58 @@
 // Configurazione AI per l'interpretazione annunci (pipeline a imbuto).
-// MODELLO e PROVIDER parametrici (regole utente 23/11). Tre provider alternativi:
-//   --provider token-plan|deepseek|ollama  (env RADAR_AI_PROVIDER, ai-config.json)
-//   --model <id>                           (env RADAR_AI_MODEL, ai-config.json)
-// - token-plan: Alibaba Token Plan (Qwen/Deepseek ospitati), default qwen3.8-flash.
-// - deepseek: API diretta api.deepseek.com con key dedicata dell'utente.
+// MODELLO e PROVIDER parametrici (regole utente 23/11). Quattro provider:
+//   --provider chatgpt|ollama|token-plan|deepseek  (env RADAR_AI_PROVIDER, ai-config.json)
+//   --model <id>                                   (env RADAR_AI_MODEL, ai-config.json)
+// - chatgpt (D60, DEFAULT di esecuzione): abbonamento ChatGPT tramite la CLI
+//   Codex in headless (`codex exec`, trasporto in ai-codex.mjs). Nessuna API
+//   key, nessuna fatturazione a consumo: consume il plafond del piano.
 // - ollama: locale http://localhost:11434/v1, nessuna key, costo token ZERO;
 //   i modelli sono i tag locali (es. qwen3.5:4b), elencabili con listOllamaModels.
+//   È il FALLBACK automatico di chatgpt (catena in `fallback`).
+// - token-plan: Alibaba Token Plan (Qwen/Deepseek ospitati), default qwen3.8-flash.
+//   NON è più il default di ESECUZIONE: i termini del piano escludono l'uso
+//   non interattivo (script/batch) — vedi DECISIONI.md D60. Resta disponibile
+//   esplicitamente (sviluppo interattivo, confronti, emergenze).
+// - deepseek: API diretta api.deepseek.com con key dedicata dell'utente.
 // Credenziali cloud: MAI nel codice/repo — env RADAR_AI_API_KEY/DASHSCOPE_API_KEY
 // o ~/.bailian/config.json (token-plan); env DEEPSEEK_API_KEY/RADAR_DEEPSEEK_API_KEY
 // o ~/.radar-ai.json {"deepseekApiKey": "..."} (deepseek). Tutti fuori dal repo.
+// Per chatgpt: ~/.codex/auth.json (gestito dalla CLI `codex login`), letto SOLO
+// per leggere auth_mode/tokens, mai stampato né copiato nel repo.
 
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { resolveCodexBin } from './ai-codex.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+// Modello Codex: 'default' = quello di ~/.codex/config.toml (scelta dell'utente),
+// nessun -m passato alla CLI. Gli altri sono id noti, verificati a mano.
+export const CODEX_MODELS = ['default', 'gpt-6.1-sol', 'gpt-6.1', 'gpt-6-codex'];
+export const CODEX_DEFAULT_TIMEOUT_MS = 180000;
+export const CODEX_DEFAULT_VISION_TIMEOUT_MS = 240000;
+
+// Catena di fallback per provider (D60). Solo chatgpt degrada: il Token Plan
+// non deve ricevere traffico batch, deepseek è a consumo e ollama è già
+// l'ultimo anello. `none` in ai-config.json disattiva la catena.
+const FALLBACK_DEFAULT = { chatgpt: ['ollama'], 'token-plan': [], deepseek: [], ollama: [] };
+
+// Stato dell'autenticazione Codex, SOLO per decidere se il provider è usabile.
+// Ritorna { authMode, hasTokens, hasApiKey }: nessun valore sensibile esce da qui.
+export function codexAuthInfo() {
+  try {
+    const p = path.join(os.homedir(), '.codex', 'auth.json');
+    const j = JSON.parse(fs.readFileSync(p, 'utf8'));
+    return {
+      authMode: String(j.auth_mode || ''),
+      hasTokens: Boolean(j.tokens && j.tokens.access_token),
+      hasApiKey: Boolean(j.OPENAI_API_KEY),
+    };
+  } catch {
+    return { authMode: '', hasTokens: false, hasApiKey: false };
+  }
+}
 
 // Modelli consentiti sul Token Plan. ECO per estrazione/classificazione;
 // qwen4-max-preview solo su richiesta esplicita (costo maggiore).
@@ -67,12 +104,43 @@ export async function listOllamaModels(baseUrl = OLLAMA_DEFAULT_URL) {
 export function loadAiConfig({ model = null, provider = null } = {}) {
   let fileCfg = {};
   try { fileCfg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'ai-config.json'), 'utf8')); } catch { /* assente = default */ }
-  const prov = provider || process.env.RADAR_AI_PROVIDER || fileCfg.provider || 'token-plan';
+  const prov = provider || process.env.RADAR_AI_PROVIDER || fileCfg.provider || 'chatgpt';
   const shared = {
     provider: prov,
     maxCallsPerRun: fileCfg.maxCallsPerRun ?? 60,
     minConfidence: fileCfg.minConfidence ?? 0.8,
+    // D60: catena di fallback dichiarata qui, così ogni chiamante (script,
+    // run-all, test) degrada allo stesso modo senza duplicare la regola.
+    fallbackProviders: Array.isArray(fileCfg.fallback?.[prov]) ? fileCfg.fallback[prov] : (FALLBACK_DEFAULT[prov] || []),
+    fallbackModel: fileCfg.ollamaModel || 'qwen3.5:4b',
   };
+  if (prov === 'chatgpt') {
+    // Nessuna API key: la CLI usa ~/.codex/auth.json (abbonamento ChatGPT).
+    const bin = resolveCodexBin();
+    const auth = codexAuthInfo();
+    const mdl = model || process.env.RADAR_AI_MODEL || fileCfg.chatgptModel || 'default';
+    // enabled = binario presente + autenticazione non a consumo (chatgpt) o
+    // API key esplicita. Una auth_mode "apikey" sarebbe fatturazione separata:
+    // la accettiamo solo se l'utente ha davvero esportato OPENAI_API_KEY.
+    const authOk = auth.hasTokens && auth.authMode === 'chatgpt';
+    return {
+      ...shared,
+      model: mdl,
+      apiKey: '',
+      baseUrl: '',
+      bin,
+      reasoningEffort: fileCfg.chatgptReasoningEffort || null,
+      timeoutMs: fileCfg.chatgptTimeoutMs ?? CODEX_DEFAULT_TIMEOUT_MS,
+      visionTimeoutMs: fileCfg.chatgptVisionTimeoutMs ?? CODEX_DEFAULT_VISION_TIMEOUT_MS,
+      // Il plafond ChatGPT è a finestra (5 h): tetto esplicito per run, molto
+      // più basso di maxCallsPerRun perché ogni chiamata costa ~20k token di
+      // contorno della CLI (misurato 09/12).
+      chatgptMaxCallsPerRun: fileCfg.chatgptMaxCallsPerRun ?? 25,
+      authMode: auth.authMode,
+      enabled: Boolean(bin && (authOk || auth.hasApiKey)),
+      detail: bin ? (authOk ? '' : `codex non autenticato su ChatGPT (auth_mode: ${auth.authMode || 'assente'})`) : 'codex CLI non trovata',
+    };
+  }
   if (prov === 'ollama') {
     const baseUrl = process.env.RADAR_AI_BASE_URL || fileCfg.ollamaBaseUrl || OLLAMA_DEFAULT_URL;
     const mdl = model || process.env.RADAR_AI_MODEL || fileCfg.ollamaModel || 'qwen3.5:4b';

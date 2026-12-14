@@ -71,7 +71,9 @@ cambio di policy da un nuovo annuncio.
 | D49 conferma ¬´sei sicuro?¬ª su OGNI cambio di stato che toglie/aggiunge una riga dalle liste operative (üè†, üóë, ‚Ü©, üíæ fase, rimuovi pipeline); ‚òÖ e ‚òë restano immediati, l'autosave del motivo non chiede conferma | sito | vigente | `site-src/app.js` (`apriConferma`/`confermaStato`), `site-src/style.css` (`#conf-modal`) | `test-sito-visitati.mjs`, `test-sito-selezione.mjs`, `test-sito-scarti-agente.mjs` |
 | D50 la vista FLIP sparisce (colonna FLIP in ¬´Tutti¬ª + card dashboard bastano); il KPI prende il nome ¬´FLIP analizzati¬ª perch√© conta il pool operativo (stati senza margine esclusi), non il pool nudo della vecchia vista | sito | vigente (sostituisce la vista FLIP) | `site-src/app.js` (vista `tutti`, `renderDashboard`) | verifica manuale della sidebar + link legacy (suite `test-sito-*` esclusa da `test-all`) |
 | D51 vista ¬´Esclusi auto¬ª nella sezione Selezione (dopo MIC): gli annunci che NESSUN profilo prende (BIG+SMA+MIC tutti ¬´Escluso¬ª), per rendere esplicito 341 = 49 selezionati + 292 esclusi automatici; colonna motivo dai `reasonCodes` + filtro Motivo con opzioni ricavate dai dati | sito | vigente | `site-src/app.js` (vista `esclusi`, `MOTIVI_AUTO`) | `test-sito-selezione.mjs` (¬ß14) |
+| D59 vista ¬´Selezionati¬ª nella sezione Selezione (prima di BIG): i selezionati dei tre profili in un unico elenco tabellare, colonna Profilo con badge (BIG > SMA > MIC, insiemi disgiunti) e filtro Profilo; i tre KPI di profilo in dashboard diventano una tile sola che apre la vista. Stesso insieme della Mappa, che resta il riferimento dell'invariante `Tutti = Selezionati (mappa) + Esclusi auto` | sito | vigente | `site-src/app.js` (vista `selezionati`, `PROFILI`, `profiloDi`, `profiloBadge`, `renderDashboard`, `renderNav`) | `test-sito-selezione.mjs` (¬ß14) |
 | D12 radar solo locale + Pages; **D13 supera la clausola "sito pubblico" di D12**: gate password sull'INTERO sito | deploy | vigente | `core/site-auth.mjs`, `functions/_middleware.js` | `test-site-auth.mjs` |
+| D60 provider AI di **esecuzione** = `chatgpt` via `codex exec` headless (abbonamento, nessuna API key), catena di fallback `chatgpt ‚Üí ollama`, tetto dedicato `chatgptMaxCallsPerRun`; il Token Plan resta per lo sviluppo interattivo e non riceve traffico batch; prod Cloudflare invariata (`AI_PROVIDER = "token-plan"`) | AI | vigente (supera il default `token-plan` di D12/D38 per gli script) | `core/ai-codex.mjs`, `core/ai.mjs` (`TRANSPORTS`, `providerChain`, `withFallback`), `core/ai-config.mjs`, `ai-config.example.json` | `test-ai.mjs` |
 | AI budget/cache: vision cloud qwen4-max default (utente 08/12 "il pi√π accurato"); decision-model SOLO ranking additivo, mai veto; cache per state-hash/URL+task+modello | AI | vigenti (voci 08/12 sera 2-4, catena notturna 09/12) | `core/ai.mjs`, `core/decision.mjs`, registri vision/decision | `test-ai.mjs`, `test-ai-vision.mjs`, `test-decision.mjs` |
 
 ### Clausole superate (la cronologia resta nel corpo)
@@ -4650,3 +4652,116 @@ veri ritrovati: idealista Via Emilia Ponente 209 (1.00 con flatsearch),
 wikicasa‚Üîsubito Via Torricelli, trovacasa Via Lodovico Varthema; suite sito
 81/81 e 41/43 (i 2 ko di `test-sito-visitati.mjs` sono PRE-ESISTENTI: il test
 si aspetta `visitato ‚Üí chiuso`, passaggio che D55 vieta con 409).
+## D59 - Vista "Selezionati": i tre profili in un unico elenco (14/12/2026)
+
+**Contesto.** I selezionati esistevano solo come tre KPI in dashboard
+(BIG/SMA/MIC) e come pin sulla vista `mappa`, che e' full screen e non
+tabulare: per confrontare gli annunci presi dai tre profili l'operatore
+doveva aprire tre viste diverse, oppure leggere i pin sulla mappa senza
+poter ordinare, filtrare o leggere i numeri in colonna.
+
+**Decisione.** Nuova vista `selezionati` (etichetta "Selezionati", icona
+mano nella sidebar) nella sezione "Selezione" della sidebar GLOBAL, subito
+prima delle tre viste di profilo. Contenuto: esattamente lo stesso insieme
+della Mappa, con la stessa regola di priorita' gia' usata dai pin -
+`profiloDi(a)` = BIG se `esito === 'Selezionato'`, altrimenti SMA se
+`esitoSma === 'Selezionato'`, altrimenti MIC. Gli insiemi sono disgiunti per
+costruzione, quindi `rows()` e' la semplice concatenazione
+`[...selBigAds(), ...selSmaAds(), ...selMicAds()]` e nessun annuncio compare
+due volte.
+
+**Colonne e filtri.** Colonna "Profilo" con badge colorato coerente con i pin
+della Mappa (verde BIG, info SMA, giallo MIC), poi `fonteCol()` solo in
+GLOBAL, `dupCol()` quando il check duplicati (D58) e' attivo, quindi le
+colonne base e `rankPoi`. Filtro "Profilo" nel popover Filtri, con le opzioni
+`PROFILI`. Ordinamento predefinito `pmq` crescente come la Mappa.
+
+**KPI consolidati.** Le tre tile "Selezionati BIG/SMA/MIC" della dashboard
+diventano una sola: `ü§ù Selezionati * N BIG * M SMA * K MIC`, cliccabile, che
+apre la nuova vista. La fascia torna a quattro tile. Nessun test legge la
+classe `.kpi`, quindi il consolidamento non tocca la suite.
+
+**Invariante da non rompere.** `test-sito-selezione.mjs` (sezione 14) verifica
+`Tutti = Selezionati (mappa) + Esclusi auto` leggendo il badge
+`[data-view="mappa"] .n`: il badge della Mappa NON e' stato toccato. La nuova
+vista ha un badge proprio, che per costruzione vale lo stesso numero.
+
+**Perche' non filtra gli scarti.** La vista usa i tre helper nudi, come la
+Mappa, e non `notNascosto`: e' una scelta di coerenza dichiarata nel codice.
+Se in futuro si volesse filtrare anche qui, va cambiata prima la Mappa,
+altrimenti i due conteggi divergono e l'invariante sopra salta.
+
+**Sola lettura.** La vista non offre azioni di stato: per scartare, segnare
+visitato o cambiare fase si passa alla vista del profilo o al dettaglio, come
+per la Mappa (D46: nessuna informazione duplicata, una sola cella di
+servizio).
+
+## D60 ó Provider AI di esecuzione: ChatGPT headless, fallback Ollama (14/12/2026)
+
+**Contesto.** I termini d'uso dell'abbonamento Alibaba Token Plan distinguono
+esplicitamente l'uso "applicazione" (sviluppo interattivo, IDE, CLI) dall'uso
+"script/batch": solo il primo Ë coperto dal piano. Il radar perÚ lo usava
+proprio per l'esecuzione non interattiva (analisi annunci, vision, residui,
+lead privati), cioË per la fattispecie vietata, con il rischio di sospensione.
+Il Token Plan ha perÚ gi‡ una quota dedicata alla CLI Codex: lo stesso
+abbonamento include Codex, che Ë pensato per girare in modalit‡ non
+interattiva (`codex exec --json`), ed Ë quindi il modo conforme di usare la
+quota per gli script. Ollama locale era gi‡ supportato come terzo provider ed
+Ë a costo marginale zero.
+
+**Decisione.** Il provider di **esecuzione** predefinito diventa `chatgpt`, che
+passa da `codex exec` in headless: nessuna API key, nessuna fatturazione a
+consumo, autenticazione dell'abbonamento in `~/.codex/auth.json`
+(`auth_mode = "chatgpt"`). Catena di fallback automatica `chatgpt ? ollama`:
+un errore, un timeout o un binario assente non ferma la raccolta e non torna
+mai sul Token Plan, il cui traffico batch resta escluso per contratto. Il Token
+Plan resta selezionabile esplicitamente (`--provider token-plan`) per confronti
+e sviluppo interattivo; la produzione Cloudflare Ë invariata (`AI_PROVIDER =
+"token-plan"` nel `wrangler.toml` di prod, nessuna dipendenza da
+`node:child_process` nel bundle: `core/chat-*.mjs` non importa `ai.mjs`).
+
+**PerchÈ `codex exec` e non l'API OpenAI.** L'API a consumo Ë fatturazione
+separata dall'abbonamento: usarla vanificherebbe lo scopo (spostare il costo
+fuori dal Token Plan senza pagare al token). `codex exec` consuma il plafond
+del piano, con allowance a finestre di 5 ore.
+
+**Costi e tetti.** Ogni esecuzione di `codex exec` costa ~20-22k token di
+input per il contorno della CLI (config, AGENTS, skills: misurato, e
+`--ignore-user-config` non li riduce), quindi il tetto per run Ë dedicato:
+`chatgptMaxCallsPerRun = 25` (invece di `maxCallsPerRun = 60`) e due timeout
+distinti, `chatgptTimeoutMs = 180000` e `chatgptVisionTimeoutMs = 240000`.
+Una chiamata reale di estrazione misura ~13 s con 22k token in e ~120 out.
+
+**Contratto invariato.** `aiJson`/`aiChat`/`aiBatch`/`aiVisionJson` mantengono
+firma, forma di ritorno e fail-closed (sotto `minConfidence` il campo non si
+tocca). CiÚ che cambia Ë interno: `TRANSPORTS` mappa `chatgpt` su `codexJson`/
+`codexVision`, `withFallback(cfg, log, attempt)` scorre `providerChain(cfg)`
+saltando i provider non `enabled` con log esplicito, e ogni risposta salvata in
+cache/registro porta il **provider e il modello effettivi** (una risposta
+degradata su Ollama non va attribuita a ChatGPT). La chiave di cache resta
+quella del provider primario: cambiare modello primario invalida, un fallback
+no (non deve ripagare il lavoro gi‡ fatto).
+
+**Vision.** `codex exec` accetta solo file locali: le foto vengono scaricate
+come oggi, poi `materializeImages` le scrive in una directory temporanea e le
+passa con `-i`, con pulizia garantita. Il download Ë condiviso fra i due
+trasporti, quindi il fallback su Ollama riusa le stesse immagini.
+
+**PerchÈ non `--output-schema`.** Lo schema strutturato di Codex rifiuta gli
+schemi generici usati dagli script (`{"type":"object"}` o
+`additionalProperties: true`) con exit 1: si usa quindi un prompt che chiede
+solo JSON, con parsing tollerante (`parseJsonLoose` accetta markdown attorno)
+e fallimento dichiarato se il JSON non c'Ë.
+
+**Verifica.** `test-ai.mjs` copre 48 asserzioni offline (provider, catena,
+parser, materializzazione immagini, nessun segreto esposto: `codexAuthInfo`
+restituisce solo `authMode`/`hasTokens`/`hasApiKey`). Live verificato: `aiJson`
+con `chatgpt` risponde in ~13 s; con `RADAR_CODEX_BIN` forzato a un percorso
+inesistente il primario viene saltato con log e la risposta arriva da Ollama in
+~7 s, con provider effettivo `ollama`.
+
+**Come si cambia idea.** `ai-config.json` (locale, gitignored):
+`provider` a `token-plan` riporta tutto sul piano Alibaba, `fallback.chatgpt`
+a `[]` disattiva il degrado su Ollama, `chatgptModel` diverso da `default`
+passa `-m` alla CLI. Documentazione d'uso nei header di `vision-run.mjs`,
+`run-all.mjs`, `ai-residui.mjs`, `ai-lead-privati.mjs`, `ai-affitto-vision.mjs`.

@@ -38,6 +38,7 @@ import { loadLedgerD1 } from './core/ledger-store.mjs';
 import { funnel, persistiFunnel } from './core/scarti-revisione.mjs';
 import { candidatiRevisioneRun, campionamentoRun } from './core/revisione-run.mjs';
 import { uscitaCertaVendita } from './core/selezione.mjs';
+import { loadAiConfig } from './core/ai-config.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 
@@ -295,13 +296,28 @@ function runScript(name, extraArgs = []) {
   });
 }
 
-// Fase vision dopo la fase radar. Default: cloud Token Plan (veloce, ~2-4 s
-// a foto). --vision-provider ollama per il locale (richiede Ollama attivo).
+// Fase vision dopo la fase radar. Default: chatgpt (D60, abbonamento via CLI
+// Codex in headless, nessuna API key e costo marginale zero) con fallback
+// automatico su Ollama locale; --vision-provider ollama|token-plan per forzare.
 // Registro e cache crash-safe: il budget esaurito si riprende al run successivo.
 async function runVisionPhase(settings) {
   if (hasFlag('--no-vision')) { log('Fase vision saltata (--no-vision).'); return; }
-  const provider = getOpt('--vision-provider', 'token-plan');
-  if (provider === 'ollama') {
+  const provider = getOpt('--vision-provider', 'chatgpt');
+  // D60: se il provider primario non è utilizzabile (Codex non installato o non
+  // autenticato su ChatGPT) e la catena ha un fallback attivo, NON si salta la
+  // fase: si degrada sul fallback (Ollama) invece di tornare sul Token Plan.
+  const pre = loadAiConfig({ provider });
+  let chosen = provider;
+  if (!pre.enabled) {
+    const fb = pre.fallbackProviders?.[0];
+    if (!fb) {
+      log(`Fase vision saltata: ${provider} non utilizzabile (${pre.detail || 'non configurato'}).`);
+      return;
+    }
+    log(`Fase vision: ${provider} non utilizzabile (${pre.detail || 'non configurato'}) → fallback ${fb}.`);
+    chosen = fb;
+  }
+  if (chosen === 'ollama') {
     try {
       const r = await fetch('http://localhost:11434/api/tags', { signal: AbortSignal.timeout(3000) });
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
@@ -311,10 +327,10 @@ async function runVisionPhase(settings) {
     }
   }
   // Budget da Admin (settings, D38) con override CLI; 0 = default storico.
-  const minutes = getOpt('--vision-max-minutes', String(settings.visionMaxMinutes || (provider === 'ollama' ? 480 : 120)));
+  const minutes = getOpt('--vision-max-minutes', String(settings.visionMaxMinutes || (chosen === 'ollama' ? 480 : chosen === 'chatgpt' ? 180 : 120)));
   const extra = settings.visionMaxAds > 0 ? ['--max-ads', String(settings.visionMaxAds)] : [];
-  log(`Fase vision ${provider} (budget ${minutes} min${settings.visionMaxAds > 0 ? `, max ${settings.visionMaxAds} annunci da Admin` : ''})…`);
-  const ok = await runScript('vision-run.mjs', ['--max-minutes', minutes, '--provider', provider, ...extra]);
+  log(`Fase vision ${chosen} (budget ${minutes} min${settings.visionMaxAds > 0 ? `, max ${settings.visionMaxAds} annunci da Admin` : ''})…`);
+  const ok = await runScript('vision-run.mjs', ['--max-minutes', minutes, '--provider', chosen, ...extra]);
   if (ok) {
     log('✔ Fase vision completata.');
   } else {

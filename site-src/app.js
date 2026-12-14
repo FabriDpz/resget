@@ -857,6 +857,11 @@
   const selSmaAds = () => flipAds().filter((a) => a.esito !== 'Selezionato' && a.esitoSma === 'Selezionato');
   // MIC (10/12/2026): monolocali, priorità BIG > SMA > MIC.
   const selMicAds = () => flipAds().filter((a) => a.esito !== 'Selezionato' && a.esitoSma !== 'Selezionato' && a.esitoMic === 'Selezionato');
+  // Profilo che ha preso l'annuncio: stessa priorità BIG > SMA > MIC dei tre
+  // helper qui sopra, quindi un annuncio appartiene a UN solo profilo.
+  const PROFILI = ['BIG', 'SMA', 'MIC'];
+  const profiloDi = (a) => a.esito === 'Selezionato' ? 'BIG' : a.esitoSma === 'Selezionato' ? 'SMA' : a.esitoMic === 'Selezionato' ? 'MIC' : '';
+  const profiloBadge = (cat) => badge(cat, cat === 'BIG' ? 'verde' : cat === 'SMA' ? 'info' : 'giallo');
 
   // ------------------------------------------------------------- colonne
   function col(key, label, render, sortVal, numeric) { return { key, label, render, sortVal, numeric }; }
@@ -1872,6 +1877,21 @@
         mappa: {
           rows: () => [...selBigAds(), ...selSmaAds(), ...selMicAds()],
         },
+    // Vista «Selezionati» (D59): lo stesso insieme della Mappa (stessa regola
+    // della dashboard: BIG > SMA > MIC, un annuncio per profilo) ma in tabella,
+    // con la categoria in colonna e il filtro Profilo. Sola lettura.
+    selezionati: {
+      rows: () => [...selBigAds(), ...selSmaAds(), ...selMicAds()],
+      sortKey: 'pmq', sortDir: 1,
+      extra: { label: 'Profilo', get: (a) => profiloDi(a), options: PROFILI },
+      cols: () => [
+        col('profilo', 'Profilo', (a) => profiloBadge(profiloDi(a)), (a) => profiloDi(a)),
+        ...(isGlobal() ? [fonteCol()] : []),
+        ...(dupCol() ? [dupCol()] : []),
+        ...baseCols(),
+        col('rankPoi', 'Rank POI', (a) => num(a.poi?.rank), (a) => a.poi?.rank, true),
+      ],
+    },
     big: {
       rows: () => flipAds(),
       sortKey: 'pmq', sortDir: 1,
@@ -2269,11 +2289,12 @@
     ];
   }
   const isColliView = () => String(state.view).startsWith('colli');
-  const VIEW_LABELS = { dashboard: 'Dashboard', mappa: 'Mappa', oggi: 'Oggi prima', novita: 'Novità', big: 'BIG', sma: 'SMA', mic: 'MIC', lead: 'Lead privati', affitto: 'Affitti → acquisto', tutti: 'Tutti', multi: 'Multi-portale', esclusi: 'Esclusi auto', preferiti: 'Preferiti', pipeline: 'Pipeline', scarti: 'Scarti', valutazioni: 'Valutazioni', admin: 'Admin', colliSel: 'Selezionati', colliQuasi: 'Quasi idonei', colliTutti: 'Tutti' };
+  const VIEW_LABELS = { dashboard: 'Dashboard', mappa: 'Mappa', selezionati: 'Selezionati', oggi: 'Oggi prima', novita: 'Novità', big: 'BIG', sma: 'SMA', mic: 'MIC', lead: 'Lead privati', affitto: 'Affitti → acquisto', tutti: 'Tutti', multi: 'Multi-portale', esclusi: 'Esclusi auto', preferiti: 'Preferiti', pipeline: 'Pipeline', scarti: 'Scarti', valutazioni: 'Valutazioni', admin: 'Admin', colliSel: 'Selezionati', colliQuasi: 'Quasi idonei', colliTutti: 'Tutti' };
   // A9: il titolo della topbar usa l'etichetta breve della sidebar (niente
   // doppioni), e i criteri della vista finiscono nel tooltip del titolo.
   const VIEW_HINTS = {
     mappa: 'Selezionati BIG/SMA/MIC su mappa a tutto schermo',
+    selezionati: 'Gli stessi annunci della Mappa (BIG, poi SMA, poi MIC) in tabella: filtro Profilo e colore per categoria. Sola lettura',
     oggi: 'Coda per urgenza: trattative pendenti, riaperte, ribassate, nuove e selezionate dal supporter',
     novita: 'Nuovi e ribassati dall\'ultimo run',
     big: '≤160k, almeno 2 camere',
@@ -2349,7 +2370,7 @@
     // Sezione GLOBAL (deduplicata).
     const g = D.global || { ads: [] };
     const saved = state.portal; state.portal = 'global';
-    const gc = { mappa: VIEWS.mappa.rows().length, big: VIEWS.big.rows().length, sma: VIEWS.sma.rows().length, mic: VIEWS.mic.rows().length, lead: VIEWS.lead.rows().length, affitto: VIEWS.affitto.rows().length, tutti: VIEWS.tutti.rows().length, esclusi: VIEWS.esclusi.rows().length, multi: VIEWS.multi.rows().length, oggi: VIEWS.oggi.rows().length };
+    const gc = { mappa: VIEWS.mappa.rows().length, selezionati: VIEWS.selezionati.rows().length, big: VIEWS.big.rows().length, sma: VIEWS.sma.rows().length, mic: VIEWS.mic.rows().length, lead: VIEWS.lead.rows().length, affitto: VIEWS.affitto.rows().length, tutti: VIEWS.tutti.rows().length, esclusi: VIEWS.esclusi.rows().length, multi: VIEWS.multi.rows().length, oggi: VIEWS.oggi.rows().length };
     state.portal = saved;
     const novitaCount = D.novita ? (D.novita.nuovi + D.novita.ribassati.length) : null;
     // C2: GLOBAL è l'unico fronte con ~18 voci; le raggruppo per famiglia con
@@ -2361,7 +2382,7 @@
     let globalBody = '';
     for (const [sec, ids] of [
       ['Operatività', ['dashboard', 'oggi', 'novita', 'mappa']],
-      ['Selezione', ['big', 'sma', 'mic', 'esclusi', 'tutti', 'multi']],
+      ['Selezione', ['selezionati', 'big', 'sma', 'mic', 'esclusi', 'tutti', 'multi']],
       ['Contatti manuali', ['lead', 'affitto']],
     ]) {
       globalBody += navSec(sec);
@@ -2435,7 +2456,7 @@
     for (const p of D.portals) {
       if (!p.active) continue;
       const sv = state.portal; state.portal = p.id;
-      const c = { mappa: VIEWS.mappa.rows().length, big: VIEWS.big.rows().length, sma: VIEWS.sma.rows().length, mic: VIEWS.mic.rows().length, lead: VIEWS.lead.rows().length, affitto: VIEWS.affitto.rows().length, tutti: VIEWS.tutti.rows().length, esclusi: VIEWS.esclusi.rows().length, oggi: VIEWS.oggi.rows().length };
+      const c = { mappa: VIEWS.mappa.rows().length, selezionati: VIEWS.selezionati.rows().length, big: VIEWS.big.rows().length, sma: VIEWS.sma.rows().length, mic: VIEWS.mic.rows().length, lead: VIEWS.lead.rows().length, affitto: VIEWS.affitto.rows().length, tutti: VIEWS.tutti.rows().length, esclusi: VIEWS.esclusi.rows().length, oggi: VIEWS.oggi.rows().length };
       state.portal = sv;
       // C1: nei portali le viste di analisi (BIG/SMA/MIC) compaiono solo
       // se hanno dati; le global-only (multi, valutazioni, pipeline) e Admin
@@ -2445,6 +2466,7 @@
       const keep = (id, n) => n || on(id);
       let body = '';
       for (const id of ['dashboard', 'mappa', 'oggi', 'novita',
+        ...(keep('selezionati', c.selezionati) ? ['selezionati'] : []),
         ...(keep('big', c.big) ? ['big'] : []), ...(keep('sma', c.sma) ? ['sma'] : []), ...(keep('mic', c.mic) ? ['mic'] : []), ...(keep('esclusi', c.esclusi) ? ['esclusi'] : []),
         ...(keep('lead', c.lead) ? ['lead'] : []), ...(keep('affitto', c.affitto) ? ['affitto'] : []), 'tutti']) {
         const count = id === 'dashboard' ? '' : id === 'novita' ? VIEWS.novita.rows().length : c[id];
@@ -3229,9 +3251,7 @@
       <div class="kpis">
         ${kpi(VIEWS.oggi.rows().length, '🎯 Oggi prima', 'oggi')}
         ${kpi(flip.length, 'Annunci target', 'tutti', '', 'Annunci nell\'area ammessa, senza affitti e senza stati senza margine di flip (ottimo/ristrutturato/nuovo): stesso insieme della vista Tutti.')}
-        ${kpi(selBig.length, 'Selezionati BIG', 'big')}
-        ${kpi(selSma.length, 'Selezionati SMA', 'sma')}
-        ${kpi(selMic.length, 'Selezionati MIC', 'mic')}
+        ${kpi(selBig.length + selSma.length + selMic.length, `🤝 Selezionati · ${selBig.length} BIG · ${selSma.length} SMA · ${selMic.length} MIC`, 'selezionati', '', 'Tutti i selezionati dei tre profili in un unico elenco, filtrabile per profilo: stesso insieme della vista Mappa (BIG > SMA > MIC).')}
         ${kpi(flipCand.length, 'FLIP analizzati', '', '', 'Annunci del pool operativo con margine calcolato dal flip (esclude gli stati che annullano la ristrutturazione: ottimo, ristrutturato, nuovo). Il ROI di ogni annuncio è nella colonna FLIP della vista Tutti.')}
       </div>
       <div class="dash-grid stack">
@@ -3586,6 +3606,7 @@
       state.view === 'affitto' ? ' · 🏚 contatti manuali' :
       state.view === 'scarti' ? ' · 🗑 manuali + supporter' :
       state.view === 'esclusi' ? ' · ⛔ esclusione automatica' :
+      state.view === 'selezionati' ? ' · 🤝 BIG + SMA + MIC' :
       isPreferitiView() ? ' · ★ preferiti' :
       state.view === 'oggi' ? ' · 🎯 coda per urgenza' :
       state.view === 'pipeline' ? ' · 📋 trattative' : '';
@@ -3595,6 +3616,7 @@
       state.view === 'affitto' ? '🏚 Affitti datati o sotto mercato (privati E agenzie): score da keyword testo, canone vs mediana zona, permanenza/ribassi e foto AI. Contatto MANUALMENTE dal portale per chiedere se il proprietario vende. Il canone non è un prezzo di vendita.' :
       state.view === 'scarti' ? '🗑 Annunci scartati: manuali (tu) e 🤝 del supporter (valutazioni, nota come motivo). Registro sul server, valido su tutti i dispositivi. ↩ Ripristina li rimette nelle liste.' :
       state.view === 'esclusi' ? '⛔ Annunci esclusi da TUTTI i profili (BIG, SMA e MIC «Escluso»): nessuno li ha scartati a mano, è il valutatore che li ha respinti (coordinate/distanza, camere, superficie, tipologia, stato, prezzo…). Colonna «Perché è escluso» con il motivo in chiaro, filtro Motivo per aggregare. Restano nel pool: se un criterio cambia tornano candidati.' :
+      state.view === 'selezionati' ? '🤝 Un unico elenco dei selezionati dei tre profili: ogni annuncio compare una volta sola, col profilo che l\'ha preso (BIG vince su SMA, SMA su MIC — il colore del badge segue i pin della Mappa). Filtro Profilo nel popover Filtri. Sola lettura: per scartare o segnare visitato usa la vista del profilo o il dettaglio.' :
       isPreferitiView() ? '★ Annunci marcati come preferiti: registro sul server, valido su tutti i dispositivi. Clic sulla stella per toglierli.' :
       state.view === 'oggi' ? '🎯 Coda di sola lettura per urgenza: trattative pendenti (visite oggi/scadute, solleciti offerta ≥3gg, contatti da fare ≥7gg), poi riapribili (prezzo sceso ≥10% sotto lo scarto), ribassati oggi, nuovi, selezionati dal supporter. Per agire usa 🗑/🏠 o il dettaglio.' :
       state.view === 'pipeline' ? '📋 Trattative registrate (selezionato → chiuso). Le fasi si salvano dal dettaglio dell\'annuncio; «fuori radar» = annuncio sparito dai dati, resta solo la pipeline. Filtro Fase «Visitato» per gli immobili già visti (che escono dalle liste operative). 📅 Calendario esporta gli appuntamenti da oggi in poi in .ics.' : '';
@@ -3912,7 +3934,8 @@
   }
 
   // ------------------------------------------------------------ modale invio
-  function crmModalOpen() {    const el = $('#crm-modal');
+  function crmModalOpen() {
+    const el = $('#crm-modal');
     if (el) el.classList.remove('hidden');
   }
   function crmModalClose() {

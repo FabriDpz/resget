@@ -1,6 +1,15 @@
 {
-  "_comment": "Copia in ai-config.json per personalizzare. Nessuna API key qui: token-plan legge ~/.bailian/config.json, deepseek legge env DEEPSEEK_API_KEY o ~/.radar-ai.json (fuori dal repo).",
-  "provider": "token-plan",
+  "_comment": "Copia in ai-config.json per personalizzare. Nessuna API key qui: chatgpt usa ~/.codex/auth.json (abbonamento, nessuna fatturazione a consumo), token-plan usa ~/.bailian/config.json, deepseek usa env DEEPSEEK_API_KEY o ~/.radar-ai.json (fuori dal repo).",
+  "_decisione": "D60: provider di ESECUZIONE = chatgpt (CLI Codex in headless) con fallback ollama locale; il Token Plan resta per lo sviluppo interattivo, non per gli script.",
+  "provider": "chatgpt",
+  "chatgptModel": "default",
+  "chatgptMaxCallsPerRun": 25,
+  "chatgptTimeoutMs": 180000,
+  "chatgptVisionTimeoutMs": 240000,
+  "fallback": {
+    "chatgpt": ["ollama"],
+    "token-plan": []
+  },
   "model": "qwen3.8-flash",
   "deepseekModel": "deepseek-chat",
   "ollamaBaseUrl": "http://localhost:11434/v1",

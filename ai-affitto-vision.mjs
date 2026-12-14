@@ -1,6 +1,9 @@
-// Analisi FOTO degli affitti via AI vision (Ollama locale, costo token zero).
-// Uso: node ai-affitto-vision.mjs [--provider ollama] [--model qwen3.5:4b]
+// Analisi FOTO degli affitti via AI vision.
+// Uso: node ai-affitto-vision.mjs [--provider chatgpt|ollama] [--model default|qwen3.5:4b]
 //      [--dry-run] [--id <portale:id>] [--max 30]
+// Default provider chatgpt (D60: abbonamento via CLI Codex, nessuna API key,
+// nessuna fatturazione a consumo) con fallback automatico su Ollama locale.
+// Passa a `--provider ollama` per forzare il locale offline.
 // Selezione a imbuto: solo affitti con foto, non già nel registro, e con un
 // segnale testuale debole OPPURE canone €/m² basso. La soglia €/m² < 9 è un
 // PRE-FILTRO ECONOMICO per non pagare vision su tutto, NON un giudizio
@@ -19,8 +22,8 @@ import { loadRegistro, flushRegistro } from './core/registri.mjs';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
 const getOpt = (n, d) => { const i = args.indexOf(n); return i >= 0 && args[i + 1] ? args[i + 1] : d; };
-const PROVIDER = getOpt('--provider', 'ollama');
-const MODEL = getOpt('--model', VISION_MODELS[0]);
+const PROVIDER = getOpt('--provider', 'chatgpt');
+const MODEL = getOpt('--model', PROVIDER === 'ollama' ? VISION_MODELS[0] : 'default');
 const DRY = args.includes('--dry-run');
 const ONLY_ID = getOpt('--id', null);
 const MAX = Number(getOpt('--max', '30')) || 30;
@@ -83,8 +86,15 @@ if (!candidates.length) { console.log('Niente da fare.'); process.exit(0); }
 
 const cfg = loadAiConfig({ model: MODEL, provider: PROVIDER });
 if (!cfg.enabled) {
-  console.log('[vision] configurata male (base URL assente): salto, nessun costo.');
-  process.exit(0);
+  // D60: un fallback utilizzabile non ferma la fase, la degrada (il dettaglio
+  // dice se manca la CLI o se l'autenticazione non è dell'abbonamento ChatGPT).
+  const fb = (cfg.fallbackProviders || []).find((p) => loadAiConfig({ provider: p }).enabled);
+  if (fb) {
+    console.log(`[vision] ${PROVIDER} non utilizzabile (${cfg.detail || 'motivo sconosciuto'}) → fallback ${fb}.`);
+  } else {
+    console.log(`[vision] configurata male (${cfg.detail || 'base URL assente'}): salto, nessun costo.`);
+    process.exit(0);
+  }
 }
 
 const SYSTEM = 'Sei un analista immobiliare. Dalle foto dell\'appartamento giudica se l\'immobile appare DATATO/DA RISTRUTTURARE (arredi e finiture anni \'60-\'80, pavimenti/rivestimenti originali, cucina/bagno vecchi, muri segnati). Rispondi SOLO JSON: {"datato": true|false|null, "confidence": 0.0-1.0, "evidenza": "<max 15 parole su cosa si vede>"}. datato=null se le foto non permettono di decidere (solo esterni, foto troppo piccole). NON dedurre dal prezzo.';
@@ -117,8 +127,8 @@ for (const { ad, key, foto, motivo } of candidates) {
       data: r.data,
       confidence: typeof r.data.confidence === 'number' ? r.data.confidence : null,
       foto: r.imagesUsed || urls,
-      model: cfg.model,
-      provider: cfg.provider,
+      model: r.model || cfg.model,
+      provider: r.provider || cfg.provider,
       data_ai: new Date().toISOString().slice(0, 10),
     };
     cache[ckey] = entry;

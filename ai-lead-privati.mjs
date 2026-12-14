@@ -1,7 +1,9 @@
 // Verifica "privato caso per caso" dei lead da affitto via AI (Fase 1).
-// Uso: node ai-lead-privati.mjs [--provider token-plan|deepseek|ollama]
-//      [--model qwen3.8-flash|deepseek-chat|qwen3.5:4b|...]
+// Uso: node ai-lead-privati.mjs [--provider chatgpt|ollama|token-plan|deepseek]
+//      [--model default|gpt-6.1-sol|qwen3.5:4b|...]
 //      [--dry-run] [--id <portale:id>] [--list-models]
+// Default provider chatgpt (D60: abbonamento via CLI Codex, nessuna API key)
+// con fallback automatico su Ollama locale. --provider token-plan solo esplicito.
 // Legge gli ultimi annunci di ogni portale (come build-site), seleziona SOLO
 // gli affitti in scope (leadAffittoPrivato con esito fisico OK), chiede all'AI
 // chi pubblica (privato/agenzia) dalle frasi pertinenti, e registra l'esito in

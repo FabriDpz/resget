@@ -2,18 +2,22 @@
 // FASE VISION — scarica foto/PDF di TUTTI gli annunci raccolti e li analizza:
 // rendering vs foto vere, stato reale, camere da planimetria, dotazioni,
 // qualità annuncio, brochure PDF.
-// Provider: DEFAULT cloud Token Plan con qwen4-max — il più ACCURATO dal
-// benchmark 08/12 (regola utente: accuratezza prima di velocità/costo).
-// Alternative: deepseek-v4.1-flash-1017 (veloce), glm-5.4 (meno stabile).
-// --provider ollama per il locale gratuito/offline (qwen3.5:4b, ~60-100 s).
+// Provider DEFAULT = chatgpt (D60): abbonamento ChatGPT via CLI Codex in
+// headless, nessuna API key e nessuna fatturazione a consumo. Se Codex manca o
+// fallisce, la catena `fallbackProviders` (ai-config.json) degrada su Ollama
+// locale. `--provider token-plan` resta disponibile ESPLICITAMENTE ma non è più
+// il default: i termini del Token Plan escludono l'uso non interattivo.
+// Vantaggio collaterale: gpt-6.1-sol è risultato più accurato di qwen4-max nel
+// benchmark 08/12 (evidenze più specifiche, nessun terrazzo scambiato per
+// balcone) e il costo marginale è zero in entrambi i percorsi.
 // Gira DOPO la fase radar (run-all.mjs la avvia in coda, --no-vision per
 // saltarla) oppure standalone:
 // Uso: npm run vision [-- [--max-ads N] [--max-minutes M] [--id p:id]
-//      [--only-download] [--purge-dry-run] [--provider ollama|token-plan]
+//      [--only-download] [--purge-dry-run] [--provider chatgpt|ollama|token-plan]
 //      [--model <id>] [--tasks id,id] [--concurrency N]]
-// Parallelismo: --concurrency N annunci in volo (default 6 cloud, 1 ollama:
-// la GPU locale è una sola). Sono chiamate API al modello, non scraping:
-// nessun impatto sulla policy D4 dei portali.
+// Parallelismo: --concurrency N annunci in volo (default 6; 1 con Ollama:
+// la GPU locale è una sola). Sono chiamate al modello, non scraping: nessun
+// impatto sulla policy D4 dei portali.
 // Flusso per annuncio: ensureMedia (archivio permanente) → task vision con
 // cache ai-cache.json → registro vision-registro.json (confidence fail-closed).
 // Il gate "rendering" blocca stato/camere/dotazioni sulle foto non autentiche.
@@ -39,18 +43,18 @@ import { settingsEnv } from './core/settings.mjs';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
 const getOpt = (n, d) => { const i = args.indexOf(n); return i >= 0 && args[i + 1] ? args[i + 1] : d; };
-// Provider vision: cloud (Token Plan, ~2-10 s/chiamata, default) o ollama
-// (locale, ~60-100 s, costo zero, funziona offline). --provider ollama per
-// tornare al locale; --model sceglie il modello nel provider attivo.
-const PROVIDER = getOpt('--provider', 'token-plan');
-const MODEL = getOpt('--model', PROVIDER === 'ollama' ? VISION_MODELS[0] : VISION_CLOUD_MODELS[0]);
+// Provider vision: chatgpt (DEFAULT, abbonamento via Codex headless) oppure
+// ollama (locale, ~60-100 s, costo zero) o token-plan (solo esplicito).
+// --model sceglie il modello nel provider attivo.
+const PROVIDER = getOpt('--provider', 'chatgpt');
+const MODEL = getOpt('--model', PROVIDER === 'chatgpt' ? 'default' : PROVIDER === 'ollama' ? VISION_MODELS[0] : VISION_CLOUD_MODELS[0]);
 const ONLY_ID = getOpt('--id', null);
 const MAX_ADS = Number(getOpt('--max-ads', '0')) || Infinity;
 const MAX_MINUTES = Number(getOpt('--max-minutes', '480')) || 480; // 8h di default
 const ONLY_DOWNLOAD = args.includes('--only-download');
 const PURGE_DRY = args.includes('--purge-dry-run');
 const TASKS_FILTER = (getOpt('--tasks', '') || '').split(',').filter(Boolean);
-const CONCURRENCY = Math.max(1, Number(getOpt('--concurrency', PROVIDER === 'ollama' ? '1' : '6')) || 1);
+const CONCURRENCY = Math.max(1, Number(getOpt('--concurrency', PROVIDER === 'ollama' ? '1' : PROVIDER === 'chatgpt' ? '3' : '6')) || 1);
 // --refresh [portali]: ignora gli esiti in registro (ri-guarda le foto dopo un
 // fix dell'adapter). Con lista (`--refresh trovit,idealista`) solo quei portali.
 // La cache per URL+task resta: una foto già vista con lo stesso modello non si
@@ -158,8 +162,19 @@ if (!ONLY_DOWNLOAD) {
     if (!models.length) { console.log('Ollama non raggiungibile su localhost:11434: avvialo prima (ollama serve). STOP.'); process.exit(1); }
     if (!models.includes(MODEL)) { console.log(`Modello ${MODEL} non installato. Disponibili: ${models.join(', ')}. Usa --model o ollama pull. STOP.`); process.exit(1); }
   } else if (!cfg.enabled) {
-    console.log('Token Plan non configurato (chiave/base URL assenti: `bl auth status --config token-plan`). STOP. Oppure --provider ollama per il locale.');
-    process.exit(1);
+    // chatgpt: il dettaglio dice se manca la CLI o se l'autenticazione non è
+    // dell'abbonamento (auth_mode "chatgpt"), evitando di spendere su API key.
+    // D60: se un fallback della catena è utilizzabile NON ci si ferma — si
+    // degrada (con avviso esplicito), come fa run-all.mjs.
+    const fb = (cfg.fallbackProviders || []).find((p) => loadAiConfig({ provider: p }).enabled);
+    if (fb) {
+      console.log(`[vision] ${PROVIDER} non utilizzabile (${cfg.detail || 'motivo sconosciuto'}) → fallback ${fb}.`);
+    } else {
+      console.log(PROVIDER === 'chatgpt'
+        ? `Codex non utilizzabile: ${cfg.detail || 'motivo sconosciuto'}. Esegui \`codex login\` (abbonamento ChatGPT) oppure --provider ollama. STOP.`
+        : 'Token Plan non configurato (chiave/base URL assenti: `bl auth status --config token-plan`). STOP. Oppure --provider ollama per il locale.');
+      process.exit(1);
+    }
   }
 }
 
@@ -238,7 +253,9 @@ async function processAd(ad) {
         if (/HTTP 40[13]/.test(r.error)) { fatalAuth = true; console.log('Credenziali rifiutate: STOP.'); break; }
         continue;
       }
-      cached = { data: r.data, model: cfg.model, provider: cfg.provider, data_ai: new Date().toISOString().slice(0, 10) };
+      // provider/modello EFFETTIVI: una risposta degradata su Ollama resta in
+      // cache con la sua chiave (quella del primario) ma con la sua provenienza.
+      cached = { data: r.data, model: r.model || cfg.model, provider: r.provider || cfg.provider, data_ai: new Date().toISOString().slice(0, 10) };
       cache[ckey] = cached;
       sCache.set(ckey, cached);
       await queueFlush(sCache); // crash-safe: ogni chiamata pagata è salvata subito
@@ -252,10 +269,10 @@ async function processAd(ad) {
     if (!task.validate(data) || conf < MIN_CONF) {
       // Esito inaffidabile: registrato come "nullo" per non ripagare, ma NON
       // applicato ai campi (applyVisionRegistry ha soglie proprie più alte).
-      entry[task.id] = { esito: null, confidence: conf, evidenza: String(data?.evidenza || '').slice(0, 120), data: cached.data_ai, model: cfg.model, sottoSoglia: true };
+      entry[task.id] = { esito: null, confidence: conf, evidenza: String(data?.evidenza || '').slice(0, 120), data: cached.data_ai, model: cached.model, provider: cached.provider, sottoSoglia: true };
       continue;
     }
-    entry[task.id] = { esito: data, confidence: conf, evidenza: String(data.evidenza || '').slice(0, 120), data: cached.data_ai, model: cfg.model };
+    entry[task.id] = { esito: data, confidence: conf, evidenza: String(data.evidenza || '').slice(0, 120), data: cached.data_ai, model: cached.model, provider: cached.provider };
     if (task.id === 'rendering' && data.rendering === true && conf >= 0.7) {
       renderingGate = true;
       stats.rendering++;

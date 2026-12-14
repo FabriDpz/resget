@@ -1,8 +1,10 @@
 // Fase 2 dell'imbuto AI: recupera i residui "scartato SOLO per un campo
 // che l'AI può leggere" (camere/convertibilità, stato immobile, indirizzo
 // per il geocoding). Gli annunci già decisi non entrano MAI nel prompt.
-// Uso: node ai-residui.mjs [--provider token-plan|deepseek|ollama] [--model <id>]
+// Uso: node ai-residui.mjs [--provider chatgpt|ollama|token-plan|deepseek] [--model <id>]
 //      [--dry-run] [--id <portale:id>] [--max <n>] [--list-models]
+// Default provider chatgpt (D60: abbonamento via CLI Codex, nessuna API key)
+// con fallback automatico su Ollama locale. --provider token-plan solo esplicito.
 // Output: ai-residui.json — campi verificati con fonte+confidence.
 // Fail-closed (D2): confidence < 0.8 → nessun campo accettato, annuncio escluso.
 // Le coordinate NON si chiedono all'AI: si estrae solo l'indirizzo testuale,
