@@ -4571,3 +4571,82 @@ run; dopo il campionamento il funnel viene ricalcolato e persistito, e
 esclusione con `esitoMic` mancante, scelta della motivazione, dedup tra le due
 fonti, portali bloccati esclusi, ordine per mtime, priorità incerte/certe e
 assenza di chiamate a vuoto. Suite completa 55/55 verde.
+## D58 — Check duplicati nel sito: badge BIG/SMA/MIC e ricerca su tutti i titoli (14/12/2026)
+
+**Contesto.** Il dedup di `core/dedup.mjs` fonde a 0.75 e in `global.ads`
+sopravvive solo `pickWinner(cluster)`: i gemelli sconfitti NON sono
+interrogabili dal payload. L'operatore, guardando una card, non poteva quindi
+sapere se lo stesso immobile fosse già stato raccolto altrove, né da un altro
+portale né fra gli scarti.
+
+Misura sul corpus reale: `global.ads` 444, `portals[].ads` 1444 su 36 portali.
+Confrontando i soli vincitori fra loro: 11.274 coppie candidate, 36 coppie
+≥ 0.65 (tutte a 0.70 esatto, nessuna sopra 0.75 — coerente: quelle sono già
+state fuse).
+
+**Decisione.** Il confronto si RICALCOLA nel browser con un gemello UMD del
+motore, `core/dup-core.js` (`window.RADAR_DUP`), sul corpus completo che il
+payload porta già con sé. L'alternativa — esportare i sospetti dal build —
+avrebbe gonfiato `site/data.js` e congelato il risultato: il badge deve poter
+seguire i filtri della vista.
+
+Due livelli, per non pagare il costo dove non serve:
+- **badge in tabella** → `sospetti()` sui soli 444 vincitori, ~0,5 s una volta
+  (cache per `generatedAt`);
+- **pannello del dettaglio** → `candidatiDi()` sul corpus intero, ~0,15 s per
+  annuncio, solo quando l'operatore apre davvero la scheda.
+
+Soglie: `SOGLIA_BUILD` 0.75 (fuso dal build), `SOGLIA_SOSPETTO` 0.65 (si
+segnala), `SOGLIA_BADGE` 0.70 (compare il badge ⚠). Il 0.70 è il cap
+anti-megacluster: senza prova forte (`sameAddress || realAgency ||
+overlap>=0.6 || descJaccard>=0.5`) il punteggio non sale mai sopra 0.65-0.70,
+quindi una soglia di visualizzazione a 0.70 separa i dubbi veri dal rumore.
+
+**Filtro `giaFuso`.** Senza, 1.241 annunci su 1.444 risultavano «sospetti», di
+cui 1.125 a 1.00: erano i cluster che il build ha già deciso. `normalizzaAd`
+espone `fontiChiavi` (da `payload.fonti`) e `giaFuso()` scarta quelle coppie:
+il pannello mostra solo i dubbi APERTI. Risultato: 60 annunci con sospetti
+reali (55 a 0.70, 5 a 0.65).
+
+**Ricerca su tutti i titoli.** Pulsante dedicato accanto alla casella di
+ricerca: `cercaTitoli()` attraversa il corpus intero, non la vista corrente,
+e riporta per ogni hit il campo che ha fatto match (titolo / indirizzo / zona)
+e se l'annuncio è «in vista» o «fuori vista». Risponde letteralmente alla
+domanda «questo immobile l'abbiamo già preso?», perché include scartati e
+gemelli fusi. Costo: ~10 ms su 1.444 annunci.
+
+**Fedeltà del gemello — il punto critico.** `similarity()` è ~200 righe con
+molti rami e la parità NON si può assumere. `test-dup-core.mjs` la prova su
+98.346 coppie reali (ESM vs UMD, 0 divergenze) più 44 asserzioni dedicate.
+Ha già trovato un bug reale: le voci multi-parola di STOPWORDS (`'san vitale'`,
+`'centro storico'`…) erano state spezzate in parole singole nel gemello,
+rendendole ATTIVE, mentre nell'originale sono inerti (`titleTokens` spezza
+sugli spazi e non le incontra mai). Un errore che una rilettura non coglie.
+
+Divergenze dichiarate: nessuna. Comportamenti del motore che restano
+sorprendenti ma sono pre-esistenti, non divergenze: `pianoConflictOf` non
+azzera il punteggio (entra solo in R1/R2 e nella regola «copia sostanziale»);
+`addrConflictOf` non considera conflitto due civici diversi sulla stessa via;
+`originKeyFromUrl` non riconosce `trovacasa.it/annunci/<id>`.
+
+**Prestazioni — due correzioni necessarie.** `sospetti()` sul corpus completo
+costava 32,7 s (inaccettabile): la cache `WeakMap` su `descShingles` lo ha
+portato a 505 ms (−83%), perché i 3-grammi di descrizione erano ricalcolati a
+ogni confronto. La seconda è il filtro `giaFuso` descritto sopra.
+
+**UI.** Colonna «Dup» nelle viste BIG/SMA/MIC (badge ⚠ con il punteggio, click
+che apre il dettaglio); pannello «Possibili duplicati» nella scheda con i
+motivi come badge (verde = prova forte, info = indizio, rosso = indizio
+contrario) e un «Mostra i dati» che espande indirizzo/zona/piano/agenzia/
+descrizione — serve a decidere senza cambiare vista, perché il candidato può
+essere un annuncio scartato e quindi assente da ogni tabella.
+
+**Fail-open.** Se `dup-core.js` manca dal build, `DUP` è `undefined`, la
+colonna e il pulsante spariscono e il resto del sito resta identico: nessuna
+eccezione che rompe `render()`.
+
+**Collaudo.** 44 test verdi; badge reali 40 (BIG), 40 (SMA), 37 (MIC); casi
+veri ritrovati: idealista Via Emilia Ponente 209 (1.00 con flatsearch),
+wikicasa↔subito Via Torricelli, trovacasa Via Lodovico Varthema; suite sito
+81/81 e 41/43 (i 2 ko di `test-sito-visitati.mjs` sono PRE-ESISTENTI: il test
+si aspetta `visitato → chiuso`, passaggio che D55 vieta con 409).

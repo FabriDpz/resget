@@ -494,6 +494,8 @@ fs.copyFileSync(path.join(__dirname, 'core', 'scarti-core.js'), path.join(OUT_DI
 // Motivi di scarto con categorie: gemello browser di core/motivi-scarto.mjs
 // (test-motivi-scarto.mjs). Serve all'editor nel dettaglio e all'export motivi.
 fs.copyFileSync(path.join(__dirname, 'core', 'motivi-scarto-core.js'), path.join(OUT_DIR, 'motivi-scarto-core.js'));
+// D48: gemello UMD del motore di dedup per il check duplicati nel browser.
+fs.copyFileSync(path.join(__dirname, 'core', 'dup-core.js'), path.join(OUT_DIR, 'dup-core.js'));
 
 // Cache-busting: il browser tiene in cache data.js/app.js tra una build e
 // l'altra (aperto via file:// o server locale) → "il sito non si aggiorna".
@@ -503,7 +505,7 @@ fs.copyFileSync(path.join(__dirname, 'core', 'motivi-scarto-core.js'), path.join
   const v = Date.now();
   const idxPath = path.join(OUT_DIR, 'index.html');
   let html = fs.readFileSync(idxPath, 'utf8');
-  html = html.replace(/(src|href)="(theme\.js|font\.js|style\.css|data\.js|price-chart\.js|scarti-core\.js|motivi-scarto-core\.js|app\.js)(\?[^"]*)?"/g, `$1="$2?v=${v}"`);
+  html = html.replace(/(src|href)="(theme\.js|font\.js|style\.css|data\.js|price-chart\.js|scarti-core\.js|motivi-scarto-core\.js|dup-core\.js|app\.js)(\?[^"]*)?"/g, `$1="$2?v=${v}"`);
   fs.writeFileSync(idxPath, html);
 }
 

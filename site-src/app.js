@@ -62,6 +62,10 @@
   // come sempre, logica condivisa con core/scarti.mjs via scarti-core.js.
     const SC = window.RADAR_SCARTI;
   const RM = window.RADAR_MOTIVI;
+  // Verifica duplicati (core/dup-core.js, gemello UMD di core/dedup.mjs).
+  // Assente => la funzione si spegne da sola: il sito resta usabile anche se
+  // il file non è stato copiato dal build.
+  const DUP = window.RADAR_DUP;
   const MOTIVO_MAX = 2000;
   // Il motivo lungo resta nel registro e nel title: in tabella si legge il
   // primo tratto (righe leggibili, nessuna cella alta 2000 caratteri).
@@ -856,6 +860,106 @@
 
   // ------------------------------------------------------------- colonne
   function col(key, label, render, sortVal, numeric) { return { key, label, render, sortVal, numeric }; }
+
+  // ------------------------------------------------- verifica duplicati (D48)
+  // Il build fonde i duplicati a 0.75 con core/dedup.mjs e nel payload
+  // `global.ads` resta solo il vincitore del cluster: i gemelli sconfitti non
+  // sono più interrogabili. Qui il confronto si RICALCOLA nel browser con il
+  // gemello UMD (core/dup-core.js) sul corpus completo che il payload porta
+  // già con sé (444 vincitori + 1444 annunci grezzi per-portale).
+  //
+  // Due livelli, per non pagare il costo dove non serve:
+  //  · badge in tabella  → `sospetti()` sui soli VINCITORI (~0,5 s, una volta)
+  //  · pannello dettaglio → `candidatiDi()` sul corpus INTERO (~0,2 s per
+  //    annuncio, solo quando l'operatore apre davvero il dettaglio)
+  // I gemelli che il build ha GIÀ fuso (payload.fonti) sono esclusi: quelli
+  // sono una decisione presa, non un dubbio da riaprire.
+  const dupState = { corpus: null, vincitori: null, sospetti: null, stamp: null, portale: '', n: 0 };
+
+  function dupPool(tutto) {
+    if (!DUP) return null;
+    const stamp = `${window.RADAR_DATA?.generatedAt || ''}|${tutto ? 'all' : 'win'}`;
+    if (dupState.stamp !== stamp) {
+      dupState.stamp = stamp;
+      const corpus = DUP.corpus(window.RADAR_DATA);
+      dupState.corpus = corpus;
+      dupState.vincitori = corpus.filter((a) => a._fonte === 'global');
+      dupState.sospetti = null;
+    }
+    return tutto ? dupState.corpus : dupState.vincitori;
+  }
+  function dupSospetti() {
+    if (!DUP) return {};
+    if (dupState.sospetti) return dupState.sospetti;
+    const pool = dupPool(false);
+    const t0 = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+    dupState.sospetti = DUP.sospetti(pool);
+    dupState.n = Object.keys(dupState.sospetti).length;
+    dupState.portale = '';
+    // Misura lasciata nel title del badge: se un giorno il corpus cresce e il
+    // calcolo supera il secondo, si vede subito da qui senza profiler.
+    dupState.ms = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0);
+    return dupState.sospetti;
+  }
+  const dupKey = (a) => `${a.portale}:${a.id}`;
+  // Candidati di un annuncio: dal corpus intero, così emergono anche i gemelli
+  // che il build ha scartato e che quindi non compaiono in nessuna vista.
+  function dupCandidati(a) {
+    if (!DUP) return [];
+    const pool = dupPool(true);
+    const target = pool.find((x) => dupKey(x) === dupKey(a)) || DUP.normalizzaAd(a, 'global');
+    return DUP.candidatiDi(target, pool).slice(0, 3);
+  }
+
+  function dupCol() {
+    if (!DUP) return null;
+    return col('dup', 'Dup', (a) => {
+      const c = (dupSospetti()[dupKey(a)] || [])[0];
+      if (!c || c.punteggio < DUP.SOGLIA_BADGE) return '';
+      const pct = Math.round(c.punteggio * 100);
+      const cls = c.punteggio >= DUP.SOGLIA_BUILD ? 'rosso' : 'giallo';
+      const nome = portalName(c.ad.portale);
+      return `<button type="button" class="badge ${cls} dup-badge" data-dup="${esc(a.id)}" title="Possibile duplicato: ${esc(c.ad.titolo || '')} (${esc(nome)}) — punteggio ${pct}%. Apri il dettaglio per il confronto.">⚠ ${pct}%</button>`;
+    }, (a) => (dupSospetti()[dupKey(a)] || [])[0]?.punteggio ?? null, true);
+  }
+
+  // Pannello del dettaglio: i motivi diventano badge leggibili, così la
+  // segnalazione è verificabile e non un numero calato dall'alto.
+  function dupHtml(a) {
+    if (!DUP) return '';
+    const cand = dupCandidati(a);
+    if (!cand.length) {
+      return `<h4>Possibili duplicati</h4><div class="motiv">Nessun altro annuncio del corpus somiglia a questo (soglia ${Math.round(DUP.SOGLIA_SOSPETTO * 100)}%).</div>`;
+    }
+    const riga = (c) => {
+      const ad = c.ad;
+      const pct = Math.round(c.punteggio * 100);
+      const cls = c.punteggio >= DUP.SOGLIA_BUILD ? 'rosso' : 'giallo';
+      const det = (c.motivi || []).slice(0, 6).map((m) => `<span class="badge ${m.contro ? 'rosso' : m.forte ? 'verde' : 'info'}" title="${m.contro ? 'indizio contrario' : m.forte ? 'prova forte' : 'indizio'}">${esc(m.t)}</span>`).join(' ');
+      const dati = [eur(ad.prezzo), ad.superficieMq != null ? ad.superficieMq + ' m²' : '', ad.camere != null ? ad.camere + ' cam' : '', ad.comune].filter(Boolean).map(esc).join(' · ');
+      // Dettaglio esteso inline: serve a decidere senza cambiare vista (il
+      // candidato può essere un annuncio scartato, assente da ogni tabella).
+      const esteso = [
+        ad.indirizzo ? `indirizzo: <b>${esc(ad.indirizzo)}</b>` : '',
+        ad.zona ? `zona: <b>${esc(ad.zona)}</b>` : '',
+        ad.piano ? `piano: <b>${esc(ad.piano)}</b>` : '',
+        ad.locali != null ? `locali: <b>${ad.locali}</b>` : '',
+        ad.agenzia ? `agenzia: <b>${esc(ad.agenzia)}</b>` : '',
+        ad.descrizione ? `<div class="dup-descr">${esc(String(ad.descrizione).slice(0, 400))}${String(ad.descrizione).length > 400 ? '…' : ''}</div>` : '',
+      ].filter(Boolean).join('<br>');
+      return `<div class="dup-row">
+        <div class="dup-head"><span class="badge ${cls}">⚠ ${pct}%</span> <b>${esc(portalName(ad.portale))}</b> <a class="id-link" href="${esc(ad.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${esc(shortId(ad.id))}</a></div>
+        <div class="dup-tit">${esc(ad.titolo || '')}</div>
+        <div class="motiv">${dati}</div>
+        <div class="dup-motivi">${det}</div>
+        <button type="button" class="btn-ghost-sm" data-dup-more="1">Mostra i dati →</button>
+        <div class="dup-more hidden motiv">${esteso || 'Nessun altro dato disponibile.'}</div>
+      </div>`;
+    };
+    return `<h4>Possibili duplicati <span class="badge info" title="Confronto ricalcolato nel browser con le stesse regole del build (core/dedup.mjs), su tutto il corpus: ${dupState.corpus?.length || 0} annunci inclusi quelli già scartati">${cand.length}${cand.length >= 3 ? '+' : ''}</span></h4>
+      <div class="dup-list">${cand.map(riga).join('')}</div>`;
+  }
+
   function baseCols() {
     return [
       col('id', 'Annuncio', (a) => {
@@ -1062,6 +1166,15 @@
       });
     });
         bindScartoEditor(root, a);
+        // D48: «Mostra i dati» del pannello duplicati — espansione locale, non
+        // deve ri-renderizzare la tabella (perderebbe scroll e riga aperta).
+        root.querySelectorAll('[data-dup-more]').forEach((btn) => btn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          const box = btn.parentElement?.querySelector('.dup-more');
+          if (!box) return;
+          const open = box.classList.toggle('hidden') === false;
+          btn.textContent = open ? 'Nascondi ←' : 'Mostra i dati →';
+        }));
         // ↩ Ripristina dentro il dettaglio: non è più in delegation (il
         // data-ripristina è riservato ai bottoni di riga) perché deve passare
         // dalla conferma asincrona senza far scattare due handler.
@@ -1766,6 +1879,7 @@
       cols: () => [
         col('esito', 'Esito BIG', (a) => badge(a.esito, a.esito), (a) => a.esito),
         ...(isGlobal() ? [fonteCol()] : []),
+        ...(dupCol() ? [dupCol()] : []),
         ...baseCols(),
         col('rankPoi', 'Rank POI', (a) => a.esito === 'Selezionato' ? num(a.poi?.rank) : '', (a) => a.esito === 'Selezionato' ? a.poi?.rank : null, true),
       ],
@@ -1777,6 +1891,7 @@
       cols: () => [
         col('esitoMic', 'Esito MIC', (a) => badge(a.esitoMic, a.esitoMic), (a) => a.esitoMic),
         ...(isGlobal() ? [fonteCol()] : []),
+        ...(dupCol() ? [dupCol()] : []),
         ...baseCols(),
         col('rankPoi', 'Rank POI', (a) => a.esitoMic === 'Selezionato' ? num(a.poi?.rank) : '', (a) => a.esitoMic === 'Selezionato' ? a.poi?.rank : null, true),
       ],
@@ -1788,6 +1903,7 @@
       cols: () => [
         col('esitoSma', 'Esito SMA', (a) => badge(a.esitoSma, a.esitoSma), (a) => a.esitoSma),
         ...(isGlobal() ? [fonteCol()] : []),
+        ...(dupCol() ? [dupCol()] : []),
         ...baseCols(),
         col('rankPoi', 'Rank POI', (a) => a.esitoSma === 'Selezionato' ? num(a.poi?.rank) : '', (a) => a.esitoSma === 'Selezionato' ? a.poi?.rank : null, true),
       ],
@@ -2623,6 +2739,7 @@
         ${chipsHtml}
         ${diagHtml}
         ${fontiHtml}
+        ${dupHtml(a)}
         ${poiHtml}
         ${motiv.length ? `<div class="motiv stack-sm">${motiv.join('<br>')}</div>` : ''}
         ${colliHtml}${opportunitaHtml}${flipHtml}${ledgerHtml}
@@ -3573,6 +3690,18 @@
         // Nella vista Preferiti l'annuncio appena smarcato esce dalla lista.
         if (isPreferitiView()) render();
       });
+      // D48: il badge ⚠ apre direttamente il dettaglio (la riga è già aperta,
+      // il click sulla riga la chiuderebbe).
+      const dupBtn = tr.querySelector('[data-dup]');
+      if (dupBtn) dupBtn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        state.expanded = a.id;
+        render();
+        // Dopo il render porta il pannello duplicati nello schermo: senza
+        // questo l'operatore deve cercarlo in fondo a un dettaglio lungo.
+        const box = document.querySelector(`#tbl tbody tr.detail h4`);
+        if (box) box.scrollIntoView({ block: 'nearest' });
+      });
         const visBtn = tr.querySelector('[data-visita]');
         if (visBtn) visBtn.addEventListener('click', async (ev) => {
         ev.stopPropagation();
@@ -3742,9 +3871,48 @@
     return crmItemsFromRows(currentRows()).filter((it) => !inModal.has(String(it.adId)));
   }
 
+  // -------------------------------------------------- modale ricerca duplicati
+  // Ricerca su TUTTI i titoli del corpus (anche annunci scartati o assenti
+  // dalla vista corrente): risponde a "lo stesso immobile è già stato preso?".
+  function dupSearchOpen() {
+    if (!DUP) return;
+    const q = $('#q').value.trim();
+    const el = $('#dup-body');
+    if (!q) {
+      el.innerHTML = '<div class="motiv">Scrivi qualcosa nella casella di ricerca (indirizzo, zona o parole del titolo) e premi di nuovo 🔍.</div>';
+      $('#dup-modal').classList.remove('hidden');
+      return;
+    }
+    const pool = dupPool(true);
+    const t0 = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+    const hit = DUP.cercaTitoli(pool, q, { limite: 200 });
+    const ms = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0);
+    // Contesto: quanti dei risultati sono già vincitori di un cluster (quindi
+    // visibili nella vista) e quanti sono gemelli fusi o annunci scartati.
+    const inVista = new Set((dupPool(false) || []).map(dupKey));
+    const etichette = { titolo: 'titolo', indirizzo: 'indirizzo', zona: 'zona' };
+    const righe = hit.map((r) => {
+      const ad = r.ad;
+      const stato = inVista.has(r.chiave) ? '<span class="badge info">in vista</span>' : '<span class="badge giallo">fuori vista</span>';
+      const pct = Math.round(r.punteggio * 100);
+      return `<div class="dup-row">
+        <div class="dup-head"><span class="badge ${pct >= 85 ? 'verde' : 'info'}">${pct}%</span> <b>${esc(portalName(ad.portale))}</b> ${stato} <a class="id-link" href="${esc(ad.url)}" target="_blank" rel="noopener">${esc(shortId(ad.id))}</a></div>
+        <div class="dup-tit">${esc(ad.titolo || '')}</div>
+        <div class="motiv">${[eur(ad.prezzo), ad.superficieMq != null ? ad.superficieMq + ' m²' : '', ad.comune, ad.zona].filter(Boolean).map(esc).join(' · ')}</div>
+        <div class="dup-motivi"><span class="badge info">match su ${esc(etichette[r.campo] || r.campo)}</span></div>
+      </div>`;
+    }).join('');
+    el.innerHTML = `<div class="motiv">«${esc(q)}» — ${hit.length} risultat${hit.length === 1 ? 'o' : 'i'} su ${pool.length} annunci del corpus (inclusi scartati e gemelli già fusi). Confronto in ${ms} ms.</div>
+      ${hit.length ? `<div class="dup-list">${righe}</div>` : '<div class="motiv">Nessun titolo, indirizzo o zona contiene questo testo.</div>'}`;
+    $('#dup-modal').classList.remove('hidden');
+  }
+  function dupSearchClose() {
+    const el = $('#dup-modal');
+    if (el) el.classList.add('hidden');
+  }
+
   // ------------------------------------------------------------ modale invio
-  function crmModalOpen() {
-    const el = $('#crm-modal');
+  function crmModalOpen() {    const el = $('#crm-modal');
     if (el) el.classList.remove('hidden');
   }
   function crmModalClose() {
@@ -4748,6 +4916,26 @@
   }
 
   $('#q').addEventListener('input', () => render());
+  // D48: il pulsante si accende solo se il gemello UMD è stato caricato (la
+  // pagina deve restare usabile anche se dup-core.js manca dal build).
+  const btnDupSearch = $('#btn-dup-search');
+  if (btnDupSearch) {
+    if (DUP) {
+      btnDupSearch.classList.remove('hidden');
+      btnDupSearch.addEventListener('click', () => dupSearchOpen());
+    } else {
+      btnDupSearch.remove();
+    }
+  }
+  // Chiusura del modale: X, click sullo sfondo, Escape. `Escape` è già usato
+  // dal modale CRM ma le due funzioni sono indipendenti (ognuna agisce solo se
+  // il proprio modale è aperto).
+  const dupModalEl = $('#dup-modal');
+  if (dupModalEl) {
+    $('#dup-close')?.addEventListener('click', () => dupSearchClose());
+    dupModalEl.addEventListener('click', (ev) => { if (ev.target === dupModalEl) dupSearchClose(); });
+    document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') dupSearchClose(); });
+  }
   for (const id of ['#f-zona', '#f-stato']) $(id).addEventListener('change', () => render());
   $('#f-extra').addEventListener('change', () => { state.extra = $('#f-extra').value; render(); });
 

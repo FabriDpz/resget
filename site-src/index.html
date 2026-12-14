@@ -28,6 +28,7 @@
       </div>
       <div class="controls">
         <input type="search" id="q" placeholder="Cerca (zona, titolo, ID, agenzia…)">
+        <button id="btn-dup-search" type="button" class="hidden" title="Cerca il testo in TUTTI i titoli del corpus (anche annunci scartati e fuori dalla vista corrente), per capire se lo stesso immobile è già stato raccolto altrove">🔍 Cerca in tutti i titoli</button>
         <details id="f-pop" class="f-pop">
           <summary id="f-pop-sum" title="Filtra per zona, stato e criteri della vista">⚙ Filtri</summary>
           <div class="f-pop-body">
@@ -103,19 +104,20 @@
   </aside>
   <div id="chat-backdrop" class="chat-backdrop"></div>
 </div>
-  <div id="crm-modal" class="crm-modal hidden" role="dialog" aria-modal="true" aria-labelledby="crm-modal-title">
+  <div id="dup-modal" class="crm-modal hidden" role="dialog" aria-modal="true" aria-labelledby="dup-modal-title">
     <div class="crm-sheet">
       <div class="crm-head">
-        <h2 id="crm-modal-title">Invia in valutazione</h2>
-        <button id="crm-close" type="button" class="crm-x" aria-label="Chiudi">✕</button>
+        <h2 id="dup-modal-title">Ricerca in tutti i titoli</h2>
+        <button id="dup-close" type="button" class="crm-x" aria-label="Chiudi">✕</button>
       </div>
-      <div id="crm-body" class="crm-body"></div>
+      <div id="dup-body" class="crm-body"></div>
     </div>
   </div>
 <script src="data.js"></script>
 <script src="price-chart.js"></script>
 <script src="scarti-core.js"></script>
 <script src="motivi-scarto-core.js"></script>
+<script src="dup-core.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

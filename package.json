@@ -39,6 +39,7 @@
                     "import:agent-accettati":  "node scripts/import-agent-accettati.mjs",
                     "test:crm":  "node test-crm.mjs",
                     "test:motivi":  "node test-motivi-scarto.mjs",
+    "test:dup":  "node test-dup-core.mjs",
                     "test:sito":  "node test-sito-selezione.mjs \u0026\u0026 node test-sito-visitati.mjs",
                     "motivi":  "node scripts/motivi-scarto.mjs",
                     "filtri:affina":  "node scripts/filtri-affina.mjs",

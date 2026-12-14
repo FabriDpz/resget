@@ -597,6 +597,26 @@ tr.row.is-selected > td { background: var(--accent-soft); }
 .btn-visita:hover { border-color: var(--accent); color: var(--accent); }
 .btn-visita.on { border-color: var(--verde); color: var(--verde); font-weight: 600; }
 .btn-visita.on:hover { border-color: var(--giallo); color: var(--giallo); }
+/* D48 — verifica duplicati. Il badge in tabella è un pulsante (apre il
+   dettaglio); il pannello del dettaglio impila i candidati con i motivi, così
+   la segnalazione resta verificabile e non un numero calato dall'alto. */
+.dup-badge { border: 0; cursor: pointer; }
+.dup-badge:hover { filter: brightness(.92); }
+.dup-list { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 2px; }
+.dup-row { border: 1px solid var(--line); border-radius: 10px; background: var(--panel);
+  padding: 8px 10px; display: flex; flex-direction: column; gap: 3px; }
+.dup-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  font-size: calc(12.5px * var(--fs, 1)); }
+.dup-tit { font-weight: 600; font-size: calc(13px * var(--fs, 1)); }
+.dup-motivi { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.dup-motivi .badge { font-size: calc(10.5px * var(--fs, 1)); padding: 1px 7px; }
+.dup-row .motiv { font-size: calc(12px * var(--fs, 1)); }
+.dup-more { margin-top: 4px; line-height: 1.5; }
+.dup-descr { margin-top: 4px; font-style: italic; }
+.btn-ghost-sm { align-self: flex-start; margin-top: 4px; border: 1px solid var(--line); border-radius: 8px;
+  background: none; color: var(--muted); padding: 3px 9px; font: inherit;
+  font-size: calc(11.5px * var(--fs, 1)); cursor: pointer; white-space: nowrap; }
+.btn-ghost-sm:hover { border-color: var(--accent); color: var(--accent); }
 .visita-btn { border: 0; background: none; padding: 0 2px; font-size: calc(14px * var(--fs, 1)); line-height: 1; cursor: pointer; opacity: .45; }
 .visita-btn:hover { opacity: 1; transform: scale(1.15); }
 .visita-btn.on { opacity: 1; filter: drop-shadow(0 0 5px var(--verde-bg)); }
