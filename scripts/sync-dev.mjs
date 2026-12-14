@@ -10,14 +10,29 @@
 //   node scripts/sync-dev.mjs --only marks,pipeline
 //
 // Prudenza: snapshot automatico di dev PRIMA di copiare (core/admin-db.mjs).
-// Copia per tabella (DELETE + INSERT a chunk) e per store registry/blobs.
+// Copia le tabelle operative e gli store umani settings/filters_learned.
+// Registri macchina e ledger di sviluppo restano intatti.
 // Lo stato del job vive su dev: running → done/error, tabella corrente,
 // contatori. Un secondo avvio mentre un job è running viene rifiutato.
 // ---------------------------------------------------------------------------
 
 import readline from 'node:readline';
+import { pathToFileURL } from 'node:url';
 import { d1Client } from '../core/d1-api.mjs';
-import { TABELLE_DATI, STORE_SYNC, BLOB_SYNC, snapshot } from '../core/admin-db.mjs';
+import { TABELLE_DATI, snapshot } from '../core/admin-db.mjs';
+
+// I registri macchina e i ledger nascono su dev: non sono repliche di prod.
+export const PROD_TO_DEV_STORES = ['settings', 'filters_learned'];
+export function pianoSync(only = null) {
+  const allowed = [...TABELLE_DATI, ...PROD_TO_DEV_STORES];
+  for (const name of only || []) {
+    if (!allowed.includes(name)) throw new Error('Sync prod -> dev non ammesso per ' + name + ': i registri macchina e i ledger restano su dev.');
+  }
+  return {
+    tabelle: TABELLE_DATI.filter((n) => !only || only.includes(n)),
+    stores: PROD_TO_DEV_STORES.filter((n) => !only || only.includes(n)),
+  };
+}
 
 const argv = process.argv.slice(2);
 const dry = argv.includes('--dry');
@@ -62,7 +77,8 @@ async function copiaTabella(nome) {
   return src.length;
 }
 
-async function copiaStore(store) {
+export async function copiaStore(prod, dev, store) {
+  if (!PROD_TO_DEV_STORES.includes(store)) throw new Error('Store ' + store + ' gestito su dev: copia da prod vietata.');
   const src = await rows(prod, 'SELECT k, v, updated_at FROM registry WHERE store = ?', store);
   await dev.prepare('DELETE FROM registry WHERE store = ?').bind(store).run();
   for (let i = 0; i < src.length; i += 10) {
@@ -73,16 +89,8 @@ async function copiaStore(store) {
   return src.length;
 }
 
-async function copiaBlob(store) {
-  const src = await rows(prod, 'SELECT seq, v, updated_at FROM blobs WHERE store = ? ORDER BY seq', store);
-  await dev.prepare('DELETE FROM blobs WHERE store = ?').bind(store).run();
-  for (const r of src) {
-    await dev.prepare('INSERT INTO blobs (store, seq, v, updated_at) VALUES (?, ?, ?, ?)').bind(store, r.seq, r.v, r.updated_at).run();
-  }
-  return src.length;
-}
-
 async function main() {
+  const { tabelle, stores } = pianoSync(only);
   // Guardia: un solo job running alla volta (ultimo per started_at).
   const ultimo = (await rows(dev, 'SELECT * FROM sync_jobs ORDER BY started_at DESC LIMIT 1'))[0];
   if (ultimo?.stato === 'running' && now() - Number(ultimo.updated_at) < 15 * 60000) {
@@ -90,21 +98,16 @@ async function main() {
     process.exit(1);
   }
 
-  const tabelle = (only ? TABELLE_DATI.filter((t) => only.includes(t)) : TABELLE_DATI);
-  const stores = (only ? STORE_SYNC.filter((s) => only.includes(s)) : STORE_SYNC);
-  const blobs = (only ? BLOB_SYNC.filter((s) => only.includes(s)) : BLOB_SYNC);
   const passi = [
     ...tabelle.map((n) => ({ tipo: 'tabella', n, fn: () => copiaTabella(n) })),
-    ...stores.map((n) => ({ tipo: 'store', n, fn: () => copiaStore(n) })),
-    ...blobs.map((n) => ({ tipo: 'blob', n, fn: () => copiaBlob(n) })),
+    ...stores.map((n) => ({ tipo: 'store', n, fn: () => copiaStore(prod, dev, n) })),
   ];
 
-  console.log(`Sync prod → dev: ${tabelle.length} tabelle, ${stores.length} store KV, ${blobs.length} blob${dry ? ' [DRY RUN]' : ''}`);
+  console.log(`Sync prod → dev: ${tabelle.length} tabelle, ${stores.length} store umani (registri macchina e ledger preservati)${dry ? ' [DRY RUN]' : ''}`);
   if (dry) {
     for (const p of passi) {
       const src = p.tipo === 'tabella' ? await rows(prod, `SELECT COUNT(*) AS n FROM ${p.n}`)
-        : p.tipo === 'store' ? await rows(prod, 'SELECT COUNT(*) AS n FROM registry WHERE store = ?', p.n)
-        : await rows(prod, 'SELECT COUNT(*) AS n FROM blobs WHERE store = ?', p.n);
+        : await rows(prod, 'SELECT COUNT(*) AS n FROM registry WHERE store = ?', p.n);
       console.log(`  ${p.tipo} ${p.n}: ${src[0]?.n ?? 0} righe`);
     }
     return;
@@ -140,4 +143,6 @@ async function main() {
   }
 }
 
-main();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((err) => { console.error(err.message); process.exitCode = 1; });
+}

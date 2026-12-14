@@ -329,16 +329,17 @@ await test("cambio esito (accetta) rimuove lo scarto agente, non quello manuale"
   assert.equal(marks[0].k, 'idealista.it:456');
   assert.equal(marks[0].origine, 'manuale');
 });
-await test('scarto manuale sulla stessa chiave: il ponte lo aggiorna ma il ripristino manuale vince', async () => {
+await test('scarto manuale sulla stessa chiave: il ponte lo conserva', async () => {
   const { db } = freshDb();
   const out = await create(db);
   const req = withCookie((await redeemToken(db, out.token)).session);
   const item = (await agentState(db, req)).items[0];
   await db.prepare("INSERT INTO marks (kind, k, motivo, categorie, data, url, titolo, origine, updated_at) VALUES ('scarto', 'immobiliare.it:immobiliare-123', 'scarto mio', '[]', '2026-12-10', '', '', 'manuale', 1)").bind().run();
-  // L'agente scarta: la voce diventa 'agente' (last-write-wins, stessa chiave).
+  // L'agente scarta: il giudizio manuale conserva autore e motivazione.
   await saveAnswer(db, req, { itemId: item.id, esito: 'scarta', note: 'caro', rev: 1 });
   let m = (await db.prepare("SELECT origine, motivo FROM marks WHERE k = 'immobiliare.it:immobiliare-123'").bind().all()).results[0];
-  assert.equal(m.origine, 'agente');
+  assert.equal(m.origine, 'manuale');
+  assert.equal(m.motivo, 'scarto mio');
   // Ripristino MANUALE (deleteMark senza filtro origine): rimuove tutto.
   const { deleteMark } = await import('./core/marks-db.mjs');
   await deleteMark(db, 'scarto', ['immobiliare.it:immobiliare-123']);

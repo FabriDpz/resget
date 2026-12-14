@@ -25,7 +25,7 @@ export async function onRequestPost({ request, env }) {
 
   const res = await saveAnswer(db, request, {
     itemId: body.itemId,
-    esito: body.esito === undefined ? null : body.esito,
+    esito: body.esito,
     note: body.note === undefined ? null : body.note,
         tags: body.tags,
     rev: Number(body.rev) || Date.now(),

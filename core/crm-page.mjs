@@ -249,7 +249,7 @@ function agentScript() {
     return utile > 0 && String(testo || '').trim().length >= MIN_TESTO;
   }
 
-  var S = { state: null, index: 0, pending: {}, saved: {}, busy: {}, errors: {}, summary: false };
+  var S = { state: null, index: 0, pending: {}, saved: {}, busy: {}, inflight: {}, errors: {}, summary: false };
 
   function key(id) { return 'radar-agent-' + id; }
   function current() { return S.state.items[S.index] || null; }
@@ -342,15 +342,16 @@ function agentScript() {
   // fallito, così il server può rifiutarla se nel frattempo è arrivata una
   // modifica più recente (last-write-wins, nessun ritorno al passato).
   function save(id, retry) {
+    if (S.busy[id]) return S.inflight[id].then(function () { return save(id, retry); });
     var p = S.pending[id];
     if (!p) return Promise.resolve();
     if (!retry && !isDirty(id)) { markStatus(id); return Promise.resolve(); }
-    if (!p.rev) p.rev = Date.now();
+    if (!p.rev) p.rev = Math.max(Date.now(), (answerOf(id).rev || 0) + 1);
     var payload = { itemId: id, esito: p.esito || null, note: p.note == null ? '' : p.note,
       tags: Array.isArray(p.tags) ? p.tags : [], rev: p.rev };
     S.busy[id] = true; delete S.errors[id];
     markStatus(id);
-    return fetch('/agent-api/answer', {
+    S.inflight[id] = fetch('/agent-api/answer', {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
@@ -367,7 +368,13 @@ function agentScript() {
                   tags: Array.isArray(it.tags) ? it.tags : [],
                   rev: (it.rev != null ? it.rev : payload.rev)
                 };
-                S.pending[id] = { esito: S.saved[id].esito, note: S.saved[id].note, tags: S.saved[id].tags.slice(), rev: 0 };
+        // Una risposta conferma soltanto lo snapshot inviato. Le modifiche
+        // digitate durante l'attesa restano pendenti e avranno una nuova rev.
+        if (S.pending[id] && S.pending[id].rev === payload.rev) {
+          S.pending[id] = { esito: S.saved[id].esito, note: S.saved[id].note, tags: S.saved[id].tags.slice(), rev: 0 };
+        } else if (isDirty(id)) {
+          schedule(id);
+        }
         if (res.body.tally) S.state.tally = res.body.tally;
         paintHeader(); paintDots();
       } else if (res.status === 401 || res.status === 403) {
@@ -383,6 +390,7 @@ function agentScript() {
       S.errors[id] = 'Connessione assente o lenta: il testo è ancora qui, riprova.';
       markStatus(id);
     });
+    return S.inflight[id];
   }
 
   function flushAll() {

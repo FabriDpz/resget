@@ -276,8 +276,8 @@ await ok('operatoriAdmin: default solo proprietario; env sporca non allarga', ()
 
 await ok('adminAccess: proprietario ok, collaboratore/ospite 403, senza cookie 401', async () => {
   const cookieFor = async (op) => cookieValue(await makeSiteCookie(SECRET, Date.now(), null, op));
-  const env2 = { CHAT_PASSWORD: SECRET };
-  assert.deepEqual(await adminAccess(req('/', { headers: { Cookie: await cookieFor('proprietario') } }), env2), { ok: true, operatore: 'proprietario' });
+  const env2 = { CHAT_PASSWORD: SECRET, ADMIN_PASSWORD: 'admin-pw' };
+  assert.deepEqual(await adminAccess(req('/', { headers: { Cookie: await cookieFor('proprietario'), [ADMIN_HEADER]: 'admin-pw' } }), env2), { ok: true, operatore: 'proprietario' });
   for (const op of ['collaboratore', 'ospite']) {
     const r = await adminAccess(req('/', { headers: { Cookie: await cookieFor(op) } }), env2);
     assert.equal(r.ok, false);
@@ -297,7 +297,7 @@ await ok('adminAccess: proprietario ok, collaboratore/ospite 403, senza cookie 4
   const enc = new TextEncoder();
   const key = await crypto.subtle.importKey('raw', enc.encode(SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const sig = [...new Uint8Array(await crypto.subtle.sign('HMAC', key, enc.encode(String(exp))))].map((b) => b.toString(16).padStart(2, '0')).join('');
-  const leg = await adminAccess(req('/', { headers: { Cookie: `${SITE_COOKIE}=${exp}.${sig}` } }), env2);
+  const leg = await adminAccess(req('/', { headers: { Cookie: `${SITE_COOKIE}=${exp}.${sig}`, [ADMIN_HEADER]: 'admin-pw' } }), env2);
   assert.equal(leg.ok, true, 'cookie legacy del proprietario deve continuare a funzionare');
 });
 
@@ -338,7 +338,7 @@ await ok('adminDenied: 403 JSON con X-Radar-Operatore', async () => {
 
 await ok('/api/admin: GET e POST bloccati per operatore non abilitato (senza DB)', async () => {
   const { onRequestGet, onRequestPost } = await import('./functions/api/admin/index.js');
-  const env2 = { CHAT_PASSWORD: SECRET, CRM_DB: null };
+  const env2 = { CHAT_PASSWORD: SECRET, ADMIN_PASSWORD: 'admin-pw', CRM_DB: null };
   const cookieOspite = cookieValue(await makeSiteCookie(SECRET, Date.now(), null, 'ospite'));
   const getOspite = await onRequestGet({ request: req('/api/admin?view=cruscotto', { headers: { Cookie: cookieOspite } }), env: env2 });
   assert.equal(getOspite.status, 403, 'GET admin concessa a ospite');
@@ -352,8 +352,8 @@ await ok('/api/admin: GET e POST bloccati per operatore non abilitato (senza DB)
   assert.equal((await onRequestGet({ request: req('/api/admin'), env: env2 })).status, 401);
   // Proprietario passa il gate e arriva al controllo del binding (503 senza DB).
   const cookieProp = cookieValue(await makeSiteCookie(SECRET, Date.now(), null, 'proprietario'));
-  assert.equal((await onRequestGet({ request: req('/api/admin?view=accesso', { headers: { Cookie: cookieProp } }), env: env2 })).status, 200);
-  assert.equal((await onRequestGet({ request: req('/api/admin?view=cruscotto', { headers: { Cookie: cookieProp } }), env: env2 })).status, 503);
+  assert.equal((await onRequestGet({ request: req('/api/admin?view=accesso', { headers: { Cookie: cookieProp, [ADMIN_HEADER]: 'admin-pw' } }), env: env2 })).status, 200);
+  assert.equal((await onRequestGet({ request: req('/api/admin?view=cruscotto', { headers: { Cookie: cookieProp, [ADMIN_HEADER]: 'admin-pw' } }), env: env2 })).status, 503);
 });
 
 await ok('/api/admin?view=accesso: operatore, whitelist e secondo fattore', async () => {

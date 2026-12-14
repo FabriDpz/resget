@@ -981,18 +981,18 @@ const json = async (res) => JSON.parse(await res.text());
 // env condiviso: CRM_DB è il dbLike con le migrazioni reali, quindi le Functions
 // girano esattamente come sul Worker.
 const { db } = freshDb();
-const env = { CHAT_PASSWORD: SECRET, CRM_DB: db };
-const get = (path, cookie) => onRequestGet({ request: req(path, { headers: { Cookie: cookie } }), env });
+const env = { CHAT_PASSWORD: SECRET, ADMIN_PASSWORD: 'admin-review-test', CRM_DB: db };
+const get = (path, cookie) => onRequestGet({ request: req(path, { headers: { Cookie: cookie, 'X-Admin-Auth': 'admin-review-test' } }), env });
 const post = (body, cookie) =>
-  onRequestPost({ request: req('/api/admin', { method: 'POST', headers: { Cookie: cookie }, body: JSON.stringify(body) }), env });
+  onRequestPost({ request: req('/api/admin', { method: 'POST', headers: { Cookie: cookie, 'X-Admin-Auth': 'admin-review-test' }, body: JSON.stringify(body) }), env });
 const cookieProp = cookieValue(await makeSiteCookie(SECRET, Date.now(), null, 'proprietario'));
 const cookieColl = cookieValue(await makeSiteCookie(SECRET, Date.now(), null, 'collaboratore'));
 const cookieOsp = cookieValue(await makeSiteCookie(SECRET, Date.now(), null, 'ospite'));
 // Il collaboratore è fuori da OPERATORI_ADMIN_DEFAULT: serve un env che lo ammetta
 // esplicitamente, altrimenti il gate risponde 403 prima ancora della op.
-const envColl = { CHAT_PASSWORD: SECRET, CRM_DB: db, ADMIN_OPERATORI: 'proprietario,collaboratore' };
+const envColl = { CHAT_PASSWORD: SECRET, ADMIN_PASSWORD: 'admin-review-test', CRM_DB: db, ADMIN_OPERATORI: 'proprietario,collaboratore' };
 const postAs = (body, cookie, e = env) =>
-  onRequestPost({ request: req('/api/admin', { method: 'POST', headers: { Cookie: cookie }, body: JSON.stringify(body) }), env: e });
+  onRequestPost({ request: req('/api/admin', { method: 'POST', headers: { Cookie: cookie, 'X-Admin-Auth': 'admin-review-test' }, body: JSON.stringify(body) }), env: e });
 
 await test('GET ?view=revisione: coda, funnel ed enum per la UI', async () => {
   await campionaRevisione(db, { scarti: scartiSintetici(4), n: 4, stamp: 'run-api', nowMs: ORA, rnd: rndDaSeme(20) });
@@ -1085,7 +1085,7 @@ await test('il gate resta fail-closed anche sulla nuova view/op', async () => {
   });
   eq(res.status, 403, 'POST bloccata');
   eq(await count(db, NOME_TABELLA, `WHERE stato=?`, STATO_VERIFICATA), verificatePrima, 'nessun esito scritto');
-  const noDb = await onRequestGet({ request: req('/api/admin?view=revisione', { headers: { Cookie: cookieProp } }), env: { CHAT_PASSWORD: SECRET, CRM_DB: null } });
+  const noDb = await onRequestGet({ request: req('/api/admin?view=revisione', { headers: { Cookie: cookieProp, 'X-Admin-Auth': 'admin-review-test' } }), env: { CHAT_PASSWORD: SECRET, ADMIN_PASSWORD: 'admin-review-test', CRM_DB: null } });
   eq(noDb.status, 503, 'binding D1 mancante');
 });
 

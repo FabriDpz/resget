@@ -167,14 +167,14 @@ export async function operatorFromRequest(request, secret, now = Date.now()) {
 //  2. operatore nella whitelist admin — default SOLO 'proprietario', quindi
 //     collaboratore/ospite e il client legacy X-Chat-Auth ('sconosciuto')
 //     prendono 403 anche se hanno la password giusta;
-//  3. secondo fattore opzionale: se env.ADMIN_PASSWORD è configurato serve
-//     anche quello, come header X-Admin-Auth (client/script) oppure come
+//  3. credenziale admin distinta obbligatoria: env.ADMIN_PASSWORD serve
+//     come header X-Admin-Auth (client/script) oppure come
 //     cookie dedicato radar_admin firmato con ADMIN_PASSWORD (browser: lo
 //     emette POST /__login quando il form porta il campo admin_password).
 //     Cookie dedicato e non riuso di CHAT_PASSWORD: sono secret distinti e la
 //     firma del cookie admin non deve poter aprire nient'altro.
-// Se ADMIN_PASSWORD NON è configurato valgono solo 1+2: il comportamento resta
-// quello attuale, ristretto per operatore.
+// ADMIN_PASSWORD assente o uguale alla password condivisa = admin chiuso.
+// L'etichetta scelta al login identifica le azioni, non prova un privilegio.
 // ---------------------------------------------------------------------------
 export const ADMIN_COOKIE = 'radar_admin';
 export const ADMIN_HEADER = 'X-Admin-Auth';
@@ -237,15 +237,17 @@ export async function adminAccess(request, env = {}, now = Date.now()) {
       error: `Operatore "${sito.operatore}" non abilitato all'admin (ammessi: ${ammessi.join(', ')}).`,
     };
   }
-  if (env.ADMIN_PASSWORD) {
-    const headerOk = passwordMatches(request.headers.get(ADMIN_HEADER) || '', env.ADMIN_PASSWORD);
-    const cookieOk = await hasValidAdminCookie(request, env.ADMIN_PASSWORD, now);
-    if (!headerOk && !cookieOk) {
-      return {
-        ok: false, operatore: sito.operatore, status: 403,
-        error: 'Password admin richiesta: esci e rientra inserendola nel form di accesso (o invia l\'header X-Admin-Auth).',
-      };
-    }
+  if (!env.ADMIN_PASSWORD || passwordMatches(env.ADMIN_PASSWORD, env.CHAT_PASSWORD)) {
+    return { ok: false, operatore: sito.operatore, status: 503,
+      error: 'Admin non configurato: imposta ADMIN_PASSWORD con una password distinta da CHAT_PASSWORD.' };
+  }
+  const headerOk = passwordMatches(request.headers.get(ADMIN_HEADER) || '', env.ADMIN_PASSWORD);
+  const cookieOk = await hasValidAdminCookie(request, env.ADMIN_PASSWORD, now);
+  if (!headerOk && !cookieOk) {
+    return {
+      ok: false, operatore: sito.operatore, status: 403,
+      error: "Password admin richiesta: esci e rientra inserendola nel form di accesso (o invia l'header X-Admin-Auth).",
+    };
   }
   return { ok: true, operatore: sito.operatore };
 }

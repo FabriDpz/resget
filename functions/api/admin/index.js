@@ -4,8 +4,8 @@
 // (decisione PO 13/12): la password è condivisa, quindi da sola non basta per
 // le operazioni che toccano dati e impostazioni di tutti. Qui serve
 // l'etichetta operatore del cookie firmato nella whitelist admin (default:
-// solo 'proprietario') e, se env.ADMIN_PASSWORD è configurato, anche quel
-// secondo fattore (header X-Admin-Auth o cookie radar_admin del login).
+// solo 'proprietario') e la password distinta obbligatoria ADMIN_PASSWORD.
+// Credenziale fornita come header X-Admin-Auth o cookie radar_admin del login.
 // Chi non passa prende 403 JSON con l'operatore nell'header X-Radar-Operatore.
 //
 //   GET  ?view=cruscotto         → storico run + conteggi (default)

@@ -122,18 +122,13 @@
     marksBanner();
   }
   const outboxCount = () => outboxRead().length;
-  // Firma di dedup: stessa api+op+keys → l'ultima vince (una entry per chiavi).
-  function outboxSig(api, op) {
-    const keys = Array.isArray(op?.keys) ? [...op.keys].sort().join('|') : '';
-    return `${api}::${op?.op || ''}::${op?.kind || ''}::${keys}`;
-  }
+  // Ogni azione conserva la propria posizione: save/delete/save e i passaggi
+  // intermedi della pipeline devono arrivare al server nello stesso ordine.
   function outboxEnqueue(api, op) {
     if (location.protocol === 'file:') return; // file://: comportamento storico invariato
     const items = outboxRead();
-    const sig = outboxSig(api, op);
-    const i = items.findIndex((x) => outboxSig(x.api, x.op) === sig);
     const item = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, api, op, ts: Date.now() };
-    if (i >= 0) items[i] = item; else items.push(item); // FIFO: la sovrascrittura tiene la posizione
+    items.push(item);
     outboxWrite(items);
   }
   function pipePost(op) { return pipeFetch('', { method: 'POST', body: JSON.stringify(op) }); }
@@ -180,16 +175,9 @@
     MARKS.queue = MARKS.queue.then(async () => {
       try {
         await outboxReplay();
-        // Riallineamento come marksRetry: dopo il replay il server è la fonte.
-        const res = await marksFetch('');
-        if (res.ok && res.body?.registri) {
-          applyRegistri(res.body.registri);
-          MARKS.failed = false;
-        } else {
-          MARKS.failed = res.status !== 404 && res.status !== 405;
-        }
-        marksBanner();
-        render();
+        // Riprende anche una migrazione legacy fallita, prima di sostituire
+        // la cache locale con i registri del server.
+        await loadMarks();
         await loadPipeline();
       } finally { outboxBusy = false; }
     });
@@ -234,7 +222,9 @@
   // D40: se la POST fallisce l'operazione entra nell'outbox persistente.
   function marksPush(op) {
     MARKS.queue = MARKS.queue.then(async () => {
-      const res = await marksFetch('', { method: 'POST', body: JSON.stringify(op) });
+      const res = outboxCount() > 0
+        ? { ok: false, status: 0, body: null }
+        : await marksFetch('', { method: 'POST', body: JSON.stringify(op) });
       // 404/405 = server solo statico: niente outbox (ambiente noto, non guasto).
       if (!res.ok && res.status !== 404 && res.status !== 405) outboxEnqueue('marks', op);
       MARKS.failed = !res.ok;
@@ -292,7 +282,18 @@
       }
       if (hasLegacy) {
         const m = await marksFetch('', { method: 'POST', body: JSON.stringify({ op: 'migrate', registri: legacy }) });
-        if (m.ok && m.body?.registri) registri = m.body.registri;
+        if (!m.ok || !m.body?.registri) {
+          // Nessun flag né pulizia prima della conferma del server. Mantieni
+          // visibili i giudizi locali e ritenta la migrazione al prossimo load.
+          for (const [kind, reg] of Object.entries(legacy)) registri[kind] = { ...reg, ...(registri[kind] || {}) };
+          applyRegistri(registri);
+          MARKS.loaded = true;
+          MARKS.failed = true;
+          marksBanner();
+          render();
+          return;
+        }
+        registri = m.body.registri;
       }
       try { localStorage.setItem(MIGRATED_LS, '1'); } catch { /* storage negato */ }
     }
@@ -1296,7 +1297,9 @@
   const pipeRifiuto = (res) => res.status === 404 || res.status === 405 || res.status === 409;
   function pipePush(op) {
     PIPE.queue = PIPE.queue.then(async () => {
-      const res = await pipeFetch('', { method: 'POST', body: JSON.stringify(op) });
+      const res = outboxCount() > 0
+        ? { ok: false, status: 0, body: null }
+        : await pipeFetch('', { method: 'POST', body: JSON.stringify(op) });
       PIPE.failed = !res.ok && !pipeRifiuto(res);
       if (!res.ok && !pipeRifiuto(res)) { outboxEnqueue('pipeline', op); pipeCacheSave(); }
       return res;

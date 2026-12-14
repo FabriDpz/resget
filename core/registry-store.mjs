@@ -67,6 +67,10 @@ export function kvStore(db, store, { legacyFile = null } = {}) {
   let data = null;          // snapshot corrente (chiave → valore JSON-parsed)
   const dirty = new Map();  // chiave → valore | TOMBSTONE
   const TOMBSTONE = Symbol('del');
+  const versions = new Map();
+  let version = 0;
+  let flushChain = Promise.resolve();
+  const markDirty = (k, v) => { dirty.set(k, v); versions.set(k, ++version); };
 
   return {
     store,
@@ -82,7 +86,7 @@ export function kvStore(db, store, { legacyFile = null } = {}) {
         try { legacy = JSON.parse(fs.readFileSync(legacyFile, 'utf8')); } catch { /* file corrotto: store vuoto */ }
         if (legacy && typeof legacy === 'object' && !Array.isArray(legacy) && Object.keys(legacy).length) {
           data = legacy;
-          for (const [k, v] of Object.entries(legacy)) dirty.set(k, v);
+          for (const [k, v] of Object.entries(legacy)) markDirty(k, v);
           await this.flush();
           this.legacyImported = true;
         }
@@ -94,41 +98,49 @@ export function kvStore(db, store, { legacyFile = null } = {}) {
     set(k, v) {
       if (!data) throw new Error(`kvStore(${store}): load() prima di set()`);
       data[k] = v;
-      dirty.set(k, v);
+      markDirty(k, v);
     },
     delete(k) {
       if (!data) throw new Error(`kvStore(${store}): load() prima di delete()`);
       delete data[k];
-      dirty.set(k, TOMBSTONE);
+      markDirty(k, TOMBSTONE);
     },
     // Sostituzione wholesale (registri whole-file: load → mutazione → replace).
     replace(obj) {
       if (!data) throw new Error(`kvStore(${store}): load() prima di replace()`);
-      for (const k of Object.keys(data)) if (!(k in obj)) dirty.set(k, TOMBSTONE);
+      for (const k of Object.keys(data)) if (!(k in obj)) markDirty(k, TOMBSTONE);
       for (const [k, v] of Object.entries(obj)) {
-        if (JSON.stringify(data[k]) !== JSON.stringify(v)) dirty.set(k, v);
+        if (JSON.stringify(data[k]) !== JSON.stringify(v)) markDirty(k, v);
       }
       data = { ...obj };
     },
     pending() { return dirty.size; },
-    // Invia le sole chiavi mutate. Idempotente: dopo il flush dirty è vuoto.
-    async flush(nowMs = Date.now()) {
-      if (!dirty.size) return 0;
-      const stmts = [];
-      for (const [k, v] of dirty) {
-        if (v === TOMBSTONE) {
-          stmts.push({ sql: 'DELETE FROM registry WHERE store = ? AND k = ?', params: [store, k] });
-        } else {
-          stmts.push({
-            sql: `INSERT INTO registry (store, k, v, updated_at) VALUES (?, ?, ?, ?)
-                  ON CONFLICT(store, k) DO UPDATE SET v = excluded.v, updated_at = excluded.updated_at`,
-            params: [store, k, JSON.stringify(v), nowMs],
-          });
+    // Serializza le scritture; un set/delete durante l'I/O resta pendente,
+    // anche se riusa lo stesso oggetto o la stessa chiave del batch in corso.
+    flush(nowMs = Date.now()) {
+      const run = flushChain.then(async () => {
+        if (!dirty.size) return 0;
+        const snapshot = new Map(versions);
+        const stmts = [];
+        for (const [k, v] of dirty) {
+          if (v === TOMBSTONE) {
+            stmts.push({ sql: 'DELETE FROM registry WHERE store = ? AND k = ?', params: [store, k] });
+          } else {
+            stmts.push({
+              sql: `INSERT INTO registry (store, k, v, updated_at) VALUES (?, ?, ?, ?)
+                    ON CONFLICT(store, k) DO UPDATE SET v = excluded.v, updated_at = excluded.updated_at`,
+              params: [store, k, JSON.stringify(v), nowMs],
+            });
+          }
         }
-      }
-      const n = await runBatches(db, stmts);
-      dirty.clear();
-      return n;
+        const n = await runBatches(db, stmts);
+        for (const [k, v] of snapshot) {
+          if (versions.get(k) === v) { dirty.delete(k); versions.delete(k); }
+        }
+        return n;
+      });
+      flushChain = run.catch(() => {});
+      return run;
     },
   };
 }

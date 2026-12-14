@@ -107,7 +107,8 @@ export async function saveMark(db, kind, keys, entry, nowMs = now()) {
        ON CONFLICT(kind, k) DO UPDATE SET
          motivo = excluded.motivo, categorie = excluded.categorie, data = excluded.data,
          url = excluded.url, titolo = excluded.titolo, origine = excluded.origine,
-         prezzo = excluded.prezzo, chi = excluded.chi, updated_at = excluded.updated_at`
+         prezzo = excluded.prezzo, chi = excluded.chi, updated_at = excluded.updated_at
+       WHERE excluded.origine != 'agente' OR marks.origine = 'agente'`
     ).bind(m.kind, m.k, m.motivo, m.categorie, m.data, m.url, m.titolo, m.origine, m.prezzo, m.chi, m.updated_at);
   });
   await db.batch(stmts);

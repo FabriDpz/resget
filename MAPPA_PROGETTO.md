@@ -96,7 +96,7 @@ La struttura `<portale>/` è un modello comune, non uniforme: alcune fonti diffe
 | [scripts/import-agent-scarti.mjs](scripts/import-agent-scarti.mjs) | Backfill one-shot (D37): importa gli esiti `scarta` delle valutazioni nel registro marks con `origine='agente'` e la nota come motivo. `--dev` per lo sviluppo, `--dry` per il solo elenco. |
 | [scripts/import-agent-accettati.mjs](scripts/import-agent-accettati.mjs) | Backfill one-shot (D38): esiti `accetta` dell'agente → marks `kind='accettato'` con prezzo. `--dev`, `--dry`. |
 | [scripts/registri-import.mjs](scripts/registri-import.mjs) | Import one-shot (D38) dei JSON legacy nei registri D1 dev (vision/decision/dedup/cache/ledger/prezzi…) via bulk SQL idempotente. `--dry` per il solo conteggio. |
-| [scripts/sync-dev.mjs](scripts/sync-dev.mjs) | Copia marks/pipeline/registry/blobs dal D1 prod al dev («Aggiorna dev da prod», D39); avanzamento in `sync_jobs`, visibile dalla sezione Admin. |
+| [scripts/sync-dev.mjs](scripts/sync-dev.mjs) | Copia le tabelle operative e i soli store umani `settings` e `filters_learned` da prod a dev. Registri AI, cache, report e ledger di sviluppo restano intatti. `--only` rifiuta i registri macchina. Snapshot preliminare e avanzamento su `sync_jobs`. |
 | [scripts/filtri-affina.mjs](scripts/filtri-affina.mjs) | Auto-affinamento filtri (D41): motivi affinabili → cluster per categoria → regex proposte dal modello → copertura ≥3 + non-regressione ZERO → attivazione automatica o quarantena. `--dry-run`, `--list`, `--max-calls N`. Fase di run-all dopo dedup-AI (`--no-affina` per saltare). |
 | [scripts/test-all.mjs](scripts/test-all.mjs) | `npm test`: tutte le suite unit in serie; esclusi i test che richiedono un server vivo (`test-sito-*`, `*-e2e`, `test-font-mobile`). |
 | [functions/](functions/) | Pages Functions: `api/chat.js`, `api/marks.js` (D33: `chi` dal cookie, D53), `api/pipeline.js` (D39: `chi` dal cookie, D53), `api/admin/index.js` (D39: cruscotto/dump/snapshot/sync/settings; da D53 gate su 3 livelli fail-closed 401/403 + vista `?view=accesso`), `api/admin-local/bundle.js` (zip del bundle via `env.ASSETS` + manifest `__bundle-manifest.json` scritto dal build), `api/_middleware.js` (gate password, fail-closed), `_middleware.js` (login: scelta operatore + eventuale `admin_password` → cookie `radar_site` a 3 segmenti e cookie `radar_admin`). Sito intero protetto da Cloudflare Access (D12). |
@@ -132,7 +132,7 @@ La struttura `<portale>/` è un modello comune, non uniforme: alcune fonti diffe
 | [marks-db.mjs](core/marks-db.mjs) | Registro marks su D1: kind scarto/visitato/selezionato/accettato, `origine` manuale/agente, `prezzo` congelato allo scarto. |
 | [pipeline-db.mjs](core/pipeline-db.mjs) | Pipeline post-selezione (D39): fasi selezionato→contattato→appuntamento→visitato→offerta→risposta→chiuso, storico append-only con note, campi offerta dedicati. D40: `origine` (manuale/agente) e `visitaEsito` tipizzato (interessato/da_rivedere/scartare). D42: la fase d'ingresso «selezionato» = supporter ha approvato, agenzia non ancora contattata; `FASI_AGENTE` delimita le fasi ancora rimovibili dal cambio esito del supporter. D55: **macchina a stati** `TRANSIZIONI` (+1 avanti, −1 indietro, `chiuso→selezionato`) con `TransizioneNonValida`/409, `saveFase` atomica a due passi, `allowAnyPhase` interno, e singola verità "visitato" via `dettaglioVisitato`/`isVisitato`. |
 | [filters-learned.mjs](core/filters-learned.mjs) | Regole imparate dai motivi di scarto (D41, puro): validazione regex, non-regressione ZERO sui selezionati, copertura ≥3 scarti verificata, stati attiva/quarantena/revocata. |
-| [site-auth.mjs](core/site-auth.mjs) | Autenticazione del sito (puro, Node+Worker): cookie firmato `radar_site=<exp>.<operatore>.<sig>` (D53; accetta il legacy a 2 segmenti → operatore default), whitelist `OPERATORI` con `normalizeOperatore`/`normalizzaChi`, `operatorFromRequest` usato dalle API per scrivere `chi`. Gate admin separato: `operatoriAdmin(env)` (`ADMIN_OPERATORI`), cookie dedicato `radar_admin` firmato con `ADMIN_PASSWORD` o header `X-Admin-Auth`, `adminAccess`/`adminDenied`, `loginPageHtml` con select operatore. Confronti password in `timingSafeEqual`. |
+| [site-auth.mjs](core/site-auth.mjs) | Autenticazione del sito (puro, Node+Worker): cookie firmato `radar_site=<exp>.<operatore>.<sig>` (D53; accetta il legacy a 2 segmenti → operatore default), whitelist `OPERATORI` con `normalizeOperatore`/`normalizzaChi`, `operatorFromRequest` usato dalle API per scrivere `chi`. Gate admin separato: `operatoriAdmin(env)` (`ADMIN_OPERATORI`), credenziale `ADMIN_PASSWORD` obbligatoria e distinta da `CHAT_PASSWORD`, cookie dedicato `radar_admin` o header `X-Admin-Auth`, `adminAccess`/`adminDenied`, `loginPageHtml` con select operatore. Confronti password in `timingSafeEqual`. |
 | [filters-learned-load.mjs](core/filters-learned-load.mjs) | Caricamento una-tantum delle regole attive per runner/build (D41, fail-open → []). Ambiente risolto da `settingsEnv()` (D54: default prod). |
 | [ics.mjs](core/ics.mjs) | Export calendario .ics (D40, puro): VEVENT giorno intero RFC 5545, escaping e folding a 75 ottetti UTF-8. Gemello client inline in app.js. |
 | [admin-db.mjs](core/admin-db.mjs) | Sezione Admin (D39): cruscotto (run, conteggi, marks per kind, pipeline per fase, coda revisione e funnel D56), dump SQL/JSON, snapshot con retention, stato sync. |
@@ -271,3 +271,31 @@ Le verifiche sono script Node separati, lanciati in serie da **`npm test`** (`sc
 | Cambiare modello o interpretazione AI | `core/ai-config.mjs`, `core/ai.mjs` e lo script AI relativo al compito. |
 
 I requisiti storici sono in [immobiliare.it/requisiti-immobilare.md](immobiliare.it/requisiti-immobilare.md); le decisioni trasversali e le successive evoluzioni sono in [DECISIONI.md](DECISIONI.md). Dove la documentazione storica riporta percorsi o conteggi precedenti, questa mappa usa la struttura e i registri del codice attuale.
+
+
+## Correzioni della code review del 14/12/2026
+
+I salvataggi delle valutazioni applicano il confronto della revisione e le
+proiezioni su marks/pipeline in un unico batch atomico D1. I campi omessi si
+conservano; `esito: null` annulla la scelta e rimuove solo le proiezioni agente.
+Gli scarti manuali hanno precedenza sulle valutazioni e sui backfill agente.
+Il client conserva le modifiche digitate durante l'autosalvataggio e invia una
+sola richiesta per scheda alla volta, con revisioni crescenti.
+
+La coda offline conserva ogni operazione in ordine, inclusi i passaggi intermedi
+della pipeline. Una migrazione legacy fallita conserva i dati locali e non imposta il flag di
+completamento; il pulsante Riprova ripete anche la migrazione. Un esito visita vuoto
+cancella il valore precedente, mentre un campo omesso lo conserva.
+
+Admin richiede sempre una `ADMIN_PASSWORD` distinta dalla password condivisa.
+Senza questa configurazione il sito operativo resta accessibile e Admin risponde
+503. Per configurare il secret prima del deploy, usare il prompt interattivo:
+
+```powershell
+node node_modules/wrangler/bin/wrangler.js pages secret put ADMIN_PASSWORD --project-name radar-flip
+node node_modules/wrangler/bin/wrangler.js pages secret put ADMIN_PASSWORD --project-name radar-flip-dev
+```
+
+In locale, impostare lo stesso nome di variabile in `.dev.vars`.
+La configurazione dei secret e il deploy sono operazioni separate dai fix.
+Le regressioni sono coperte da `node test-review-fixes.mjs` e incluse in `npm test`.

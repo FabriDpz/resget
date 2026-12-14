@@ -36,7 +36,7 @@ export const TABELLE_DATI = ['requests', 'request_items', 'answers', 'invites', 
 // registry e blobs sono KV: si copiano per store, non per tabella intera.
 // 'funnel' è lo store del funnel persistito (core/scarti-revisione.mjs):
 // seguirlo nel sync porta sul dev anche l'aggregato mostrato dal cruscotto.
-export const STORE_SYNC = ['vision', 'decision', 'dedup_ai', 'ai_cache', 'residui', 'lead_verifiche', 'affitti_vision', 'run_reports', 'settings', 'funnel'];
+export const STORE_SYNC = ['vision', 'decision', 'dedup_ai', 'ai_cache', 'residui', 'lead_verifiche', 'affitti_vision', 'run_reports', 'settings', 'filters_learned', 'funnel'];
 export const BLOB_SYNC = ['ledger', 'ledger_affitti'];
 
 const q = async (db, sql, ...args) => (await db.prepare(sql).bind(...args).all()).results || [];

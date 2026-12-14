@@ -4,6 +4,7 @@
 #
 # Secrets (MAI qui, si impostano una volta con wrangler pages secret put):
 #   AI_API_KEY      → chiave Alibaba token-plan (la stessa di ~/.bailian)
+#   ADMIN_PASSWORD  -> password distinta obbligatoria per Admin
 #   CHAT_PASSWORD   → password della chat online
 # Variabili non segrete: vedi [vars].
 

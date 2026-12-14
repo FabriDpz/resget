@@ -7,7 +7,7 @@
 #   - D1 = radar-crm-dev con remote = true → il localhost legge/scrive SEMPRE
 #     sul D1 remoto di sviluppo, mai su una copia locale (niente disallineamenti)
 #   - nome progetto radar-flip-dev (irrilevante in dev, evita confusione nei log)
-# Secrets: .dev.vars (CHAT_PASSWORD, AI_API_KEY), come prima.
+# Secrets: .dev.vars (CHAT_PASSWORD, ADMIN_PASSWORD distinta, AI_API_KEY), come prima.
 # ---------------------------------------------------------------------------
 
 name = "radar-flip-dev"

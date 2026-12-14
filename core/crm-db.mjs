@@ -17,10 +17,10 @@
 // ---------------------------------------------------------------------------
 
 import { INVITE_TTL_MS, newToken, sha256Hex, readCookie, sameHash, AGENT_COOKIE,
-  canAgentWrite, answerShouldApply, tally, snapshotItems } from './crm.mjs';
+  canAgentWrite, tally, snapshotItems } from './crm.mjs';
 import { normalizzaCategorie } from './motivi-scarto.mjs';
-import { saveMark, deleteMark } from './marks-db.mjs';
-import { saveFase, FASI_AGENTE } from './pipeline-db.mjs';
+import { saveMark, deleteMark, normalizeMark } from './marks-db.mjs';
+import { saveFase, FASI_AGENTE, normalizeFase } from './pipeline-db.mjs';
 
 const SESSION_TTL_MS = INVITE_TTL_MS; // la sessione agente vive quanto l'invito
 const now = () => Date.now();
@@ -310,9 +310,10 @@ export async function agentState(db, request, nowMs = now()) {
 
 // Scrittura di un esito/nota/categorie. Controlli ripetuti a ogni chiamata:
 // sessione → richiesta scrivibile → immobile appartenente alla richiesta.
+// `esito`: omesso conserva, null annulla esplicitamente la scelta.
 // `tags`: undefined/null = conserva le categorie salvate, altrimenti sostituisce
 // (array vuoto = svuota). Gli id ignoti sono scartati da normalizzaCategorie.
-export async function saveAnswer(db, request, { itemId, esito = null, note = null, tags, rev = 0 }, nowMs = now()) {
+export async function saveAnswer(db, request, { itemId, esito, note = null, tags, rev = 0 }, nowMs = now()) {
   const ctx = await agentContext(db, request, nowMs);
   if (!ctx) return { ok: false, status: 401, reason: 'unauthorized' };
   if (ctx.reason) return { ok: false, status: 403, reason: ctx.reason };
@@ -327,41 +328,83 @@ export async function saveAnswer(db, request, { itemId, esito = null, note = nul
   }
   const noteText = note === null || note === undefined ? null : String(note).slice(0, 2000);
 
-  const stored = await one(db, 'SELECT * FROM answers WHERE request_item_id = ?', item.id);
-  const incoming = Number(rev) || 0;
-  // Un retry con rev vecchia non deve sovrascrivere una modifica più recente.
-  if (stored && !answerShouldApply(incoming, stored.rev)) {
-      return { ok: true, reason: 'stale',
-        item: { id: item.id, esito: stored.esito, note: stored.note, tags: parseTags(stored.note_tags), rev: stored.rev } };
-  }
-    // Semantica per campo: esito esplicito vince, note e categorie omesse
-    // conservano quelle salvate.
-  const nextEsito = clean ?? (stored ? stored.esito : null);
-  const nextNote = noteText ?? (stored ? stored.note : '');
-    const nextTags = tags === undefined || tags === null
-      ? parseTags(stored?.note_tags)
-      : normalizzaCategorie(tags);
-
-  if (stored) {
-      await run(db, 'UPDATE answers SET esito = ?, note = ?, note_tags = ?, rev = ?, updated_at = ? WHERE request_item_id = ?',
-        nextEsito, nextNote, JSON.stringify(nextTags), incoming, nowMs, item.id);
-  } else {
-      await run(db, 'INSERT INTO answers (request_item_id, request_id, esito, note, note_tags, rev, updated_at) VALUES (?,?,?,?,?,?,?)',
-        item.id, ctx.request.id, nextEsito, nextNote, JSON.stringify(nextTags), incoming, nowMs);
-  }
-  // D37: lo scarto dell'agente vale come scarto manuale (origine 'agente').
-  await syncAgentScarto(db, item,
-    { esito: nextEsito, note: nextNote, note_tags: JSON.stringify(nextTags), updated_at: nowMs },
-    ctx.request, nowMs);
-  // D38: ponte simmetrico per 'accetta' → kind 'accettato' (non nasconde).
-  await syncAgentAccettato(db, item,
-    { esito: nextEsito, note: nextNote, note_tags: JSON.stringify(nextTags), updated_at: nowMs },
-    ctx.request, nowMs);
+  const incoming = Number(rev);
+  if (!Number.isSafeInteger(incoming) || incoming < 0) return { ok: false, status: 400, reason: 'rev' };
+  const keepTags = tags === undefined || tags === null;
+  const nextTags = JSON.stringify(keepTags ? [] : normalizzaCategorie(tags));
+  // Il confronto della revisione e le proiezioni marks/pipeline sono nella
+  // STESSA transazione D1. I campi omessi si conservano nel database, anche se
+  // un altro salvataggio li modifica mentre questa richiesta resta in attesa.
+  const write = db.prepare(
+    `INSERT INTO answers (request_item_id, request_id, esito, note, note_tags, rev, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(request_item_id) DO UPDATE SET
+       esito = CASE WHEN ? THEN answers.esito ELSE excluded.esito END,
+       note = CASE WHEN ? THEN answers.note ELSE excluded.note END,
+       note_tags = CASE WHEN ? THEN answers.note_tags ELSE excluded.note_tags END,
+       rev = excluded.rev, updated_at = excluded.updated_at
+     WHERE excluded.rev >= answers.rev`
+  ).bind(item.id, ctx.request.id, clean, noteText ?? '', nextTags, incoming, nowMs,
+    esito === undefined ? 1 : 0, noteText === null ? 1 : 0, keepTags ? 1 : 0);
+  await db.batch([write, ...agentAnswerSyncStatements(db, item, ctx.request, incoming, nowMs)]);
+  const actual = await one(db, 'SELECT * FROM answers WHERE request_item_id = ?', item.id);
   return {
     ok: true,
-      item: { id: item.id, esito: nextEsito, note: nextNote, tags: nextTags, rev: incoming },
+    ...(Number(actual.rev) > incoming ? { reason: 'stale' } : {}),
+    item: { id: item.id, esito: actual.esito, note: actual.note, tags: parseTags(actual.note_tags), rev: Number(actual.rev) },
     tally: tally(await listItems(db, ctx.request.id), await listAnswers(db, ctx.request.id)),
   };
+}
+
+// Proiezioni condizionate all'esito effettivo della revisione appena scritta.
+// Una revisione superata non modifica neppure marks o pipeline. Gli helper
+// pubblici di backfill restano disponibili, con la stessa normalizzazione.
+function agentAnswerSyncStatements(db, item, request, rev, nowMs) {
+  const keys = agentScartoKeys(item);
+  if (!keys.length) return [];
+  const k = keys[0];
+  const chi = String(request?.recipient || '').trim() || 'supporter';
+  const active = 'SELECT 1 FROM answers WHERE request_item_id = ? AND rev = ?';
+  const stmts = [];
+  for (const [kind, esito, fallback] of [
+    ['scarto', 'scarta', `Scartato dal supporter ${chi} (valutazione senza nota)`],
+    ['accettato', 'accetta', `Selezionato dal supporter ${chi}`],
+  ]) {
+    const m = normalizeMark(kind, k, { ...agentScartoEntry(item, {}, request, nowMs), prezzo: item.price }, nowMs);
+    stmts.push(db.prepare(
+      `INSERT INTO marks (kind, k, motivo, categorie, data, url, titolo, origine, prezzo, chi, updated_at)
+       SELECT ?, ?, substr(CASE WHEN trim(a.note) != '' THEN trim(a.note) ELSE ? END, 1, ?),
+         CASE WHEN ? = 'scarto' AND a.note_tags = '[]' THEN '["altro"]' ELSE a.note_tags END,
+         ?, ?, ?, 'agente', ?, ?, ?
+       FROM answers a WHERE a.request_item_id = ? AND a.rev = ? AND a.esito = ?
+       ON CONFLICT(kind, k) DO UPDATE SET motivo = excluded.motivo, categorie = excluded.categorie,
+         data = excluded.data, url = excluded.url, titolo = excluded.titolo,
+         prezzo = excluded.prezzo, chi = excluded.chi, updated_at = excluded.updated_at
+       WHERE marks.origine = 'agente'`
+    ).bind(kind, k, fallback, 2000, kind, m.data, m.url, m.titolo, m.prezzo, m.chi, nowMs, item.id, rev, esito));
+    stmts.push(db.prepare(
+      `DELETE FROM marks WHERE kind = ? AND k = ? AND origine = 'agente'
+       AND EXISTS (${active} AND esito IS NOT ?)`
+    ).bind(kind, k, item.id, rev, esito));
+  }
+  const p = normalizeFase(k, { fase: 'selezionato', origine: 'agente', url: item.url, titolo: item.title }, nowMs);
+  const prefix = `Selezionato dal supporter ${chi}`;
+  const suffix = ". Contattare l'agenzia che gestisce l'annuncio per fissare la visita.";
+  // json_object conserva le note nello storico senza interpolare testo in SQL.
+  stmts.push(db.prepare(
+    `INSERT INTO pipeline (k, fase, data, note, storico, url, titolo, updated_at, origine, chi)
+     SELECT ?, 'selezionato', ?, note,
+       json_array(json_object('fase', 'selezionato', 'data', ?, 'note', note)), ?, ?, ?, 'agente', ?
+     FROM (SELECT substr(? || CASE WHEN trim(note) != '' THEN ' — ' || trim(note) ELSE '' END || ?, 1, 2000) AS note
+       FROM answers WHERE request_item_id = ? AND rev = ? AND esito = 'accetta') WHERE 1
+     ON CONFLICT(k) DO NOTHING`
+  ).bind(k, p.data, p.data, p.url, p.titolo, nowMs, p.chi, prefix, suffix, item.id, rev));
+  const fph = FASI_AGENTE.map(() => '?').join(',');
+  stmts.push(db.prepare(
+    `DELETE FROM pipeline WHERE k = ? AND origine = 'agente' AND fase IN (${fph})
+     AND EXISTS (${active} AND esito IS NOT 'accetta')`
+  ).bind(k, ...FASI_AGENTE, item.id, rev));
+  return stmts;
 }
 
 // ---------------------------------------------------------------------------

@@ -127,7 +127,7 @@ export function normalizeFase(k, v = {}, nowMs = now()) {
   const out = {
     k: key, fase, data, note, url: urlConfrontabile(v.url || ''), titolo: String(v.titolo || '').slice(0, 300), updated_at: nowMs,
     origine: ORIGINI.includes(String(v.origine || '')) ? String(v.origine) : 'manuale',
-    visitaEsito: VISITA_ESITI.includes(String(v.visitaEsito || '')) ? String(v.visitaEsito || '') : '',
+    visitaEsito: Object.hasOwn(v, 'visitaEsito') ? (VISITA_ESITI.includes(v.visitaEsito) ? v.visitaEsito : '') : undefined,
     // `chi`: etichetta dell'operatore che ha scritto il passaggio (dal cookie).
     chi: normalizzaChi(v.chi),
       // Scrittura non regressiva: la sync del 🏠 deve poter registrare «visitato»
@@ -215,7 +215,7 @@ export async function saveFase(db, keys, v, nowMs = now()) {
     // manuale la promuove a 'manuale' (l'agente non può più rimuoverla).
     const origine = prev ? 'manuale' : m.origine;
     // L'esito visita si conserva tra le fasi; si aggiorna solo se passato.
-    const visitaEsito = m.visitaEsito || (prev?.visita_esito || '');
+    const visitaEsito = m.visitaEsito ?? (prev?.visita_esito || '');
     // `chi` si aggiorna se il passaggio arriva con un operatore riconoscibile;
     // se assente (scritture di servizio/sync senza cookie) si conserva il
     // precedente: è lo stesso pattern già usato per offerta e visitaEsito.
