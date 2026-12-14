@@ -26,7 +26,7 @@
                     "login":  "node login-all.mjs",
                     "login:check":  "node login-all.mjs --check",
                     "login:required":  "node login-all.mjs --required",
-                    "crm:migrate":  "node node_modules/wrangler/bin/wrangler.js d1 execute radar-crm --remote --file migrations/0001_crm.sql",
+                    "crm:migrate":  "node scripts/d1-migrate.mjs --env prod",
                     "crm:migrate:local":  "node node_modules/wrangler/bin/wrangler.js d1 execute radar-crm --local --file migrations/0001_crm.sql",
                     "crm:migrate:tags":  "node node_modules/wrangler/bin/wrangler.js d1 execute radar-crm --remote --file migrations/0002_crm_note_tags.sql",
                     "crm:migrate:marks":  "node node_modules/wrangler/bin/wrangler.js d1 execute radar-crm --remote --file migrations/0003_marks.sql",
@@ -47,7 +47,7 @@
                     "test:filters-learned":  "node test-filters-learned.mjs",
                     "dev":  "node scripts/dev.mjs",
                     "deploy:dev":  "node scripts/deploy.mjs --dev",
-                    "crm:migrate:dev":  "node scripts/d1-migrate.mjs --dev",
+                    "crm:migrate:dev":  "node scripts/d1-migrate.mjs --env dev",
                     "import:agent-scarti":  "node scripts/import-agent-scarti.mjs"
                 },
     "dependencies":  {

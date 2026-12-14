@@ -92,7 +92,7 @@ La struttura `<portale>/` è un modello comune, non uniforme: alcune fonti diffe
 | [scripts/build-cf.mjs](scripts/build-cf.mjs) | Build sito, validazione strutturale e preparazione del bundle Cloudflare. Valida anche con `--skip-build`, prima di sostituire `dist-cf/` o `data.mjs`; un errore interrompe anche i deploy prod/dev. |
 | [scripts/deploy.mjs](scripts/deploy.mjs) | `npm run deploy` → produzione (`radar-flip`); `npm run deploy:dev` → sviluppo (`radar-flip-dev`). Build-cf + `wrangler pages deploy --branch main` sull'account dalpozzo.business@gmail.com (CLOUDFLARE_ACCOUNT_ID forzato). Guardie anti-swap collaudate da [test-deploy-guard.mjs](test-deploy-guard.mjs). |
 | [scripts/dev.mjs](scripts/dev.mjs) | `npm run dev`: server locale su http://127.0.0.1:8789 **sempre collegato al D1 remoto di sviluppo** (`radar-crm-dev`, binding `remote = true`): niente D1 locale, niente disallineamenti tra dispositivi (D37). |
-| [scripts/d1-migrate.mjs](scripts/d1-migrate.mjs) | Applica tutte le migrazioni in ordine al D1 remoto: `node scripts/d1-migrate.mjs` (produzione) o `--dev` (sviluppo). Riconosce le ALTER già applicate (duplicate column). |
+| [scripts/d1-migrate.mjs](scripts/d1-migrate.mjs) | Migratore completo condiviso da `npm run crm:migrate` (prod) e `npm run crm:migrate:dev` (dev), con ambiente esplicito. Applica le migrazioni in ordine e registra quelle eseguite; `--dry-run` mostra il piano senza scritture, `--strict-checksum` blocca checksum divergenti. |
 | [scripts/import-agent-scarti.mjs](scripts/import-agent-scarti.mjs) | Backfill one-shot (D37): importa gli esiti `scarta` delle valutazioni nel registro marks con `origine='agente'` e la nota come motivo. `--dev` per lo sviluppo, `--dry` per il solo elenco. |
 | [scripts/import-agent-accettati.mjs](scripts/import-agent-accettati.mjs) | Backfill one-shot (D38): esiti `accetta` dell'agente → marks `kind='accettato'` con prezzo. `--dev`, `--dry`. |
 | [scripts/registri-import.mjs](scripts/registri-import.mjs) | Import one-shot (D38) dei JSON legacy nei registri D1 dev (vision/decision/dedup/cache/ledger/prezzi…) via bulk SQL idempotente. `--dry` per il solo conteggio. |
@@ -330,3 +330,21 @@ si ricarica soltanto su richiesta dell'utente e dopo che le code marks/pipeline
 sono concluse o persistite. Dopo il login, il caricamento iniziale riprende la
 sincronizzazione in ordine. Il comportamento riguarda marks e pipeline; i tempi
 della chat AI restano indipendenti. Test offline: `node test-api-sync.mjs`.
+
+
+## Comandi di migrazione allineati
+
+I due comandi principali usano il migratore completo e indicano esplicitamente
+l'ambiente, con applicazione ordinata e registro delle migrazioni gia eseguite:
+
+```powershell
+npm run crm:migrate                     # D1 remoto di produzione
+npm run crm:migrate:dev                 # D1 remoto di sviluppo
+npm run crm:migrate -- --dry-run         # solo piano prod, nessuna scrittura
+npm run crm:migrate:dev -- --dry-run     # solo piano dev, nessuna scrittura
+```
+
+Il piano dry-run richiede accesso in lettura al D1 scelto. I comandi puntuali
+`crm:migrate:tags`, `crm:migrate:marks`, `crm:migrate:local` e
+`crm:migrate:marks:local` restano utility storiche per singole migrazioni:
+per installare o aggiornare lo schema completo usare i due comandi principali.
