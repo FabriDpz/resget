@@ -85,11 +85,11 @@ La struttura `<portale>/` è un modello comune, non uniforme: alcune fonti diffe
 | [run-all.mjs](run-all.mjs) | Avvia gli scraper, con parallelismo predefinito 8; gestisce selezione dei portali, ripresa, cooldown, **quarantena da resa zero** e log; sorveglia ogni worker col **watchdog** (timeout/stall, 1 re-spawn con `--resume`, post-mortem, E17); carica il report su D1 prima della build, campiona la **coda di revisione** degli scarti e persiste il **funnel** (D56/D57), poi snapshot dev+prod, genera e valida il sito. |
 | [build-site.mjs](build-site.mjs) | Legge l'ultimo `annunci-*.json` di ogni fonte configurata, applica registri AI e verifiche dei lead, ricalcola i profili, deduplica e aggiorna il ledger. Produce `site/data.js` e copia i sorgenti dell'interfaccia. |
 | [login-all.mjs](login-all.mjs) | Coordina il login nei profili persistenti usati dalla raccolta, secondo il registro di autenticazione. |
-| [validate-site.mjs](validate-site.mjs) | Carica `site/data.js` e stampa conteggi e controlli di integrità dei dati generati. |
+| [validate-site.mjs](validate-site.mjs) | `npm run validate` legge `site/data.js` come JSON senza eseguirlo. Exit 1 per errori strutturali (schema, identita, duplicati, contatori), exit 0 con soli avvisi per prezzo/comune/URL mancanti. Accetta anche un percorso alternativo: `node validate-site.mjs percorso/data.js`. |
 | [chat-server.mjs](chat-server.mjs) | Server locale della chat del sito (`npm run chat`): serve `site/` e delega a `core/chat-core.mjs` (stesso nucleo della produzione cloud). Le chiavi restano lato server; senza server il sito resta statico e la chat si disattiva. |
 | [wrangler.toml](wrangler.toml) | Configurazione Cloudflare Pages di **PRODUZIONE** (progetto `radar-flip`, D1 `radar-crm`, output `dist-cf/`, vars non segrete della chat). I segreti (AI_API_KEY, CHAT_PASSWORD) si impostano con `wrangler pages secret put`, mai nel repo (D12). |
 | [wrangler.dev.toml](wrangler.dev.toml) | Configurazione di **SVILUPPO** (D37): progetto `radar-flip-dev`, D1 `radar-crm-dev` con `remote = true`. Usata da `scripts/dev.mjs` e `scripts/deploy.mjs --dev` tramite swap temporaneo di `wrangler.toml` (ripristino garantito, backup `wrangler.prod.toml`). Il backup vale solo se contiene a sua volta la produzione: altrimenti lo swap si ferma (evita di pubblicare la produzione su `radar-flip-dev`). |
-| [scripts/build-cf.mjs](scripts/build-cf.mjs) | Bundle di produzione: build sito → statici in `dist-cf/` + `data.mjs` (modulo ES dei dati) + compilazione di `functions/` in `_worker.js` (`npm run build:cf`). |
+| [scripts/build-cf.mjs](scripts/build-cf.mjs) | Build sito, validazione strutturale e preparazione del bundle Cloudflare. Valida anche con `--skip-build`, prima di sostituire `dist-cf/` o `data.mjs`; un errore interrompe anche i deploy prod/dev. |
 | [scripts/deploy.mjs](scripts/deploy.mjs) | `npm run deploy` → produzione (`radar-flip`); `npm run deploy:dev` → sviluppo (`radar-flip-dev`). Build-cf + `wrangler pages deploy --branch main` sull'account dalpozzo.business@gmail.com (CLOUDFLARE_ACCOUNT_ID forzato). Guardie anti-swap collaudate da [test-deploy-guard.mjs](test-deploy-guard.mjs). |
 | [scripts/dev.mjs](scripts/dev.mjs) | `npm run dev`: server locale su http://127.0.0.1:8789 **sempre collegato al D1 remoto di sviluppo** (`radar-crm-dev`, binding `remote = true`): niente D1 locale, niente disallineamenti tra dispositivi (D37). |
 | [scripts/d1-migrate.mjs](scripts/d1-migrate.mjs) | Applica tutte le migrazioni in ordine al D1 remoto: `node scripts/d1-migrate.mjs` (produzione) o `--dev` (sviluppo). Riconosce le ALTER già applicate (duplicate column). |
@@ -299,3 +299,20 @@ node node_modules/wrangler/bin/wrangler.js pages secret put ADMIN_PASSWORD --pro
 In locale, impostare lo stesso nome di variabile in `.dev.vars`.
 La configurazione dei secret e il deploy sono operazioni separate dai fix.
 Le regressioni sono coperte da `node test-review-fixes.mjs` e incluse in `npm test`.
+
+
+## Validazione bloccante del sito
+
+Il contratto condiviso vive in `core/site-validation.mjs`: la build verifica il
+payload prima di scrivere il sito e il bundle Cloudflare lo ricontrolla prima
+di sostituire gli artefatti precedenti. Il deploy si ferma se la build fallisce.
+Anche `run-all.mjs` propaga gli errori della validazione finale dopo le fasi AI.
+
+Sono bloccanti JSON illeggibile, strutture mancanti o di tipo errato, identita
+annuncio mancanti o duplicate nello stesso portale, winner assenti dai dati
+delle fonti e contatori incoerenti. Lo stesso ID su portali diversi resta valido.
+Prezzo, comune o URL mancanti e dataset interamente vuoto producono avvisi.
+I controlli non modificano i criteri immobiliari di selezione.
+
+Comandi: `npm run validate`, `node validate-site.mjs percorso/data.js`,
+`node test-site-validation.mjs` (test offline, deploy simulati in cartelle temporanee).

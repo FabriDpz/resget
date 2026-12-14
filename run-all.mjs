@@ -729,7 +729,7 @@ async function main() {
     } catch { /* report non aggiornabile: gli snapshot sono già fatti */ }
   }
 
-  const valid = await runScript('validate-site.mjs');
+  let valid = await runScript('validate-site.mjs');
   log(valid ? '✔ Fase radar completata: site/index.html aggiornato e validato.' : '⚠ Sito generato ma validazione con errori.');
 
   // Fasi successive al radar, solo se la raccolta è andata a buon fine:
@@ -741,8 +741,9 @@ async function main() {
     await runAffinaPhase(settings);
     if (!hasFlag('--no-vision') || !hasFlag('--no-decision') || !hasFlag('--no-affina')) {
       log('Rigenero il sito con gli esiti vision/decision/regole imparate…');
-      await runScript('build-site.mjs');
-      await runScript('validate-site.mjs');
+      const rebuilt = await runScript('build-site.mjs');
+      valid = rebuilt && await runScript('validate-site.mjs');
+      if (!valid) log('Build o validazione finale fallita: run non valido.');
     }
   }
   process.exit(valid ? 0 : 1);

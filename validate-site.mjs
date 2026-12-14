@@ -1,23 +1,25 @@
-import fs from 'fs';
-const code = fs.readFileSync('site/data.js', 'utf8');
-const window = {};
-new Function('window', code)(window);
-const d = window.RADAR_DATA;
-console.log('generatedAt:', d.generatedAt);
-console.log('portals:', d.portals.length, 'active:', d.portals.filter(p => p.active).length);
-console.log('global ads:', d.global.ads.length, 'lordo:', d.global.totaleLordo, 'dup:', d.global.duplicatiRimossi, 'multi:', d.global.multiPortale);
-console.log('deferred:', d.deferred.length);
-console.log('ads senza prezzo:', d.global.ads.filter(a => a.prezzo == null).length);
-const multi = d.global.ads.filter(a => a.multiPortale);
-console.log('esempio multi:', multi[0] ? multi[0].id + ' fonti=' + JSON.stringify(multi[0].fonti) : 'none');
-// integrity: every global ad has required fields
-const bad = d.global.ads.filter(a => !a.id || !a.comune);
-console.log('ads senza id/comune:', bad.length);
-// BIG/SMA counts
-const big = d.global.ads.filter(a => a.esito === 'Selezionato');
-const sma = d.global.ads.filter(a => a.esitoSma === 'Selezionato');
-const mic = d.global.ads.filter(a => a.esitoMic === 'Selezionato');
-console.log('BIG selezionati:', big.length, 'SMA selezionati:', sma.length, 'MIC selezionati:', mic.length);
-const flip = d.global.ads.filter(a => a.flip?.candidato);
-const flipVerdi = flip.filter(a => a.flip.semaforo === 'verde');
-console.log('FLIP candidati:', flip.length, 'verdi:', flipVerdi.length);
+// node validate-site.mjs [file-data.js] - exit 1 su errori strutturali, 0 con soli avvisi.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { parseSiteData, validateSiteData, formatSiteValidation } from './core/site-validation.mjs';
+
+export function main(args = process.argv.slice(2)) {
+  if (args.length > 1 || args[0]?.startsWith('-')) {
+    console.error('Uso: node validate-site.mjs [file-data.js]');
+    return 1;
+  }
+  const file = args[0] ? path.resolve(args[0]) : path.join(path.dirname(fileURLToPath(import.meta.url)), 'site', 'data.js');
+  try {
+    const data = parseSiteData(fs.readFileSync(file, 'utf8'));
+    const report = validateSiteData(data);
+    console.log(`File: ${file}`);
+    console.log(formatSiteValidation(report));
+    return report.errors.length ? 1 : 0;
+  } catch (err) {
+    console.error(`Validazione sito fallita (${file}): ${err.message}`);
+    return 1;
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) process.exitCode = main();

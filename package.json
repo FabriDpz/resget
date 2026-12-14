@@ -13,6 +13,7 @@
                     "probe:save":  "node core/probe-save.mjs",
                     "probe:verify":  "node core/probe-verify.mjs",
                     "build":  "node build-site.mjs",
+                    "validate":  "node validate-site.mjs",
                     "build:cf":  "node scripts/build-cf.mjs",
                     "deploy":  "node scripts/deploy.mjs",
                     "cf:dev":  "node scripts/build-cf.mjs --skip-build \u0026\u0026 node node_modules/wrangler/bin/wrangler.js pages dev dist-cf",

@@ -7,6 +7,7 @@
 // ---------------------------------------------------------------------------
 
 import fs from 'node:fs';
+import { assertValidSiteData } from './core/site-validation.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deduplicate } from './core/dedup.mjs';
@@ -481,6 +482,8 @@ const payload = {
   } : null,
 };
 
+// Un payload strutturalmente invalido non sostituisce il sito precedente.
+assertValidSiteData(payload);
 fs.mkdirSync(OUT_DIR, { recursive: true });
 const dataJs = `// Generato da build-site.mjs — non modificare a mano.\nwindow.RADAR_DATA = ${JSON.stringify(payload).replace(/</g, '\\u003c')};\n`;
 fs.writeFileSync(path.join(OUT_DIR, 'data.js'), dataJs);

@@ -14,6 +14,7 @@
 // ---------------------------------------------------------------------------
 
 import fs from 'node:fs';
+import { parseSiteData, assertValidSiteData, formatSiteValidation } from '../core/site-validation.mjs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -32,16 +33,15 @@ if (!fs.existsSync(path.join(SITE, 'data.js'))) {
   process.exit(1);
 }
 
+// Valida anche con --skip-build, PRIMA di toccare il bundle precedente.
+const txt = fs.readFileSync(path.join(SITE, 'data.js'), 'utf8');
+const payload = parseSiteData(txt);
+console.log(formatSiteValidation(assertValidSiteData(payload)));
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 
-// data.js → data.mjs: stessa tecnica del server locale (JSON tra prima { e ultima }).
-// Vive nella root del repo (FUORI da dist-cf): entra solo nel bundle del Worker.
-const txt = fs.readFileSync(path.join(SITE, 'data.js'), 'utf8');
-const i = txt.indexOf('{');
-const j = txt.lastIndexOf('}');
-JSON.parse(txt.slice(i, j + 1)); // validazione: un JSON rotto non va mai in produzione
-fs.writeFileSync(path.join(ROOT, 'data.mjs'), `export const RADAR_DATA = ${txt.slice(i, j + 1)};\n`);
+// Il Worker riceve gli stessi dati validati, senza eseguire data.js.
+fs.writeFileSync(path.join(ROOT, 'data.mjs'), 'export const RADAR_DATA = ' + JSON.stringify(payload).replace(/</g, '\\u003c') + ';\n');
 
 // Statici per il browser (data.js incluso, come in locale).
 for (const f of fs.readdirSync(SITE)) {
