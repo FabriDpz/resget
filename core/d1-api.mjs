@@ -188,7 +188,7 @@ async function wranglerQuery(dbName, statements) {
   // --file: un blocco aggregato, righe non separabili per statement. Le
   // scritture in batch non leggono righe: si replica meta/success per ognuno.
   const agg = blocchi[blocchi.length - 1] || { results: [], meta: {}, success: true };
-  return statements.map(() => ({ results: [], meta: agg.meta, success: agg.success }));
+  return statements.map(() => ({ results: [], meta: { ...agg.meta, batch_aggregate: true }, success: agg.success }));
 }
 
 // Trasporto con retry (3 tentativi, backoff) sul solo errore transitorio.

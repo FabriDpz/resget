@@ -711,16 +711,6 @@
       "0799373333aa4f2f"
     ]
   },
-  "trovacasa:bo-tc-72133-74063066": {
-    "sig": "https://pic.trovacasa.it/image/2049495647/l-c.jpg",
-    "sha": [
-      "6177ea9cbc962261"
-    ],
-    "d": [
-      "e3d0d2d2e2d343a3",
-      "38f4b4b4b8343d3a"
-    ]
-  },
   "trovacasa:bo-tc-87976-73995658": {
     "sig": "https://pic.trovacasa.it/image/2046585847/l-c.jpg",
     "sha": [
@@ -2924,16 +2914,6 @@
     "d": [
       "db7246c6529a0717",
       "24b19d9cb5a61f17"
-    ]
-  },
-  "immobiliare:125035363": {
-    "sig": "https://pwm.im-cdn.it/image/2073009347/xxl.jpg",
-    "sha": [
-      "f32dcb74385879a3"
-    ],
-    "d": [
-      "653931e2a6d01d07",
-      "596373b89af4471f"
     ]
   },
   "immobiliare:130997808": {
@@ -5396,16 +5376,6 @@
       "0f1f9f9f99396fcf"
     ]
   },
-  "trovacasa:bo-tc-94639-73147927": {
-    "sig": "https://pic.trovacasa.it/image/2074332401/l-c.jpg",
-    "sha": [
-      "ef67112020043078"
-    ],
-    "d": [
-      "f1e6462586c65667",
-      "70989d5b9e9c9519"
-    ]
-  },
   "trovit:trovit-IT-6790002796206492034": {
     "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9kaV84MF9tX2luX3ZpYV9kaV9jb3J0aWNlbGxhXzY3OTAwMDI3OTYyMDY0NTc4MDAuanBnIiwiYnJhbmQiOiJ0cm92aXQiLCJjb3VudHJ5IjoiSVQiLCJ3aWR0aCI6NjQwLCJoZWlnaHQiOjQ4MH0=|https://statics.trovit.com/front/2694124d/adform/assets/images/trovit/flags/it.png",
     "sha": [
@@ -5892,22 +5862,6 @@
       "c6ac24b4e4ce8e3b",
       "6c69cd8da1ad0b41",
       "c9694c4e7a4a2f7d"
-    ]
-  },
-  "immobiliare:135331305": {
-    "sig": "https://pwm.im-cdn.it/image/2071580647/xxl.jpg|https://pwm.im-cdn.it/image/2071580683/xxl.jpg|https://pwm.im-cdn.it/image/2071580539/xxl.jpg",
-    "sha": [
-      "51b05a86f2ab5182",
-      "da64a8c4ef09f6cd",
-      "52f4bbd7ba0152d7"
-    ],
-    "d": [
-      "336dd4d4cccf1fcf",
-      "3349d4d4cc0c070c",
-      "d162667827279c19",
-      "74b999e11b1bc667",
-      "0719595999df8393",
-      "1f67656566043e36"
     ]
   },
   "immobiliare:130768856": {
@@ -10371,26 +10325,6 @@
       "9feacac9c9dbede7"
     ]
   },
-  "trovacasa:bo-tc-37336-74483538": {
-    "sig": "https://pic.trovacasa.it/image/2063618415/l-c.jpg",
-    "sha": [
-      "19a63b16f076a226"
-    ],
-    "d": [
-      "0d8e2c0c0e9b3585",
-      "4f8ecbcf8f26535e"
-    ]
-  },
-  "trovacasa:bo-tc-51677-74492892": {
-    "sig": "https://pic.trovacasa.it/image/2073060083/l-c.jpg",
-    "sha": [
-      "c0a0e0c9be0e4499"
-    ],
-    "d": [
-      "1306ac891095e331",
-      "379fca6ef7563873"
-    ]
-  },
   "trovacasa:bo-tc-52537-74515932": {
     "sig": "https://pic.trovacasa.it/image/2070143849/l-c.jpg",
     "sha": [
@@ -10821,16 +10755,6 @@
       "3f4fc7c7c6ccdad0"
     ]
   },
-  "trovacasa:bo-tc-3427-67255400": {
-    "sig": "https://pic.trovacasa.it/image/2040658761/l-c.jpg",
-    "sha": [
-      "a72aee88817cceda"
-    ],
-    "d": [
-      "773e0b0a28437938",
-      "11832fafeb3d61e3"
-    ]
-  },
   "trovacasa:bo-tc-3427-67367154": {
     "sig": "https://pic.trovacasa.it/image/1712848018/l-c.jpg",
     "sha": [
@@ -10969,16 +10893,6 @@
     "d": [
       "6c94c7ffdb9d4c4b",
       "c9d61c002446cd2d"
-    ]
-  },
-  "trovacasa:bo-tc-84092-71141442": {
-    "sig": "https://pic.trovacasa.it/image/2069092307/l-c.jpg",
-    "sha": [
-      "80288d1128a67a52"
-    ],
-    "d": [
-      "608da52566641c56",
-      "f94e5a5b99d9c795"
     ]
   },
   "trovacasa:bo-tc-59100-71289309": {
@@ -11279,6 +11193,32 @@
     "d": [
       "635d25b37b278f1f",
       "39455b32211b0e07"
+    ]
+  },
+  "immobiliare:135331305": {
+    "sig": "https://pwm.im-cdn.it/image/2071580683/xxl.jpg|https://pwm.im-cdn.it/image/2071580539/xxl.jpg|https://pwm.im-cdn.it/image/2071580647/xxl.jpg",
+    "sha": [
+      "da64a8c4ef09f6cd",
+      "52f4bbd7ba0152d7",
+      "51b05a86f2ab5182"
+    ],
+    "d": [
+      "d162667827279c19",
+      "74b999e11b1bc667",
+      "0719595999df8393",
+      "1f67656566043e36",
+      "336dd4d4cccf1fcf",
+      "3349d4d4cc0c070c"
+    ]
+  },
+  "immobiliare:125035363": {
+    "sig": "https://pwm.im-cdn.it/image/2073009347/xxl.jpg|https://pwm.im-cdn.it/image/1827366815/xxl.jpg|https://pwm.im-cdn.it/image/1827366819/xxl.jpg",
+    "sha": [
+      "f32dcb74385879a3"
+    ],
+    "d": [
+      "653931e2a6d01d07",
+      "596373b89af4471f"
     ]
   }
 }

@@ -13434,5 +13434,57 @@
       }
     ],
     "fetchedAt": "2026-12-11T06:59:26.995Z"
+  },
+  "via marco emilio lepido, 285, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 76876929,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 1704816552,
+        "lat": "44.5327254",
+        "lon": "11.2323090",
+        "category": "place",
+        "type": "house",
+        "place_rank": 30,
+        "importance": 0.00007805828946359988,
+        "addresstype": "place",
+        "name": "",
+        "display_name": "285, Via Marco Emilio Lepido, Lavino di Mezzo, Borgo Panigale-Reno, Bologna, Emilia-Romagna, 40132, Italia",
+        "boundingbox": [
+          "44.5326754",
+          "44.5327754",
+          "11.2322590",
+          "11.2323590"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-14T19:53:53.986Z"
+  },
+  "via marco emilio lepido 222/2d, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77211116,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 4776993360,
+        "lat": "44.5324697",
+        "lon": "11.2317996",
+        "category": "place",
+        "type": "house",
+        "place_rank": 30,
+        "importance": 0.00007805828946359988,
+        "addresstype": "place",
+        "name": "",
+        "display_name": "222/2d, Via Marco Emilio Lepido, Lavino di Mezzo, Borgo Panigale-Reno, Bologna, Emilia-Romagna, 40069, Italia",
+        "boundingbox": [
+          "44.5324197",
+          "44.5325197",
+          "11.2317496",
+          "11.2318496"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-14T19:53:55.760Z"
   }
 }

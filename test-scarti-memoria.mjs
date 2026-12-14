@@ -83,3 +83,9 @@ await test('backfill storico: solo chiavi/URL esatti, idempotente e protetto da 
   const after = await listMarks(database);assert.equal(after.scarto['p:old'].motivo, 'Modificato nel frattempo');
   assert.equal(memoryPlan(snapshot, after).updates.length, 0);
 });
+await test('backfill: conteggio Wrangler aggregato contato una volta per batch', async () => {
+  const fake = { prepare() { return { bind() { return {}; } }; }, async batch(stmts) {
+    return stmts.map(() => ({ meta: { changes: stmts.length, batch_aggregate: true } }));
+  } };
+  assert.equal(await saveMemory(fake, { updates: Array.from({ length: 31 }, (_, i) => ({ k: 'p:' + i, identita: {}, updatedAt: 1 })) }), 31);
+});

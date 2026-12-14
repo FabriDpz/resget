@@ -30,7 +30,9 @@ export async function saveMemory(db, plan) {
     const results = await db.batch(plan.updates.slice(i, i + 20).map((u) => db.prepare(
       "UPDATE marks SET identita = ? WHERE kind = 'scarto' AND k = ? AND identita IS NULL AND updated_at = ?"
     ).bind(JSON.stringify(u.identita), u.k, u.updatedAt)));
-    saved += results.reduce((n, r) => n + Number(r.meta?.changes || 0), 0);
+    // Wrangler repeats the aggregate metadata for every statement in a batch.
+    saved += results[0]?.meta?.batch_aggregate ? Number(results[0].meta.changes || 0)
+      : results.reduce((n, r) => n + Number(r.meta?.changes || 0), 0);
   }
   return saved;
 }
