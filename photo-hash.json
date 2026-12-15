@@ -9380,16 +9380,6 @@
       "bcc296b696be968f"
     ]
   },
-  "cavallo:942": {
-    "sig": "https://bologna-city.realestatemanage.net/rem/files/29/img/thumbs/1779537301_gemini_generated_image_3xsugm3xsugm3xsu_640x360.jpg",
-    "sha": [
-      "bd5ee52ecd846045"
-    ],
-    "d": [
-      "4c64a4e48cac3a3e",
-      "cdd9dad8cecaa383"
-    ]
-  },
   "trovit:trovit-IT-2490000793787617722": {
     "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMjQ5MDAwMDc5Mzc4NzU4MzQ4OC5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMjQ5MDAwMDc5Mzc4NzU4MzQ4OGkyLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9|https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMjQ5MDAwMDc5Mzc4NzU4MzQ4OGkzLmpwZyIsImJyYW5kIjoidHJvdml0IiwiY291bnRyeSI6IklUIiwid2lkdGgiOjY0MCwiaGVpZ2h0Ijo0ODB9",
     "sha": [
@@ -11219,6 +11209,980 @@
     "d": [
       "653931e2a6d01d07",
       "596373b89af4471f"
+    ]
+  },
+  "cavallo:942": {
+    "sig": "https://bologna-city.realestatemanage.net/rem/files/29/img/thumbs/1779537332_gemini_generated_image_w7xii6w7xii6w7xi_640x360.jpg",
+    "sha": [
+      "6fb9d37babf502ba"
+    ],
+    "d": [
+      "c6c4ccccccc48726",
+      "9cdcccccccdc1e9b"
+    ]
+  },
+  "immobiliare:133829090": {
+    "sig": "https://pwm.im-cdn.it/image/2035555658/xxl.jpg|https://pwm.im-cdn.it/image/2035555660/xxl.jpg|https://pwm.im-cdn.it/image/2035555664/xxl.jpg",
+    "sha": [
+      "83c849b0737afbdf",
+      "9037f30c506577a4",
+      "b1a615dcf99b179a"
+    ],
+    "d": [
+      "19bcedc3c6cb9b83",
+      "67c2483c9c2c263e",
+      "c38bd3d2e7c2eaee",
+      "3c2e34b418bca888",
+      "cff17c6cc883117c",
+      "0c70c1c9ec3e77c1"
+    ]
+  },
+  "immobiliare:132539166": {
+    "sig": "https://pwm.im-cdn.it/image/2007182330/xxl.jpg|https://pwm.im-cdn.it/image/2007182346/xxl.jpg|https://pwm.im-cdn.it/image/2007182366/xxl.jpg",
+    "sha": [
+      "df8fc3a3c64e0e25",
+      "6db753c93e0350a8",
+      "19eff3b7d89e8ecd"
+    ],
+    "d": [
+      "6860311233534b4c",
+      "e9f973b733352dcd",
+      "6478181a32434d0e",
+      "d9e1e7a7b33d4d8f",
+      "dd13534d672e0c4e",
+      "4437354d198bcf8d"
+    ]
+  },
+  "immobiliare:133190478": {
+    "sig": "https://pwm.im-cdn.it/image/2021087484/xxl.jpg|https://pwm.im-cdn.it/image/2021087650/xxl.jpg|https://pwm.im-cdn.it/image/2021087658/xxl.jpg",
+    "sha": [
+      "2e064b0bc7f3d7fd",
+      "cabda8b787ee948a",
+      "6793c6ea9120c86b"
+    ],
+    "d": [
+      "367f5fbeb3bab373",
+      "9301058232a23231",
+      "db7bfbfbcbe3e3d9",
+      "242120202c383864",
+      "1325a42524a5a491",
+      "375bda5bdb5ada76"
+    ]
+  },
+  "immobiliare:129834652": {
+    "sig": "https://pwm.im-cdn.it/image/1943176382/xxl.jpg|https://pwm.im-cdn.it/image/1943176360/xxl.jpg|https://pwm.im-cdn.it/image/1943174228/xxl.jpg",
+    "sha": [
+      "b29d7eaef226e8c0",
+      "f1cabc10bd50a470",
+      "50d547204f300274"
+    ],
+    "d": [
+      "3ea6ced6767cecc4",
+      "839a8c9491c1c8dc",
+      "0e0e290919383888",
+      "8f8f6b6f67e3e3ee",
+      "908888d4d090b8a8",
+      "f6eeeed4f4f6e2ea"
+    ]
+  },
+  "immobiliare:133500116": {
+    "sig": "https://pwm.im-cdn.it/image/2027898358/xxl.jpg|https://pwm.im-cdn.it/image/2027898550/xxl.jpg|https://pwm.im-cdn.it/image/2027898556/xxl.jpg",
+    "sha": [
+      "efff8499b2d5ce37",
+      "8da9c7b469a4237d",
+      "a2ddfcfa72cfb614"
+    ],
+    "d": [
+      "0d4e2e0e0e1d6ce7",
+      "4f8d8b8f8f47c918",
+      "cfa7a1a3a3a78d2d",
+      "0c1a7a3a3a1a4e4b",
+      "0f939f9d9c979585",
+      "0f360646c616565e"
+    ]
+  },
+  "immobiliare:134672793": {
+    "sig": "https://pwm.im-cdn.it/image/2055396319/xxl.jpg|https://pwm.im-cdn.it/image/2055396261/xxl.jpg|https://pwm.im-cdn.it/image/2055396287/xxl.jpg",
+    "sha": [
+      "b4e2c4c4d6fdaa62",
+      "00e515459a748664",
+      "dfca32fcb86c4178"
+    ],
+    "d": [
+      "0c0a4b4427678d4f",
+      "cfaf2ddd1b194e0d",
+      "1d9b8f1b3323cf9f",
+      "47260e27333b0c06",
+      "c4cd3391cfc78703",
+      "dc4c33760c1c1e3f"
+    ]
+  },
+  "immobiliare:134628821": {
+    "sig": "https://pwm.im-cdn.it/image/2054274049/xxl.jpg|https://pwm.im-cdn.it/image/2054274059/xxl.jpg|https://pwm.im-cdn.it/image/2054274063/xxl.jpg",
+    "sha": [
+      "3a028db376361f55",
+      "7bebed973d17f7fb",
+      "e75ac25eaa199a80"
+    ],
+    "d": [
+      "1b33333327a5e5e5",
+      "273333331b5a5858",
+      "33333323272564e4",
+      "3333333b1b5bd9d8",
+      "11333133273636e6",
+      "773373331b939398"
+    ]
+  },
+  "immobiliare:124612263": {
+    "sig": "https://pwm.im-cdn.it/image/1825211121/xxl.jpg|https://pwm.im-cdn.it/image/1825211057/xxl.jpg|https://pwm.im-cdn.it/image/1825211073/xxl.jpg",
+    "sha": [
+      "898af32bbec50d3d",
+      "74f74987c18dcfdd",
+      "64a102b4749d033b"
+    ],
+    "d": [
+      "4ccfb7369e4c2627",
+      "cd0c129386cd9b1b",
+      "a64c4d0c0cc4cc8e",
+      "9acd4dcfcfdccc8e",
+      "3cae906dedcd9be3",
+      "c38af649484c2638"
+    ]
+  },
+  "immobiliare:135441573": {
+    "sig": "https://pwm.im-cdn.it/image/2074453903/xxl.jpg|https://pwm.im-cdn.it/image/2074463513/xxl.jpg|https://pwm.im-cdn.it/image/2074463519/xxl.jpg",
+    "sha": [
+      "527c81ad158d39ce",
+      "9eb81d67084cd3d5",
+      "048bdf108356d04e"
+    ],
+    "d": [
+      "1bde360edb9b4fc9",
+      "2784938f24260d6c",
+      "a6c4a4a684b4bc36",
+      "9adcda9aded2c293",
+      "3d1534616d6d6864",
+      "4357d3794949e9d9"
+    ]
+  },
+  "immobiliare:129732680": {
+    "sig": "https://pwm.im-cdn.it/image/1945762032/xxl.jpg|https://pwm.im-cdn.it/image/1945762044/xxl.jpg|https://pwm.im-cdn.it/image/1945762054/xxl.jpg",
+    "sha": [
+      "96e8f8781571967c",
+      "6dc4d6473d5f6012",
+      "e1861a53ce262471"
+    ],
+    "d": [
+      "466ef8e09a58bc32",
+      "9d89e0f8a6e5c2b3",
+      "272e7870486a9c15",
+      "1b8be1f1eda9c657",
+      "454ef8e482d8fcb2",
+      "5d8de0d8bee4c0b2"
+    ]
+  },
+  "immobiliare:117572413": {
+    "sig": "https://pwm.im-cdn.it/image/1938625514/xxl.jpg|https://pwm.im-cdn.it/image/1938625524/xxl.jpg|https://pwm.im-cdn.it/image/1938625536/xxl.jpg",
+    "sha": [
+      "650d9cc50694054e",
+      "8ff185c2264cae41",
+      "e5cf58a41a0b94a6"
+    ],
+    "d": [
+      "c6c6f6e6e6f2e8ca",
+      "9c9c909898b0e8ac",
+      "61ab1696b3b1a484",
+      "792a97963272dade",
+      "0dadc7cf8d63e383",
+      "4f4a1c0c4e39383e"
+    ]
+  },
+  "immobiliare:134376541": {
+    "sig": "https://pwm.im-cdn.it/image/2047393399/xxl.jpg|https://pwm.im-cdn.it/image/2047393433/xxl.jpg|https://pwm.im-cdn.it/image/2047393443/xxl.jpg",
+    "sha": [
+      "75f5994ac4d69548",
+      "7d1990aae9e61407",
+      "ff230748d7e007c9"
+    ],
+    "d": [
+      "595a6a6bcbc5a74f",
+      "65a5a9292c5c1a0d",
+      "335f6353533767c7",
+      "330539353513191c",
+      "988c87878f9d9f8f",
+      "e6ce1e1e0e46060e"
+    ]
+  },
+  "immobiliare:130069164": {
+    "sig": "https://pwm.im-cdn.it/image/1958783082/xxl.jpg|https://pwm.im-cdn.it/image/1958783112/xxl.jpg|https://pwm.im-cdn.it/image/1958783216/xxl.jpg",
+    "sha": [
+      "ff49838433a722be",
+      "9a6f3afecd8dc624",
+      "329b63699808dc25"
+    ],
+    "d": [
+      "16cec464c2c4cc2e",
+      "978cdcd9bcdccc8b",
+      "26195870b89c8e03",
+      "9b67e5f1e2c68e3f",
+      "1fcf2d1d67470f2f",
+      "070c4b47191d0f0b"
+    ]
+  },
+  "immobiliare:128364334": {
+    "sig": "https://pwm.im-cdn.it/image/1913254506/xxl.jpg|https://pwm.im-cdn.it/image/1913254486/xxl.jpg|https://pwm.im-cdn.it/image/1913254490/xxl.jpg",
+    "sha": [
+      "8459f9f143f0cbfa",
+      "0fbfd640c3374ead",
+      "9f7e4b1466e0238f"
+    ],
+    "d": [
+      "e4bd9e9e9e1a59cc",
+      "d842868686a765cc",
+      "94f1f1f1666b793c",
+      "d6707070992961c3",
+      "8cb899c77a2d2426",
+      "cee2661ca14bdb9b"
+    ]
+  },
+  "immobiliare:130148194": {
+    "sig": "https://pwm.im-cdn.it/image/1950970616/xxl.jpg|https://pwm.im-cdn.it/image/1950970632/xxl.jpg|https://pwm.im-cdn.it/image/1950970628/xxl.jpg",
+    "sha": [
+      "c76dedfd7baf08c4",
+      "c26d1db384efc3a8",
+      "00d6740159d2a58b"
+    ],
+    "d": [
+      "83170450d8d09e9f",
+      "3e17dff5e4f48606",
+      "8c838ca9a9a93938",
+      "ce3ece6a6a6a63e3",
+      "643dc9d0d4e8cac6",
+      "d9436cf4d4e8ac9c"
+    ]
+  },
+  "immobiliare:135541177": {
+    "sig": "https://pwm.im-cdn.it/image/2076744523/xxl.jpg|https://pwm.im-cdn.it/image/2076744505/xxl.jpg|https://pwm.im-cdn.it/image/2076744323/xxl.jpg",
+    "sha": [
+      "5796cd50e3e6f3d3",
+      "ed2f4d4d579a427d",
+      "379f83612d10a71b"
+    ],
+    "d": [
+      "a0e5b4ecc8898cce",
+      "fa58d2c8ec6ece8c",
+      "e2767c6c58646466",
+      "b891c1c9e5d9d999",
+      "ac80a2a2a1cccca7",
+      "cafebaba7acccc1a"
+    ]
+  },
+  "immobiliare:134667471": {
+    "sig": "https://pwm.im-cdn.it/image/2055269025/xxl.jpg|https://pwm.im-cdn.it/image/2055269041/xxl.jpg|https://pwm.im-cdn.it/image/2055269053/xxl.jpg",
+    "sha": [
+      "e44e2fe815caa5d5",
+      "34a5d934e01d79af",
+      "4bb6c4c51d9ff2ea"
+    ],
+    "d": [
+      "06c440cc8cd6963c",
+      "9fdcfdccce9496c3",
+      "26ceceece0e4e0f6",
+      "9b8c8cc8f8d8f890",
+      "8c223c3db5a48e83",
+      "cebbc34352da8e3e"
+    ]
+  },
+  "immobiliare:121810870": {
+    "sig": "https://pwm.im-cdn.it/image/1745502076/xxl.jpg|https://pwm.im-cdn.it/image/1745607602/xxl.jpg|https://pwm.im-cdn.it/image/1745607666/xxl.jpg",
+    "sha": [
+      "ea9e1e8e4c11163c",
+      "53ab002ecb187389",
+      "468cd99d788302be"
+    ],
+    "d": [
+      "c76e7c5a7ab49e1a",
+      "1c89c1a5a1d286a7",
+      "063030a24eec2767",
+      "9ff3f3ba8dc81b19",
+      "0f8e0c9e1c1c3931",
+      "0f8ecf86c7c76373"
+    ]
+  },
+  "immobiliare:133673126": {
+    "sig": "https://pwm.im-cdn.it/image/2031705868/xxl.jpg|https://pwm.im-cdn.it/image/2031705870/xxl.jpg|https://pwm.im-cdn.it/image/2031705878/xxl.jpg",
+    "sha": [
+      "2e5113c96fd765e6",
+      "57f9bcd996b09d1d",
+      "f4308a7d6d91c31f"
+    ],
+    "d": [
+      "647472726161e0c4",
+      "d9d1b1b17979f8dc",
+      "8185a7203c3a3a3f",
+      "7e5e1afbc3a3a303",
+      "592d0b5b146a2a60",
+      "654b2f25d7a9abf9"
+    ]
+  },
+  "immobiliare:131151966": {
+    "sig": "https://pwm.im-cdn.it/image/1984965042/xxl.jpg|https://pwm.im-cdn.it/image/1984965048/xxl.jpg|https://pwm.im-cdn.it/image/1984965058/xxl.jpg",
+    "sha": [
+      "8340d4f7d0aaced8",
+      "ff7ca2186d414e35",
+      "bff645aa819a2e53"
+    ],
+    "d": [
+      "393830031171c302",
+      "63e3f33f77713cbf",
+      "f1f34f072664c080",
+      "70300d1f9bd9fcfe",
+      "cde7391992838180",
+      "4c186367b63e7efe"
+    ]
+  },
+  "immobiliare:133890636": {
+    "sig": "https://pwm.im-cdn.it/image/2037057276/xxl.jpg|https://pwm.im-cdn.it/image/2037057576/xxl.jpg|https://pwm.im-cdn.it/image/2037057342/xxl.jpg",
+    "sha": [
+      "2a5613125273652e",
+      "c9af3c3525ccd653",
+      "a8b9be6af7634fd4"
+    ],
+    "d": [
+      "92a4a72f33941e1b",
+      "b6da1a0b33d68727",
+      "333236371623f2b4",
+      "33b39313973bb0d2",
+      "94ddcd4fefe46745",
+      "d6444c0d08d8195d"
+    ]
+  },
+  "immobiliare:108861809": {
+    "sig": "https://pwm.im-cdn.it/image/1934956104/xxl.jpg|https://pwm.im-cdn.it/image/1934956108/xxl.jpg|https://pwm.im-cdn.it/image/1934956110/xxl.jpg",
+    "sha": [
+      "65203fb2b5811c0f",
+      "0d1ce5aca282a39a",
+      "c7ab3fb02716748a"
+    ],
+    "d": [
+      "3fbfaf99996b6e67",
+      "03020a6666298919",
+      "4727abab8fc7e726",
+      "1d1b2a2a0e1c189b",
+      "1dcbe626ecd899b8",
+      "472c989bc8e466e2"
+    ]
+  },
+  "immobiliare:128364546": {
+    "sig": "https://pwm.im-cdn.it/image/1908199412/xxl.jpg|https://pwm.im-cdn.it/image/1908199486/xxl.jpg|https://pwm.im-cdn.it/image/1908199542/xxl.jpg",
+    "sha": [
+      "ec63ac44f425a65c",
+      "d5b7b6b2964f2f58",
+      "23617c3d6c196728"
+    ],
+    "d": [
+      "183337e5764b697c",
+      "e7331358912d69c1",
+      "0890d87137e3c303",
+      "eff6e47113383c3f",
+      "99c8cace8ca48c9f",
+      "66ecac8ccedace06"
+    ]
+  },
+  "immobiliare:131176728": {
+    "sig": "https://pwm.im-cdn.it/image/1975096336/xxl.jpg|https://pwm.im-cdn.it/image/1975096354/xxl.jpg|https://pwm.im-cdn.it/image/1975096370/xxl.jpg",
+    "sha": [
+      "8b15418af04beef4",
+      "1285b1dd4a995c85",
+      "c10c9b98edfea257"
+    ],
+    "d": [
+      "07092b0d8e0b4fc7",
+      "1f6f2b4f8e2f0d1c",
+      "0d03131b1f575353",
+      "4f3f372707153535",
+      "86050b0d0e0b6d47",
+      "9e5f2f4f8f2f491d"
+    ]
+  },
+  "immobiliare:125723093": {
+    "sig": "https://pwm.im-cdn.it/image/1843845051/xxl.jpg|https://pwm.im-cdn.it/image/1843844813/xxl.jpg|https://pwm.im-cdn.it/image/1843844983/xxl.jpg",
+    "sha": [
+      "71e10fae4f13d41f",
+      "b979f1a9455ce2e2",
+      "5e978cd54ae58868"
+    ],
+    "d": [
+      "d1df0f4d0f161613",
+      "74040f4d0f979737",
+      "86474747676a9434",
+      "9e1d1d1d19a9d6d3",
+      "497633332352e2b1",
+      "6d9133333bb5b872"
+    ]
+  },
+  "immobiliare:130486386": {
+    "sig": "https://pwm.im-cdn.it/image/1960992582/xxl.jpg|https://pwm.im-cdn.it/image/1960994408/xxl.jpg|https://pwm.im-cdn.it/image/1960994712/xxl.jpg",
+    "sha": [
+      "4082ea03c0bfebe8",
+      "73cad1d43bec22a1",
+      "412848b3b62c1c12"
+    ],
+    "d": [
+      "0054575757d6962d",
+      "ffd515151594964b",
+      "585a7273f3999000",
+      "e5a5b1313066f6ff",
+      "5646646cc9046603",
+      "959dd9c96cdf993f"
+    ]
+  },
+  "immobiliare:134816937": {
+    "sig": "https://pwm.im-cdn.it/image/2058817165/xxl.jpg|https://pwm.im-cdn.it/image/2058817113/xxl.jpg|https://pwm.im-cdn.it/image/2058817143/xxl.jpg",
+    "sha": [
+      "2dac5d54b3df4f2d",
+      "0629920f532e3e87",
+      "aa6c7cc012d6660d"
+    ],
+    "d": [
+      "111b192b67664677",
+      "7727672b19999d11",
+      "37171f1d2d2c2c24",
+      "131707474bcbcbdb",
+      "0103070706560242",
+      "7f3f1f1f9f95bfbd"
+    ]
+  },
+  "immobiliare:135185469": {
+    "sig": "https://pwm.im-cdn.it/image/2068260449/xxl.jpg|https://pwm.im-cdn.it/image/2068262839/xxl.jpg|https://pwm.im-cdn.it/image/2068262849/xxl.jpg",
+    "sha": [
+      "dbb9f02dcf543547",
+      "117a6138a9dee266",
+      "333e2928f91688d6"
+    ],
+    "d": [
+      "0f1717139dcd0f19",
+      "0f171737464c0f67",
+      "cf7f4f4e0e3e3e3f",
+      "0c010d8d8f838303",
+      "33070b495c07270f",
+      "331f2f6dc51f1b0f"
+    ]
+  },
+  "immobiliare:135072897": {
+    "sig": "https://pwm.im-cdn.it/image/2065320125/xxl.jpg|https://pwm.im-cdn.it/image/2065322167/xxl.jpg|https://pwm.im-cdn.it/image/2065322177/xxl.jpg",
+    "sha": [
+      "c289fa53fab7c895",
+      "5bc9e60b7184a4e9",
+      "f155be66f7bf0a59"
+    ],
+    "d": [
+      "1f85cd8da9af6727",
+      "075e4c4e6a0a191b",
+      "4463a7858a828707",
+      "dd391a5eaebe1e1f",
+      "8eccb464858e7bf1",
+      "8eccd2d95e8e2170"
+    ]
+  },
+  "immobiliare:129117770": {
+    "sig": "https://pwm.im-cdn.it/image/2003241088/xxl.jpg|https://pwm.im-cdn.it/image/1925309894/xxl.jpg|https://pwm.im-cdn.it/image/1925310008/xxl.jpg",
+    "sha": [
+      "b43f83fa2678c108",
+      "30b3c116eab27f9f",
+      "5334066d856c1bc4"
+    ],
+    "d": [
+      "0f88b23316ceb63a",
+      "0feeb233978c92a3",
+      "0f093131b6ceb63a",
+      "0f6f7373928c92a3",
+      "0f1d5b1b199c0703",
+      "0f47252767c61f3f"
+    ]
+  },
+  "immobiliare:133735538": {
+    "sig": "https://pwm.im-cdn.it/image/2077322999/xxl.jpg|https://pwm.im-cdn.it/image/2033053662/xxl.jpg|https://pwm.im-cdn.it/image/2033053670/xxl.jpg",
+    "sha": [
+      "6144618eb876996b",
+      "8592ce70fe16b753",
+      "48b2ad1e86275ee9"
+    ],
+    "d": [
+      "60e0d296b2c4e400",
+      "f9f8b496b2dcd8ff",
+      "4c4d391a1a2e0a2c",
+      "cd4d63a7a78bafcb",
+      "1f0f0f450507030e",
+      "070f0f5d5f1f3f8f"
+    ]
+  },
+  "immobiliare:123533153": {
+    "sig": "https://pwm.im-cdn.it/image/1791162479/xxl.jpg|https://pwm.im-cdn.it/image/1791163873/xxl.jpg|https://pwm.im-cdn.it/image/1791163881/xxl.jpg",
+    "sha": [
+      "128b46cde45852d7",
+      "441fe1d52720ad22",
+      "258e00de0af8537b"
+    ],
+    "d": [
+      "7133272725653c32",
+      "71331b1b5b59c3b3",
+      "0101a1a19012383d",
+      "7f7f7a7af6b7e343",
+      "787a6e6faf74b480",
+      "e1a189090ad1d2fe"
+    ]
+  },
+  "immobiliare:132629414": {
+    "sig": "https://pwm.im-cdn.it/image/2008623824/xxl.jpg|https://pwm.im-cdn.it/image/2008624314/xxl.jpg|https://pwm.im-cdn.it/image/2008624320/xxl.jpg",
+    "sha": [
+      "a997eeccd86cbbe7",
+      "2e7d04c3a9891bf4",
+      "affc072a82903cab"
+    ],
+    "d": [
+      "466e6a266641246e",
+      "9d89a99b997ddb89",
+      "8f8ed0dccd640a9c",
+      "0e8ef4c44cd9afc6",
+      "960d9b9b95c68fcd",
+      "964f2626569c0e4c"
+    ]
+  },
+  "immobiliare:127059823": {
+    "sig": "https://pwm.im-cdn.it/image/1875366525/xxl.jpg|https://pwm.im-cdn.it/image/1875366519/xxl.jpg|https://pwm.im-cdn.it/image/1875366527/xxl.jpg",
+    "sha": [
+      "b1ab8931709b0ad0",
+      "6667ac097d13d7e7",
+      "ba67e5bc1f8125c4"
+    ],
+    "d": [
+      "6c94c7ffdb9d4c4b",
+      "c9d61c002446cd2d",
+      "c9a79c386e1e1f0b",
+      "6c1ac6e38987072f",
+      "82e0600e0c8e421d",
+      "bef8f98fcf8ebd47"
+    ]
+  },
+  "immobiliare:126676845": {
+    "sig": "https://pwm.im-cdn.it/image/1866457505/xxl.jpg|https://pwm.im-cdn.it/image/1866462255/xxl.jpg|https://pwm.im-cdn.it/image/1866462287/xxl.jpg",
+    "sha": [
+      "9c10fc63a137a057",
+      "b70a0dd1a3c12a4b",
+      "d7dad0b4dca19a38"
+    ],
+    "d": [
+      "83e3e7f3e3e3f1c4",
+      "3e381830383870dc",
+      "4361d94b27276747",
+      "3d79642d1b1b191d",
+      "4161592927372b23",
+      "7d79656b1b132b3b"
+    ]
+  },
+  "immobiliare:135357633": {
+    "sig": "https://pwm.im-cdn.it/image/2072605269/xxl.jpg|https://pwm.im-cdn.it/image/2072605285/xxl.jpg|https://pwm.im-cdn.it/image/2072605335/xxl.jpg",
+    "sha": [
+      "799282f4088c0866",
+      "968d4e3242231d17",
+      "3e96cd25a39257c8"
+    ],
+    "d": [
+      "4e533786b7b39397",
+      "8d35139e12323616",
+      "41594b2749694909",
+      "7d652d1b6d696d6f",
+      "9796971901b5b54d",
+      "169616677f52524d"
+    ]
+  },
+  "immobiliare:126283437": {
+    "sig": "https://pwm.im-cdn.it/image/1857155617/xxl.jpg|https://pwm.im-cdn.it/image/1857155637/xxl.jpg|https://pwm.im-cdn.it/image/1857155657/xxl.jpg",
+    "sha": [
+      "5badb924f34cb1fe",
+      "316f150d4bb3a959",
+      "04f7671034dd0fac"
+    ],
+    "d": [
+      "36280c585a882e63",
+      "93ebcfe5a5ee8b39",
+      "1941634446633f9e",
+      "677d39dd9d390386",
+      "1149498191196947",
+      "776d6d7e7667691d"
+    ]
+  },
+  "immobiliare:131093500": {
+    "sig": "https://pwm.im-cdn.it/image/1972919448/xxl.jpg|https://pwm.im-cdn.it/image/1972919450/xxl.jpg|https://pwm.im-cdn.it/image/1972919454/xxl.jpg",
+    "sha": [
+      "d23bf8998f1744d1",
+      "0c24d276be7851b4",
+      "b5b541d4d62db5d8"
+    ],
+    "d": [
+      "212187654b9af2e2",
+      "7b7b1e592da6b0b8",
+      "2382cccbc3c38d84",
+      "3bbecc2c3c3c4ede",
+      "783a28381e2e2e5c",
+      "e1a3ebe3878b8bc5"
+    ]
+  },
+  "immobiliare:128804092": {
+    "sig": "https://pwm.im-cdn.it/image/1972957218/xxl.jpg|https://pwm.im-cdn.it/image/1972957220/xxl.jpg|https://pwm.im-cdn.it/image/1972957222/xxl.jpg",
+    "sha": [
+      "36295d8927303966",
+      "2ea59c0db2c09a0c",
+      "123c4d1638951ba9"
+    ],
+    "d": [
+      "13731b2de5d16661",
+      "3731274b58749979",
+      "13771925c1406271",
+      "3711675b7cfdb971",
+      "c5ce9e9cc6a2a1b2",
+      "5c8c86c69cba7ab2"
+    ]
+  },
+  "immobiliare:133761848": {
+    "sig": "https://pwm.im-cdn.it/image/2033972298/xxl.jpg|https://pwm.im-cdn.it/image/2033972306/xxl.jpg|https://pwm.im-cdn.it/image/2033972312/xxl.jpg",
+    "sha": [
+      "280dc37902f56608",
+      "fb98badee5194288",
+      "e392a7f5b356807e"
+    ],
+    "d": [
+      "6c4cd0784c68ac04",
+      "c9cdf4e1cde9cadf",
+      "52459832438b5331",
+      "b55de6b33d2e3573",
+      "351d5b633336368d",
+      "534725393393934e"
+    ]
+  },
+  "immobiliare:115206197": {
+    "sig": "https://pwm.im-cdn.it/image/1588062255/xxl.jpg|https://pwm.im-cdn.it/image/1647477935/xxl.jpg|https://pwm.im-cdn.it/image/1647477833/xxl.jpg",
+    "sha": [
+      "dc228957c8749f28",
+      "823fdaf0345150c0",
+      "b200f084ca6b0809"
+    ],
+    "d": [
+      "2e1f9f9f1f5f1f3b",
+      "8b07060607050723",
+      "f0be19993d252139",
+      "f0826766435b7b63",
+      "d7776e6eef56363f",
+      "1411898908959303"
+    ]
+  },
+  "immobiliare:134790827": {
+    "sig": "https://pwm.im-cdn.it/image/2058207093/xxl.jpg|https://pwm.im-cdn.it/image/2058207331/xxl.jpg|https://pwm.im-cdn.it/image/2058207567/xxl.jpg",
+    "sha": [
+      "e0134e9a942a07c3",
+      "77461a786836103b",
+      "12e0dcfd54f639ba"
+    ],
+    "d": [
+      "3d79f39652906747",
+      "43613096b5f6191d",
+      "96ded4de96ccceca",
+      "9684d48496cc8cac",
+      "2426263636676d59",
+      "db9b9b9393194965"
+    ]
+  },
+  "immobiliare:125696959": {
+    "sig": "https://pwm.im-cdn.it/image/1843214093/xxl.jpg|https://pwm.im-cdn.it/image/1843214077/xxl.jpg|https://pwm.im-cdn.it/image/1843214105/xxl.jpg",
+    "sha": [
+      "dc3221802f335efd",
+      "acfa00c5857cfde7",
+      "c0ae42ea5f822aa6"
+    ],
+    "d": [
+      "c34f0d9909c3989c",
+      "3c0d4f666f3ce6c6",
+      "7624a4a4a53b7a7b",
+      "91dbdada5a23a121",
+      "317577276da43332",
+      "7351111b49da33b3"
+    ]
+  },
+  "immobiliare:135655957": {
+    "sig": "https://pwm.im-cdn.it/image/2079458685/xxl.jpg|https://pwm.im-cdn.it/image/2079458695/xxl.jpg|https://pwm.im-cdn.it/image/2079458701/xxl.jpg",
+    "sha": [
+      "b8032ac3bff84b61",
+      "9a5bdad63f92b21a",
+      "07a3abcd08ed9ad8"
+    ],
+    "d": [
+      "174f4c5a18b4c649",
+      "170dcda5e7d29c6d",
+      "4f1e6d4562cb9b39",
+      "0d87495db92c2663",
+      "5e69b9daf37b77c9",
+      "856962a43021116c"
+    ]
+  },
+  "immobiliare:135100965": {
+    "sig": "https://pwm.im-cdn.it/image/2066034229/xxl.jpg|https://pwm.im-cdn.it/image/2066034237/xxl.jpg|https://pwm.im-cdn.it/image/2066034239/xxl.jpg",
+    "sha": [
+      "4a03315b4e35e204",
+      "e2cafef4cccce423",
+      "d944f392ae04ffa9"
+    ],
+    "d": [
+      "79b9f9f9e1ecbce4",
+      "6162606078c8c2d8",
+      "83c9c363e16973d3",
+      "3e6c3c3978693134",
+      "7079395979789858",
+      "f161636561e1e6e5"
+    ]
+  },
+  "immobiliare:131345780": {
+    "sig": "https://pwm.im-cdn.it/image/1979436824/xxl.jpg|https://pwm.im-cdn.it/image/1979436870/xxl.jpg|https://pwm.im-cdn.it/image/1978657858/xxl.jpg",
+    "sha": [
+      "ebf2b81fdc7ab783",
+      "c2cba7f340e07107",
+      "8c7193b2b46a9574"
+    ],
+    "d": [
+      "75e4e6666a8e7679",
+      "51d89899a98e9161",
+      "293c0c0a6a6a6a3a",
+      "6bc3cfafa9a9a9a3",
+      "83e2321332e6e342",
+      "3eb8b337b39838bd"
+    ]
+  },
+  "immobiliare:133829138": {
+    "sig": "https://pwm.im-cdn.it/image/2035557732/xxl.jpg|https://pwm.im-cdn.it/image/2035558482/xxl.jpg|https://pwm.im-cdn.it/image/2035558506/xxl.jpg",
+    "sha": [
+      "b1ab11bb58d459d9",
+      "c4b2b63184e6aa99",
+      "1bd9baf9ba8ef01b"
+    ],
+    "d": [
+      "db1e1c1f9bcb66c7",
+      "2487c707262c991c",
+      "3687ca8a86e4fc9c",
+      "931eacae9ed8c0c6",
+      "f82e26e6d6949e8e",
+      "e08b9b9894d6868e"
+    ]
+  },
+  "immobiliare:125866341": {
+    "sig": "https://pwm.im-cdn.it/image/1847287389/xxl.jpg|https://pwm.im-cdn.it/image/1847287375/xxl.jpg|https://pwm.im-cdn.it/image/1847287397/xxl.jpg",
+    "sha": [
+      "baacc38c0208d013",
+      "f063df2ef728bffa",
+      "f7ea54ea1b00a390"
+    ],
+    "d": [
+      "1a72dad2e2726222",
+      "a7b1a4b4b8b1b9bb",
+      "1c3ccc3c784c0c3e",
+      "c7c3ccc3e1cdcf83",
+      "07c7c3c3c3cfcbc3",
+      "1f1c3c3c3c0c2c3c"
+    ]
+  },
+  "attico:55446705": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/0d/55/55/868656939.jpg|https://images-1.casa.it/70x50/listing/0/0d/55/55/868656939.jpg|https://images-1.casa.it/70x50/listing/0/d0/b3/0d/868656969.jpg",
+    "sha": [
+      "7489fca99ade437f",
+      "b0543852adb5b18e",
+      "f32b395125242382"
+    ],
+    "d": [
+      "074f4c5b18b4c749",
+      "1f0dcd25e7d21c6d",
+      "174f6e4f19b4c645",
+      "170d890d67d29c5d",
+      "4f1e2c4462c9db19",
+      "0d87cbddb96c2467"
+    ]
+  },
+  "trovacasa:bo-tc-10614-74636367": {
+    "sig": "https://pic.trovacasa.it/image/2075612317/l-c.jpg",
+    "sha": [
+      "6a1c67fb88453e03"
+    ],
+    "d": [
+      "070f17351d060c1f",
+      "1f0f1753479fcf07"
+    ]
+  },
+  "trovacasa:bo-tc-13243-74636569": {
+    "sig": "https://pic.trovacasa.it/image/2076744523/l-c.jpg",
+    "sha": [
+      "5ef0a17f870b7669"
+    ],
+    "d": [
+      "80e4b4cccc9c8dcf",
+      "fed8d2ccccc64e0c"
+    ]
+  },
+  "trovacasa:bo-tc-13243-74636571": {
+    "sig": "https://pic.trovacasa.it/image/2077142769/l-c.jpg",
+    "sha": [
+      "17b773763146ed68"
+    ],
+    "d": [
+      "80e4b4cccc9c8dcf",
+      "fed8d2ccccc64e0c"
+    ]
+  },
+  "trovacasa:bo-tc-89842-74654005": {
+    "sig": "https://pic.trovacasa.it/image/2077322999/l-c.jpg",
+    "sha": [
+      "01ae393f7a9cd092"
+    ],
+    "d": [
+      "6ce492b233c4c400",
+      "c9d8b6b233dcdcff"
+    ]
+  },
+  "trovacasa:bo-tc-51677-74492892": {
+    "sig": "https://pic.trovacasa.it/image/2078285397/l-c.jpg",
+    "sha": [
+      "df18eae9a47d4abf"
+    ],
+    "d": [
+      "5698d9b1a29ab2e3",
+      "95e66472baa6b238"
+    ]
+  },
+  "trovacasa:bo-tc-65894-73216930": {
+    "sig": "https://pic.trovacasa.it/image/2008623824/l-c.jpg",
+    "sha": [
+      "a997eeccd86cbbe7"
+    ],
+    "d": [
+      "466e6a266641246e",
+      "9d89a99b997ddb89"
+    ]
+  },
+  "trovacasa:bo-tc-48600-67325499": {
+    "sig": "https://pic.trovacasa.it/image/402762655/l-c.jpg",
+    "sha": [
+      "30b4637b99e1b5e9"
+    ],
+    "d": [
+      "4603538685c40c2c",
+      "9d3f359e5edccfcb"
+    ]
+  },
+  "trovacasa:bo-tc-67426-74169622": {
+    "sig": "https://pic.trovacasa.it/image/2052795821/l-c.jpg",
+    "sha": [
+      "b61b70cb9d76b6fa"
+    ],
+    "d": [
+      "9dd1e26061e1942a",
+      "4674b8f97978d6ab"
+    ]
+  },
+  "trovacasa:bo-tc-72458-69821615": {
+    "sig": "https://pic.trovacasa.it/image/1847287389/l-c.jpg",
+    "sha": [
+      "b9493bcbc3122a3e"
+    ],
+    "d": [
+      "19719591e1f5e565",
+      "6771567678505859"
+    ]
+  },
+  "trovacasa:bo-tc-16453-71458985": {
+    "sig": "https://pic.trovacasa.it/image/1972957218/l-c.jpg",
+    "sha": [
+      "090e77da5ca44aa4"
+    ],
+    "d": [
+      "93733d4547d1c6c1",
+      "3631435d1d749c7c"
+    ]
+  },
+  "flatsearch:a47f0882-9604-4c40-9635-8b04af77ccf4": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/0d/55/55/868656939.jpg",
+    "sha": [
+      "14bffaaf87520163"
+    ],
+    "d": [
+      "174f4c5b18b4c749",
+      "170dcd25e7d21c6d"
+    ]
+  },
+  "flatsearch:ce0e84ea-8509-4077-a236-94bcfc140070": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/5d/5d829b5a-cb4e-4b28-a5f8-de270dff7ab0?rule=card-desktop-new-large-1x-auto",
+    "sha": [
+      "a0798901bf9f6601"
+    ],
+    "d": [
+      "900703e4d49894dc",
+      "f61f3fd8d4e6d6c4"
+    ]
+  },
+  "flatsearch:69e75198-ef4a-48e4-a64a-a1317c7344f0": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/9a/47/f9/864030347.jpg",
+    "sha": [
+      "39857bf75e52f930"
+    ],
+    "d": [
+      "95ca08459b391b2d",
+      "56acef5d2663274b"
+    ]
+  },
+  "flatsearch:37880124-d47c-4838-ae10-2b0ff76eb2ef": {
+    "sig": "https://pwm.im-cdn.it/image/2007854536/xl-c.jpg",
+    "sha": [
+      "48b518e9808fbeae"
+    ],
+    "d": [
+      "2c4c8cddcc684d9f",
+      "cbcdce44cce94d06"
+    ]
+  },
+  "flatsearch:5db801d0-8759-46f0-8f7b-7512cb9f3dbd": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/ac/22/43/849763981.jpg",
+    "sha": [
+      "b1663d60d8113523"
+    ],
+    "d": [
+      "130381c380e4dae2",
+      "373f7e3cfed8a4b8"
+    ]
+  },
+  "flatsearch:9750e1d1-6908-49c6-9f09-e8f7315b4c50": {
+    "sig": "https://pwm.im-cdn.it/image/2077602911/xl-c.jpg",
+    "sha": [
+      "6c61608409873430"
+    ],
+    "d": [
+      "d4bd333b272647f9",
+      "d44233231b9b1d60"
+    ]
+  },
+  "flatsearch:eaa5d228-8b60-40d8-b195-52f1680b79f2": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/43/0b/39/855095621.jpg",
+    "sha": [
+      "ba72470905b61299"
+    ],
+    "d": [
+      "99994ce9d9d104c4",
+      "6666cd686474dfdc"
+    ]
+  },
+  "facebook:L1779451259784784": {
+    "sig": "https://scontent.fblq3-1.fna.fbcdn.net/v/t39.30808-6/936467362_1682999986618255_1328237355469701869_n.jpg?stp=dst-jpg_tt6&cstp=mx1600x900&ctp=s590x590&_nc_cat=104&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=aa7b47&_nc_ohc=9sJWZMaRy1wQ7kNvwHOs_IQ&_nc_oc=Adr18ck1l4OBUEC6UUvhdPoeUFbv3bC4PeAwIep2AqIsMxbrx1gM7Gu-vUxZn5Z2Wnw&_nc_zt=23&_nc_ht=scontent.fblq3-1.fna&_nc_gid=2JSkFz8l2yYDW9amc6ydfg&_nc_ss=7b3a8&oh=00_AQUWrH6SvqLvl0vObnuGGEzrLw2AAqtoUxGaXokSG7SwnA&oe=6B264E0D",
+    "sha": [
+      "13779316b14fa80e"
+    ],
+    "d": [
+      "1dd133b3b79fbf7f",
+      "4774333212060201"
     ]
   }
 }

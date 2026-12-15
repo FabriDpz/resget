@@ -3580,7 +3580,7 @@
 
     // Sintesi operativa (target + migliori FLIP) in cima alla dashboard: è
     // quello che si guarda per primo, sopra i numeri di copertura globale.
-    // B2: una sola fascia primaria (6 tile); i conteggi secondari migrano nei
+    // Una sola fascia primaria (3 tile); i conteggi secondari migrano nei
     // titoli delle card e nella card "Contatti manuali".
     const flipOk = flipCand.filter((a) => a.flip.semaforo !== 'rosso').length;
     const negoziabili = flipCand.filter((a) => (a.flip.scontoNegoziazionePct ?? 0) > 0).length;
@@ -3595,7 +3595,6 @@
         ${kpi(VIEWS.oggi.rows().length, '🎯 Oggi prima', 'oggi')}
         ${kpi(flip.length, 'Annunci target', 'tutti', '', 'Annunci nell\'area ammessa, senza affitti e senza stati senza margine di flip (ottimo/ristrutturato/nuovo): stesso insieme della vista Tutti.')}
         ${kpi(selBig.length + selSma.length + selMic.length, `🤝 Selezionati · ${selBig.length} BIG · ${selSma.length} SMA · ${selMic.length} MIC`, 'selezionati', '', 'Tutti i selezionati dei tre profili in un unico elenco, filtrabile per profilo: stesso insieme della vista Mappa (BIG > SMA > MIC).')}
-        ${kpi(flipCand.length, 'FLIP analizzati', '', '', 'Annunci del pool operativo con margine calcolato dal flip (esclude gli stati che annullano la ristrutturazione: ottimo, ristrutturato, nuovo). Il ROI di ogni annuncio è nella colonna FLIP della vista Tutti.')}
       </div>
       <div class="dash-grid stack">
         <div class="card"><h3>Migliori FLIP (ROI netto) · ${flipOk} verdi/gialli</h3>

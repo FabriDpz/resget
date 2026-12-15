@@ -4765,3 +4765,8 @@ inesistente il primario viene saltato con log e la risposta arriva da Ollama in
 a `[]` disattiva il degrado su Ollama, `chatgptModel` diverso da `default`
 passa `-m` alla CLI. Documentazione d'uso nei header di `vision-run.mjs`,
 `run-all.mjs`, `ai-residui.mjs`, `ai-lead-privati.mjs`, `ai-affitto-vision.mjs`.
+
+**Aggiornamento D50 (15/12/2026):** rimosso anche il KPI "FLIP analizzati"
+dalla dashboard, su richiesta utente. Restano ROI in tabella, analisi
+economica nel dettaglio e card Migliori FLIP/Margine di negoziazione.
+Questa scelta supera il mantenimento del contatore previsto in D50.

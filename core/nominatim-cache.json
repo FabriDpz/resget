@@ -13486,5 +13486,663 @@
       }
     ],
     "fetchedAt": "2026-12-14T19:53:55.760Z"
+  },
+  "pianoro vecchio, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 78049222,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 966564370,
+        "lat": "44.3707577",
+        "lon": "11.3408417",
+        "category": "place",
+        "type": "village",
+        "place_rank": 19,
+        "importance": 0.14672493095292588,
+        "addresstype": "village",
+        "name": "Pianoro Vecchio",
+        "display_name": "Pianoro Vecchio, Pianoro, Unione dei comuni Savena-Idice, Bologna, Emilia-Romagna, 40060, Italia",
+        "boundingbox": [
+          "44.3507577",
+          "44.3907577",
+          "11.3208417",
+          "11.3608417"
+        ]
+      },
+      {
+        "place_id": 77917310,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 474794311,
+        "lat": "44.3718249",
+        "lon": "11.3416175",
+        "category": "highway",
+        "type": "platform",
+        "place_rank": 30,
+        "importance": 0.000058264286259205274,
+        "addresstype": "highway",
+        "name": "Pianoro Vecchio",
+        "display_name": "Pianoro Vecchio, Via Nazionale, Pianoro Vecchio, Pianoro, Unione dei comuni Savena-Idice, Bologna, Emilia-Romagna, 40060, Italia",
+        "boundingbox": [
+          "44.3717722",
+          "44.3718776",
+          "11.3415726",
+          "11.3416625"
+        ]
+      },
+      {
+        "place_id": 78006052,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 4686673430,
+        "lat": "44.3723042",
+        "lon": "11.3421547",
+        "category": "amenity",
+        "type": "shelter",
+        "place_rank": 30,
+        "importance": 0.000058264286259205274,
+        "addresstype": "amenity",
+        "name": "Pianoro Vecchio",
+        "display_name": "Pianoro Vecchio, Via Nazionale, Pianoro Vecchio, Pianoro, Unione dei comuni Savena-Idice, Bologna, Emilia-Romagna, 40060, Italia",
+        "boundingbox": [
+          "44.3722542",
+          "44.3723542",
+          "11.3421047",
+          "11.3422047"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-14T21:00:41.705Z"
+  },
+  "cà bortolani, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 78288809,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 2634456552,
+        "lat": "44.3426470",
+        "lon": "11.0778767",
+        "category": "place",
+        "type": "village",
+        "place_rank": 19,
+        "importance": 0.14672235370412753,
+        "addresstype": "village",
+        "name": "Cà Bortolani",
+        "display_name": "Cà Bortolani, Valsamoggia, Unione dei comuni Valli del Reno, Lavino e Samoggia, Bologna, Emilia-Romagna, 40053, Italia",
+        "boundingbox": [
+          "44.3226470",
+          "44.3626470",
+          "11.0578767",
+          "11.0978767"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-14T21:00:46.468Z"
+  },
+  "vado, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 78178209,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 2660076598,
+        "lat": "44.3174852",
+        "lon": "11.2581749",
+        "category": "place",
+        "type": "village",
+        "place_rank": 19,
+        "importance": 0.44289476768746855,
+        "addresstype": "village",
+        "name": "Vado",
+        "display_name": "Vado, Monzuno, Unione dell'Appennino Bolognese, Bologna, Emilia-Romagna, 40036, Italia",
+        "boundingbox": [
+          "44.2974852",
+          "44.3374852",
+          "11.2381749",
+          "11.2781749"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-14T21:00:48.881Z"
+  },
+  "merlano, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77648755,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 2640865235,
+        "lat": "44.3847143",
+        "lon": "11.0973371",
+        "category": "place",
+        "type": "village",
+        "place_rank": 19,
+        "importance": 0.1467241451132982,
+        "addresstype": "village",
+        "name": "Merlano",
+        "display_name": "Merlano, Valsamoggia, Unione dei comuni Valli del Reno, Lavino e Samoggia, Bologna, Emilia-Romagna, 40053, Italia",
+        "boundingbox": [
+          "44.3647143",
+          "44.4047143",
+          "11.0773371",
+          "11.1173371"
+        ]
+      },
+      {
+        "place_id": 77650202,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 1593973017,
+        "lat": "44.3849497",
+        "lon": "11.0972324",
+        "category": "amenity",
+        "type": "place_of_worship",
+        "place_rank": 30,
+        "importance": 0.000057478446631525405,
+        "addresstype": "amenity",
+        "name": "Merlano",
+        "display_name": "Merlano, Via Merlano, Savigno, Merlano, Valsamoggia, Unione dei comuni Valli del Reno, Lavino e Samoggia, Bologna, Emilia-Romagna, 40053, Italia",
+        "boundingbox": [
+          "44.3848997",
+          "44.3849997",
+          "11.0971824",
+          "11.0972824"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-14T21:00:50.198Z"
+  },
+  "samoggia, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77298580,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 11704317946,
+        "lat": "44.5673146",
+        "lon": "11.1462460",
+        "category": "railway",
+        "type": "stop",
+        "place_rank": 30,
+        "importance": 0.3002719692158251,
+        "addresstype": "railway",
+        "name": "Samoggia",
+        "display_name": "Samoggia, Via Gramsci, Castelletto, Anzola dell'Emilia, Unione Terre d'Acqua, Bologna, Emilia-Romagna, 40011, Italia",
+        "boundingbox": [
+          "44.5672646",
+          "44.5673646",
+          "11.1461960",
+          "11.1462960"
+        ]
+      },
+      {
+        "place_id": 423370102,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 14019764620,
+        "lat": "44.5673223",
+        "lon": "11.1462846",
+        "category": "railway",
+        "type": "station",
+        "place_rank": 30,
+        "importance": 0.3002719692158251,
+        "addresstype": "railway",
+        "name": "Samoggia",
+        "display_name": "Samoggia, Via Gramsci, Castelletto, Anzola dell'Emilia, Unione Terre d'Acqua, Bologna, Emilia-Romagna, 40011, Italia",
+        "boundingbox": [
+          "44.5623223",
+          "44.5723223",
+          "11.1412846",
+          "11.1512846"
+        ]
+      },
+      {
+        "place_id": 77402728,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 242840740,
+        "lat": "44.6577167",
+        "lon": "11.2469052",
+        "category": "waterway",
+        "type": "river",
+        "place_rank": 19,
+        "importance": 0.1467253856717784,
+        "addresstype": "river",
+        "name": "Samoggia",
+        "display_name": "Samoggia, Sala Bolognese, Unione Terre d'Acqua, Bologna, Emilia-Romagna, 40010, Italia",
+        "boundingbox": [
+          "44.6153315",
+          "44.6894105",
+          "11.2286498",
+          "11.2628786"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-14T21:00:53.104Z"
+  },
+  "mongardino, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 78237016,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 429743183,
+        "lat": "44.4175605",
+        "lon": "11.2109588",
+        "category": "place",
+        "type": "village",
+        "place_rank": 19,
+        "importance": 0.14672466544594487,
+        "addresstype": "village",
+        "name": "Mongardino",
+        "display_name": "Mongardino, Sasso Marconi, Unione dei comuni Valli del Reno, Lavino e Samoggia, Bologna, Emilia-Romagna, 40037, Italia",
+        "boundingbox": [
+          "44.3975605",
+          "44.4375605",
+          "11.1909588",
+          "11.2309588"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-14T21:00:58.616Z"
+  },
+  "mezzolara, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77098403,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 256049154,
+        "lat": "44.5901676",
+        "lon": "11.5645044",
+        "category": "place",
+        "type": "village",
+        "place_rank": 19,
+        "importance": 0.24158668584662718,
+        "addresstype": "village",
+        "name": "Mezzolara",
+        "display_name": "Mezzolara, Budrio, Bologna, Emilia-Romagna, 40054, Italia",
+        "boundingbox": [
+          "44.5701676",
+          "44.6101676",
+          "11.5445044",
+          "11.5845044"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-14T21:01:00.378Z"
+  },
+  "castel dei britti, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77984317,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 315521228,
+        "lat": "44.4269874",
+        "lon": "11.4335351",
+        "category": "place",
+        "type": "village",
+        "place_rank": 19,
+        "importance": 0.14671820325017162,
+        "addresstype": "village",
+        "name": "Castel dei Britti",
+        "display_name": "Castel dei Britti, San Lazzaro di Savena, Bologna, Emilia-Romagna, 40068, Italia",
+        "boundingbox": [
+          "44.4069874",
+          "44.4469874",
+          "11.4135351",
+          "11.4535351"
+        ]
+      },
+      {
+        "place_id": 78083317,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 3463371298,
+        "lat": "44.4274309",
+        "lon": "11.4337055",
+        "category": "highway",
+        "type": "bus_stop",
+        "place_rank": 30,
+        "importance": 0.00005153658350495182,
+        "addresstype": "highway",
+        "name": "Castel Dei Britti",
+        "display_name": "Castel Dei Britti, Via Idice, Castel dei Britti, San Lazzaro di Savena, Bologna, Emilia-Romagna, 40068, Italia",
+        "boundingbox": [
+          "44.4273809",
+          "44.4274809",
+          "11.4336555",
+          "11.4337555"
+        ]
+      },
+      {
+        "place_id": 77700778,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 3463371299,
+        "lat": "44.4275422",
+        "lon": "11.4338672",
+        "category": "highway",
+        "type": "bus_stop",
+        "place_rank": 30,
+        "importance": 0.00005153658350495182,
+        "addresstype": "highway",
+        "name": "Castel dei Britti",
+        "display_name": "Castel dei Britti, Via Idice, Castel dei Britti, San Lazzaro di Savena, Bologna, Emilia-Romagna, 40068, Italia",
+        "boundingbox": [
+          "44.4274922",
+          "44.4275922",
+          "11.4338172",
+          "11.4339172"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-14T21:01:02.788Z"
+  },
+  "ponticella, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 78082290,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 315521249,
+        "lat": "44.4561526",
+        "lon": "11.3776736",
+        "category": "place",
+        "type": "village",
+        "place_rank": 19,
+        "importance": 0.4412852060218995,
+        "addresstype": "village",
+        "name": "Ponticella",
+        "display_name": "Ponticella, San Lazzaro di Savena, Bologna, Emilia-Romagna, 40068, Italia",
+        "boundingbox": [
+          "44.4361526",
+          "44.4761526",
+          "11.3576736",
+          "11.3976736"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-14T21:01:04.033Z"
+  },
+  "via venezia, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 76975881,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 277502330,
+        "lat": "44.4653968",
+        "lon": "11.4036626",
+        "category": "highway",
+        "type": "residential",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "residential",
+        "name": "Via Venezia",
+        "display_name": "Via Venezia, Orto comunale, Cicogna, La Pulce, San Lazzaro di Savena, Bologna, Emilia-Romagna, 40068, Italia",
+        "boundingbox": [
+          "44.4649431",
+          "44.4658505",
+          "11.4025734",
+          "11.4047519"
+        ]
+      },
+      {
+        "place_id": 79077493,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 97244391,
+        "lat": "44.4706314",
+        "lon": "11.3841977",
+        "category": "highway",
+        "type": "residential",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "residential",
+        "name": "Via Venezia",
+        "display_name": "Via Venezia, Cavedone, Savena, Bologna, Emilia-Romagna, 40139, Italia",
+        "boundingbox": [
+          "44.4697118",
+          "44.4715977",
+          "11.3836419",
+          "11.3846489"
+        ]
+      },
+      {
+        "place_id": 77587914,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 31257360,
+        "lat": "44.3537454",
+        "lon": "11.7186745",
+        "category": "highway",
+        "type": "residential",
+        "place_rank": 26,
+        "importance": 0.053399088273441635,
+        "addresstype": "residential",
+        "name": "Via Venezia",
+        "display_name": "Via Venezia, Centro, Imola, Nuovo Circondario Imolese, Bologna, Emilia-Romagna, 40026, Italia",
+        "boundingbox": [
+          "44.3534705",
+          "44.3540203",
+          "11.7184159",
+          "11.7189331"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-14T21:01:05.907Z"
+  },
+  "idice, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 78079328,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "relation",
+        "osm_id": 2250849,
+        "lat": "44.5264252",
+        "lon": "11.5098940",
+        "category": "waterway",
+        "type": "river",
+        "place_rank": 18,
+        "importance": 0.34008951795700365,
+        "addresstype": "river",
+        "name": "Idice",
+        "display_name": "Idice, Bologna, Emilia-Romagna, Italia",
+        "boundingbox": [
+          "44.2412795",
+          "44.5799919",
+          "11.3688972",
+          "11.8728423"
+        ]
+      },
+      {
+        "place_id": 77768855,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 396168729,
+        "lat": "44.2361588",
+        "lon": "11.3659602",
+        "category": "waterway",
+        "type": "river",
+        "place_rank": 19,
+        "importance": 0.34008951795700365,
+        "addresstype": "river",
+        "name": "Idice",
+        "display_name": "Idice, Molino della Pergola, Campeggio, Monghidoro, Unione dei comuni Savena-Idice, Bologna, Emilia-Romagna, 40063, Italia",
+        "boundingbox": [
+          "44.2316296",
+          "44.2412795",
+          "11.3620806",
+          "11.3688972"
+        ]
+      },
+      {
+        "place_id": 77943596,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 469416409,
+        "lat": "44.4568907",
+        "lon": "11.4426928",
+        "category": "place",
+        "type": "village",
+        "place_rank": 19,
+        "importance": 0.14671820325017162,
+        "addresstype": "village",
+        "name": "Idice",
+        "display_name": "Idice, San Lazzaro di Savena, Bologna, Emilia-Romagna, 40068, Italia",
+        "boundingbox": [
+          "44.4368907",
+          "44.4768907",
+          "11.4226928",
+          "11.4626928"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-14T21:01:07.546Z"
+  },
+  "via delle fonti, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77371757,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 30625855,
+        "lat": "44.5461993",
+        "lon": "11.3539328",
+        "category": "highway",
+        "type": "residential",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "residential",
+        "name": "Via delle Fonti",
+        "display_name": "Via delle Fonti, Villaggio Rurale, Corticella, Quartiere Navile, Dozza, Bologna, Emilia-Romagna, 40128, Italia",
+        "boundingbox": [
+          "44.5444351",
+          "44.5484792",
+          "11.3536333",
+          "11.3547259"
+        ]
+      },
+      {
+        "place_id": 77884012,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 23393744,
+        "lat": "44.5486713",
+        "lon": "11.3547798",
+        "category": "highway",
+        "type": "residential",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "residential",
+        "name": "Via delle Fonti",
+        "display_name": "Via delle Fonti, Villaggio Rurale, Corticella, Quartiere Navile, Bologna, Emilia-Romagna, 40013, Italia",
+        "boundingbox": [
+          "44.5484792",
+          "44.5488251",
+          "11.3547259",
+          "11.3548940"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-14T22:11:25.951Z"
+  },
+  "via guazzaloca 14, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77885940,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 1704337222,
+        "lat": "44.4803167",
+        "lon": "11.3770645",
+        "category": "place",
+        "type": "house",
+        "place_rank": 30,
+        "importance": 0.00007805828946359988,
+        "addresstype": "place",
+        "name": "",
+        "display_name": "14, Via Guazzaloca, Bitone, Pontevecchio, Savena, Bologna, Emilia-Romagna, 40139, Italia",
+        "boundingbox": [
+          "44.4802667",
+          "44.4803667",
+          "11.3770145",
+          "11.3771145"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-14T22:32:37.647Z"
+  },
+  "bondanello, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77930189,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 479875264,
+        "lat": "44.5771108",
+        "lon": "11.3622964",
+        "category": "highway",
+        "type": "platform",
+        "place_rank": 30,
+        "importance": 0.00005775158312347627,
+        "addresstype": "highway",
+        "name": "Bondanello",
+        "display_name": "Bondanello, Via Bondanello, Castello, Castel Maggiore, Unione Reno Galliera, Bologna, Emilia-Romagna, 40013, Italia",
+        "boundingbox": [
+          "44.5770719",
+          "44.5771498",
+          "11.3622139",
+          "11.3623789"
+        ]
+      },
+      {
+        "place_id": 77253030,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 615551354,
+        "lat": "44.5763599",
+        "lon": "11.3639667",
+        "category": "highway",
+        "type": "bus_stop",
+        "place_rank": 30,
+        "importance": 0.00005775158312347627,
+        "addresstype": "highway",
+        "name": "Bondanello",
+        "display_name": "Bondanello, Via Bondanello, Castello, Castel Maggiore, Unione Reno Galliera, Bologna, Emilia-Romagna, 40013, Italia",
+        "boundingbox": [
+          "44.5763099",
+          "44.5764099",
+          "11.3639167",
+          "11.3640167"
+        ]
+      },
+      {
+        "place_id": 77283376,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 1183876270,
+        "lat": "44.5676894",
+        "lon": "11.3480515",
+        "category": "waterway",
+        "type": "drain",
+        "place_rank": 22,
+        "importance": 0.10672441824979016,
+        "addresstype": "drain",
+        "name": "Scolo Fossa Bondanello",
+        "display_name": "Scolo Fossa Bondanello, Primo Maggio, Castel Maggiore, Unione Reno Galliera, Bologna, Emilia-Romagna, 40013, Italia",
+        "boundingbox": [
+          "44.5612152",
+          "44.5765122",
+          "11.3466763",
+          "11.3504140"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-14T22:32:42.309Z"
   }
 }
