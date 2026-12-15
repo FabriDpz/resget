@@ -91,6 +91,12 @@ const SHELL_CSS = `
     .hint { font-size:13px; margin-top:8px; color:var(--muted); }
     .hint.ok { color:var(--ok); }
   .hidden { display:none !important; }
+  .is-busy { cursor:progress; }
+  .is-busy::before { content:''; display:inline-block; flex-shrink:0; width:.9em; height:.9em; margin-right:.4em;
+    border:2px solid currentColor; border-right-color:transparent; border-radius:50%; vertical-align:-.1em;
+    animation:button-progress .75s linear infinite; }
+  @keyframes button-progress { to { transform:rotate(360deg); } }
+  @media (prefers-reduced-motion:reduce) { .is-busy::before { animation:none; } }
   .err { color:var(--warn); font-size:14px; }
 `;
 
@@ -108,7 +114,17 @@ function shell({ title, body, script = '' }) {
 </head>
 <body>
 <div class="wrap" id="app">${body}</div>
-${script ? `<script>${script}</script>` : ''}
+${script ? `<script>
+function backendAction(button, action) {
+  if (!button) return Promise.resolve().then(action);
+  if (button.getAttribute('aria-busy') === 'true') return Promise.resolve();
+  var disabled = button.disabled;
+  button.disabled = true; button.classList.add('is-busy'); button.setAttribute('aria-busy', 'true');
+  return Promise.resolve().then(action).finally(function () {
+    button.disabled = disabled; button.classList.remove('is-busy'); button.removeAttribute('aria-busy');
+  });
+}
+${script}</script>` : ''}
 </body>
 </html>`;
 }
@@ -138,9 +154,10 @@ export function introPage({ count, expiresAt, title }) {
         var token = (location.pathname.match(/^\\/v\\/([A-Za-z0-9_-]+)/) || [])[1] || '';
         function fail(msg) { err.textContent = msg; err.classList.remove('hidden'); }
         btn.addEventListener('click', function () {
+          return backendAction(btn, function () {
           btn.disabled = true;
           btn.textContent = 'Attivazione…';
-          fetch('/agent-api/redeem', {
+          return fetch('/agent-api/redeem', {
             method: 'POST',
             credentials: 'same-origin',
             headers: { 'Content-Type': 'application/json' },
@@ -162,6 +179,7 @@ export function introPage({ count, expiresAt, title }) {
             btn.disabled = false;
             btn.textContent = 'Inizia valutazione';
             fail('Connessione assente o lenta. Riprova.');
+          });
           });
         });
       })();`,
@@ -320,12 +338,12 @@ function agentScript() {
   function markStatus(id) {
     var el = document.getElementById('status');
     if (!el || !current() || current().id !== id) return;
-    if (S.busy[id]) { el.className = 'status saving'; el.innerHTML = 'Salvataggio…'; return; }
+    if (S.busy[id]) { el.className = 'status saving'; el.innerHTML = '<span class="is-busy" role="status" aria-busy="true">Salvataggio…</span>'; return; }
     if (S.errors[id]) {
       el.className = 'status error';
       el.innerHTML = '⚠ ' + esc(S.errors[id]) + ' <button type="button" id="retry">Riprova</button>';
       var b = document.getElementById('retry');
-      if (b) b.addEventListener('click', function () { save(id, true); });
+      if (b) b.addEventListener('click', function () { return backendAction(b, function () { return save(id, true); }); });
       return;
     }
     if (!isDirty(id)) { el.className = 'status saved'; el.innerHTML = '✓ Salvato'; return; }
@@ -333,9 +351,9 @@ function agentScript() {
   }
 
   var timers = {};
-  function schedule(id) {
+  function schedule(id, button) {
     clearTimeout(timers[id]);
-    timers[id] = setTimeout(function () { save(id, false); }, 450);
+    timers[id] = setTimeout(function () { backendAction(button, function () { return save(id, false); }); }, 450);
   }
 
   // flush: true = "Riprova" o uscita dalla scheda. Riusa la rev del tentativo
@@ -521,7 +539,7 @@ function agentScript() {
           b.setAttribute('aria-pressed', at === -1 ? 'true' : 'false');
           q.rev = 0;
           refreshHint();
-      schedule(it.id);
+      schedule(it.id, b);
     });
         // Avviso contestuale e placeholder seguono esito e testo senza ridisegnare
         // la scheda (ridisegnarla farebbe perdere il cursore nella textarea).
@@ -545,20 +563,21 @@ function agentScript() {
           refreshHint();
       // La scelta si salva subito, senza aspettare il blur: se l'agente apre
       // l'originale in un'altra scheda, la risposta è già sul server.
-      save(it.id, false);
+      return save(it.id, false);
     }
-    $('#btn-accetta').addEventListener('click', function () { choose('accetta'); });
-    $('#btn-scarta').addEventListener('click', function () { choose('scarta'); });
+    $('#btn-accetta').addEventListener('click', function (ev) { return backendAction(ev.currentTarget, function () { return choose('accetta'); }); });
+    $('#btn-scarta').addEventListener('click', function (ev) { return backendAction(ev.currentTarget, function () { return choose('scarta'); }); });
     // Ritorno dal portale: si conserva il testo e si tenta il salvataggio.
-    document.getElementById('open-orig').addEventListener('click', function () { save(it.id, false); });
+    document.getElementById('open-orig').addEventListener('click', function (ev) { backendAction(ev.currentTarget, function () { return save(it.id, false); }); });
     $('#dots').addEventListener('click', function (ev) {
       var b = ev.target.closest('[data-goto]');
       if (!b) return;
       var target = Number(b.getAttribute('data-goto'));
       if (target === S.index) return;
-      save(it.id, false);       // niente modifiche perse cambiando scheda
-      S.index = target; S.summary = false; persist(); paintCard();
-      window.scrollTo(0, 0);
+      backendAction(b, function () { return save(it.id, false); }).then(function () {
+        if (S.errors[it.id]) return;
+        S.index = target; S.summary = false; persist(); paintCard(); window.scrollTo(0, 0);
+      });
     });
     $('#nav').classList.remove('hidden');
     $('#prev').disabled = S.index === 0;
@@ -615,8 +634,9 @@ function agentScript() {
     });
     var close = $('#close');
     if (close) close.addEventListener('click', function () {
+      return backendAction(close, function () {
       close.disabled = true; close.textContent = 'Chiusura…';
-      fetch('/agent-api/close', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+      return fetch('/agent-api/close', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: '{}' })
         .then(function (r) { return r.json().then(function (j) { return { status: r.status, body: j }; }); })
         .then(function (res) {
           if (res.status === 200 && res.body.ok) {
@@ -633,6 +653,7 @@ function agentScript() {
           var st = document.getElementById('status');
           st.className = 'status error'; st.textContent = 'Connessione assente: riprova.';
         });
+      });
     });
   }
 
@@ -645,21 +666,28 @@ function agentScript() {
   }
 
   // Navigazione: salva la scheda corrente prima di cambiare (nessun testo perso).
-  $('#prev').addEventListener('click', function () {
+  $('#prev').addEventListener('click', function (ev) {
     var it = current(); if (!it || S.index === 0) return;
-    save(it.id, false); S.index--; S.summary = false; persist(); paintCard(); window.scrollTo(0, 0);
+    backendAction(ev.currentTarget, function () { return save(it.id, false); }).then(function () {
+      if (S.errors[it.id]) return;
+      S.index--; S.summary = false; persist(); paintCard(); window.scrollTo(0, 0);
+    });
   });
-  $('#next').addEventListener('click', function () {
+  $('#next').addEventListener('click', function (ev) {
     var it = current();
     if (!it) return;
-    save(it.id, false);
+    backendAction(ev.currentTarget, function () { return save(it.id, false); }).then(function () {
+    if (S.errors[it.id]) return;
     if (S.index < S.state.items.length - 1) { S.index++; S.summary = false; persist(); paintCard(); window.scrollTo(0, 0); }
     else { S.summary = true; paintSummary(); window.scrollTo(0, 0); }
+    });
   });
-  $('#sum').addEventListener('click', function () {
+  $('#sum').addEventListener('click', function (ev) {
     var it = current();
-    if (it) save(it.id, false);
-    S.summary = true; paintSummary(); window.scrollTo(0, 0);
+    backendAction(ev.currentTarget, function () { return it ? save(it.id, false) : Promise.resolve(); }).then(function () {
+      if (it && S.errors[it.id]) return;
+      S.summary = true; paintSummary(); window.scrollTo(0, 0);
+    });
   });
   // Uscita dalla pagina (portale, cambio app): le modifiche pendenti partono subito.
   window.addEventListener('pagehide', function () { flushAll(); });
@@ -670,7 +698,12 @@ function agentScript() {
     paint();
   }).catch(function () {
     $('#screen').innerHTML = '<div class="card"><p>Connessione assente o lenta.</p>' +
-      '<button class="btn btn-primary" type="button" onclick="location.reload()">Riprova</button></div>';
+      '<button class="btn btn-primary" id="agent-reload" type="button">Riprova</button></div>';
+    var reload = document.getElementById('agent-reload');
+    reload.addEventListener('click', function () {
+      reload.disabled = true; reload.classList.add('is-busy'); reload.setAttribute('aria-busy', 'true');
+      location.reload();
+    });
   });
 })();`;
 }

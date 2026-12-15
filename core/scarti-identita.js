@@ -9,6 +9,10 @@
   var KEY = /^[a-z0-9._-]+:.{1,180}$/i;
   var owns = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
   var physicalCache = new WeakMap();
+  // Gli annunci e le referenze fisiche sono snapshot immutabili. Lo stesso
+  // confronto ricorre in sidebar, contatori, filtri e righe di ogni render.
+  var matchCache = new WeakMap();
+  var signatureCache = new WeakMap();
   function physical(ad) {
     if (!physicalCache.has(ad)) physicalCache.set(ad, Object.assign({}, ad, { prezzo: 1, descrizione: String(ad.descrizione || '').slice(0, 4000) }));
     return physicalCache.get(ad);
@@ -45,6 +49,21 @@
   function match(ad, saved) {
     var engine = root.RADAR_DUP;
     if (!ad || !saved || !engine || !saved.ad || saved.version !== 1) return false;
+    var matches = matchCache.get(ad);
+    if (!matches) { matches = new WeakMap(); matchCache.set(ad, matches); }
+    var cached = matches.get(saved);
+    if (cached && cached.engine === engine) return cached.result;
+    var result = compare(ad, saved);
+    matches.set(saved, { engine: engine, result: result });
+    return result;
+  }
+  function compare(ad, saved) {
+    var engine = root.RADAR_DUP;
+    if (!ad || !saved || !engine || !saved.ad || saved.version !== 1) return false;
+    // Stessi conflitti assoluti di verificaIdentita: prima dei confronti
+    // testuali, costosi e inutili se le caratteristiche fisiche discordano.
+    if (ad.camere != null && saved.ad.camere != null && ad.camere !== saved.ad.camere) return false;
+    if (ad.superficieMq > 0 && saved.ad.superficieMq > 0 && Math.abs(ad.superficieMq - saved.ad.superficieMq) > 3) return false;
     // Existence of an old ledger entry or an AI score is not identity proof.
     // A changed price does not change the physical identity of a rejected home.
     var before = physical(saved.ad);
@@ -64,7 +83,11 @@
     for (var k in registry) {
       if (!owns(registry, k)) continue;
       var entry = registry[k], saved = entry && entry.identita;
-      var signature = saved && JSON.stringify(saved);
+      var signature = null;
+      if (saved && typeof saved === 'object') {
+        if (!signatureCache.has(saved)) signatureCache.set(saved, JSON.stringify(saved));
+        signature = signatureCache.get(saved);
+      }
       if (!saved || seen.has(signature)) continue;
       seen.add(signature);
       if (match(ad, saved)) return { chiave: k, entry: entry };

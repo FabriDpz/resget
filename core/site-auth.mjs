@@ -315,6 +315,12 @@ export function loginPageHtml(error = '', { admin = false } = {}) {
            border-radius: 8px; font-size: 15px; font-weight: 600; cursor: pointer;
            background: var(--accent); color: var(--on-accent); }
   button:hover { background: var(--accent-hover); }
+  button.is-busy { cursor:progress; opacity:.85; }
+  button.is-busy::before { content:''; display:inline-block; width:.9em; height:.9em; margin-right:.45em;
+    border:2px solid currentColor; border-right-color:transparent; border-radius:50%; vertical-align:-.1em;
+    animation:button-progress .75s linear infinite; }
+  @keyframes button-progress { to { transform:rotate(360deg); } }
+  @media (prefers-reduced-motion:reduce) { button.is-busy::before { animation:none; } }
   .err { margin: 12px 0 0; font-size: 13px; color: var(--err); }
   .op-row { margin-top: 14px; }
   .theme-row { margin-top: 16px; }
@@ -373,6 +379,15 @@ export function loginPageHtml(error = '', { admin = false } = {}) {
     });
     // Preferito con vista (#/portale/vista?...): dopo il login si torna lì.
     document.getElementById('next').value = location.hash || '';
+    var form = document.querySelector('form');
+    var submit = form.querySelector('button[type="submit"]');
+    form.addEventListener('submit', function (event) {
+      if (submit.getAttribute('aria-busy') === 'true') { event.preventDefault(); return; }
+      submit.disabled = true; submit.classList.add('is-busy'); submit.setAttribute('aria-busy', 'true');
+    });
+    window.addEventListener('pageshow', function () {
+      submit.disabled = false; submit.classList.remove('is-busy'); submit.removeAttribute('aria-busy');
+    });
   })();
 </script>
 </body>

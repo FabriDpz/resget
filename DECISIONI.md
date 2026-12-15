@@ -4770,3 +4770,23 @@ passa `-m` alla CLI. Documentazione d'uso nei header di `vision-run.mjs`,
 dalla dashboard, su richiesta utente. Restano ROI in tabella, analisi
 economica nel dettaglio e card Migliori FLIP/Margine di negoziazione.
 Questa scelta supera il mantenimento del contatore previsto in D50.
+
+
+**Feedback salvataggi (15/12/2026):** anello di caricamento e aria-busy sui
+pulsanti durante le scritture; conferme scarto/ripristino attendono il
+backend, doppio invio bloccato, motivo e outbox conservati su errore.
+Il ridisegno ripeteva i confronti di identita degli scarti: cache debole
+su snapshot immutabili e uscita anticipata sugli stessi conflitti fisici
+del verificatore. Benchmark: 7728 confronti da 8749 ms a 213 ms, stessi
+15 riscontri. Regressione browser con API simulate lente e in errore:
+test-sito-backend-progress.mjs, nessuna scrittura sui database reali.
+
+
+**Progress su tutti i comandi backend (15/12/2026):**
+Esteso a refresh e navigazione con dati remoti, duplicati e job AI,
+valutazioni e gestione inviti, amministrazione (snapshot, impostazioni,
+regole e sync), download fino alla ricezione del file, login e pagina
+del valutatore (scelte, categorie, navigazione con salvataggio, chiusura).
+La chat mantiene Stop azionabile durante il progress. Le operazioni
+puramente locali non accendono l'indicatore. Browser regression con API
+simulate: test-sito-backend-controls.mjs e test-sito-backend-progress.mjs.

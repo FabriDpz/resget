@@ -74,6 +74,68 @@
   // Limite per le API operative: include fetch e lettura del corpo JSON.
   const API_TIMEOUT_MS = 15000;
   const SYNC = { authRequired: false, errors: {} };
+  function setButtonProgress(button, busy) {
+    if (!button) return;
+    button.classList.toggle('is-busy', busy);
+    if (busy) button.setAttribute('aria-busy', 'true');
+    else button.removeAttribute('aria-busy');
+  }
+  function bindBackendClick(button, action) {
+    button?.addEventListener('click', (event) => {
+      event.preventDefault();
+      return withButtonBusy(button, () => action(event)).catch(() => {
+        openAdsToast('Operazione non riuscita. Riprova.', 8000);
+      });
+    });
+  }
+  // Mantiene etichetta e dimensioni del pulsante; impedisce invii duplicati.
+  async function withButtonBusy(button, action) {
+    if (!button) return action();
+    if (button.getAttribute('aria-busy') === 'true') return { skipped: true };
+    const disabled = button.disabled;
+    const ariaBusy = button.getAttribute('aria-busy');
+    const ariaDisabled = button.getAttribute('aria-disabled');
+    button.disabled = true;
+    button.setAttribute('aria-disabled', 'true');
+    setButtonProgress(button, true);
+    try { return await action(); }
+    finally {
+      button.disabled = disabled;
+      setButtonProgress(button, false);
+      if (ariaBusy == null) button.removeAttribute('aria-busy');
+      else button.setAttribute('aria-busy', ariaBusy);
+      if (ariaDisabled == null) button.removeAttribute('aria-disabled');
+      else button.setAttribute('aria-disabled', ariaDisabled);
+    }
+  }
+  async function modalAction(el, button, action, done, errorText = 'Operazione non riuscita. Riprova.') {
+    if (el.dataset.saving === 'true') return;
+    el.dataset.saving = 'true';
+    const controls = [...el.querySelectorAll('button, input, textarea, select')];
+    const disabled = controls.map((control) => control.disabled);
+    controls.forEach((control) => { if (control !== button) control.disabled = true; });
+    let status = el.querySelector('[data-operation-status]');
+    if (!status) {
+      status = document.createElement('p');
+      status.dataset.operationStatus = '';
+      status.className = 'motiv';
+      status.setAttribute('role', 'status');
+      (el.querySelector('.crm-body') || el).appendChild(status);
+    }
+    status.textContent = 'Salvataggio in corso…';
+    let completed = false;
+    try {
+      const outcome = await withButtonBusy(button, action);
+      completed = !outcome?.skipped;
+      if (!completed) status.textContent = '';
+    } catch {
+      status.textContent = errorText;
+    } finally {
+      delete el.dataset.saving;
+      controls.forEach((control, index) => { control.disabled = disabled[index]; });
+    }
+    if (completed) done();
+  }
   async function apiFetch(url, opts = {}, timeoutMs = API_TIMEOUT_MS) {
     if (location.protocol === 'file:') return { ok: false, status: 0, body: null, errorKind: 'static' };
     if (SYNC.authRequired) return { ok: false, status: 401, body: null, errorKind: 'auth' };
@@ -96,8 +158,11 @@
         catch {
           return { ok: false, status: r.status, body: null, errorKind: 'response' };
         }
-        return { ok: r.ok, status: r.status, body, errorKind: r.ok ? null : 'http' };
+        return { ok: r.ok, status: r.status, body, errorKind: r.ok ? null : 'http', operatore: r.headers?.get?.('X-Radar-Operatore') };
       })();
+      // Il timeout fa abortire il fetch: la promise `request` viene abbandonata
+      // dalla race e il suo reject va assorbito (niente unhandled rejection).
+      request.catch(() => {});
       const deadline = new Promise((resolve) => {
         timer = setTimeout(() => {
           resolve({ ok: false, status: 0, body: null, errorKind: 'timeout' });
@@ -105,7 +170,8 @@
         }, timeoutMs);
       });
       const res = await Promise.race([request, deadline]);
-      SYNC.errors[url] = res.errorKind;
+      if (res.errorKind) SYNC.errors[url] = res.errorKind;
+      else delete SYNC.errors[url];
       if (res.status === 401) SYNC.authRequired = true;
       return res;
     } catch {
@@ -122,15 +188,23 @@
     return 'Azioni non sincronizzate col server. Le modifiche restano nella cache locale.';
   }
   async function syncLogin() {
+    if (SYNC.loginBusy) return;
+    SYNC.loginBusy = true;
     const button = $('#marks-login');
-    if (button) { button.disabled = true; button.textContent = 'Attendo le richieste in corso...'; }
+    if (button) { button.disabled = true; setButtonProgress(button, true); button.textContent = 'Attendo le richieste in corso...'; }
     // Prima del reload, tutte le scritture in corso devono essere concluse o
     // persistite nell'outbox. Le richieste hanno comunque un tempo massimo.
-    let marksQueue, pipeQueue;
-    do {
-      marksQueue = MARKS.queue; pipeQueue = PIPE.queue;
-      await Promise.allSettled([marksQueue, pipeQueue]);
-    } while (marksQueue !== MARKS.queue || pipeQueue !== PIPE.queue);
+    try {
+      let marksQueue, pipeQueue;
+      do {
+        marksQueue = MARKS.queue; pipeQueue = PIPE.queue;
+        await Promise.allSettled([marksQueue, pipeQueue]);
+      } while (marksQueue !== MARKS.queue || pipeQueue !== PIPE.queue);
+    } finally {
+      // Il reload azzera tutto; se non avviene il bottone non deve restare busy.
+      SYNC.loginBusy = false;
+      marksBanner();
+    }
     location.reload();
   }
 
@@ -243,7 +317,7 @@
         // la cache locale con i registri del server.
         await loadMarks();
         await loadPipeline();
-      } finally { outboxBusy = false; }
+      } finally { outboxBusy = false; marksBanner(); }
     });
     return MARKS.queue;
   }
@@ -262,15 +336,16 @@
     const nOut = outboxCount();
     const show = SYNC.authRequired || MARKS.failed || PIPE.failed || nOut > 0;
     el.classList.toggle('hidden', !show);
-    if (show) {
-      el.innerHTML = esc(syncMessage())
-        + (nOut ? ' (' + nOut + (nOut === 1 ? ' azione' : ' azioni') + ' in attesa di sincronizzazione.)' : '')
-        + (SYNC.authRequired
-          ? ' <button type="button" id="marks-login">Accedi di nuovo</button>'
-          : ' <button type="button" id="marks-retry">Riprova</button>');
-    }
-    $('#marks-retry')?.addEventListener('click', () => outboxRetry());
-    $('#marks-login')?.addEventListener('click', () => syncLogin());
+    if (!show) { el.innerHTML = ''; return; }
+    // Lo stato busy del bottone viene dal markup (outboxBusy/loginBusy): un
+    // eventuale nodo ricreato resta coerente con l'azione in corso.
+    el.innerHTML = esc(syncMessage())
+      + (nOut ? ' (' + nOut + (nOut === 1 ? ' azione' : ' azioni') + ' in attesa di sincronizzazione.)' : '')
+      + (SYNC.authRequired
+        ? ` <button type="button" id="marks-login"${SYNC.loginBusy ? ' class="is-busy" disabled aria-busy="true"' : ''}>Accedi di nuovo</button>`
+        : ` <button type="button" id="marks-retry"${outboxBusy ? ' class="is-busy" disabled aria-busy="true"' : ''}>Riprova</button>`);
+    bindBackendClick($('#marks-retry'), () => outboxRetry());
+    bindBackendClick($('#marks-login'), () => syncLogin());
   }
   function marksFetch(path, opts = {}) {
     return apiFetch('/api/marks' + (path || ''), opts);
@@ -425,7 +500,9 @@
     const u = SC.urlConfrontabile(a.url);
     for (const [k, s] of Object.entries(scarti)) if (u && SC.urlConfrontabile(s.url) === u) delete scarti[k];
     saveScarti();
-    for (let i = 0; i < keys.length; i += 50) marksPush({ op: 'delete', kind: 'scarto', keys: keys.slice(i, i + 50), url: a.url || '' });
+    const writes = [];
+    for (let i = 0; i < keys.length; i += 50) writes.push(marksPush({ op: 'delete', kind: 'scarto', keys: keys.slice(i, i + 50), url: a.url || '' }));
+    return Promise.all(writes);
   };
   const scartiCountFor = (portalId) => (portalId === 'colli' ? (D.colli?.ads || []) : (D.global?.ads || [])).filter(isScartato).length;
   // Come per i visitati: il registro ha più chiavi per annuncio (id + fonti),
@@ -598,12 +675,15 @@
       if (hintEl) hintEl.textContent = hintCategorie(cats);
     };
     let timer = null;
-    const autosave = () => {
+    const autosave = (button) => {
       if (o.autosave === false || !isScartato(a)) return;
       clearTimeout(timer);
-      timer = setTimeout(() => {
+      timer = setTimeout(async () => {
         if (!isScartato(a)) return;
-        aggiornaMotivo(a, ta.value, catsSel());
+        await withButtonBusy(button, () => {
+          aggiornaMotivo(a, ta.value, catsSel());
+          return MARKS.queue;
+        });
         ed.classList.add('salvato');
         setTimeout(() => ed.classList.remove('salvato'), 1200);
       }, 400);
@@ -613,7 +693,7 @@
       ev.stopPropagation();
       b.classList.toggle('on');
       ridisegna();
-      autosave();
+      autosave(b);
     });
     ridisegna();
   }
@@ -656,14 +736,16 @@
   }
   function chiudiMotivoModal(esito) {
     const el = $('#motivo-modal');
+    if (el?.dataset.saving === 'true') return;
     if (el) el.classList.add('hidden');
     if (motivoModalCleanup) { motivoModalCleanup(); motivoModalCleanup = null; }
     const done = motivoModalResolve;
     motivoModalResolve = null;
     if (done) done(esito);
   }
-  function apriMotivoScarto(a) {
+  function apriMotivoScarto(a, esegui) {
     const el = assicuraMotivoModal();
+    if (el.dataset.saving === 'true') return Promise.resolve(null);
     if (motivoModalResolve) chiudiMotivoModal(null);
     const body = el.querySelector('#motivo-body');
     body.innerHTML = `<p class="motiv" style="margin:0 0 10px">${esc(a.titolo || a.id)}${a.prezzo != null ? ` · ${eur(a.prezzo)}` : ''}</p>
@@ -675,7 +757,11 @@
     bindScartoEditor(body, a, { autosave: false });
     el.classList.remove('hidden');
     body.querySelector('[data-motivo]')?.focus();
-    body.querySelector('[data-motivo-conferma]').addEventListener('click', () => chiudiMotivoModal(valoriEditorIn(body)));
+    body.querySelector('[data-motivo-conferma]').addEventListener('click', (ev) => {
+      const values = valoriEditorIn(body);
+      if (esegui) modalAction(el, ev.currentTarget, () => esegui(values), () => chiudiMotivoModal(values), 'Operazione non riuscita. Riprova: il motivo inserito è conservato.');
+      else chiudiMotivoModal(values);
+    });
     body.querySelectorAll('[data-motivo-annulla]').forEach((b) => b.addEventListener('click', () => chiudiMotivoModal(null)));
     const onKey = (ev) => { if (ev.key === 'Escape') chiudiMotivoModal(null); };
     const onBackdrop = (ev) => { if (ev.target === el) chiudiMotivoModal(null); };
@@ -699,12 +785,12 @@
       titolo: '🗑 Scarta annuncio',
       testo: `<b>${esc(a.titolo || a.id)}</b>${a.prezzo != null ? ` · ${eur(a.prezzo)}` : ''}<br>Esce dalle liste operative e non verrà più rivalutato.${testo ? `<br>Motivo: «${esc(testo)}»` : '<br>Il motivo si potrà scrivere subito dopo.'}`,
       scelte: [{ id: 'ok', label: 'Scarta annuncio', classe: 'crm-primary', icona: '🗑' }],
+      esegui: v ? () => scartaAd(a, testo, cats) : null,
     });
     if (!ok) return false;
-    if (v) { scartaAd(a, testo, cats); return true; }
-    const res = await apriMotivoScarto(a);
+    if (v) return true;
+    const res = await apriMotivoScarto(a, (values) => scartaAd(a, values.testo, values.categorie));
     if (!res) return false;
-    scartaAd(a, res.testo, res.categorie);
     return true;
   }
   // Ripristino di uno scarto (↩): conferma, poi ripristinaAd.
@@ -713,9 +799,9 @@
       titolo: '↩ Ripristina annuncio',
       testo: `<b>${esc(a.titolo || a.id)}</b> torna nelle liste operative: lo scarto viene rimosso e l'annuncio sarà rivalutato al prossimo run.`,
       scelte: [{ id: 'ok', label: 'Ripristina', classe: 'crm-primary', icona: '↩' }],
+      esegui: () => ripristinaAd(a),
     });
     if (!ok) return false;
-    ripristinaAd(a);
     return true;
   }
 
@@ -741,14 +827,16 @@
   }
   function chiudiConfModal(esito) {
     const el = $('#conf-modal');
+    if (el?.dataset.saving === 'true') return;
     if (el) el.classList.add('hidden');
     if (confModalCleanup) { confModalCleanup(); confModalCleanup = null; }
     const done = confModalResolve;
     confModalResolve = null;
     if (done) done(esito);
   }
-  function apriConferma({ titolo, testo, scelte, annulla = 'Annulla' }) {
+  function apriConferma({ titolo, testo, scelte, annulla = 'Annulla', esegui }) {
     const el = assicuraConfModal();
+    if (el.dataset.saving === 'true') return Promise.resolve(null);
     if (confModalResolve) chiudiConfModal(null);
     const voci = Array.isArray(scelte) && scelte.length ? scelte : [{ id: 'ok', label: 'Conferma', classe: 'crm-primary' }];
     const bottoni = voci.map((s) => `<button type="button" class="${s.classe || 'crm-primary'}" data-conf-scelta="${esc(s.id)}">${esc(s.icona ? s.icona + ' ' + s.label : s.label)}</button>`
@@ -767,7 +855,11 @@
     </div>`;
     el.classList.remove('hidden');
     el.querySelector('[data-conf-scelta]')?.focus();
-    el.querySelectorAll('[data-conf-scelta]').forEach((b) => b.addEventListener('click', () => chiudiConfModal(b.dataset.confScelta)));
+    el.querySelectorAll('[data-conf-scelta]').forEach((b) => b.addEventListener('click', () => {
+      const scelta = b.dataset.confScelta;
+      if (esegui) modalAction(el, b, () => esegui(scelta), () => chiudiConfModal(scelta));
+      else chiudiConfModal(scelta);
+    }));
     el.querySelectorAll('[data-conf-annulla]').forEach((b) => b.addEventListener('click', () => chiudiConfModal(null)));
     const onKey = (ev) => { if (ev.key === 'Escape') chiudiConfModal(null); };
     const onBackdrop = (ev) => { if (ev.target === el) chiudiConfModal(null); };
@@ -1088,7 +1180,7 @@
     }).join('');
     return `<section class="dup-ai"><h3>Approfondimento AI</h3><div class="dup-ai-providers">${providers}</div>`
       + '<p class="motiv">Confronta fino a 3 coppie, includendo candidati sotto la soglia delle regole. Usa la quota Codex del tuo account ChatGPT; riutilizza i risultati sui dati invariati. Ogni modello mantiene il proprio giudizio.</p>'
-      + `<button type="button" class="crm-primary" id="dup-ai-start"${dupReview.aiBusy ? ' disabled' : ''}>${dupReview.aiBusy ? 'Analisi AI in corso...' : 'Analizza con gli strumenti AI disponibili'}</button>`
+      + `<button type="button" class="crm-primary${dupReview.aiBusy ? ' is-busy' : ''}" id="dup-ai-start"${dupReview.aiBusy ? ' disabled aria-busy="true"' : ''}>${dupReview.aiBusy ? 'Analisi AI in corso...' : 'Analizza con gli strumenti AI disponibili'}</button>`
       + `<p class="motiv" role="status" aria-live="polite">${esc(dupReview.aiMessage || '')}</p><div class="dup-list">${rows}</div></section>`;
   }
   function dupBindAi() {
@@ -1175,7 +1267,7 @@
     }
     return plan;
   }
-  const dupReview = { target: null, report: null, plan: [], ready: false, busy: false, epoch: 0, focus: null, aiStatus: null, aiRows: [], aiAccepted: new Set(), aiJobId: null, aiBusy: false, aiMessage: '', aiTimer: null };
+  const dupReview = { target: null, report: null, plan: [], ready: false, busy: false, loading: false, epoch: 0, focus: null, aiStatus: null, aiRows: [], aiAccepted: new Set(), aiJobId: null, aiBusy: false, aiMessage: '', aiTimer: null };
   function dupDataLine(ad) {
     return [eur(ad.prezzo), ad.superficieMq != null ? ad.superficieMq + ' m\u00b2' : '',
       ad.camere != null ? ad.camere + (ad.camere === 1 ? ' camera' : ' camere') : '', ad.piano ? (/piano/i.test(ad.piano) ? ad.piano : 'Piano ' + ad.piano) : '', ad.comune]
@@ -1229,13 +1321,15 @@
     dupBindAi();
     $('#dup-body').querySelectorAll('[data-dup-discard]').forEach((el) => el.addEventListener('change', dupUpdateApply));
     $('#dup-apply').addEventListener('click', dupApplyDiscards);
-    $('#dup-refresh').disabled = dupReview.busy;
+    $('#dup-refresh').disabled = dupReview.busy || dupReview.loading;
+    setButtonProgress($('#dup-refresh'), Boolean(dupReview.loading));
     $('#dup-refresh').addEventListener('click', () => dupReviewOpen(dupReview.target._raw || dupReview.target));
   }
   function dupUpdateApply() {
     const n = $('#dup-body').querySelectorAll('[data-dup-discard]:checked').length, button = $('#dup-apply');
     if (!button) return;
-    button.disabled = !n || !dupReview.ready || dupReview.busy || dupReview.aiBusy;
+    button.disabled = !n || !dupReview.ready || dupReview.busy || dupReview.loading || dupReview.aiBusy;
+    setButtonProgress(button, dupReview.busy);
     button.textContent = n ? `Conferma scarto di ${n} ${n === 1 ? 'copia' : 'copie'}` : 'Seleziona le copie da scartare';
   }
   async function dupRefreshMarks() {
@@ -1253,13 +1347,14 @@
     return false;
   }
   async function dupReviewOpen(ad) {
-    if (!DUP || dupReview.busy) return;
+    if (!DUP || dupReview.busy || dupReview.loading) return;
     dupReview.focus ||= document.activeElement;
     const epoch = ++dupReview.epoch;
     clearTimeout(dupReview.aiTimer);
     dupReview.aiRows = []; dupReview.aiAccepted.clear(); dupReview.aiBusy = false; dupReview.aiJobId = null; dupReview.aiMessage = '';
     const pool = dupPool(true), target = pool.find((a) => dupKey(a) === dupKey(ad)) || DUP.normalizzaAd(ad, 'global');
     dupReview.target = target; dupReview.ready = false;
+    dupReview.loading = true;
     dupReview.report = DUP.verificaDi(target, pool);
     dupRenderReview();
     document.body.classList.add('dup-open');
@@ -1269,14 +1364,21 @@
       const [fresh, ai] = await Promise.all([dupRefreshMarks(), apiFetch('/api/duplicates')]);
       if (epoch !== dupReview.epoch || !dupReview.target) return;
       dupReview.ready = fresh;
+      dupReview.loading = false;
       dupReview.aiStatus = ai.ok ? ai.body : null;
       dupRenderReview(fresh ? '' : 'Stati non verificabili ora. Consulta i confronti e riprova dopo la sincronizzazione: gli scarti proposti sono disabilitati.');
     } catch {
-      if (epoch === dupReview.epoch && dupReview.target) dupRenderReview('Impossibile aggiornare gli stati. Riprova: nessuno scarto eseguito.');
+      if (epoch !== dupReview.epoch) return;
+      dupReview.loading = false;
+      if (dupReview.target) dupRenderReview('Impossibile aggiornare gli stati. Riprova: nessuno scarto eseguito.');
+    } finally {
+      // Anche se la modale è stata chiusa durante il caricamento (epoch cambiato),
+      // loading va azzerato: altrimenti ogni apertura successiva uscirebbe al guard.
+      if (epoch === dupReview.epoch) dupReview.loading = false;
     }
   }
   async function dupApplyDiscards() {
-    if (!dupReview.ready || dupReview.busy || dupReview.aiBusy) return;
+    if (!dupReview.ready || dupReview.busy || dupReview.loading || dupReview.aiBusy) return;
     const selected = [...$('#dup-body').querySelectorAll('[data-dup-discard]:checked')].map((el) => dupReview.plan[Number(el.dataset.dupDiscard)]).filter(Boolean);
     if (!selected.length) return;
     dupReview.busy = true; dupUpdateApply();
@@ -1298,7 +1400,12 @@
       marksBanner();
     } catch {
       dupRenderReview('Operazione interrotta. Controlla gli stati e il banner di sincronizzazione prima di riprovare.');
-    } finally { dupReview.busy = false; dupUpdateApply(); if ($('#dup-refresh')) $('#dup-refresh').disabled = false; }
+    } finally {
+      dupReview.busy = false;
+      dupUpdateApply();
+      const refresh = $('#dup-refresh');
+      if (refresh) { refresh.disabled = dupReview.loading || dupReview.busy; setButtonProgress(refresh, Boolean(dupReview.loading)); }
+    }
   }
 
   function baseCols() {
@@ -1482,18 +1589,21 @@
   // Stella e checkbox dentro i pannelli di dettaglio (riga espansa e vista Mappa).
   function bindDetailActions(root, a) {
     if (!root) return;
-    root.querySelectorAll('[data-dup-check]').forEach((btn) => btn.addEventListener('click', (ev) => { ev.stopPropagation(); dupReviewOpen(a); }));
-    root.querySelectorAll('[data-pref]').forEach((btn) => btn.addEventListener('click', (ev) => {
+    root.querySelectorAll('[data-dup-check]').forEach((btn) => bindBackendClick(btn, (ev) => { ev.stopPropagation(); return dupReviewOpen(a); }));
+    root.querySelectorAll('[data-pref]').forEach((btn) => btn.addEventListener('click', async (ev) => {
       ev.stopPropagation();
-      const on = togglePreferito(a);
-      btn.classList.toggle('on', on);
-      btn.setAttribute('aria-pressed', String(on));
-      btn.textContent = on ? '★ Preferito' : '☆ Segna come preferito';
-      // Allinea anche la stella della riga corrispondente (se presente in tabella).
-      const rowBtn = root === document ? null : document.querySelector(`#tbl tbody tr.row .star[data-pref="${CSS.escape(String(a.id))}"]`);
-      if (rowBtn) paintStar(rowBtn, on);
-      refreshPrefCounts();
-      if (isPreferitiView()) render();
+      await withButtonBusy(btn, async () => {
+        const on = togglePreferito(a);
+        btn.classList.toggle('on', on);
+        btn.setAttribute('aria-pressed', String(on));
+        btn.textContent = on ? '★ Preferito' : '☆ Segna come preferito';
+        // Allinea anche la stella della riga corrispondente (se presente in tabella).
+        const rowBtn = root === document ? null : document.querySelector(`#tbl tbody tr.row .star[data-pref="${CSS.escape(String(a.id))}"]`);
+        if (rowBtn) paintStar(rowBtn, on);
+        refreshPrefCounts();
+        await MARKS.queue;
+        if (isPreferitiView()) render();
+      });
     }));
     root.querySelectorAll('[data-sel]').forEach((chk) => {
       chk.addEventListener('click', (ev) => ev.stopPropagation());
@@ -1539,9 +1649,9 @@
         titolo: '🏠 Segna come visitato',
         testo: `<b>${esc(a.titolo || a.id)}</b> esce dalle liste operative e passa alla fase «Visitato» della pipeline.`,
         scelte: [{ id: 'ok', label: 'Segna visitato', classe: 'crm-primary', icona: '🏠' }],
+        esegui: () => { segnaVisitato(a, true); return Promise.all([MARKS.queue, PIPE.queue]); },
       });
       if (!ok) return;
-      segnaVisitato(a, true);
       paintVisita(btn, true, true);
       const rowBtn = root === document ? null : document.querySelector(`#tbl tbody tr.row .visita-btn[data-visita="${CSS.escape(String(a.id))}"]`);
       if (rowBtn) paintVisita(rowBtn, true);
@@ -1702,9 +1812,9 @@
       titolo: '🗑 Rimuovi pipeline',
       testo: `Rimuovere la trattativa di <b>${esc(a.titolo || a.id)}</b>? Lo storico delle fasi viene eliminato: l'operazione non si annulla.`,
       scelte: [{ id: 'ok', label: 'Rimuovi pipeline', classe: 'crm-primary', icona: '🗑' }],
+      esegui: () => { pipeElimina(a); return PIPE.queue; },
     });
     if (!ok) return;
-    pipeElimina(a);
     render();
   }
 
@@ -1725,9 +1835,9 @@
         titolo: '↩ Rimetti in gioco',
         testo: `Togliere il 🏠 da <b>${esc(a.titolo || a.id)}</b> lo riporta nelle liste operative.`,
         scelte: [{ id: 'ok', label: 'Rimetti in gioco', classe: 'crm-primary', icona: '↩' }],
+        esegui: () => { segnaVisitato(a, false); return MARKS.queue; },
       });
       if (!okSolo) return false;
-      segnaVisitato(a, false);
       render();
       return true;
     }
@@ -1746,10 +1856,14 @@
           descr: 'Toglie il 🏠 e chiude la trattativa: la pipeline resta con tutte le fasi e le note.',
         },
       ],
+      esegui: applicaRientro,
     });
     if (!scelta) return false;
-    segnaVisitato(a, false);
-    if (scelta === 'chiuso' && entry) {
+    render();
+    return true;
+    async function applicaRientro(scelta) {
+      segnaVisitato(a, false);
+      if (scelta === 'chiuso' && entry) {
       const v = { fase: 'chiuso', data: oggiIso(), note: entry.note || '', url: a.url || '', titolo: a.titolo || '', offerta: entry.offerta };
       for (const k of pipelineKeys(a)) PIPE.byKey[k] = { ...entry, fase: 'chiuso', data: v.data, updatedAt: Date.now() };
       pipeCacheSave();
@@ -1762,12 +1876,12 @@
         pipeCacheSave();
         if (res.status === 409) openAdsToast(esc(pipeTransizioneMsg(res.body)), 12000);
       }
-    } else if (scelta === 'sbaglio' && !oltreVisita) {
+      } else if (scelta === 'sbaglio' && !oltreVisita) {
       // Nessuna trattativa reale oltre la visita: si toglie anche il segno.
       pipeElimina(a);
+      }
+      await Promise.all([MARKS.queue, PIPE.queue]);
     }
-    render();
-    return true;
   }
 
   // Pannello pipeline nel dettaglio annuncio: timeline fasi + form di salvataggio.
@@ -1892,7 +2006,7 @@
       for (const k of keys) PIPE.byKey[k] = { ...entry };
       pipeCacheSave();
       save.disabled = true;
-      const res = await pipePush({ op: 'save', keys, v });
+      const res = await withButtonBusy(save, () => pipePush({ op: 'save', keys, v }));
       if (!res.ok) {
         const err = box.querySelector('[data-pipe-err]');
         // D55: il 409 è un rifiuto definitivo del server → rollback immediato
@@ -1923,12 +2037,12 @@
       }
       // D40: visita con esito 'scartare' → proposta di scarto, MAI automatica.
       if (fase === 'visitato' && v.visitaEsito === 'scartare' && !isScartato(a)) {
-        const okScarto = await confermaStato({
+        await confermaStato({
           titolo: '🗑 Scarto dopo la visita',
           testo: `La visita di <b>${esc(a.titolo || a.id)}</b> è segnata come negativa.<br>Vuoi scartare l'annuncio? Il motivo sarà «Visita negativa» più le note della visita.`,
           scelte: [{ id: 'ok', label: 'Scarta annuncio', classe: 'crm-primary', icona: '🗑' }],
+          esegui: () => scartaAd(a, 'Visita negativa: ' + (v.note || ''), ['altro']),
         });
-        if (okScarto) scartaAd(a, 'Visita negativa: ' + (v.note || ''), ['altro']);
       }
       render();
     });
@@ -2654,9 +2768,11 @@
   }
 
   // ------------------------------------------------------------- sidebar
+  const navBackendPending = new Set();
   function navButton(portalId, viewId, label, count) {
     const active = state.portal === portalId && state.view === viewId;
-    return `<button class="nav-item${active ? ' active' : ''}" data-portal="${portalId}" data-view="${viewId}">${label}${count != null && count !== '' ? `<span class="n">${count}</span>` : ''}</button>`;
+    const busy = navBackendPending.has(portalId + ':' + viewId);
+    return `<button class="nav-item${active ? ' active' : ''}${busy ? ' is-busy' : ''}"${busy ? ' disabled aria-busy="true"' : ''} data-portal="${portalId}" data-view="${viewId}">${label}${count != null && count !== '' ? `<span class="n">${count}</span>` : ''}</button>`;
   }
   // C2: sottotitolo di sezione nella sidebar (non interattivo, senza listener).
   function navSec(label) {
@@ -2853,7 +2969,19 @@
       state.extra = b.dataset.extra || ((state.view === 'big' || state.view === 'sma' || state.view === 'mic') ? 'Selezionato' : '');
       $('#q').value = '';
       closeNav();
-      render();
+      const backendView = ['admin', 'valutazioni'].includes(state.view);
+      const navKey = state.portal + ':' + state.view;
+      if (backendView) navBackendPending.add(navKey);
+      const pending = render();
+      if (backendView) Promise.resolve(pending).catch(() => {
+        openAdsToast('Caricamento non riuscito. Riprova.', 8000);
+      }).finally(() => {
+        navBackendPending.delete(navKey);
+        document.querySelectorAll('#portal-nav .nav-item').forEach((button) => {
+          if (button.dataset.portal + ':' + button.dataset.view !== navKey) return;
+          button.disabled = false; setButtonProgress(button, false);
+        });
+      });
     }));
     const d = new Date(D.generatedAt);
     // A8: footer della sidebar compatto — una sola riga, il disclaimer vive
@@ -3870,13 +3998,13 @@
       // del lookup VIEWS[state.view].rows() (la vista admin è custom).
       const adminSec = ensureAdminSection();
       adminSec.classList.toggle('hidden', state.view !== 'admin');
-      if (state.view !== 'admin') stopAdminSyncPoll();
+      if (state.view !== 'admin') { stopAdminSyncPoll(); adminSec.dataset.admReady = ''; }
       // D40: pannello attività pendenti (Oggi) + toolbar calendario (Pipeline).
       // Prima dei return delle viste custom: vanno spenti su OGNI altra vista.
       renderOggiPendPanel();
       renderPipeToolbar();
-      if (state.view === 'valutazioni') { renderValutazioni(); return; }
-      if (state.view === 'admin') { renderAdmin(); return; }
+      if (state.view === 'valutazioni') return renderValutazioni();
+      if (state.view === 'admin') return renderAdmin();
     const infoSec = $('#info-section');
     if (state.view === 'info') { renderInfo(); return; }
     if (infoSec) infoSec.classList.add('hidden');
@@ -4047,12 +4175,15 @@
         });
       }
       const star = tr.querySelector('[data-pref]');
-      if (star) star.addEventListener('click', (ev) => {
+      if (star) star.addEventListener('click', async (ev) => {
         ev.stopPropagation();
-        paintStar(star, togglePreferito(a));
-        refreshPrefCounts();
-        // Nella vista Preferiti l'annuncio appena smarcato esce dalla lista.
-        if (isPreferitiView()) render();
+        await withButtonBusy(star, async () => {
+          paintStar(star, togglePreferito(a));
+          refreshPrefCounts();
+          await MARKS.queue;
+          // Nella vista Preferiti l'annuncio appena smarcato esce dalla lista.
+          if (isPreferitiView()) render();
+        });
       });
       // D48: il badge ⚠ apre direttamente il dettaglio (la riga è già aperta,
       // il click sulla riga la chiuderebbe).
@@ -4076,9 +4207,9 @@
           titolo: '🏠 Segna come visitato',
           testo: `<b>${esc(a.titolo || a.id)}</b> esce dalle liste operative e passa alla fase «Visitato» della pipeline.`,
           scelte: [{ id: 'ok', label: 'Segna visitato', classe: 'crm-primary', icona: '🏠' }],
+          esegui: () => { segnaVisitato(a, true); return Promise.all([MARKS.queue, PIPE.queue]); },
         });
         if (!ok) return;
-        segnaVisitato(a, true);
         // Il visitato esce dalle liste operative (o entra nella vista dedicata):
         // il re-render è sempre necessario, anche per il contatore in sidebar.
         render();
@@ -4141,15 +4272,8 @@
 
   // netError distingue "server irraggiungibile" da una risposta HTTP: senza
   // questa distinzione un fetch fallito diventava un'eccezione non gestita.
-  const crmFetch = (path, opts = {}) => fetch(`/api/crm${path}`, {
-    credentials: 'same-origin',
-    headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) },
-    ...opts,
-  }).then(async (r) => {
-    let body = null;
-    try { body = await r.json(); } catch { body = null; }
-    return { status: r.status, ok: r.ok, body };
-  }).catch(() => ({ status: 0, ok: false, body: null, netError: true }));
+  const crmFetch = (path, opts = {}) => apiFetch(`/api/crm${path}`, opts)
+    .then((res) => ({ ...res, netError: res.status === 0 }));
 
   // Messaggi che dicono cosa fare: 404/405 sulle API CRM non sono un bug dei
   // dati ma un server solo statico (Live Server / file://), dove /api/crm non
@@ -4240,7 +4364,7 @@
   // dalla vista corrente): risponde a "lo stesso immobile è già stato preso?".
   function dupSearchOpen() {
     if (!DUP || dupReview.busy) return;
-    dupReview.epoch++; dupReview.target = null; clearTimeout(dupReview.aiTimer);
+    dupReview.epoch++; dupReview.target = null; dupReview.loading = false; clearTimeout(dupReview.aiTimer);
     dupReview.focus ||= document.activeElement;
     $('#dup-modal-title').textContent = 'Ricerca in tutti i titoli';
     const q = $('#q').value.trim();
@@ -4279,7 +4403,7 @@
   }
   function dupSearchClose() {
     if (dupReview.busy) return;
-    dupReview.epoch++; dupReview.target = null;
+    dupReview.epoch++; dupReview.target = null; dupReview.loading = false;
     if (dupReview.focus?.isConnected) dupReview.focus.focus(); else $('#q')?.focus(); dupReview.focus = null;
     const el = $('#dup-modal');
     if (el) el.classList.add('hidden');
@@ -4404,7 +4528,7 @@
     if (!CRM.clientRequestId) CRM.clientRequestId = `crm-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
     const errEl = $('#crm-err');
     if (errEl) errEl.textContent = '';
-    const res = await crmFetch('/requests', {
+    const res = await withButtonBusy(btn, () => crmFetch('/requests', {
       method: 'POST',
       body: JSON.stringify({
         title: $('#crm-title')?.value || '',
@@ -4412,7 +4536,7 @@
         items: included,
         clientRequestId: CRM.clientRequestId,
       }),
-    });
+    }));
     CRM.busy = false;
     if (!res.ok || !res.body?.ok) {
       crmShowError(errEl, res);
@@ -4440,7 +4564,7 @@
             : `<p class="motiv">La richiesta esiste ma il suo invito è già stato usato o è scaduto. Serve un nuovo link di 24 ore.</p>
                <button type="button" class="crm-primary" id="crm-reissue">Genera nuovo link (24 ore)</button>
                <p class="motiv" id="crm-err" style="min-height:18px"></p>`;
-      $('#crm-reissue')?.addEventListener('click', () => crmAdminAction('reissue', out.id));
+      bindBackendClick($('#crm-reissue'), () => crmAdminAction('reissue', out.id));
       return;
     }
     body.innerHTML = `
@@ -4481,7 +4605,7 @@
     crmModalClose();
     // D42: revoca/riemissione cambiano lo stato dei lotti: ricarica esplicita.
     crmLoaded = false;
-    if (state.view === 'valutazioni') renderValutazioni();
+    if (state.view === 'valutazioni') return renderValutazioni();
   }
 
   // ------------------------------------------------------- vista Valutazioni
@@ -4495,6 +4619,7 @@
   // dalla vista.
   let crmLoaded = false;
   let crmLoading = false;
+  let crmLoadPromise = null;
 
   function renderValutazioni() {
     $('#dashboard').classList.add('hidden');
@@ -4512,21 +4637,35 @@
       document.querySelector('.main').appendChild(sec);
     }
     sec.classList.remove('hidden');
-    if (crmLoaded || crmLoading) return;
+    if (crmLoaded) return;
+    if (crmLoading) return crmLoadPromise;
     sec.innerHTML = '<div class="card"><h3>Valutazioni</h3><p class="motiv">Caricamento…</p></div>';
-    loadCrmList(sec);
+    return loadCrmList(sec);
   }
 
   async function loadCrmList(sec) {
+    if (crmLoading) return crmLoadPromise;
     crmLoading = true;
+    const run = (async () => {
+      try {
+        await crmLoadList(sec);
+      } finally {
+        crmLoading = false;
+        crmLoadPromise = null;
+      }
+    })();
+    crmLoadPromise = run;
+    return run;
+  }
+
+  async function crmLoadList(sec) {
     const res = await crmFetch('/requests');
-    crmLoading = false;
     if (!res.ok) {
       sec.innerHTML = `<div class="card"><h3>Valutazioni</h3>
         <p class="motiv" id="crm-list-err"></p>
         <button type="button" class="crm-ghost" id="crm-refresh">Aggiorna</button></div>`;
       crmShowError($('#crm-list-err'), res, 'Elenco');
-      $('#crm-refresh')?.addEventListener('click', () => loadCrmList(sec));
+      bindBackendClick($('#crm-refresh'), () => loadCrmList(sec));
       return;
     }
     crmList = res.body?.requests || [];
@@ -4554,8 +4693,8 @@
         }).join('')}</div>` : '<p class="motiv">Nessuna valutazione inviata: seleziona gli immobili in una vista e usa «Invia in valutazione».</p>'}
         <div id="crm-detail"></div>
       </div>`;
-    $('#crm-refresh')?.addEventListener('click', () => { $('#crm-detail').innerHTML = ''; crmLoaded = false; loadCrmList(sec); });
-    sec.querySelectorAll('[data-req]').forEach((el) => el.addEventListener('click', () => openCrmDetail(el.dataset.req)));
+    bindBackendClick($('#crm-refresh'), () => { $('#crm-detail').innerHTML = ''; crmLoaded = false; return loadCrmList(sec); });
+    sec.querySelectorAll('[data-req]').forEach((el) => bindBackendClick(el, () => openCrmDetail(el.dataset.req)));
   }
 
   async function openCrmDetail(id) {
@@ -4613,10 +4752,10 @@
       </div>
       <p class="motiv" data-detail-err style="min-height:18px"></p>
     </div>`;
-    $('#crm-d-reissue')?.addEventListener('click', () => crmAdminAction('reissue', id));
-    $('#crm-d-revoke')?.addEventListener('click', () => {
+    bindBackendClick($('#crm-d-reissue'), () => crmAdminAction('reissue', id));
+    bindBackendClick($('#crm-d-revoke'), () => {
       if (!window.confirm('Revocare l\'accesso del supporter? Le risposte già salvate restano.')) return;
-      crmAdminAction('revoke', id);
+      return crmAdminAction('revoke', id);
     });
     bindCrmItemExpand(box, d.items);
   }
@@ -4692,17 +4831,9 @@
   const admFetch = (qsOrOpts, opts = {}) => {
     if (location.protocol === 'file:') return Promise.resolve({ status: 0, ok: false, body: null, netError: true });
     const isPost = typeof qsOrOpts === 'object';
-    return fetch('/api/admin' + (isPost ? '' : qsOrOpts), {
-      credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json' },
+    return apiFetch('/api/admin' + (isPost ? '' : qsOrOpts), {
       ...(isPost ? { method: 'POST', body: JSON.stringify(qsOrOpts), ...opts } : opts),
-    }).then(async (r) => {
-      let body = null;
-      try { body = await r.json(); } catch { body = null; }
-      // D53: il gate admin rifiuta con 401/403 e dice CHI ha provato, così il
-      // client spiega il motivo invece di mostrare un errore generico.
-      return { status: r.status, ok: r.ok, body, operatore: r.headers.get('X-Radar-Operatore') };
-    }).catch(() => ({ status: 0, ok: false, body: null, netError: true }));
+    }, isPost && qsOrOpts.op === 'snapshot' ? 120000 : API_TIMEOUT_MS).then((res) => ({ ...res, netError: res.status === 0 }));
   };
 
   function admErrText(res) {
@@ -4745,6 +4876,11 @@
     const chHelp = $('#count-help'); if (chHelp) chHelp.classList.add('hidden');
     const sec = ensureAdminSection();
     sec.classList.remove('hidden');
+    // render() gira molte volte (boot, replay outbox, sync): se la sezione è già
+    // montata non va ricostruita, altrimenti si perdono le modifiche non salvate
+    // nel form impostazioni. Il flag si azzera uscendo dalla vista Admin.
+    if (sec.dataset.admReady === '1') return;
+    sec.dataset.admReady = '1';
     sec.innerHTML = `
       <div class="card adm-card"><div class="crm-head-inline"><h3 style="margin:0">📊 Cruscotto run</h3>
         <button type="button" class="crm-ghost" id="adm-cru-refresh">↻ Aggiorna</button></div>
@@ -4752,8 +4888,8 @@
         <div id="adm-cruscotto"><p class="motiv">Caricamento…</p></div></div>
       <div class="card adm-card"><h3>💾 Backup e download</h3>
         <div class="crm-actions" style="margin-top:0">
-          <a class="crm-ghost" href="/api/admin?view=dump-sql" download>⬇ Dump SQL</a>
-          <a class="crm-ghost" href="/api/admin?view=dump-json" download>⬇ Dump JSON</a>
+          <a class="crm-ghost" href="/api/admin?view=dump-sql" data-backend-download="radar-backup.sql" download>⬇ Dump SQL</a>
+          <a class="crm-ghost" href="/api/admin?view=dump-json" data-backend-download="radar-backup.json" download>⬇ Dump JSON</a>
           <button type="button" class="crm-ghost" id="adm-snapshot">📸 Snapshot ora</button>
           <button type="button" class="crm-ghost" id="adm-bundle">📦 Bundle sito (zip)</button>
         </div>
@@ -4772,41 +4908,51 @@
         <button type="button" class="crm-ghost" id="adm-fl-refresh">↻ Aggiorna</button></div>
         <p class="motiv">Esclusioni aggiuntive imparate dai tuoi motivi di scarto: il ciclo le attiva solo se non toccano nessun selezionato (non-regressione zero). Le regole in quarantena si attivano a mano; la revoca ha effetto dal run/build successivo.</p>
         <div id="adm-filters-learned"><p class="motiv">Caricamento…</p></div></div>`;
-    $('#adm-cru-refresh')?.addEventListener('click', () => loadAdmCruscotto(true));
-    $('#adm-snapshot')?.addEventListener('click', admSnapshot);
-    $('#adm-bundle')?.addEventListener('click', admBundle);
+    bindBackendClick($('#adm-cru-refresh'), () => loadAdmCruscotto(true));
+    bindBackendClick($('#adm-snapshot'), admSnapshot);
+    bindBackendClick($('#adm-bundle'), admBundle);
+    sec.querySelectorAll('[data-backend-download]').forEach((link) => bindBackendClick(link, () => backendDownload(link.href, link.dataset.backendDownload)));
     $('#adm-copy-cmd')?.addEventListener('click', admCopyCmd);
-    $('#adm-sync-refresh')?.addEventListener('click', () => loadAdmSync());
-    $('#adm-fl-refresh')?.addEventListener('click', () => loadAdmFiltersLearned(true));
+    bindBackendClick($('#adm-sync-refresh'), () => loadAdmSync());
+    bindBackendClick($('#adm-fl-refresh'), () => loadAdmFiltersLearned(true));
     // D53: prima si chiede al server CHI è l'operatore e se l'admin è ammesso.
     // Un operatore non abilitato vede il motivo e nessun bottone (che darebbe
     // comunque 403), invece di una sezione piena di errori.
-    admLoadAccess();
+    return admLoadAccess();
   }
 
   // Diritti dell'operatore corrente: ?view=accesso non tocca D1, quindi
   // risponde anche senza binding. Su 403/401 la sezione si ferma qui.
-  async function admLoadAccess() {
-    const res = await admFetch('?view=accesso');
-    if (state.view !== 'admin') return;
-    const sec = $('#admin-section');
-    if (!res.ok) {
-      if (sec) sec.innerHTML = `<div class="card adm-card"><h3>🔐 Accesso admin</h3>
-        <p class="motiv">${esc(admErrText(res))}</p></div>`;
-      return;
-    }
-    ADM.accesso = res.body || null;
-    const who = $('#adm-accesso');
-    if (who) {
-      const ammessi = (ADM.accesso.ammessi || []).join(', ') || 'nessuno';
-      who.innerHTML = `Operatore: <b>${esc(ADM.accesso.operatore || 'sconosciuto')}</b> · ammessi all'admin: ${esc(ammessi)}${ADM.accesso.secondoFattore ? ' · secondo fattore (ADMIN_PASSWORD) attivo' : ''}`;
-    }
-    // Cruscotto e impostazioni: cache in closure, fetch solo al primo ingresso
-    // (o col refresh manuale). Lo stato sync si rilegge a ogni ingresso.
-    if (ADM.cruscotto) renderAdmCruscotto(); else loadAdmCruscotto();
-    if (ADM.settings) renderAdmSettings(); else loadAdmSettings();
-    loadAdmSync();
-    loadAdmFiltersLearned();
+  let admAccessPromise = null;
+  function admLoadAccess() {
+    // Dedup: più render() ravvicinati non devono lanciare richieste sovrapposte.
+    if (admAccessPromise) return admAccessPromise;
+    admAccessPromise = (async () => {
+      const res = await admFetch('?view=accesso');
+      if (state.view !== 'admin') return;
+      const sec = $('#admin-section');
+      if (!res.ok) {
+        // Accesso negato: la sezione diventa il messaggio; il prossimo ingresso
+        // in Admin riproverà (flag azzerato).
+        if (sec) { sec.dataset.admReady = ''; sec.innerHTML = `<div class="card adm-card"><h3>🔐 Accesso admin</h3>
+          <p class="motiv">${esc(admErrText(res))}</p></div>`; }
+        return;
+      }
+      ADM.accesso = res.body || null;
+      const who = $('#adm-accesso');
+      if (who) {
+        const ammessi = (ADM.accesso.ammessi || []).join(', ') || 'nessuno';
+        who.innerHTML = `Operatore: <b>${esc(ADM.accesso.operatore || 'sconosciuto')}</b> · ammessi all'admin: ${esc(ammessi)}${ADM.accesso.secondoFattore ? ' · secondo fattore (ADMIN_PASSWORD) attivo' : ''}`;
+      }
+      // Cruscotto e impostazioni: cache in closure, fetch solo al primo ingresso
+      // (o col refresh manuale). Lo stato sync si rilegge a ogni ingresso.
+      const pending = [];
+      if (ADM.cruscotto) renderAdmCruscotto(); else pending.push(loadAdmCruscotto());
+      if (ADM.settings) renderAdmSettings(); else pending.push(loadAdmSettings());
+      pending.push(loadAdmSync(), loadAdmFiltersLearned());
+      return Promise.all(pending);
+    })().finally(() => { admAccessPromise = null; });
+    return admAccessPromise;
   }
 
   // ------------------------------------------------- regole imparate (D41)
@@ -4850,18 +4996,23 @@
     }
     html += '</tbody></table></div><p class="motiv" id="adm-fl-msg"></p>';
     box.innerHTML = html;
-    box.querySelectorAll('[data-fl-act]').forEach((b) => b.addEventListener('click', async () => {
-      const msg = $('#adm-fl-msg');
-      if (b.dataset.flAct === 'attiva' && !confirm('Attivare questa regola? Colpirà gli annunci che matchano la regex dal prossimo build/run.')) return;
-      if (b.dataset.flAct === 'revoca' && !confirm('Revocare questa regola? Non verrà più applicata dal prossimo build/run.')) return;
-      b.disabled = true;
+    box.querySelectorAll('[data-fl-act]').forEach((b) => bindBackendClick(b, async () => {
+      const attiva = b.dataset.flAct === 'attiva';
+      const ok = await confermaStato({
+        titolo: attiva ? '▶ Attiva regola' : '✕ Revoca regola',
+        testo: attiva
+          ? 'Attivare questa regola? Colpirà gli annunci che matchano la regex dal prossimo build/run.'
+          : 'Revocare questa regola? Non verrà più applicata dal prossimo build/run.',
+        scelte: [{ id: 'ok', label: attiva ? 'Attiva' : 'Revoca', classe: 'crm-primary', icona: attiva ? '▶' : '✕' }],
+      });
+      if (!ok) return;
       const res = await admFetch({ op: 'filters-learned', id: b.dataset.flId, azione: b.dataset.flAct });
       if (!res.ok) {
+        const msg = $('#adm-fl-msg');
         if (msg) msg.textContent = '⚠ ' + admErrText(res);
-        b.disabled = false;
         return;
       }
-      loadAdmFiltersLearned(true);
+      await loadAdmFiltersLearned(true);
     }));
   }
 
@@ -4953,14 +5104,24 @@
   }
 
   // -------------------------------------------------------- backup e download
+  async function backendDownload(url, fallbackName) {
+    const signal = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(60000) : undefined;
+    const response = await fetch(url, { credentials: 'same-origin', ...(signal ? { signal } : {}) });
+    if (!response.ok) throw new Error('Download non riuscito: HTTP ' + response.status);
+    const blob = await response.blob();
+    const disposition = response.headers.get('Content-Disposition') || '';
+    const name = /filename="([^"]+)"/i.exec(disposition)?.[1] || fallbackName;
+    const objectUrl = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = objectUrl; link.download = name;
+    document.body.appendChild(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+  }
   async function admSnapshot() {
-    const btn = $('#adm-snapshot');
     const msg = $('#adm-backup-msg');
-    if (btn) btn.disabled = true;
     if (msg) msg.textContent = 'Snapshot in corso…';
     const ret = Number(ADM.settings?.snapshotRetention);
     const res = await admFetch({ op: 'snapshot', ...(Number.isFinite(ret) && ret > 0 ? { retention: ret } : {}) });
-    const b = $('#adm-snapshot'); if (b) b.disabled = false;
     const m = $('#adm-backup-msg'); if (!m) return;
     if (!res.ok) { m.innerHTML = `⚠ ${esc(admErrText(res))}`; return; }
     const tabelle = Array.isArray(res.body?.tabelle) ? res.body.tabelle : [];
@@ -4972,26 +5133,13 @@
   // funziona in locale e sul progetto remoto; offline si degrada con grazia.
   async function admBundle() {
     const msg = $('#adm-backup-msg');
-    if (msg) msg.textContent = 'Verifico il bundle…';
-    let ok = false;
+    if (msg) msg.textContent = 'Preparazione e download del bundle…';
     try {
-      if (location.protocol !== 'file:') {
-        const r = await fetch('/api/admin-local/bundle', { method: 'HEAD', credentials: 'same-origin' });
-        ok = r.ok;
-      }
-    } catch { ok = false; }
-    const m = $('#adm-backup-msg'); if (!m) return;
-    if (!ok) {
-      m.textContent = 'Bundle non disponibile offline (o build senza manifest): usa il worker (npm run dev) o rigenera con npm run build:cf.';
-      return;
+      await backendDownload('/api/admin-local/bundle', 'radar-site.zip');
+      if ($('#adm-backup-msg')) $('#adm-backup-msg').textContent = 'Bundle scaricato.';
+    } catch {
+      if ($('#adm-backup-msg')) $('#adm-backup-msg').textContent = 'Bundle non disponibile: verifica la connessione e riprova.';
     }
-    m.textContent = '';
-    const a = document.createElement('a');
-    a.href = '/api/admin-local/bundle';
-    a.download = '';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
   }
 
   // --------------------------------------------------------- sync dev ← prod
@@ -5124,7 +5272,7 @@
     html += `</div><div class="crm-actions"><button type="button" class="crm-primary" id="adm-set-save"${ADM.settingsBusy ? ' disabled' : ''}>💾 Salva impostazioni</button></div>
       <p class="motiv" id="adm-set-msg"></p>`;
     box.innerHTML = html;
-    $('#adm-set-save')?.addEventListener('click', admSaveSettings);
+    bindBackendClick($('#adm-set-save'), admSaveSettings);
   }
 
   async function admSaveSettings() {
@@ -5558,6 +5706,8 @@
     const btn = $('#chat-send');
     btn.disabled = false;
     btn.textContent = busy ? '■' : '➤';
+    setButtonProgress(btn, busy);
+    $('#chat-chips').querySelectorAll('button').forEach((chip) => { chip.disabled = busy; });
     btn.classList.toggle('stop', busy);
     btn.setAttribute('aria-label', busy ? 'Ferma la richiesta' : 'Invia');
     btn.title = busy ? 'Ferma la richiesta in corso' : '';
@@ -5568,7 +5718,6 @@
     if (!chat.status?.enabled) { chatMsg('err', 'Chat non attiva: avvia il server con «npm run chat» e apri http://localhost:8787.'); return; }
     setChatBusy(true);
     chat.ctrl = new AbortController();
-    $('#chat-chips').innerHTML = '';
     chatMsg('user', text);
     chat.history.push({ role: 'user', content: text });
     const wait = chatMsg('bot wait', 'Sto cercando… (■ per fermare)');
@@ -5615,6 +5764,7 @@
     } finally {
       chat.ctrl = null;
       setChatBusy(false);
+      $('#chat-chips').innerHTML = '';
       $('#chat-input').focus();
     }
   }
@@ -5709,7 +5859,7 @@
         for (const m of chat.history) chatMsg(m.role === 'user' ? 'user' : 'bot', m.content);
       }
       $('#chat-chips').innerHTML = chips.map((c) => `<button type="button">${esc(c)}</button>`).join('');
-      $('#chat-chips').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => sendChat(b.textContent)));
+      $('#chat-chips').querySelectorAll('button').forEach((b) => bindBackendClick(b, () => sendChat(b.textContent)));
     } else {
       $('#chat-model').textContent = 'non attiva';
       if (chat.status?.authErrata) {

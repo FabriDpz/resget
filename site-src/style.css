@@ -203,6 +203,17 @@ body { margin: 0; font: calc(14px * var(--fs, 1))/1.45 "Segoe UI", system-ui, sa
 .topbar-right select { padding: 5px 7px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); font: inherit; font-size: calc(12.5px * var(--fs, 1)); color: var(--ink); cursor: pointer; max-width: 150px; }
 .topbar-right select:hover { border-color: var(--accent); background: var(--accent-soft); }
 .hidden { display: none !important; }
+/* Stato di attesa condiviso dai pulsanti che salvano sul server. */
+.is-busy { cursor: progress; }
+.is-busy:disabled { opacity: .85; }
+.is-busy::before {
+  content: ''; display: inline-block; width: .9em; height: .9em;
+  margin-right: .45em; vertical-align: -.1em; box-sizing: border-box;
+  border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%;
+  animation: button-progress .75s linear infinite;
+}
+@keyframes button-progress { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .is-busy::before { animation: none; } }
 .count { color: var(--muted); font-size: calc(12px * var(--fs, 1)); margin-bottom: 5px; }
 /* B1: nota informativa accanto al conteggio — spiegazioni lunghe a scomparsa
    (details), così #count resta su una riga. */
