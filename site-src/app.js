@@ -1495,6 +1495,33 @@
   // Cella «Perché è escluso»: badge dei codici (il motivo lungo resta nel
   // testo originale troncato, come nella vista Scarti) con il testo integrale
   // nel title — le motivazioni composite superano i 300 caratteri.
+  // D61 «Selezione incompleta»: annuncio escluso da un profilo SOLO perché
+  // manca un dato per decidere (coordinate, camere, prezzo, piano…). Criterio
+  // per profilo: basta che BIG, SMA o MIC abbiano tutti i motivi di tipo «dato
+  // mancante»; i misti (dato mancante + violazione certa sullo stesso profilo)
+  // restano fuori. I reasonCodes non distinguono «assente» da «violato» in
+  // alcune famiglie, per questo si guarda ai singoli pezzi della motivazione.
+  const EXTRA_INCOMPLETA = '__incompleta__';
+  const MOTIVI_DATO_MANCANTE = [
+    /^Coordinate non disponibili/,
+    /^Camere non documentate/,
+    /^Camere discordanti/,
+    /^Descrizione assente/,
+    /^Prezzo non dichiarato/,
+    /^Prezzo non verificabile/,
+    /^Piano \d+° con ascensore non dichiarato/,
+    /^Camere da letto: \? \(/,
+  ];
+  const datoMancante = (pezzo) => MOTIVI_DATO_MANCANTE.some((r) => r.test(pezzo));
+  const profiloIncompleto = (a, esitoKey, motivKey) => {
+    if (a[esitoKey] === 'Selezionato') return false;
+    const pezzi = String(a[motivKey] || '').split('; ').map((x) => x.trim())
+      .filter((x) => x && x !== 'Tutti i criteri soddisfatti');
+    return pezzi.length > 0 && pezzi.every(datoMancante);
+  };
+  const selezioneIncompleta = (a) => profiloIncompleto(a, 'esito', 'motivazione')
+    || profiloIncompleto(a, 'esitoSma', 'motivazioneSma')
+    || profiloIncompleto(a, 'esitoMic', 'motivazioneMic');
   function motivoAutoCell(a) {
     const codici = a.reasonCodes || [];
     const cats = codici.map((c) => `<span class="badge info" title="${esc(c)}">${esc(motivoAutoLabel(c))}</span>`).join(' ');
@@ -2409,9 +2436,13 @@
       // niente elenco cablato da tenere allineato al catalogo.
       extra: {
         label: 'Motivo',
-        multi: (a, codice) => (a.reasonCodes || []).includes(codice),
-        get options() { return motiviAutoOptions(); },
-        optionLabel: (c) => motivoAutoLabel(c),
+        // La prima voce è la sentinella «Selezione incompleta» (D61): non è un
+        // reasonCode ma un predicato per profilo.
+        multi: (a, codice) => (codice === EXTRA_INCOMPLETA
+          ? selezioneIncompleta(a)
+          : (a.reasonCodes || []).includes(codice)),
+        get options() { return [EXTRA_INCOMPLETA, ...motiviAutoOptions()]; },
+        optionLabel: (c) => (c === EXTRA_INCOMPLETA ? 'Selezione incompleta (dati mancanti)' : motivoAutoLabel(c)),
       },
       cols: () => [
         col('esito', 'BIG', (a) => badge(a.esito, a.esito), (a) => a.esito),
@@ -2743,7 +2774,7 @@
     sma: '≤150k, 1 camera',
     mic: '≤130k, monolocale (0 camere separate)',
     tutti: 'Tutti gli annunci target (no ottimo/ristrutturato) — colonna FLIP: ROI netto dei candidati',
-    esclusi: 'Esclusi da TUTTI i profili (BIG, SMA e MIC «Escluso»): nessuna scelta manuale, solo il valutatore. Filtro Motivo per capire perché',
+    esclusi: 'Esclusi da TUTTI i profili (BIG, SMA e MIC «Escluso»): nessuna scelta manuale, solo il valutatore. Filtro Motivo per capire perché, con «Selezione incompleta» (D61) per i soli dati mancanti',
     lead: 'Affitti da privato in scope: contatto manuale per chiedere interesse alla vendita',
     affitto: 'Affitti datati o sotto mercato (privati e agenzie): contatto manuale',
     multi: 'Stesso immobile pubblicato su più portali',
@@ -4085,7 +4116,7 @@
       state.view === 'lead' ? '💬 Affitti da privato in scope BIG/SMA: verificare CASO PER CASO chi pubblica (badge Privato), poi contattare MANUALMENTE dal portale per chiedere interesse alla vendita. Il canone non è un prezzo di vendita.' :
       state.view === 'affitto' ? '🏚 Affitti datati o sotto mercato (privati E agenzie): score da keyword testo, canone vs mediana zona, permanenza/ribassi e foto AI. Contatto MANUALMENTE dal portale per chiedere se il proprietario vende. Il canone non è un prezzo di vendita.' :
       state.view === 'scarti' ? '🗑 Annunci scartati: manuali (tu) e 🤝 del supporter (valutazioni, nota come motivo). Registro sul server, valido su tutti i dispositivi. ↩ Ripristina li rimette nelle liste.' :
-      state.view === 'esclusi' ? '⛔ Annunci esclusi da TUTTI i profili (BIG, SMA e MIC «Escluso»): nessuno li ha scartati a mano, è il valutatore che li ha respinti (coordinate/distanza, camere, superficie, tipologia, stato, prezzo…). Colonna «Perché è escluso» con il motivo in chiaro, filtro Motivo per aggregare. Restano nel pool: se un criterio cambia tornano candidati.' :
+      state.view === 'esclusi' ? '⛔ Annunci esclusi da TUTTI i profili (BIG, SMA e MIC «Escluso»): nessuno li ha scartati a mano, è il valutatore che li ha respinti (coordinate/distanza, camere, superficie, tipologia, stato, prezzo…). Colonna «Perché è escluso» con il motivo in chiaro, filtro Motivo per aggregare. Con il filtro «Selezione incompleta» (D61) resta solo ciò che può essere escluso da un profilo senza violazioni certe, per dati mancanti (coordinate, camere, prezzo, piano…): da verificare a mano. Restano nel pool: se un criterio cambia tornano candidati.' :
       state.view === 'selezionati' ? '🤝 Un unico elenco dei selezionati dei tre profili: ogni annuncio compare una volta sola, col profilo che l\'ha preso (BIG vince su SMA, SMA su MIC — il colore del badge segue i pin della Mappa). Filtro Profilo nel popover Filtri. Sola lettura: per scartare o segnare visitato usa la vista del profilo o il dettaglio.' :
       isPreferitiView() ? '★ Annunci marcati come preferiti: registro sul server, valido su tutti i dispositivi. Clic sulla stella per toglierli.' :
       state.view === 'oggi' ? '🎯 Coda di sola lettura per urgenza: trattative pendenti (visite oggi/scadute, solleciti offerta ≥3gg, contatti da fare ≥7gg), poi riapribili (prezzo sceso ≥10% sotto lo scarto), ribassati oggi, nuovi, selezionati dal supporter. Per agire usa 🗑/🏠 o il dettaglio.' :

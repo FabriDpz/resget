@@ -72,6 +72,7 @@ cambio di policy da un nuovo annuncio.
 | D50 la vista FLIP sparisce (colonna FLIP in «Tutti» + card dashboard bastano); il KPI prende il nome «FLIP analizzati» perché conta il pool operativo (stati senza margine esclusi), non il pool nudo della vecchia vista | sito | vigente (sostituisce la vista FLIP) | `site-src/app.js` (vista `tutti`, `renderDashboard`) | verifica manuale della sidebar + link legacy (suite `test-sito-*` esclusa da `test-all`) |
 | D51 vista «Esclusi auto» nella sezione Selezione (dopo MIC): gli annunci che NESSUN profilo prende (BIG+SMA+MIC tutti «Escluso»), per rendere esplicito 341 = 49 selezionati + 292 esclusi automatici; colonna motivo dai `reasonCodes` + filtro Motivo con opzioni ricavate dai dati | sito | vigente | `site-src/app.js` (vista `esclusi`, `MOTIVI_AUTO`) | `test-sito-selezione.mjs` (§14) |
 | D59 vista «Selezionati» nella sezione Selezione (prima di BIG): i selezionati dei tre profili in un unico elenco tabellare, colonna Profilo con badge (BIG > SMA > MIC, insiemi disgiunti) e filtro Profilo; i tre KPI di profilo in dashboard diventano una tile sola che apre la vista. Stesso insieme della Mappa, che resta il riferimento dell'invariante `Tutti = Selezionati (mappa) + Esclusi auto` | sito | vigente | `site-src/app.js` (vista `selezionati`, `PROFILI`, `profiloDi`, `profiloBadge`, `renderDashboard`, `renderNav`) | `test-sito-selezione.mjs` (§14) |
+| D61 filtro «Selezione incompleta» dentro gli Esclusi auto: gli annunci in cui almeno un profilo (BIG/SMA/MIC) è escluso SOLO perché manca un dato (regex sui motivi in `site-src/app.js`, nessun cambio a `POLICY_VERSION`) sono isolati da una voce dedicata del filtro Motivo (sentinella `__incompleta__`); 60 su 318 sul payload 15/12/2026. |
 | D12 radar solo locale + Pages; **D13 supera la clausola "sito pubblico" di D12**: gate password sull'INTERO sito | deploy | vigente | `core/site-auth.mjs`, `functions/_middleware.js` | `test-site-auth.mjs` |
 | D60 provider AI di **esecuzione** = `chatgpt` via `codex exec` headless (abbonamento, nessuna API key), catena di fallback `chatgpt → ollama`, tetto dedicato `chatgptMaxCallsPerRun`; il Token Plan resta per lo sviluppo interattivo e non riceve traffico batch; prod Cloudflare invariata (`AI_PROVIDER = "token-plan"`) | AI | vigente (supera il default `token-plan` di D12/D38 per gli script) | `core/ai-codex.mjs`, `core/ai.mjs` (`TRANSPORTS`, `providerChain`, `withFallback`), `core/ai-config.mjs`, `ai-config.example.json` | `test-ai.mjs` |
 | AI budget/cache: vision cloud qwen4-max default (utente 08/12 "il più accurato"); decision-model SOLO ranking additivo, mai veto; cache per state-hash/URL+task+modello | AI | vigenti (voci 08/12 sera 2-4, catena notturna 09/12) | `core/ai.mjs`, `core/decision.mjs`, registri vision/decision | `test-ai.mjs`, `test-ai-vision.mjs`, `test-decision.mjs` |
@@ -4790,3 +4791,37 @@ del valutatore (scelte, categorie, navigazione con salvataggio, chiusura).
 La chat mantiene Stop azionabile durante il progress. Le operazioni
 puramente locali non accendono l'indicatore. Browser regression con API
 simulate: test-sito-backend-controls.mjs e test-sito-backend-progress.mjs.
+
+
+## D61 - Filtro «Selezione incompleta» negli Esclusi auto (15/12/2026)
+
+**Contesto.** La vista «Esclusi auto» contiene 318 annunci (payload
+15/12/2026: pool operativo 357 = 39 selezionati + 318 esclusi). Molti sono
+respinti solo perché manca un dato per decidere, non perché violino un
+criterio: sono i candidati da verificare a mano. I `reasonCodes` stabili non
+distinguono «assente» da «violato» in 4 famiglie (distanza-o-area,
+camere-min-max, piano-alto-no-ascensore, prezzo-nota), quindi non bastano da
+soli a dire «qui manca il dato».
+
+**Decisione.** Nuova voce **«Selezione incompleta (dati mancanti)»** come prima
+opzione del filtro Motivo della vista Esclusi auto (sentinella
+`__incompleta__`, nessuna voce nuova in sidebar). Criterio **per profilo**:
+un annuncio entra se BIG, SMA o MIC hanno tutti i motivi di esclusione di
+tipo «dato mancante» — nessun motivo certo. Un profilo misto (dato mancante
++ violazione certa sullo stesso profilo) non conta; un annuncio con un misto
+su BIG e motivi solo mancanti su MIC resta dentro per MIC.
+
+Le famiglie riconosciute come «dato mancante» (regex sui singoli pezzi della
+motivazione, `MOTIVI_DATO_MANCANTE`): Coordinate non disponibili, Camere non
+documentate, Camere discordanti, Descrizione assente, Prezzo non dichiarato,
+Prezzo non verificabile, Piano N° con ascensore non dichiarato, Camere da
+letto «?» con soglia. Nessuna modifica a `core/filters.mjs`,
+`core/reason-codes.mjs` o `POLICY_VERSION`: la classificazione vive solo in
+`site-src/app.js`.
+
+**Risultato sul payload corrente.** 60 annunci incompleti su 318 esclusi
+(BIG 21, SMA 8, MIC 9, BIG+SMA 4, BIG+SMA+MIC 18). L'hash condivisibile
+conserva il filtro: `#/global/esclusi?extra=__incompleta__`.
+
+**Verifica.** `test-sito-selezione.mjs` §14: voce nel filtro, righe > 0 e
+< esclusi, hash con `extra=__incompleta__`, nessuna riga «Selezionato».

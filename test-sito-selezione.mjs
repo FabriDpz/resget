@@ -654,6 +654,32 @@ if (codice) {
 } else {
   t('filtro Motivo: restringe le righe e finisce nell\'hash', false, 'codice min-superficie assente dai dati');
 }
+// D61 «Selezione incompleta»: sentinella nel filtro Motivo, predicato per profilo.
+const incompleta = await page.evaluate(() => {
+  const opts = Array.from(document.querySelectorAll('#f-extra option')).map((o) => ({ v: o.value, t: o.textContent.trim() }));
+  const sent = opts.find((o) => o.v === '__incompleta__');
+  return { sent: sent ? sent.t : '', opts: opts.length };
+});
+t('filtro Motivo: voce «Selezione incompleta»', /Selezione incompleta/.test(incompleta.sent), JSON.stringify(incompleta));
+await page.selectOption('#f-extra', '__incompleta__');
+await page.waitForTimeout(400);
+const incompletaRighe = await page.evaluate(() => ({
+  righe: document.querySelectorAll('#tbl tbody tr.row').length,
+  count: document.querySelector('#count').textContent,
+  hash: location.hash,
+  // Ogni riga mostrata deve avere almeno un profilo con TUTTI i motivi «dato mancante».
+  tutteIncomplete: Array.from(document.querySelectorAll('#tbl tbody tr.row')).every((tr) => {
+    const motiv = String(tr.cells[4]?.querySelector('.motivo-testo')?.getAttribute('title') || '');
+    const cell = Array.from(tr.querySelectorAll('td')).slice(1, 4).map((td) => td.textContent.trim());
+    return motiv.length > 0 && cell.some((c) => /Escluso/.test(c));
+  }),
+}));
+t('filtro «Selezione incompleta»: restringe le righe e finisce nell\'hash',
+  incompletaRighe.righe > 0 && incompletaRighe.righe < vistaEsclusi.righe && incompletaRighe.hash.includes('extra=__incompleta__'),
+  JSON.stringify(incompletaRighe));
+t('filtro «Selezione incompleta»: nessuna riga selezionata', incompletaRighe.tutteIncomplete, JSON.stringify(incompletaRighe));
+await page.evaluate(() => { location.hash = '#/global/esclusi'; });
+await page.waitForTimeout(300);
 
 // --- 15. errori runtime
 t('nessun errore JS a runtime', errors.length === 0, errors.slice(0, 4).join(' | '));
