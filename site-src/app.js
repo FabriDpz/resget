@@ -14,19 +14,31 @@
     return m ? Number(m[1]) : null;
   };
   const badge = (txt, cls) => `<span class="badge ${esc(cls || txt)}">${esc(txt)}</span>`;
+  // Cache per annuncio: le stesse verifiche (regex sul testo, comune, affitto)
+  // ricorrono in sidebar, contatori, filtri e righe di ogni render. Gli annunci
+  // sono snapshot immutabili del build, quindi il risultato si può memorizzare.
+  const memoize = (fn) => {
+    const cache = new WeakMap();
+    return (a) => {
+      if (!a || typeof a !== 'object') return fn(a);
+      let v = cache.get(a);
+      if (v === undefined) { v = fn(a); cache.set(a, v); }
+      return v;
+    };
+  };
   // Regola utente 09/12: link morto = badge ⚠, MAI esclusione. Gli annunci
   // vengono disattivati/riattivati: si telefona comunque al privato/agenzia.
-  const linkMorto = (a) => a.verificaOrigine?.esito === 'morto';
+  const linkMorto = memoize((a) => a.verificaOrigine?.esito === 'morto');
   const mortoBadge = (a) => linkMorto(a)
     ? `<span class="badge giallo" title="Link non più attivo (verificato il ${esc(String(a.verificaOrigine.verificatoIl || '').slice(0, 10))}): l'annuncio può essere riattivato — contattare il privato/l'agenzia d'origine">⚠ link</span> `
     : '';
   const subzona = (z) => String(z || '').split('/').pop().trim();
-  const inTarget = (a) => ALLOWED.includes(String(a.comune || '').trim().toLowerCase());
+  const inTarget = memoize((a) => ALLOWED.includes(String(a.comune || '').trim().toLowerCase()));
   // Regola utente 22/11: niente ottimo/ristrutturato/nuovo nelle liste (nessun
   // margine per un flip). Stato vuoto resta visibile: in valutazione (D2).
   // Allineato a detectStatoFlipInutile (core/filters.mjs): anche il TESTO conta,
   // non solo il campo stato ("di recente ristrutturazione" con stato "Buono").
-  const statoFlipInutile = (a) => {
+  const statoFlipInutile = memoize((a) => {
     const s = String(a.stato || '').trim().toLowerCase();
     if (s) {
       if (/demolire|ristrutturare|pessimo|cattivo|da sistemare|renovat|restaur|fixer/.test(s)) return false;
@@ -34,11 +46,11 @@
     }
     const t = `${a.titolo || ''} ${a.descrizione || ''}`;
     return /\b(?:completamente|totalmente|appena|recentemente|gi[àa])\s+ristrutturat[oa]\b|\bristrutturat[oa]\s+(?:a\s+nuovo|nel\s+(?:corso\s+del\s+)?(?:19|20)\d{2})\b|\b(?:di\s+)?recente\s+ristrutturazione\b|\bristrutturazione\s+(?:completata|ultimata|eseguita)\b|\b(?:attualmente\s+)?oggetto\s+di\s+ristrutturazione\b|\bverr[àa]\s+consegnato\s+(?:completamente\s+)?(?:rinnovat[oa]|ristrutturat[oa]|a\s+nuovo)\b|(?<!\bda\s)(?<!\bparzialmente\s)\bristrutturat[oa]\b/i.test(t);
-  };
+  });
   // Affitti (canone, non prezzo di vendita): fuori dalle liste operative,
   // visibili solo nella sezione Lead privati. Stesso segnale del build
   // (motivazione da detectAffitto in core/filters.mjs).
-  const isAffitto = (a) => /affitto, non vendita/i.test(`${a.motivazione || ''} ${a.motivazioneSma || ''}`);
+  const isAffitto = memoize((a) => /affitto, non vendita/i.test(`${a.motivazione || ''} ${a.motivazioneSma || ''}`));
   const median = (arr) => {
     const v = arr.filter((x) => x != null && !isNaN(x)).sort((a, b) => a - b);
     if (!v.length) return null;
@@ -53,6 +65,36 @@
   }
 
   const state = { portal: 'global', view: 'dashboard', sortKey: null, sortDir: 1, expanded: null, chatFilter: null, chatRank: null, extra: '', mostraScarti: false, selected: new Set() };
+
+  // Cache di derivazione: un render chiama rows() decine di volte (contatori
+  // sidebar, righe, KPI, selezioni). Le liste operative si calcolano una volta
+  // sola e restano valide finché non cambiano registri/fronte/vista/toggle.
+  const dcache = new Map();
+  const memoDer = (key, fn) => {
+    if (dcache.has(key)) return dcache.get(key);
+    const v = fn();
+    dcache.set(key, v);
+    return v;
+  };
+  // Flag per annuncio (scarto/visitato/preferito/accettato) e voce risolta:
+  // entro un render lo stesso annuncio viene interrogato decine di volte
+  // (liste, contatori, filtri, righe). La cache cade a ogni mutazione.
+  let flagsCache = new WeakMap();
+  const flagsAd = (a) => {
+    let f = flagsCache.get(a);
+    if (!f) { f = { scarto: undefined, visitato: undefined, preferito: undefined, accettato: undefined, voceScarto: undefined, voceVisitato: undefined, voceAccettato: undefined, vocePipeline: undefined, vocePreferito: undefined, chiavi: undefined }; flagsCache.set(a, f); }
+    return f;
+  };
+  const invalidaDerivazioni = () => { dcache.clear(); flagsCache = new WeakMap(); };
+  // Chiavi identitarie dell'annuncio: stabili per oggetto, ma chiaviAd()
+  // ricostruisce l'array ogni volta (dedup + fonti). Cache per-oggetto.
+  const chiaviDi = (a) => {
+    if (!a || typeof a !== 'object') return SC.chiaviAd(a);
+    const f = flagsAd(a);
+    if (f.chiavi === undefined) f.chiavi = SC.chiaviAd(a);
+    return f.chiavi;
+  };
+  const derivKey = (nome) => `${nome}\u0001${state.portal}\u0001${state.view}\u0001${state.mostraScarti ? 1 : 0}`;
 
   // ------------------------------------------------------------- scarti manuali
   // Pulsante 🗑 per nascondere annunci già valutati (es. posizione reale fuori
@@ -232,7 +274,7 @@
     return base;
   }
   let scarti = leggiRegistro(CACHE_LS.scarto);
-  const saveScarti = () => { try { localStorage.setItem(CACHE_LS.scarto, JSON.stringify(scarti)); } catch { /* quota */ } };
+  const saveScarti = () => { try { localStorage.setItem(CACHE_LS.scarto, JSON.stringify(scarti)); } catch { /* quota */ } invalidaDerivazioni(); };
 
   // Stato della sincronizzazione: banner discreto quando un'azione non è
   // arrivata al server. L'azione resta nella cache locale E nell'outbox
@@ -390,6 +432,7 @@
     visitati = registri.visitato || {};
     accettati = registri.accettato || {};
     saveScarti(); savePreferiti(); saveVisitati();
+    invalidaDerivazioni();
   }
   // Caricamento iniziale + migrazione one-shot dei vecchi registri localStorage.
   async function loadMarks() {
@@ -442,10 +485,20 @@
     // D40: registri caricati → replay delle azioni rimaste in coda offline.
     outboxRetry();
   }
-  const isScartato = (a) => SC.isScartato(a, scarti);
+  const isScartato = (a) => {
+    if (!a || typeof a !== 'object') return SC.isScartato(a, scarti);
+    const f = flagsAd(a);
+    if (f.scarto === undefined) f.scarto = SC.isScartato(a, scarti);
+    return f.scarto;
+  };
   // Voce del registro che copre l'annuncio: chiavi portale:id (+ fonti), poi
   // URL confrontabile (D36: i redirect di tracciamento non fanno match).
-  const voceScarto = (a) => SC.voceMarcato(a, scarti);
+  const voceScarto = (a) => {
+    if (!a || typeof a !== 'object') return SC.voceMarcato(a, scarti);
+    const f = flagsAd(a);
+    if (f.voceScarto === undefined) f.voceScarto = SC.voceMarcato(a, scarti);
+    return f.voceScarto;
+  };
   const entryScarto = (a) => voceScarto(a)?.entry || null;
   const scartaAd = (a, motivo, categorie) => {
     const entry = {
@@ -471,7 +524,7 @@
   const aggiornaMotivo = (a, motivo, categorie) => {
     const v = { motivo: String(motivo || '').slice(0, MOTIVO_MAX), categorie: RM.normalizzaCategorie(categorie) };
     let n = 0;
-    for (const k of SC.chiaviAd(a)) {
+    for (const k of chiaviDi(a)) {
       if (!scarti[k]) continue;
       scarti[k] = { ...scarti[k], ...v };
       n++;
@@ -483,7 +536,7 @@
     if (n) {
       saveScarti();
       // Autosalvataggio del motivo: upsert delle chiavi toccate (data invariata).
-      const adKeys = SC.chiaviAd(a);
+      const adKeys = chiaviDi(a);
       const keys = adKeys.filter((k) => scarti[k]);
       const voce = keys.length ? null : voceScarto(a);
       if (voce) keys.push(voce.chiave);
@@ -516,7 +569,7 @@
     for (const a of (D.global?.ads || [])) {
       const voce = voceScarto(a);
       if (!voce) continue;
-      for (const k of SC.chiaviAd(a)) usate.add(k);
+      for (const k of chiaviDi(a)) usate.add(k);
       usate.add(voce.chiave);
       out.push({
         chiave: voce.chiave,
@@ -880,11 +933,16 @@
   // fonti + URL normalizzato) via RADAR_SCARTI: un preferito resta tale anche
   // se lo stesso immobile arriva da un altro portale (deduplicato GLOBAL).
   let preferiti = leggiRegistro(CACHE_LS.preferito);
-  const savePreferiti = () => { try { localStorage.setItem(CACHE_LS.preferito, JSON.stringify(preferiti)); } catch { /* quota */ } };
-  const isPreferito = (a) => SC.isScartato(a, preferiti);
+  const savePreferiti = () => { try { localStorage.setItem(CACHE_LS.preferito, JSON.stringify(preferiti)); } catch { /* quota */ } invalidaDerivazioni(); };
+  const isPreferito = (a) => {
+    if (!a || typeof a !== 'object') return SC.isScartato(a, preferiti);
+    const f = flagsAd(a);
+    if (f.preferito === undefined) f.preferito = SC.isScartato(a, preferiti);
+    return f.preferito;
+  };
   const togglePreferito = (a) => {
     const on = !isPreferito(a);
-    const keys = SC.chiaviAd(a);
+    const keys = chiaviDi(a);
     if (on) {
       const entry = { motivo: '', data: new Date().toISOString().slice(0, 10), url: a.url || '', titolo: a.titolo || '' };
       for (const k of keys) preferiti[k] = { ...entry };
@@ -898,6 +956,12 @@
     savePreferiti();
     return on;
   };
+  const vocePreferito = (a) => {
+    if (!a || typeof a !== 'object') return preferiti[SC.chiaviAd(a).find((k) => preferiti[k])] || null;
+    const f = flagsAd(a);
+    if (f.vocePreferito === undefined) f.vocePreferito = preferiti[chiaviDi(a).find((k) => preferiti[k])] || null;
+    return f.vocePreferito;
+  };
   const preferitiCount = () => Object.keys(preferiti).length;
   // Vista Preferiti: registro dedicato, come per gli scarti.
   const isPreferitiView = () => state.view === 'preferiti';
@@ -910,11 +974,21 @@
   // URL normalizzato) via RADAR_SCARTI.isMarcato: un immobile multi-portale
   // resta visitato anche se lo stesso annuncio arriva da un altro portale.
   let visitati = leggiRegistro(CACHE_LS.visitato);
-  const saveVisitati = () => { try { localStorage.setItem(CACHE_LS.visitato, JSON.stringify(visitati)); } catch { /* quota */ } };
-  const isVisitato = (a) => SC.isMarcato(a, visitati);
-  const voceVisitato = (a) => visitati[SC.chiaviAd(a).find((k) => visitati[k])] || null;
+  const saveVisitati = () => { try { localStorage.setItem(CACHE_LS.visitato, JSON.stringify(visitati)); } catch { /* quota */ } invalidaDerivazioni(); };
+  const isVisitato = (a) => {
+    if (!a || typeof a !== 'object') return SC.isMarcato(a, visitati);
+    const f = flagsAd(a);
+    if (f.visitato === undefined) f.visitato = SC.isMarcato(a, visitati);
+    return f.visitato;
+  };
+  const voceVisitato = (a) => {
+    if (!a || typeof a !== 'object') return visitati[SC.chiaviAd(a).find((k) => visitati[k])] || null;
+    const f = flagsAd(a);
+    if (f.voceVisitato === undefined) f.voceVisitato = visitati[chiaviDi(a).find((k) => visitati[k])] || null;
+    return f.voceVisitato;
+  };
   const segnaVisitato = (a, on = true) => {
-    const keys = SC.chiaviAd(a);
+    const keys = chiaviDi(a);
     if (on) {
       const entry = { motivo: '', data: new Date().toISOString().slice(0, 10), url: a.url || '', titolo: a.titolo || '' };
       for (const k of keys) visitati[k] = { ...entry };
@@ -967,8 +1041,18 @@
   // delle valutazioni, ponte simmetrico agli scarti agente D37). Evidenzia,
   // NON nasconde: niente cache localStorage, il server è l'unica fonte.
   let accettati = {};
-  const isAccettato = (a) => SC.isMarcato(a, accettati);
-  const voceAccettato = (a) => SC.voceMarcato(a, accettati);
+  const isAccettato = (a) => {
+    if (!a || typeof a !== 'object') return SC.isMarcato(a, accettati);
+    const f = flagsAd(a);
+    if (f.accettato === undefined) f.accettato = SC.isMarcato(a, accettati);
+    return f.accettato;
+  };
+  const voceAccettato = (a) => {
+    if (!a || typeof a !== 'object') return SC.voceMarcato(a, accettati);
+    const f = flagsAd(a);
+    if (f.voceAccettato === undefined) f.voceAccettato = SC.voceMarcato(a, accettati);
+    return f.voceAccettato;
+  };
 
   // --------------------------------------------- selezione per export selettivo
   // Checkbox per riga + toolbar in topbar. La selezione è effimera (non in
@@ -999,20 +1083,25 @@
   // Per rivederli in tabella c'è il filtro Fase della vista Pipeline.
   const notVisitato = (a) => !isVisitato(a);
   const notNascosto = (a) => isScartiView() || (notScartato(a) && notVisitato(a));
-  const rawAds = () => {
+  const rawAds = () => memoDer(derivKey('raw'), () => {
     const ads = isGlobal() ? (D.global?.ads || []) : (D.portals.find((p) => p.id === state.portal)?.ads || []);
     if (isScartiView()) return (D.global?.ads || []).filter(isScartato);
     if (state.mostraScarti) return ads;
     return ads.filter((a) => !isScartato(a) && !isVisitato(a));
-  };
-  const targetAds = () => rawAds().filter((a) => (isScartiView() || inTarget(a)) && !isAffitto(a));
+  });
+  const targetAds = () => memoDer(derivKey('target'), () =>
+    rawAds().filter((a) => (isScartiView() || inTarget(a)) && !isAffitto(a)));
   // Liste operative del flip: oltre al comune, escludono gli stati senza margine.
-  const flipAds = () => targetAds().filter((a) => !statoFlipInutile(a));
+  const flipAds = () => memoDer(derivKey('flip'), () =>
+    targetAds().filter((a) => !statoFlipInutile(a)));
   // Selezionati della vista corrente: BIG per esito, SMA per esitoSma.
-  const selBigAds = () => flipAds().filter((a) => a.esito === 'Selezionato');
-  const selSmaAds = () => flipAds().filter((a) => a.esito !== 'Selezionato' && a.esitoSma === 'Selezionato');
+  const selBigAds = () => memoDer(derivKey('big'), () =>
+    flipAds().filter((a) => a.esito === 'Selezionato'));
+  const selSmaAds = () => memoDer(derivKey('sma'), () =>
+    flipAds().filter((a) => a.esito !== 'Selezionato' && a.esitoSma === 'Selezionato'));
   // MIC (10/12/2026): monolocali, priorità BIG > SMA > MIC.
-  const selMicAds = () => flipAds().filter((a) => a.esito !== 'Selezionato' && a.esitoSma !== 'Selezionato' && a.esitoMic === 'Selezionato');
+  const selMicAds = () => memoDer(derivKey('mic'), () =>
+    flipAds().filter((a) => a.esito !== 'Selezionato' && a.esitoSma !== 'Selezionato' && a.esitoMic === 'Selezionato'));
   // Profilo che ha preso l'annuncio: stessa priorità BIG > SMA > MIC dei tre
   // helper qui sopra, quindi un annuncio appartiene a UN solo profilo.
   const PROFILI = ['BIG', 'SMA', 'MIC'];
@@ -1133,6 +1222,8 @@
   }
   function dupMark(ad) {
     const raw = dupAdWithSources(ad);
+    // qui serve anche la CHIAVE trovata (non la sola entry): il piano di
+    // scarto cita `mark.chiave` e il motivo originale dell'entry.
     const rejected = SC.voceMarcato(raw, scarti);
     if (rejected) return { ...rejected, kind: 'scarto' };
     const visited = SC.voceMarcato(raw, visitati);
@@ -1741,6 +1832,7 @@
   // ogni load riuscito e a ogni scrittura ottimistica; mai fonte di verità.
   function pipeCacheSave() {
     try { localStorage.setItem(PIPE_CACHE_LS, JSON.stringify(PIPE.byKey)); } catch { /* quota */ }
+    invalidaDerivazioni();
   }
   function pipeCacheLoad() {
     try {
@@ -1786,16 +1878,34 @@
       }
     }
     marksBanner(); // il banner copre anche la pipeline (coda offline D40)
+    invalidaDerivazioni(); // PIPE.loaded/byKey cambiano: cache pipeline da rifare
     render(); // idempotente: aggiorna vista pipeline e dettagli aperti
   }
   // Entry pipeline dell'annuncio: prima chiave presente (come voceVisitato).
-  const vocePipeline = (a) => SC.voceMarcato(a, PIPE.byKey)?.entry || a?._pipeEntry || null;
+  // La ricerca nell'entry pipeline viene chiesta per OGNI annuncio a ogni
+  // render (contatori sidebar, filtro vista Oggi, righe Pipeline): il
+  // risultato si ricava una volta sola finché il registro non cambia
+  // (pipeCacheSave invalida le cache e loadPipeline invalida a fine load).
+  // Le righe sintetiche «fuori radar» portano `_pipeEntry`: la cache tiene
+  // la voce e non tocca l'entry, che resta il fallback di vocePipeline.
+  const pipeVoce = (a) => {
+    // Il risultato dipende solo da PIPE.byKey: ogni mutazione passa da
+    // pipeCacheSave(), che invalida le cache (incluso loadPipeline).
+    const f = flagsAd(a);
+    if (f.vocePipeline === undefined) f.vocePipeline = SC.voceMarcato(a, PIPE.byKey);
+    return f.vocePipeline;
+  };
+  const vocePipeline = (a) => pipeVoce(a)?.entry || a?._pipeEntry || null;
   // Pulizia locale di una entry su TUTTE le chiavi dell'annuncio + URL
   // confrontabile (le scritture server replicano l'entry su tutte le chiavi).
   function pipelineKeys(a) {
-    const entry = vocePipeline(a);
-    const initial = a?._soloPipeline ? (a._pipeKeys || [a._pipeKey]) : SC.chiaviAd(a);
+    const hit = pipeVoce(a);
+    const entry = hit?.entry || null;
+    const initial = a?._soloPipeline ? (a._pipeKeys || [a._pipeKey]) : chiaviDi(a);
     const keys = new Set(initial.filter(Boolean));
+    // Entry trovata per URL/identità: la sua chiave è comunque una chiave
+    // dell'annuncio sulla pipeline (va inclusa per pulizia e rollback).
+    if (hit?.chiave) keys.add(hit.chiave);
     const urls = new Set([a?.url, a?.urlOrigine, ...(a?.fonti || []).map((f) => f.url), entry?.url]
       .map(SC.urlConfrontabile).filter(Boolean));
     for (const [k, e] of Object.entries(PIPE.byKey)) {
@@ -1817,6 +1927,12 @@
   function pipelineRows() {
     const ads = (D.global?.ads || []).filter((a) => vocePipeline(a) || isVisitato(a));
     const used = new Set(ads.flatMap(pipelineKeys));
+    if (PIPE.loaded) {
+      for (const a of (D.global?.ads || [])) {
+        const hit = pipeVoce(a);
+        if (hit?.chiave) used.add(hit.chiave);
+      }
+    }
     const orphans = [], byUrl = new Map(), byEntry = new Map();
     for (const [key, entry] of Object.entries(PIPE.byKey)) {
       if (!entry || used.has(key)) continue;
@@ -2507,9 +2623,9 @@
         ? colliCols()
         : [
             col('prefData', 'Preferito il', (a) => {
-              const s = preferiti[SC.chiaviAd(a).find((k) => preferiti[k])] || {};
+              const s = vocePreferito(a) || {};
               return esc(s.data || '');
-            }, (a) => (preferiti[SC.chiaviAd(a).find((k) => preferiti[k])] || {}).data || ''),
+            }, (a) => (vocePreferito(a) || {}).data || ''),
             ...(isGlobal() ? [fonteCol()] : []),
             ...baseCols(),
           ],
@@ -2591,7 +2707,7 @@
         // fronte global, mai sui portali/colli (niente duplicati tra fronti).
         if (!isGlobal()) return base;
         const usati = new Set();
-        for (const a of pool) for (const k of SC.chiaviAd(a)) if (PIPE.byKey[k]) usati.add(k);
+        for (const a of pool) for (const k of chiaviDi(a)) if (PIPE.byKey[k]) usati.add(k);
         const orfane = [];
         const visti = new Set();
         for (const [k, e] of Object.entries(PIPE.byKey)) {
@@ -5470,7 +5586,12 @@
     fontSel.addEventListener('change', () => window.RADAR_FONT.apply(fontSel.value));
   }
 
-  $('#q').addEventListener('input', () => render());
+  // Debounce: la ricerca ri-renderizza l'intera tabella, non a ogni tasto.
+  let qTimer = null;
+  $('#q').addEventListener('input', () => {
+    clearTimeout(qTimer);
+    qTimer = setTimeout(() => { qTimer = null; render(); }, 130);
+  });
   // D48: il pulsante si accende solo se il gemello UMD è stato caricato (la
   // pagina deve restare usabile anche se dup-core.js manca dal build).
   const btnDupSearch = $('#btn-dup-search');

@@ -77,20 +77,36 @@
     if (proof.comprovata) return true;
     return declared;
   }
+  // Cache per registro: le voci con identità si raccolgono una volta sola e si
+  // riusano (la firma del registro è il conteggio delle chiavi: un registro
+  // popolato ma mutato in place resta valido, l'identità non cambia).
+  var registryCache = new WeakMap();
   function find(ad, registry) {
     if (!ad || !registry || typeof registry !== 'object') return null;
-    var seen = new Set();
-    for (var k in registry) {
-      if (!owns(registry, k)) continue;
-      var entry = registry[k], saved = entry && entry.identita;
-      var signature = null;
-      if (saved && typeof saved === 'object') {
+    var cached = registryCache.get(registry);
+    if (!cached) {
+      var list = [];
+      var seen = new Set();
+      for (var k in registry) {
+        if (!owns(registry, k)) continue;
+        var entry = registry[k], saved = entry && entry.identita;
+        if (!saved || typeof saved !== 'object') continue;
         if (!signatureCache.has(saved)) signatureCache.set(saved, JSON.stringify(saved));
-        signature = signatureCache.get(saved);
+        var signature = signatureCache.get(saved);
+        if (seen.has(signature)) continue;
+        seen.add(signature);
+        list.push({ chiave: k, entry: entry, saved: saved });
       }
-      if (!saved || seen.has(signature)) continue;
-      seen.add(signature);
-      if (match(ad, saved)) return { chiave: k, entry: entry };
+      cached = { list: list, n: Object.keys(registry).length };
+      registryCache.set(registry, cached);
+    } else if (cached.n !== Object.keys(registry).length) {
+      registryCache.delete(registry);
+      return find(ad, registry);
+    }
+    for (var i = 0; i < cached.list.length; i++) {
+      var it = cached.list[i];
+      var current = registry[it.chiave];
+      if (current && current.identita && match(ad, current.identita)) return { chiave: it.chiave, entry: current };
     }
     return null;
   }

@@ -10,13 +10,15 @@ const response = (status = 200, body = { ok: true }) => ({ status, ok: status >=
 function client(fetchImpl, storage = new Map(), protocol = 'https:') {
   const timers = new Map(); let timerId = 0, reloads = 0;
   const banner = { innerHTML: '', classList: { toggle() {} } };
-  const login = { disabled: false, listeners: {}, addEventListener(type, cb) { this.listeners[type] = cb; } };
+  const login = { disabled: false, listeners: {}, classList: { toggle() {}, remove() {} }, setAttribute() {}, removeAttribute() {},
+    addEventListener(type, cb) { this.listeners[type] = cb; } };
   const retry = { addEventListener() {} };
   const context = vm.createContext({ Promise, AbortController, setTimeout: (fn, ms) => { const id = ++timerId; timers.set(id, { fn, ms }); return id; }, clearTimeout: (id) => timers.delete(id),
     fetch: fetchImpl, location: { protocol, reload: () => { reloads++; } },
     localStorage: { getItem: (k) => storage.get(k) || null, setItem: (k, v) => storage.set(k, v) },
     $: (q) => q === '#marks-sync' ? banner : q === '#marks-login' && banner.innerHTML.includes('id="marks-login"') ? login : q === '#marks-retry' && banner.innerHTML.includes('id="marks-retry"') ? retry : null,
     esc: (s) => String(s), loadMarks: async () => {}, loadPipeline: async () => {}, render: () => {}, pipeCacheSave: () => {}, pipeCacheLoad: () => null,
+    invalidaDerivazioni: () => {},
   });
   vm.runInContext([
     slice('  const API_TIMEOUT_MS =', '  // ------------------------------------------------- registri azioni'),

@@ -57,17 +57,48 @@
     return out;
   }
 
+  // Indici per registro (ridisegnati quando Object.keys cambia: aggiunte e
+  // rimozioni di chiavi lo invalidano, gli aggiornamenti in place no).
+  var indiceCache = new WeakMap();
+  function indiceRegistro(registro) {
+    var chiaviReg = Object.keys(registro);
+    var idx = indiceCache.get(registro);
+    if (idx && idx.n === chiaviReg.length && idx.impronta === chiaviReg.join('\u0001')) return idx;
+    var urls = Object.create(null), voci = [];
+    var identita = identityApi();
+    for (var i = 0; i < chiaviReg.length; i++) {
+      var k = chiaviReg[i], e = registro[k];
+      if (!e) continue;
+      var u = urlConfrontabile(e.url);
+      if (u && urls[u] === undefined) urls[u] = k;
+      if (identita && e.identita) voci.push({ chiave: k, saved: e.identita });
+    }
+    idx = { n: chiaviReg.length, impronta: chiaviReg.join('\u0001'), urls: urls, voci: voci };
+    indiceCache.set(registro, idx);
+    return idx;
+  }
+  function urlAnnuncio(a) {
+    return [a.url, a.urlOrigine].concat(((a.fonti || []).map(function (f) { return f.url; })))
+      .map(urlConfrontabile).filter(Boolean);
+  }
   function isScartato(a, scarti) {
     if (!a || !scarti || typeof scarti !== 'object') return false;
     var chiavi = chiaviAd(a);
     for (var i = 0; i < chiavi.length; i++) if (scarti[chiavi[i]]) return true;
-    var urls = [a.url, a.urlOrigine].concat(((a.fonti || []).map(function (f) { return f.url; })))
-      .map(urlConfrontabile).filter(Boolean);
-    var urlHit = urls.length && Object.keys(scarti).some(function (k) {
-      var s = scarti[k];
-      return s && s.url && urls.indexOf(urlConfrontabile(s.url)) >= 0;
-    });
-    return Boolean(urlHit || voceIdentitaScarto(a, scarti));
+    var idx = indiceRegistro(scarti);
+    var urls = urlAnnuncio(a);
+    for (var j = 0; j < urls.length; j++) if (idx.urls[urls[j]] !== undefined) return true;
+    var identita = identityApi();
+    if (!identita) return false;
+    for (var v = 0; v < idx.voci.length; v++) {
+      var voce = idx.voci[v];
+      var entry = scarti[voce.chiave];
+      var saved = entry && entry.identita;
+      if (saved === voce.saved) {
+        if (identita.match(a, saved)) return true;
+      } else if (saved && identita.match(a, saved)) return true;
+    }
+    return false;
   }
 
   // Nome neutro della stessa regola: usato dai registri che condividono le
@@ -82,13 +113,15 @@
     if (!a || !registro || typeof registro !== 'object') return null;
     var chiavi = chiaviAd(a);
     for (var i = 0; i < chiavi.length; i++) if (registro[chiavi[i]]) return { chiave: chiavi[i], entry: registro[chiavi[i]] };
-    var urls = [a.url, a.urlOrigine].concat(((a.fonti || []).map(function (f) { return f.url; })))
-      .map(urlConfrontabile).filter(Boolean);
-    var ks = Object.keys(registro);
-    for (var j = 0; j < ks.length; j++) {
-      var s = registro[ks[j]];
-      var u = urlConfrontabile(s && s.url);
-      if (u && urls.indexOf(u) >= 0) return { chiave: ks[j], entry: s };
+    var idx = indiceRegistro(registro);
+    var urls = urlAnnuncio(a);
+    for (var j = 0; j < urls.length; j++) {
+      var cand = idx.urls[urls[j]];
+      if (cand === undefined) continue;
+      if (registro[cand]) return { chiave: cand, entry: registro[cand] };
+      idx = indiceRegistro(registro);
+      cand = idx.urls[urls[j]];
+      if (cand !== undefined && registro[cand]) return { chiave: cand, entry: registro[cand] };
     }
     return voceIdentitaScarto(a, registro);
   }

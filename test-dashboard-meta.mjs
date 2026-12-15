@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 const src = fs.readFileSync(new URL('./site-src/app.js', import.meta.url), 'utf8');
 function extract(name) {
-  const start = src.indexOf(`function ${name}(`);
+  let start = src.indexOf(`function ${name}(`);
+  if (start < 0) start = src.indexOf(`const ${name} = (`);
   assert.ok(start >= 0, name);
   const open = src.indexOf('{', start);
   let depth = 0;
@@ -21,8 +22,16 @@ function context(ads = [], byKey = {}, visited = []) {
   vm.createContext(ctx);
   vm.runInContext(fs.readFileSync(new URL('./core/scarti-core.js', import.meta.url), 'utf8'), ctx);
   ctx.SC = ctx.RADAR_SCARTI;
-  vm.runInContext(src.match(/const vocePipeline = .*;/)[0] + '\n' +
-    ['pipelineKeys', 'pipelineRows', 'pipeClearLocal', 'pipeElimina', 'portalFreshnessHtml'].map(extract).join('\n'), ctx);
+  // Stessi helper di cache usati da app.js: chiaviDi/flagsAd sono WeakMap su
+  // oggetti, quindi restano locali al contesto VM creato per ogni test.
+  vm.runInContext(`
+    const flagsCache = new WeakMap();
+    const flagsAd = (a) => { let f = flagsCache.get(a); if (!f) { f = {}; flagsCache.set(a, f); } return f; };
+    const chiaviDi = (a) => { if (!a || typeof a !== 'object') return SC.chiaviAd(a); const f = flagsAd(a);
+      if (f.chiavi === undefined) f.chiavi = SC.chiaviAd(a); return f.chiavi; };
+  `, ctx);
+  vm.runInContext(['pipeVoce', 'pipelineKeys', 'pipelineRows', 'pipeClearLocal', 'pipeElimina', 'portalFreshnessHtml'].map(extract).join('\n') + '\n' +
+    src.match(/const vocePipeline = .*;/)[0], ctx);
   return ctx;
 }
 await test('Pipeline: una riga per immobile con fonti replicate e visitati senza pipeline', () => {
