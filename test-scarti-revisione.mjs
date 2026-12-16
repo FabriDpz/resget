@@ -53,6 +53,7 @@ const MIGRAZIONI = [
   '0011_operatore.sql',
   '0012_revisione_scarti.sql',
   '0013_marks_identita.sql',
+  '0014_pipeline_appuntamento_ora.sql',
 ];
 
 const ORA = 1770000000000; // 2026-02-02T02:40:00.000Z

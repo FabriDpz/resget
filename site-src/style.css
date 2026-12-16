@@ -551,6 +551,24 @@ body.map-mode #conf-modal { z-index: 1310; }
 #conf-modal .conf-warn { color: var(--warn, #b45309); font-size: calc(12px * var(--fs, 1)); }
 #conf-modal .crm-actions .crm-ghost { margin-top: 4px; }
 
+/* D63: modale «Inserisci appuntamento» (data, ora, note). */
+#app-modal { z-index: 253; }
+body.map-mode #app-modal { z-index: 1305; }
+#app-modal .app-sheet { max-width: 520px; }
+#app-modal .app-row { display: flex; flex-wrap: wrap; gap: 0 12px; }
+#app-modal .app-row .crm-label { flex: 1 1 160px; }
+#app-modal .crm-label { display: block; margin: 10px 0 4px; font-size: calc(12px * var(--fs, 1)); color: var(--muted); }
+#app-modal .crm-label input, #app-modal .crm-label textarea { display: block; margin-top: 4px; }
+#app-modal .crm-body input[type="date"], #app-modal .crm-body input[type="time"] { width: 100%; box-sizing: border-box; padding: 8px 10px;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; }
+#app-modal .crm-body input[type="date"]:focus, #app-modal .crm-body input[type="time"]:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+#app-modal .app-err { display: block; color: var(--rosso); min-height: 16px; margin-top: 6px; }
+#app-modal .app-err:empty { min-height: 0; }
+@media (max-width: 480px) {
+  #app-modal .crm-sheet { max-width: none; }
+  #app-modal .crm-body { padding: 12px; }
+}
+
 /* Vista Scarti: toolbar (export motivi + riepilogo affinamento). */
 .scarti-toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 8px 0 10px; font-size: calc(12px * var(--fs, 1)); }
 .scarti-toolbar > button { border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink); font: inherit; font-size: calc(12.5px * var(--fs, 1)); padding: 5px 12px; cursor: pointer; white-space: nowrap; }
@@ -739,10 +757,12 @@ tr.row.is-selected > td { background: var(--accent-soft); }
 /* D40: esito visita tipizzato — select visibile solo con fase «visitato». */
 .pipe-visita-esito.hidden { display: none; }
 /* D40: export .ics — stesso linguaggio del btn-pipe-del (azione secondaria). */
-.btn-pipe-ics { border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink);
+.btn-pipe-ics, .btn-pipe-app, .btn-pipe-mail { border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink);
   font: inherit; font-size: calc(12.5px * var(--fs, 1)); padding: 5px 12px; cursor: pointer; white-space: nowrap; }
-.btn-pipe-ics:hover { border-color: var(--accent); color: var(--accent); }
-.btn-pipe-ics[disabled] { opacity: .5; cursor: not-allowed; }
+.btn-pipe-ics:hover, .btn-pipe-app:hover, .btn-pipe-mail:hover { border-color: var(--accent); color: var(--accent); }
+.btn-pipe-ics[disabled], .btn-pipe-app[disabled], .btn-pipe-mail[disabled] { opacity: .5; cursor: not-allowed; }
+/* D63: il campo Ora segue la visibilità degli altri campi condizionali. */
+.pipe-ora.hidden { display: none; }
 /* D40: toolbar della vista Pipeline (export calendario di tutti gli appuntamenti). */
 #pipe-tools { margin: 0 0 10px; }
 #pipe-tools.hidden { display: none; }

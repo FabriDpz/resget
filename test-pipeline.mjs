@@ -31,6 +31,7 @@ function freshDb() {
   sqlite.exec(readFileSync(new URL('./migrations/0008_pipeline_origine_visita.sql', import.meta.url), 'utf8'));
   sqlite.exec(readFileSync(new URL('./migrations/0011_operatore.sql', import.meta.url), 'utf8'));
   sqlite.exec(readFileSync(new URL('./migrations/0013_marks_identita.sql', import.meta.url), 'utf8'));
+  sqlite.exec(readFileSync(new URL('./migrations/0014_pipeline_appuntamento_ora.sql', import.meta.url), 'utf8'));
   return { sqlite, db: dbLike(sqlite) };
 }
 
@@ -249,6 +250,39 @@ await test('GET espone operatori; POST firma il passaggio con l\'operatore del c
   res = await call({}, { op: 'save', keys: ['p:2'], v: { fase: 'selezionato' } });
   json = await res.json();
   if (json.chi !== 'sconosciuto') throw new Error('atteso sconosciuto, got ' + json.chi);
+});
+
+console.log('D63 — ora appuntamento (migration 0014)');
+await test('normalizeFase: ora HH:MM valida; vuota/invalida azzera; omessa conserva', () => {
+  if (normalizeFase('p:1', { fase: 'appuntamento', ora: '15:30' }).ora !== '15:30') throw new Error('ora valida rifiutata');
+  if (normalizeFase('p:1', { fase: 'appuntamento', ora: '24:00' }).ora !== '') throw new Error('ora fuori range accettata');
+  if (normalizeFase('p:1', { fase: 'appuntamento', ora: '9:5' }).ora !== '') throw new Error('ora non paddata accettata');
+  if (normalizeFase('p:1', { fase: 'appuntamento', ora: '' }).ora !== '') throw new Error('ora vuota non normalizzata');
+  if (normalizeFase('p:1', { fase: 'appuntamento' }).ora !== undefined) throw new Error('ora omessa non preservata');
+});
+await test('saveFase: ora salvata, preservata se omessa, azzerata con stringa vuota', async () => {
+  const { db } = freshDb();
+  await saveFase(db, ['p:1'], { fase: 'appuntamento', data: '2026-12-01', ora: '10:15', note: 'sopralluogo' });
+  let p = (await listPipeline(db))['p:1'];
+  if (p.ora !== '10:15') throw new Error('ora non salvata: ' + p.ora);
+  if (p.storico.at(-1).ora !== '10:15') throw new Error('ora mancante nello storico');
+  // Passaggio di fase senza ora: l'orario resta finché non viene azzerato esplicitamente.
+  await saveFase(db, ['p:1'], { fase: 'visitato', data: '2026-12-02' });
+  p = (await listPipeline(db))['p:1'];
+  if (p.ora !== '10:15') throw new Error('ora non conservata al cambio fase: ' + p.ora);
+  await saveFase(db, ['p:1'], { fase: 'visitato', data: '2026-12-02', ora: '' });
+  p = (await listPipeline(db))['p:1'];
+  if (p.ora !== '') throw new Error('ora non azzerata: ' + p.ora);
+  if (Object.hasOwn(p.storico.at(-1), 'ora')) throw new Error('ora vuota finita nello storico');
+  // Correzione della stessa fase senza ora: l'orario si conserva.
+  await saveFase(db, ['p:1'], { fase: 'visitato', data: '2026-12-03', ora: '09:00' });
+  await saveFase(db, ['p:1'], { fase: 'visitato', data: '2026-12-03', note: 'correzione' });
+  p = (await listPipeline(db))['p:1'];
+  if (p.ora !== '09:00') throw new Error('ora persa nella correzione: ' + p.ora);
+  if (p.storico.at(-1).ora !== '09:00') throw new Error('ora non riportata nello storico corretto');
+  // Nuova riga senza ora: default vuoto (colonna NOT NULL DEFAULT '').
+  await saveFase(db, ['p:9'], { fase: 'selezionato' });
+  if ((await listPipeline(db))['p:9'].ora !== '') throw new Error('default ora non vuoto');
 });
 
 console.log(`\n${passed} test OK${process.exitCode ? ' (con FAIL)' : ''}`);

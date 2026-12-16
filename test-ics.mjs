@@ -5,7 +5,7 @@
 //   node test-ics.mjs
 // ---------------------------------------------------------------------------
 
-import { buildIcs, icsEscape, foldIcsLine } from './core/ics.mjs';
+import { buildIcs, icsEscape, foldIcsLine, icsTimedRange, parseIcsTime } from './core/ics.mjs';
 
 let passed = 0;
 const test = (name, fn) => {
@@ -95,6 +95,37 @@ test('lista vuota → VCALENDAR valido senza VEVENT', () => {
 test('eventi senza uid o con data invalida vengono saltati (fail-closed)', () => {
   const ics = buildIcs([{ ...EV, uid: '' }, { ...EV, date: '15/12/2026' }, { ...EV, date: '' }, null]);
   assert(!ics.includes('VEVENT'), 'nessun VEVENT invalido');
+});
+
+console.log('D63 — evento con orario');
+test('parseIcsTime: HH:MM 24h valido, altrimenti null', () => {
+  assert(JSON.stringify(parseIcsTime('09:05')) === '{"h":9,"m":5}', 'orario base');
+  assert(JSON.stringify(parseIcsTime('23:59')) === '{"h":23,"m":59}', 'orario tardo');
+  assert(parseIcsTime('24:00') === null && parseIcsTime('9:5') === null && parseIcsTime('') === null && parseIcsTime(undefined) === null, 'orari invalidi');
+});
+
+test('icsTimedRange: durata default 60 minuti e overflow di giorno', () => {
+  const r = icsTimedRange('2026-12-15', '23:30');
+  assert(r && r.start === '20261215T233000' && r.end === '20261216T003000', 'overflow mezzanotte: ' + JSON.stringify(r));
+  const lunga = icsTimedRange('2026-12-31', '23:00', 120);
+  assert(lunga && lunga.end === '20270101T010000', 'overflow anno: ' + JSON.stringify(lunga));
+  const brutta = icsTimedRange('2026-12-15', '99:99');
+  assert(brutta === null, 'ora invalida → null');
+});
+
+test('evento con time valido: DTSTART/DTEND con TZID Europe/Rome', () => {
+  const ics = buildIcs([{ ...EV, time: '10:30' }]);
+  assert(ics.includes('DTSTART;TZID=Europe/Rome:20261215T103000'), 'DTSTART con orario');
+  assert(ics.includes('DTEND;TZID=Europe/Rome:20261215T113000'), 'DTEND +60 minuti');
+  assert(!ics.includes('DTSTART;VALUE=DATE'), 'niente DTSTART all-day');
+});
+
+test('evento con time invalido o assente: resta di un giorno intero', () => {
+  for (const time of ['', undefined, '25:00', '10']) {
+    const ics = buildIcs([{ ...EV, time }]);
+    assert(ics.includes('DTSTART;VALUE=DATE:20261215'), 'fallback all-day per time=' + time);
+    assert(!ics.includes('DTEND'), 'nessun DTEND su all-day');
+  }
 });
 
 console.log('Line folding');

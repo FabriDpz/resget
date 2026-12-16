@@ -4874,3 +4874,46 @@ con Stop. Rieseguiti con esito positivo `test-sito-backend-controls.mjs`,
 `test-sito-backend-progress.mjs`, `test-font-mobile.mjs`; suite `npm test`
 68/68 verde. Deploy produzione Cloudflare Pages `radar-flip` (branch `main`):
 versione `5a000fad`.
+
+## D63 - Appuntamento con orario e notifica mail al supporter (17/12/2026)
+
+**Contesto.** Nella scheda dell'immobile la pipeline registrava solo la fase e
+la data (giorno) dell'appuntamento: mancava l'orario della visita e non c'era
+modo di mandare al supporter (Francesco) i dati dell'incontro e il link
+dell'annuncio senza copiarli a mano. Il sito è statico: non esiste un provider
+email lato server.
+
+**Decisione.**
+- Nuovo campo `ora` in `pipeline` (migration `0014_pipeline_appuntamento_ora.sql`,
+  `TEXT NOT NULL DEFAULT ''`), formato `HH:MM` 24h validato sia in
+  `normalizeFase` (omesso = conserva, vuoto/invalido = azzera) sia in
+  `saveFase`/`toEntry`. Storico: l'ora compare nel passaggio solo se valorizzata.
+- `core/ics.mjs`: `parseIcsTime` + `icsTimedRange` (wall-clock, durata default
+  60'); con `time` valido l'export produce `DTSTART/DTEND;TZID=Europe/Rome`,
+  senza (o con ora invalida) resta l'evento di un giorno intero. Gemello client
+  `icsTimedRangeClient` in `site-src/app.js`.
+- Form pipeline: campo `Ora` (mostrato in fase `appuntamento`), pulsante
+  **«📅 Inserisci appuntamento»** solo nelle fasi `contattato`/`appuntamento`/
+  `visitato`, pulsante **«✉️ Invia mail al supporter»** solo con fase
+  `appuntamento` e data valorizzata. L'ora è mostrata anche nelle viste
+  Pipeline e Oggi e nella timeline.
+- Mail: solo `mailto:` lato client (nessun segreto, nessun provider), composta
+  da `pipeMailto` con destinatario fisso `francescobrunopianoro@gmail.com`,
+  mittente informativo `dalpozzo.business@gmail.com` nel corpo (limitazione
+  `mailto:`: l'header `From` non è impostabile), dati dell'appuntamento, note
+  e link dell'annuncio. Nessun invio automatico: solo sul click esplicito.
+- Modale `#app-modal` (data, ora, note) per raccogliere i dati, con
+  precompilazione e validazione; la conferma aggiorna la pipeline e chiede
+  conferma se la fase passa da diversa a `appuntamento`.
+
+**Risolto.** Data e ora dell'appuntamento gestite nella scheda, visibili in
+tutte le viste; notifica al supporter con un clic. Fail-closed: senza data/ora
+valide niente export con orario; l'email parte solo su azione esplicita.
+
+**Verifica.** `node test-pipeline.mjs` (ora: normalize, conservazione,
+azzeramento, storico, default), `node test-ics.mjs` (evento con orario, durata,
+overflow, fallback all-day), `node test-pipeline-form.mjs` (campo ora, pulsanti
+per fase, escaping, integrità sintattica), `node test-sito-appuntamento.mjs`
+(Playwright: pulsante → modale → ora salvata → mailto al supporter, `/api/*`
+intercettato senza D1), poi suite `node scripts/test-all.mjs` 68/68 verde. La
+migration `0014` va applicata PRIMA del deploy delle Functions aggiornate.

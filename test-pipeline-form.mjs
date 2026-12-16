@@ -125,6 +125,55 @@ ok('offerta/esito visita restano prepopolati (nessuna regressione)', () => {
   assert.ok(/<option value="interessato" selected>/.test(html), 'esito visita selezionato');
 });
 
+console.log('D63 — ora appuntamento, pulsante «Inserisci appuntamento» e mail supporter');
+const valOra = (html) => {
+  const m = html.match(/data-pipe-ora[^>]*value="([^"]*)"/);
+  assert.ok(m, 'campo ora presente nel form');
+  return m[1];
+};
+
+ok('ora: campo prepopolato con entry.ora valido', () => {
+  const html = pipeFormHtml({ fase: 'appuntamento', data: '2026-01-05', ora: '15:30', note: '' });
+  assert.equal(valOra(html), '15:30');
+  assert.ok(/<label class="pipe-ora"[^>]*>/.test(html), 'campo ora visibile nella fase appuntamento');
+});
+
+ok('ora: valore sporco scartato, box nascosto fuori dalla fase appuntamento', () => {
+  const sporco = pipeFormHtml({ fase: 'appuntamento', data: '2026-01-05', ora: '<script>' });
+  assert.equal(valOra(sporco), '', 'ora non valida non finisce nel value');
+  const altro = pipeFormHtml({ fase: 'offerta', data: '2026-01-05', ora: '10:00' });
+  assert.ok(/<label class="pipe-ora hidden" data-pipe-orabox>/.test(altro), 'box ora nascosto fuori dalla fase');
+});
+
+ok('«Inserisci appuntamento» solo nelle fasi contattato/appuntamento/visitato', () => {
+  for (const fase of ['contattato', 'appuntamento', 'visitato']) {
+    const html = pipeFormHtml({ fase, data: '2026-01-05' });
+    assert.ok(/data-pipe-app/.test(html), 'pulsante assente in fase ' + fase);
+  }
+  for (const fase of ['selezionato', 'offerta', 'risposta']) {
+    const html = pipeFormHtml({ fase, data: '2026-01-05' });
+    assert.ok(!/data-pipe-app/.test(html), 'pulsante non ammesso in fase ' + fase);
+  }
+  assert.ok(!/data-pipe-app/.test(pipeFormHtml(null)), 'nessun pulsante senza entry');
+});
+
+ok('«Invia mail al supporter» solo con appuntamento e data', () => {
+  const ok1 = pipeFormHtml({ fase: 'appuntamento', data: '2026-01-05', ora: '10:00', note: 'x' });
+  assert.ok(/data-pipe-mail/.test(ok1), 'pulsante mail presente');
+  assert.ok(/data-pipe-ics/.test(ok1), 'export calendario ancora presente');
+  assert.ok(!/data-pipe-mail/.test(pipeFormHtml({ fase: 'appuntamento' })), 'senza data niente mail');
+  assert.ok(!/data-pipe-mail/.test(pipeFormHtml({ fase: 'visitato', data: '2026-01-05' })), 'solo in fase appuntamento');
+});
+
+ok('handler appuntamento: invia ora solo nella fase appuntamento e spedisce al supporter', () => {
+  const src = fs.readFileSync(SRC, 'utf8');
+  assert.ok(/fase === 'appuntamento'/.test(src) && /querySelector\('\[data-pipe-ora\]'\)/.test(src), 'l\'ora viene letta dal form nella fase appuntamento');
+  assert.ok(src.includes("'francescobrunopianoro@gmail.com'"), 'destinatario supporter fisso');
+  assert.ok(src.includes("'dalpozzo.business@gmail.com'"), 'mittente informativo nel corpo mail');
+  assert.ok(/`mailto:\$\{[^}]+\}/.test(src), 'invio via mailto lato client (nessun invio automatico dal server)');
+  assert.ok(!/sendEmail|sendMail|resend|mailgun/i.test(src), 'nessun provider email lato server');
+});
+
 ok('handler di salvataggio: legge data e note dal form (nessun azzeramento)', () => {
   const src = fs.readFileSync(SRC, 'utf8');
   assert.ok(/data:\s*box\.querySelector\('\[data-pipe-data\]'\)\?\.value \|\| oggiIso\(\)/.test(src), 'la data salvata viene dal campo');

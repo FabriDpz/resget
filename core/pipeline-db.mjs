@@ -26,6 +26,8 @@ export const ORIGINI = ['manuale', 'agente'];
 export const FASI_AGENTE = ['selezionato', 'contattato'];
 export const NOTA_MAX = 2000;
 const MAX_KEYS_PER_WRITE = 50;
+// D63: orario dell'appuntamento 'HH:MM' (24h), '' = senza orario.
+const ORA_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 // ---------------------------------------------------------------------------
 // D55 — Macchina a stati delle fasi.
@@ -127,6 +129,10 @@ export function normalizeFase(k, v = {}, nowMs = now()) {
   const out = {
     k: key, fase, data, note, url: urlConfrontabile(v.url || ''), titolo: String(v.titolo || '').slice(0, 300), updated_at: nowMs,
     origine: ORIGINI.includes(String(v.origine || '')) ? String(v.origine) : 'manuale',
+    // D63: `ora` segue la stessa semantica di visitaEsito — omessa = conserva
+    // quella già registrata (scritture di servizio/sync), stringa vuota o non
+    // valida = azzera esplicitamente.
+    ora: Object.hasOwn(v, 'ora') ? (ORA_RE.test(String(v.ora || '')) ? String(v.ora) : '') : undefined,
     visitaEsito: Object.hasOwn(v, 'visitaEsito') ? (VISITA_ESITI.includes(v.visitaEsito) ? v.visitaEsito : '') : undefined,
     // `chi`: etichetta dell'operatore che ha scritto il passaggio (dal cookie).
     chi: normalizzaChi(v.chi),
@@ -150,7 +156,7 @@ export function normalizeFase(k, v = {}, nowMs = now()) {
 }
 
 const toEntry = (r) => ({
-  fase: r.fase, data: r.data, note: r.note,
+  fase: r.fase, data: r.data, note: r.note, ora: r.ora || '',
   offerta: {
     importo: r.offerta_importo != null ? Number(r.offerta_importo) : null,
     data: r.offerta_data || '', esito: r.offerta_esito || '',
@@ -170,8 +176,8 @@ export async function listPipeline(db) {
 }
 
 // Avanza/aggiorna la fase di una o più chiavi dello stesso annuncio.
-// Lo storico è append-only: una riga per passaggio {fase,data,note}; ripetere
-// la stessa fase con stessa data aggiorna la nota dell'ultimo passaggio
+// Lo storico è append-only: una riga per passaggio {fase,data,note,ora?}; ripetere
+// la stessa fase con stessa data aggiorna la nota (e l'ora) dell'ultimo passaggio
 // (correzione), non duplica. L'offerta si conserva tra le fasi.
 //
 // D55 — due passi, per atomicità: il PRIMO legge lo stato corrente di ogni
@@ -202,10 +208,14 @@ export async function saveFase(db, keys, v, nowMs = now()) {
     let storico = [];
     try { storico = JSON.parse(prev?.storico || '[]'); } catch { storico = []; }
     const last = storico[storico.length - 1];
+    // D63: l'ora segue la semantica di visitaEsito: se non è passata nel body
+    // (scritture di servizio/sync) si conserva quella registrata.
+    const ora = m.ora ?? (prev?.ora || '');
     if (last && last.fase === m.fase && last.data === m.data) {
       last.note = m.note; // correzione della nota sull'ultimo passaggio
+      if (ora) last.ora = ora; else delete last.ora;
     } else {
-      storico.push({ fase: m.fase, data: m.data, note: m.note });
+      storico.push({ fase: m.fase, data: m.data, note: m.note, ...(ora ? { ora } : {}) });
     }
     const off = m.offerta || {
       importo: prev?.offerta_importo != null ? Number(prev.offerta_importo) : null,
@@ -221,15 +231,15 @@ export async function saveFase(db, keys, v, nowMs = now()) {
     // precedente: è lo stesso pattern già usato per offerta e visitaEsito.
     const chi = m.chi !== CHI_DEFAULT ? m.chi : (prev?.chi || CHI_DEFAULT);
     stmts.push(db.prepare(
-      `INSERT INTO pipeline (k, fase, data, note, offerta_importo, offerta_data, offerta_esito, storico, url, titolo, updated_at, origine, visita_esito, chi)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO pipeline (k, fase, data, note, ora, offerta_importo, offerta_data, offerta_esito, storico, url, titolo, updated_at, origine, visita_esito, chi)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(k) DO UPDATE SET
-         fase = excluded.fase, data = excluded.data, note = excluded.note,
+         fase = excluded.fase, data = excluded.data, note = excluded.note, ora = excluded.ora,
          offerta_importo = excluded.offerta_importo, offerta_data = excluded.offerta_data,
          offerta_esito = excluded.offerta_esito, storico = excluded.storico,
          url = excluded.url, titolo = excluded.titolo, updated_at = excluded.updated_at,
          origine = excluded.origine, visita_esito = excluded.visita_esito, chi = excluded.chi`
-    ).bind(m.k, m.fase, m.data, m.note, off.importo, off.data, off.esito, JSON.stringify(storico), m.url, m.titolo, m.updated_at, origine, visitaEsito, chi));
+    ).bind(m.k, m.fase, m.data, m.note, ora, off.importo, off.data, off.esito, JSON.stringify(storico), m.url, m.titolo, m.updated_at, origine, visitaEsito, chi));
   }
   // Tutte le chiavi saltate da nonRegredire → nessuna scrittura: un batch vuoto
   // è un errore per il binding D1 (per node:sqlite è indifferente).

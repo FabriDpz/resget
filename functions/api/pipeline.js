@@ -2,7 +2,7 @@
 // /api/pipeline — pipeline operativa post-selezione su D1 (D39).
 // Dietro il gate password esistente (functions/_middleware.js + api/_middleware).
 //   GET  → tutte le righe { pipeline: { 'portale:id': entry }, fasi: [...], operatori: [...] }
-//   POST → { op:'save', keys:[...], v:{fase,data,note,offerta,url,titolo} }
+//   POST → { op:'save', keys:[...], v:{fase,data,note,ora,offerta,url,titolo} }
 //          { op:'esito', keys:[...], esito }   aggiorna l'esito dell'offerta
 //          { op:'delete', keys:[...] }         rimuove la pipeline
 //   Un passaggio di fase non ammesso dalla macchina a stati (D55) → 409 con

@@ -2151,9 +2151,19 @@
     const mostraOff = def === 'offerta' || off.importo != null;
     // D40: esito visita tipizzato — visibile quando la fase è «visitato».
     const ve = VISITA_ESITI.includes(entry?.visitaEsito) ? entry.visitaEsito : '';
+    // D63: l'orario vive solo nella fase «appuntamento» (mostrato anche quando
+    // la fase registrata è già appuntamento, così l'ora resta visibile).
+    const ora = /^([01]\d|2[0-3]):[0-5]\d$/.test(String(entry?.ora || '')) ? String(entry.ora) : '';
+    const mostraOra = def === 'appuntamento' || entry?.fase === 'appuntamento';
+    // D63: «Inserisci appuntamento» solo dove l'incontro ha senso (contattato,
+    // appuntamento, visitato) e «Invia mail al supporter» solo con l'appuntamento
+    // fissato. Niente pulsante = niente azione a vuoto.
+    const appOk = Boolean(entry) && ['contattato', 'appuntamento', 'visitato'].includes(entry.fase);
+    const mailOk = entry?.fase === 'appuntamento' && Boolean(entry.data);
     return `<div class="pipe-form">
       <label>Fase <select data-pipe-fase>${PIPE_FASI.map((f, i) => `<option value="${f}"${f === def ? ' selected' : ''}>${esc(PIPE_LABELS[i])}</option>`).join('')}</select></label>
       <label>Data <input type="date" data-pipe-data value="${esc(entry?.data || oggiIso())}"></label>
+      <label class="pipe-ora${mostraOra ? '' : ' hidden'}" data-pipe-orabox>Ora <input type="time" data-pipe-ora value="${esc(ora)}" step="300"></label>
       <label class="pipe-visita-esito${def === 'visitato' ? '' : ' hidden'}" data-pipe-visbox>Esito visita <select data-pipe-visita-esito>${VISITA_ESITI.map((x) => `<option value="${x}"${x === ve ? ' selected' : ''}>${x ? esc(VISITA_ESITO_LABELS[x]) : '— non indicato —'}</option>`).join('')}</select></label>
       <label class="pipe-note-label">Note <textarea data-pipe-note maxlength="2000" rows="2" placeholder="Es. chiamato l'agenzia, appuntamento fissato…">${esc(entry?.note || '')}</textarea></label>
       <div class="pipe-offerta${mostraOff ? '' : ' hidden'}" data-pipe-offbox>
@@ -2163,6 +2173,8 @@
       </div>
       <div class="pipe-actions">
         <button type="button" class="btn-pipe-save" data-pipe-save>💾 Salva fase</button>
+        ${appOk ? '<button type="button" class="btn-pipe-app" data-pipe-app title="Fissa data, ora e note dell\'appuntamento">📅 Inserisci appuntamento</button>' : ''}
+        ${mailOk ? '<button type="button" class="btn-pipe-mail" data-pipe-mail title="Invia al supporter i dati dell\'appuntamento (apre il client di posta)">✉️ Invia mail al supporter</button>' : ''}
         ${entry?.fase === 'appuntamento' && entry.data ? '<button type="button" class="btn-pipe-ics" data-pipe-ics title="Esporta questo appuntamento in un file .ics (calendario)">📅 Calendario</button>' : ''}
         ${entry ? '<button type="button" class="btn-pipe-del" data-pipe-del>🗑 Rimuovi pipeline</button>' : ''}
         <span class="motiv pipe-err hidden" data-pipe-err></span>
@@ -2178,8 +2190,9 @@
       for (const h of (entry.storico || [])) last[h.fase] = h;
       timeline = `<div class="pipe-timeline">` + PIPE_FASI.map((f, i) => {
         const st = i < cur ? 'done' : i === cur ? 'current' : 'todo';
-        const h = i === cur ? { data: entry.data, note: entry.note } : last[f];
-        const meta = h ? `${esc(h.data || '')}${h.note ? ' — ' + esc(h.note) : ''}` : '';
+        const h = i === cur ? { data: entry.data, note: entry.note, ora: entry.ora || '' } : last[f];
+        const quando = h ? `${esc(h.data || '')}${h.ora ? ' ' + esc(h.ora) : ''}` : '';
+        const meta = h ? `${quando}${h.note ? ' — ' + esc(h.note) : ''}` : '';
         return `<div class="pipe-step ${st}"><span class="pipe-dot" aria-hidden="true">${st === 'done' ? '✓' : st === 'current' ? '●' : '○'}</span><span class="pipe-step-label">${esc(PIPE_LABELS[i])}</span>${meta ? `<span class="pipe-step-meta" title="${esc((h && h.note) || '')}">${meta}</span>` : ''}</div>`;
       }).join('') + '</div>';
     }
@@ -2197,9 +2210,131 @@
         : offlineNote + pipeFormHtml(entry);
     const veBadge = entry?.visitaEsito ? ' ' + visitaEsitoBadge(entry.visitaEsito) : '';
     return `<div class="pipeline-box">
-      <div class="pipe-head"><span class="pipe-title">📋 Pipeline trattativa</span>${entry ? `<span class="badge info">${esc(pipeLabel(entry.fase))} · ${esc(entry.data || '')}</span>` : '<span class="motiv">nessuna fase registrata</span>'}${veBadge}${offBadge}</div>
+      <div class="pipe-head"><span class="pipe-title">📋 Pipeline trattativa</span>${entry ? `<span class="badge info">${esc(pipeLabel(entry.fase))} · ${esc(entry.data || '')}${entry.fase === 'appuntamento' && entry.ora ? ' ' + esc(entry.ora) : ''}</span>` : '<span class="motiv">nessuna fase registrata</span>'}${veBadge}${offBadge}</div>
       ${timeline}${body}
     </div>`;
+  }
+  // D63: fasi in cui ha senso fissare un appuntamento (il pulsante dedicato
+  // vive solo qui: prima della chiamata all'agenzia non c'è ancora un incontro).
+  const PIPE_APP_FASI = ['contattato', 'appuntamento', 'visitato'];
+  // D63: destinatario e mittente informativo della mail all'appuntamento.
+  // `mailto:` non imposta il From: il mittente reale resta l'account con cui
+  // il client spedisce, per questo `dalpozzo.business@gmail.com` va nel corpo.
+  const PIPE_MAIL_TO = 'francescobrunopianoro@gmail.com';
+  const PIPE_MAIL_FROM = 'dalpozzo.business@gmail.com';
+  const pipeMailto = (a, e) => {
+    const titolo = a.titolo || e.titolo || a.id;
+    const link = a.url || e.url || '';
+    const luogo = [a.indirizzo, subzona(a.zona) || a.zona, a.comune].filter(Boolean).join(', ');
+    const quando = [e.data || '', e.ora ? 'alle ' + e.ora : ''].filter(Boolean).join(' ');
+    const oggetto = `Appuntamento ${quando ? '· ' + quando + ' · ' : ''}${titolo}`;
+    const corpo = [
+      `Nuovo appuntamento fissato.`,
+      ``,
+      `Immobile: ${titolo}`,
+      `Portale/ID: ${portalName(a.portale || (a.id || '').split(':')[0])}${a.id ? ' · ' + a.id : ''}`,
+      luogo ? `Indirizzo: ${luogo}` : '',
+      a.agenzia ? `Agenzia: ${a.agenzia}` : '',
+      a.prezzo > 0 ? `Prezzo richiesto: ${eur(a.prezzo)}` : '',
+      ``,
+      `Data: ${e.data || 'n/d'}`,
+      `Ora: ${e.ora || 'non indicata'}`,
+      `Durata prevista: 1 ora`,
+      ``,
+      `Note: ${e.note || '—'}`,
+      ``,
+      link ? `Link annuncio: ${link}` : '',
+      ``,
+      `Da: ${PIPE_MAIL_FROM}`,
+    ].filter((r) => r !== '').join('\n');
+    return `mailto:${PIPE_MAIL_TO}?subject=${encodeURIComponent(oggetto)}&body=${encodeURIComponent(corpo)}`;
+  };
+  // Apre il client di posta con il link mailto costruito (anchor temporaneo:
+  // non cambia la pagina nemmeno se il protocollo non è registrato).
+  function pipeInviaMailto(a, e) {
+    const link = document.createElement('a');
+    link.href = pipeMailto(a, e);
+    link.style.display = 'none';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  }
+  let appModalCleanup = null;
+  let appModalResolve = null;
+  function assicuraAppModal() {
+    let el = $('#app-modal');
+    if (el) return el;
+    el = document.createElement('div');
+    el.id = 'app-modal';
+    el.className = 'crm-modal hidden';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
+    el.setAttribute('aria-label', 'Inserisci appuntamento');
+    document.body.appendChild(el);
+    return el;
+  }
+  function chiudiAppModal(esito) {
+    const el = $('#app-modal');
+    if (el?.dataset.saving === 'true') return;
+    if (el) el.classList.add('hidden');
+    if (appModalCleanup) { appModalCleanup(); appModalCleanup = null; }
+    const done = appModalResolve;
+    appModalResolve = null;
+    if (done) done(esito);
+  }
+  // D63: modale «Inserisci appuntamento» — data, ora, note. Un solo posto in
+  // cui leggere e scrivere i tre campi: al salvataggio si conferma a valle.
+  function apriAppModal(a, e) {
+    const el = assicuraAppModal();
+    if (el.dataset.saving === 'true') return;
+    if (appModalResolve) chiudiAppModal(null);
+    const oggi = oggiIso();
+    const dataDef = e?.fase === 'appuntamento' && e.data ? e.data : oggi;
+    const oraDef = e?.fase === 'appuntamento' ? (e.ora || '') : '';
+    el.innerHTML = `<div class="crm-sheet app-sheet">
+      <div class="crm-head">
+        <h2>📅 Inserisci appuntamento</h2>
+        <button type="button" class="crm-x" data-app-annulla aria-label="Chiudi senza salvare">✕</button>
+      </div>
+      <div class="crm-body">
+        <p class="motiv" style="margin:0 0 10px">${esc(a.titolo || a.id)}</p>
+        <div class="app-row">
+          <label class="crm-label">Data <input type="date" data-app-data value="${esc(dataDef)}"></label>
+          <label class="crm-label">Ora <input type="time" data-app-ora value="${esc(oraDef)}" step="300"></label>
+        </div>
+        <label class="crm-label">Note <textarea data-app-note maxlength="2000" rows="3" placeholder="Es. citofono Rossi, chiedere spese condominiali…">${esc(e?.note || '')}</textarea></label>
+        <span class="motiv app-err" data-app-err></span>
+        <div class="crm-actions">
+          <button type="button" class="crm-primary" data-app-save>💾 Salva appuntamento</button>
+          <button type="button" class="crm-ghost" data-app-annulla>Annulla</button>
+        </div>
+      </div>
+    </div>`;
+    el.classList.remove('hidden');
+    el.querySelector('[data-app-data]')?.focus();
+    const err = el.querySelector('[data-app-err]');
+    const leggi = () => ({
+      data: el.querySelector('[data-app-data]')?.value || '',
+      ora: el.querySelector('[data-app-ora]')?.value || '',
+      note: String(el.querySelector('[data-app-note]')?.value || '').slice(0, 2000),
+    });
+    el.querySelector('[data-app-save]').addEventListener('click', () => {
+      const v = leggi();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(v.data)) { if (err) err.textContent = '⚠ Indica una data valida.'; return; }
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(v.ora)) { if (err) err.textContent = '⚠ Indica un orario valido (HH:MM).'; return; }
+      if (err) err.textContent = '';
+      chiudiAppModal(v);
+    });
+    el.querySelectorAll('[data-app-annulla]').forEach((b) => b.addEventListener('click', () => chiudiAppModal(null)));
+    const onKey = (ev) => { if (ev.key === 'Escape') chiudiAppModal(null); };
+    const onBackdrop = (ev) => { if (ev.target === el) chiudiAppModal(null); };
+    document.addEventListener('keydown', onKey);
+    el.addEventListener('click', onBackdrop);
+    appModalCleanup = () => {
+      document.removeEventListener('keydown', onKey);
+      el.removeEventListener('click', onBackdrop);
+    };
+    return new Promise((resolve) => { appModalResolve = resolve; });
   }
   // Listener del pannello pipeline (dettaglio riga espansa e pannello mappa).
   function bindPipelineActions(root, a) {
@@ -2209,10 +2344,12 @@
     const selFase = box.querySelector('[data-pipe-fase]');
     const offBox = box.querySelector('[data-pipe-offbox]');
     const visBox = box.querySelector('[data-pipe-visbox]');
-    // Cambio fase: mostra/nasconde offerta ed esito visita senza re-render.
+    const oraBox = box.querySelector('[data-pipe-orabox]');
+    // Cambio fase: mostra/nasconde offerta, esito visita e ora senza re-render.
     if (selFase && offBox) selFase.addEventListener('change', () => {
       offBox.classList.toggle('hidden', selFase.value !== 'offerta');
       if (visBox) visBox.classList.toggle('hidden', selFase.value !== 'visitato');
+      if (oraBox) oraBox.classList.toggle('hidden', selFase.value !== 'appuntamento');
     });
     const save = box.querySelector('[data-pipe-save]');
     if (save) save.addEventListener('click', async (ev) => {
@@ -2238,6 +2375,12 @@
         const ve = box.querySelector('[data-pipe-visita-esito]')?.value || '';
         v.visitaEsito = VISITA_ESITI.includes(ve) ? ve : '';
       }
+      // D63: l'ora esiste solo per la fase appuntamento; le altre fasi non la
+      // toccano (omessa = il server conserva quella registrata).
+      if (fase === 'appuntamento') {
+        const oraVal = box.querySelector('[data-pipe-ora]')?.value || '';
+        v.ora = /^([01]\d|2[0-3]):[0-5]\d$/.test(oraVal) ? oraVal : '';
+      }
       const prev = vocePipeline(a);
       const keys = pipelineKeys(a);
       // Conferma solo se la fase CAMBIA: risalvare le note senza toccare lo
@@ -2256,6 +2399,7 @@
       const entry = {
         ...(prev || {}),
         fase: v.fase, data: v.data, note: v.note,
+        ora: v.ora !== undefined ? v.ora : (prev?.ora || ''),
         url: a.url || '', titolo: a.titolo || '',
         visitaEsito: fase === 'visitato' ? v.visitaEsito : (prev?.visitaEsito || ''),
         offerta: v.offerta || prev?.offerta || { importo: null, data: '', esito: '' },
@@ -2315,6 +2459,60 @@
       if (!e || e.fase !== 'appuntamento' || !e.data) return;
       icsScarica([pipeIcsEvent(a, e)], `radar-visite-${oggiIso()}.ics`);
     });
+    // D63: «Inserisci appuntamento» — modale data/ora/note, poi salvataggio con
+    // la stessa macchina a stati del form (conferma, 409, outbox, render).
+    const app = box.querySelector('[data-pipe-app]');
+    if (app) app.addEventListener('click', async (ev) => {
+      ev.stopPropagation();
+      const prev = vocePipeline(a);
+      if (!prev || !PIPE_APP_FASI.includes(prev.fase)) return;
+      const dati = await apriAppModal(a, prev);
+      if (!dati) return;
+      const v = { fase: 'appuntamento', data: dati.data, ora: dati.ora, note: dati.note, url: a.url || '', titolo: a.titolo || '' };
+      const keys = pipelineKeys(a);
+      if ((prev.fase || '') !== 'appuntamento') {
+        const daFase = pipeLabel(prev.fase) || 'nessuna fase';
+        const okFase = await confermaStato({
+          titolo: '📅 Inserisci appuntamento',
+          testo: `<b>${esc(a.titolo || a.id)}</b><br>Da <b>${esc(daFase)}</b> a <b>${esc(pipeLabel('appuntamento'))}</b> · ${esc(dati.data)} ${esc(dati.ora)}.${PIPE_FASI.indexOf('appuntamento') < PIPE_FASI.indexOf(prev.fase) ? '<br><span class="conf-warn">⚠ Si torna indietro nella trattativa.</span>' : ''}`,
+          scelte: [{ id: 'ok', label: 'Salva appuntamento', classe: 'crm-primary', icona: '📅' }],
+        });
+        if (!okFase) return;
+      }
+      const entry = {
+        ...prev,
+        fase: 'appuntamento', data: dati.data, note: dati.note, ora: dati.ora,
+        url: a.url || '', titolo: a.titolo || '',
+        storico: prev.storico || [],
+        updatedAt: new Date().toISOString(),
+      };
+      for (const k of keys) PIPE.byKey[k] = { ...entry };
+      pipeCacheSave();
+      const res = await pipePush({ op: 'save', keys, v });
+      if (!res.ok) {
+        const rifiutata = res.status === 409;
+        const inCoda = !rifiutata && location.protocol !== 'file:' && res.status !== 404 && res.status !== 405;
+        if (!inCoda) {
+          for (const k of keys) PIPE.byKey[k] = prev;
+          if (rifiutata) pipeCacheSave();
+        }
+        openAdsToast(rifiutata
+          ? esc(pipeTransizioneMsg(res.body))
+          : (inCoda
+            ? '⚠ Salvataggio in coda offline: si invia al ritorno della rete.'
+            : (res.status === 0 ? '⚠ Salvataggio non riuscito: server non raggiungibile.' : `⚠ Salvataggio non riuscito: ${res.body?.error || 'errore ' + res.status}`)), 12000);
+        return;
+      }
+      render();
+    });
+    // D63: mail al supporter — solo su click esplicito, mai al salvataggio.
+    const mail = box.querySelector('[data-pipe-mail]');
+    if (mail) mail.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const e = vocePipeline(a);
+      if (!e || e.fase !== 'appuntamento' || !e.data) return;
+      pipeInviaMailto(a, e);
+    });
   }
 
   // ------------------------------------------------- export .ics (D40)
@@ -2352,10 +2550,16 @@
       if (!ev || !ev.uid) continue;
       const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ev.date || ''));
       if (!m) continue;
+      const timed = icsTimedRangeClient(ev.date, ev.time, ev.durationMinutes);
       lines.push('BEGIN:VEVENT');
       lines.push(`UID:${icsEscapeClient(ev.uid)}@radar-flip`);
       lines.push(`DTSTAMP:${stamp}`);
-      lines.push(`DTSTART;VALUE=DATE:${m[1]}${m[2]}${m[3]}`);
+      if (timed) {
+        lines.push(`DTSTART;TZID=Europe/Rome:${timed.start}`);
+        lines.push(`DTEND;TZID=Europe/Rome:${timed.end}`);
+      } else {
+        lines.push(`DTSTART;VALUE=DATE:${m[1]}${m[2]}${m[3]}`);
+      }
       lines.push(`SUMMARY:${icsEscapeClient(ev.title || '')}`);
       if (ev.description) lines.push(`DESCRIPTION:${icsEscapeClient(ev.description)}`);
       if (ev.url) lines.push(`URL:${icsEscapeClient(ev.url)}`);
@@ -2365,11 +2569,27 @@
     lines.push('END:VCALENDAR');
     return lines.map(foldIcsLineClient).join('\r\n') + '\r\n';
   }
+  // D63: gemello di icsTimedRange in core/ics.mjs — evento con orario
+  // (Europe/Rome) e durata in minuti (default 60); null se ora assente/invalida.
+  function icsTimedRangeClient(date, time, durationMinutes = 60) {
+    const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(time || ''));
+    const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(date || ''));
+    if (!m || !d) return null;
+    const dur = Number.isFinite(Number(durationMinutes)) && Number(durationMinutes) > 0 ? Math.round(Number(durationMinutes)) : 60;
+    const pad = (n) => String(n).padStart(2, '0');
+    const base = new Date(Date.UTC(Number(d[1]), Number(d[2]) - 1, Number(d[3]), Number(m[1]), Number(m[2]), 0));
+    if (Number.isNaN(base.getTime())) return null;
+    const fine = new Date(base.getTime() + dur * 60000);
+    const fmt = (x) => `${x.getUTCFullYear()}${pad(x.getUTCMonth() + 1)}${pad(x.getUTCDate())}T${pad(x.getUTCHours())}${pad(x.getUTCMinutes())}00`;
+    return { start: fmt(base), end: fmt(fine) };
+  }
   // Evento calendario da una entry pipeline in fase appuntamento.
   function pipeIcsEvent(a, e) {
     return {
       uid: String(a.id),
       date: e.data,
+      time: e.ora || '',
+      durationMinutes: 60,
       title: `Visita: ${a.titolo || a.id}`,
       description: [e.note || '', a.prezzo > 0 ? `Prezzo richiesto: ${eur(a.prezzo)}` : '', a.agenzia ? `Agenzia: ${a.agenzia}` : ''].filter(Boolean).join('\n'),
       url: a.url || e.url || '',
@@ -2787,7 +3007,7 @@
             const f = pe(a).fase || (isVisitato(a) ? 'visitato' : '');
             return badge(pipeLabel(f), 'info') + (pe(a).visitaEsito ? ' ' + visitaEsitoBadge(pe(a).visitaEsito) : '');
           }, (a) => PIPE_FASI.indexOf(pe(a).fase || (isVisitato(a) ? 'visitato' : ''))),
-          col('pipeData', 'Data fase', (a) => esc(pe(a).data || (isVisitato(a) ? (voceVisitato(a) || {}).data || '' : '')), (a) => pe(a).data || (isVisitato(a) ? (voceVisitato(a) || {}).data || '' : '')),
+          col('pipeData', 'Data fase', (a) => { const e = pe(a); const d = esc(e.data || (isVisitato(a) ? (voceVisitato(a) || {}).data || '' : '')); return d + (e.fase === 'appuntamento' && e.ora ? ' ' + esc(e.ora) : ''); }, (a) => pe(a).data || (isVisitato(a) ? (voceVisitato(a) || {}).data || '' : '')),
           col('pipeNote', 'Note', (a) => {
             const t = String(pe(a).note || '');
             const breve = t.length > 80 ? t.slice(0, 80) + '…' : t;
@@ -2873,7 +3093,7 @@
         col('oggiFase', 'Trattativa', (a) => {
           const e = a._soloPipeline ? a._pipeEntry : vocePipeline(a);
           if (!e) return '';
-          return badge(pipeLabel(e.fase), 'info') + (e.data ? ` <span class="motiv">${esc(e.data)}</span>` : '') + (e.visitaEsito ? ' ' + visitaEsitoBadge(e.visitaEsito) : '');
+          return badge(pipeLabel(e.fase), 'info') + (e.data ? ` <span class="motiv">${esc(e.data)}${e.fase === 'appuntamento' && e.ora ? ' ' + esc(e.ora) : ''}</span>` : '') + (e.visitaEsito ? ' ' + visitaEsitoBadge(e.visitaEsito) : '');
         }, (a) => { const e = a._soloPipeline ? a._pipeEntry : vocePipeline(a); return e ? PIPE_FASI.indexOf(e.fase) : null; }, true),
       ],
     },
