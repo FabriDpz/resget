@@ -3,6 +3,77 @@
   'use strict';
   const D = window.RADAR_DATA;
   const $ = (s) => document.querySelector(s);
+  function hideBootLoader() {
+    const el = document.getElementById('boot-loader');
+    if (el) el.remove();
+  }
+  // Indicatore globale di caricamento backend: mostra un HUD con spinner quando
+  // ci sono richieste al server in corso (mai su file://). Delay anti-flicker
+  // in apertura, durata minima visibile e ritardo in chiusura.
+  const backendHud = (() => {
+    let pending = 0;
+    let visible = false;
+    let showTimer = 0;
+    let hideTimer = 0;
+    let shownAt = 0;
+    let el = null;
+    const SHOW_DELAY = 140;
+    const MIN_VISIBLE = 320;
+    const HIDE_DELAY = 180;
+    function ensure() {
+      if (el) return el;
+      if (!document.body) return null;
+      el = document.createElement('div');
+      el.id = 'backend-hud';
+      el.className = 'backend-hud hidden';
+      el.setAttribute('role', 'status');
+      el.setAttribute('aria-live', 'polite');
+      el.setAttribute('aria-hidden', 'true');
+      el.innerHTML = '<span class="backend-hud-spin" aria-hidden="true"></span><span class="backend-hud-txt">Caricamento…</span>';
+      document.body.appendChild(el);
+      return el;
+    }
+    function paint(on) {
+      const node = ensure();
+      if (!node) return;
+      visible = on;
+      node.classList.toggle('hidden', !on);
+      node.setAttribute('aria-hidden', String(!on));
+      if (on) shownAt = Date.now();
+    }
+    function finishHide() {
+      hideTimer = 0;
+      if (pending > 0) { if (!visible) scheduleShow(); return; }
+      if (visible) paint(false);
+    }
+    function scheduleShow() {
+      if (visible || showTimer) return;
+      showTimer = setTimeout(() => {
+        showTimer = 0;
+        if (pending > 0) paint(true);
+      }, SHOW_DELAY);
+    }
+    function scheduleHide() {
+      if (showTimer) { clearTimeout(showTimer); showTimer = 0; }
+      if (!visible || hideTimer) return;
+      const spent = Date.now() - shownAt;
+      hideTimer = setTimeout(finishHide, Math.max(HIDE_DELAY, MIN_VISIBLE - spent));
+    }
+    return {
+      begin() {
+        if (location.protocol === 'file:') return;
+        pending += 1;
+        if (hideTimer) { clearTimeout(hideTimer); hideTimer = 0; }
+        if (!visible) scheduleShow();
+      },
+      end() {
+        if (pending <= 0) return;
+        pending -= 1;
+        if (pending === 0) scheduleHide();
+      },
+      pendingCount() { return pending; },
+    };
+  })();
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ALLOWED = ['bologna', 'pianoro', 'san lazzaro di savena'];
   const eur = (n) => (n == null || n === '' || isNaN(n)) ? '' : Number(n).toLocaleString('it-IT') + ' €';
@@ -60,6 +131,7 @@
   const portalName = (id) => (D.portals.find((p) => p.id === id)?.name) || id;
 
   if (!D) {
+    hideBootLoader();
     $('#table-wrap').innerHTML = '<p>Dati mancanti: esegui <code>node build-site.mjs</code>.</p>';
     return;
   }
@@ -183,24 +255,29 @@
     if (SYNC.authRequired) return { ok: false, status: 401, body: null, errorKind: 'auth' };
     const ctrl = new AbortController();
     let timer;
+    let hudEnded = false;
+    const stopHud = () => { if (!hudEnded) { hudEnded = true; backendHud.end(); } };
+    backendHud.begin();
     try {
       const request = (async () => {
-        const r = await fetch(url, {
-          credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
-          ...opts, signal: ctrl.signal,
-        });
-        // Il 401 basta a riconoscere la sessione scaduta: non aspettare un
-        // eventuale corpo lento e non confonderlo con un timeout di rete.
-        if (r.status === 401) {
-          ctrl.abort();
-          return { ok: false, status: 401, body: null, errorKind: 'auth' };
-        }
-        let body = null;
-        try { body = await r.json(); }
-        catch {
-          return { ok: false, status: r.status, body: null, errorKind: 'response' };
-        }
-        return { ok: r.ok, status: r.status, body, errorKind: r.ok ? null : 'http', operatore: r.headers?.get?.('X-Radar-Operatore') };
+        try {
+          const r = await fetch(url, {
+            credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+            ...opts, signal: ctrl.signal,
+          });
+          // Il 401 basta a riconoscere la sessione scaduta: non aspettare un
+          // eventuale corpo lento e non confonderlo con un timeout di rete.
+          if (r.status === 401) {
+            ctrl.abort();
+            return { ok: false, status: 401, body: null, errorKind: 'auth' };
+          }
+          let body = null;
+          try { body = await r.json(); }
+          catch {
+            return { ok: false, status: r.status, body: null, errorKind: 'response' };
+          }
+          return { ok: r.ok, status: r.status, body, errorKind: r.ok ? null : 'http', operatore: r.headers?.get?.('X-Radar-Operatore') };
+        } finally { stopHud(); }
       })();
       // Il timeout fa abortire il fetch: la promise `request` viene abbandonata
       // dalla race e il suo reject va assorbito (niente unhandled rejection).
@@ -219,7 +296,7 @@
     } catch {
       SYNC.errors[url] = 'network';
       return { ok: false, status: 0, body: null, errorKind: 'network' };
-    } finally { clearTimeout(timer); }
+    } finally { clearTimeout(timer); stopHud(); }
   }
   function syncMessage() {
     if (SYNC.authRequired) return 'Sessione scaduta. Le azioni restano salvate su questo dispositivo: accedi di nuovo per sincronizzarle.';
@@ -4132,6 +4209,7 @@
 
   // ------------------------------------------------------------- render
   function render() {
+    hideBootLoader();
     renderNav();
     syncHash();
         // Sempre, anche sulle viste che escono prima: la toolbar non deve
@@ -5253,16 +5331,19 @@
   // -------------------------------------------------------- backup e download
   async function backendDownload(url, fallbackName) {
     const signal = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(60000) : undefined;
-    const response = await fetch(url, { credentials: 'same-origin', ...(signal ? { signal } : {}) });
-    if (!response.ok) throw new Error('Download non riuscito: HTTP ' + response.status);
-    const blob = await response.blob();
-    const disposition = response.headers.get('Content-Disposition') || '';
-    const name = /filename="([^"]+)"/i.exec(disposition)?.[1] || fallbackName;
-    const objectUrl = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = objectUrl; link.download = name;
-    document.body.appendChild(link); link.click(); link.remove();
-    setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+    backendHud.begin();
+    try {
+      const response = await fetch(url, { credentials: 'same-origin', ...(signal ? { signal } : {}) });
+      if (!response.ok) throw new Error('Download non riuscito: HTTP ' + response.status);
+      const blob = await response.blob();
+      const disposition = response.headers.get('Content-Disposition') || '';
+      const name = /filename="([^"]+)"/i.exec(disposition)?.[1] || fallbackName;
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = objectUrl; link.download = name;
+      document.body.appendChild(link); link.click(); link.remove();
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+    } finally { backendHud.end(); }
   }
   async function admSnapshot() {
     const msg = $('#adm-backup-msg');
@@ -5873,14 +5954,19 @@
     chatMsg('user', text);
     chat.history.push({ role: 'user', content: text });
     const wait = chatMsg('bot wait', 'Sto cercando… (■ per fermare)');
+    wait.classList.add('busy');
     try {
-      const resp = await fetch('/api/chat', {
-        method: 'POST',
-        headers: chatHeaders(),
-        body: JSON.stringify({ messages: chat.history.slice(-12), lastResult: chat.lastResult }),
-        signal: chat.ctrl.signal,
-      });
-      const res = await resp.json();
+      backendHud.begin();
+      let resp, res;
+      try {
+        resp = await fetch('/api/chat', {
+          method: 'POST',
+          headers: chatHeaders(),
+          body: JSON.stringify({ messages: chat.history.slice(-12), lastResult: chat.lastResult }),
+          signal: chat.ctrl.signal,
+        });
+        res = await resp.json();
+      } finally { backendHud.end(); }
       wait.remove();
       if (resp.status === 401) {
         chat.history.pop();
@@ -5993,15 +6079,19 @@
   async function initChat() {
     const chips = ['I 5 migliori per ROI', 'Trilocali a San Lazzaro sotto 150k', 'I più negoziabili', 'Novità di oggi'];
     try {
-      let resp = await fetch('/api/chat/status', { headers: chatHeaders() });
-      // 401 = cookie di sito scaduto o assente: il gate ora copre tutto il sito,
-      // quindi basta ricaricare la pagina per riavere la pagina di login.
-      if (resp.status === 401) {
-        chat.auth = '';
-        sessionStorage.removeItem('radar-chat-auth');
-        chat.status = { enabled: false, authErrata: true };
-      } else if (resp.ok) chat.status = await resp.json();
-      else chat.status = { enabled: false };
+      backendHud.begin();
+      let resp;
+      try {
+        resp = await fetch('/api/chat/status', { headers: chatHeaders() });
+        // 401 = cookie di sito scaduto o assente: il gate ora copre tutto il sito,
+        // quindi basta ricaricare la pagina per riavere la pagina di login.
+        if (resp.status === 401) {
+          chat.auth = '';
+          sessionStorage.removeItem('radar-chat-auth');
+          chat.status = { enabled: false, authErrata: true };
+        } else if (resp.ok) chat.status = await resp.json();
+        else chat.status = { enabled: false };
+      } finally { backendHud.end(); }
     } catch { chat.status = { enabled: false }; }
     if (chat.status.enabled) {
       $('#chat-model').textContent = `${chat.status.provider} · ${chat.status.model}`;

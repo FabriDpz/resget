@@ -868,6 +868,61 @@ body.map-mode #dup-modal { z-index: 1320; }
 }
 body.dup-open { overflow: hidden; }
 
+/* Indicatore globale di caricamento backend (HUD) + loader di avvio.
+   Keyframe dedicato (hud-spin): .is-busy/button-progress restano invariati. */
+.backend-hud {
+  position: fixed; z-index: 2000; right: 14px; bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  display: inline-flex; align-items: center; gap: 8px; max-width: min(70vw, 260px);
+  padding: 8px 12px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--panel); color: var(--ink); box-shadow: 0 8px 24px rgba(0, 0, 0, .28);
+  font: 600 calc(12.5px * var(--fs, 1))/1.2 "Segoe UI", system-ui, sans-serif;
+  pointer-events: none; user-select: none;
+}
+.backend-hud-txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.backend-hud-spin, .boot-spin {
+  flex: 0 0 auto; width: 14px; height: 14px; box-sizing: border-box;
+  border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%;
+  animation: hud-spin .75s linear infinite;
+}
+@keyframes hud-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .backend-hud-spin, .boot-spin, .chat-msg.wait.busy::before { animation: none; } }
+.boot-loader {
+  position: fixed; inset: 0; z-index: 3000; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 12px; background: var(--bg);
+  color: var(--muted); font: 500 calc(13px * var(--fs, 1))/1.4 "Segoe UI", system-ui, sans-serif;
+}
+.boot-loader .boot-spin { width: 28px; height: 28px; border-width: 3px; color: var(--accent); }
+.chat-msg.wait.busy::before {
+  content: ''; display: inline-block; width: .85em; height: .85em; margin-right: .45em;
+  vertical-align: -.05em; box-sizing: border-box; border: 2px solid currentColor;
+  border-right-color: transparent; border-radius: 50%; animation: hud-spin .75s linear infinite;
+}
+button, a, summary, select, input, label { touch-action: manipulation; }
+#portal-nav, .table-scroll, .chat-log, .crm-body, #dup-body { -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+@media (max-width: 760px) {
+  html { -webkit-text-size-adjust: 100%; }
+  /* Altezze dinamiche: con la barra URL di Chrome Android 100vh taglia o lascia vuoti. */
+  .sidebar { height: 100vh; height: 100dvh; }
+  .chat-panel { height: 100vh; height: 100dvh; }
+  .table-scroll { max-height: calc(100vh - 210px); max-height: calc(100dvh - 210px); }
+  .nav-item { padding: 9px; }
+  .nav-group-toggle { padding: 9px 9px 4px; }
+  /* Touch target più ampi nella cella di servizio (☑ ★ 🏠 🗑). */
+  td.svc, th.svc { min-width: 76px; padding: 4px 2px; }
+  .svc-in { gap: 1px; }
+  .row-sel, #sel-all { width: 18px; height: 18px; }
+  td.svc .star, td.svc .visita-btn, td.svc .scarta-btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 26px; min-height: 26px; padding: 2px; font-size: calc(15px * var(--fs, 1));
+  }
+  .btn-pref, .btn-visita, .btn-scarta, .btn-ripristina { padding: 8px 14px; }
+  .chat-chips button { padding: 7px 12px; }
+  /* Evita lo zoom automatico di Chrome Android al focus (font < 16px). */
+  #q, #f-zona, #f-stato, #f-extra, #f-tema, #f-font, #chat-input, .f-pop-body select {
+    font-size: max(16px, calc(13px * var(--fs, 1)));
+  }
+}
+
 .dup-ai { border: 1px solid var(--accent); border-radius: 10px; padding: 12px; margin: 12px 0; }
 .dup-ai h3 { margin: 0 0 10px; }
 .dup-ai-providers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
