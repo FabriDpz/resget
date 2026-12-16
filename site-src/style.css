@@ -885,7 +885,7 @@ body.dup-open { overflow: hidden; }
   animation: hud-spin .75s linear infinite;
 }
 @keyframes hud-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .backend-hud-spin, .boot-spin, .chat-msg.wait.busy::before { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .backend-hud-spin, .boot-spin { animation: none; } }
 .boot-loader {
   position: fixed; inset: 0; z-index: 3000; display: flex; flex-direction: column;
   align-items: center; justify-content: center; gap: 12px; background: var(--bg);
@@ -897,6 +897,7 @@ body.dup-open { overflow: hidden; }
   vertical-align: -.05em; box-sizing: border-box; border: 2px solid currentColor;
   border-right-color: transparent; border-radius: 50%; animation: hud-spin .75s linear infinite;
 }
+@media (prefers-reduced-motion: reduce) { .chat-msg.wait.busy::before { animation: none; } }
 button, a, summary, select, input, label { touch-action: manipulation; }
 #portal-nav, .table-scroll, .chat-log, .crm-body, #dup-body { -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
 @media (max-width: 760px) {

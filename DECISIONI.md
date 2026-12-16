@@ -4697,18 +4697,18 @@ visitato o cambiare fase si passa alla vista del profilo o al dettaglio, come
 per la Mappa (D46: nessuna informazione duplicata, una sola cella di
 servizio).
 
-## D60 — Provider AI di esecuzione: ChatGPT headless, fallback Ollama (14/12/2026)
+## D60 ï¿½ Provider AI di esecuzione: ChatGPT headless, fallback Ollama (14/12/2026)
 
 **Contesto.** I termini d'uso dell'abbonamento Alibaba Token Plan distinguono
 esplicitamente l'uso "applicazione" (sviluppo interattivo, IDE, CLI) dall'uso
-"script/batch": solo il primo è coperto dal piano. Il radar però lo usava
+"script/batch": solo il primo ï¿½ coperto dal piano. Il radar perï¿½ lo usava
 proprio per l'esecuzione non interattiva (analisi annunci, vision, residui,
-lead privati), cioè per la fattispecie vietata, con il rischio di sospensione.
-Il Token Plan ha però già una quota dedicata alla CLI Codex: lo stesso
-abbonamento include Codex, che è pensato per girare in modalità non
-interattiva (`codex exec --json`), ed è quindi il modo conforme di usare la
-quota per gli script. Ollama locale era già supportato come terzo provider ed
-è a costo marginale zero.
+lead privati), cioï¿½ per la fattispecie vietata, con il rischio di sospensione.
+Il Token Plan ha perï¿½ giï¿½ una quota dedicata alla CLI Codex: lo stesso
+abbonamento include Codex, che ï¿½ pensato per girare in modalitï¿½ non
+interattiva (`codex exec --json`), ed ï¿½ quindi il modo conforme di usare la
+quota per gli script. Ollama locale era giï¿½ supportato come terzo provider ed
+ï¿½ a costo marginale zero.
 
 **Decisione.** Il provider di **esecuzione** predefinito diventa `chatgpt`, che
 passa da `codex exec` in headless: nessuna API key, nessuna fatturazione a
@@ -4717,42 +4717,42 @@ consumo, autenticazione dell'abbonamento in `~/.codex/auth.json`
 un errore, un timeout o un binario assente non ferma la raccolta e non torna
 mai sul Token Plan, il cui traffico batch resta escluso per contratto. Il Token
 Plan resta selezionabile esplicitamente (`--provider token-plan`) per confronti
-e sviluppo interattivo; la produzione Cloudflare è invariata (`AI_PROVIDER =
+e sviluppo interattivo; la produzione Cloudflare ï¿½ invariata (`AI_PROVIDER =
 "token-plan"` nel `wrangler.toml` di prod, nessuna dipendenza da
 `node:child_process` nel bundle: `core/chat-*.mjs` non importa `ai.mjs`).
 
-**Perché `codex exec` e non l'API OpenAI.** L'API a consumo è fatturazione
+**Perchï¿½ `codex exec` e non l'API OpenAI.** L'API a consumo ï¿½ fatturazione
 separata dall'abbonamento: usarla vanificherebbe lo scopo (spostare il costo
 fuori dal Token Plan senza pagare al token). `codex exec` consuma il plafond
 del piano, con allowance a finestre di 5 ore.
 
 **Costi e tetti.** Ogni esecuzione di `codex exec` costa ~20-22k token di
 input per il contorno della CLI (config, AGENTS, skills: misurato, e
-`--ignore-user-config` non li riduce), quindi il tetto per run è dedicato:
+`--ignore-user-config` non li riduce), quindi il tetto per run ï¿½ dedicato:
 `chatgptMaxCallsPerRun = 25` (invece di `maxCallsPerRun = 60`) e due timeout
 distinti, `chatgptTimeoutMs = 180000` e `chatgptVisionTimeoutMs = 240000`.
 Una chiamata reale di estrazione misura ~13 s con 22k token in e ~120 out.
 
 **Contratto invariato.** `aiJson`/`aiChat`/`aiBatch`/`aiVisionJson` mantengono
 firma, forma di ritorno e fail-closed (sotto `minConfidence` il campo non si
-tocca). Ciò che cambia è interno: `TRANSPORTS` mappa `chatgpt` su `codexJson`/
+tocca). Ciï¿½ che cambia ï¿½ interno: `TRANSPORTS` mappa `chatgpt` su `codexJson`/
 `codexVision`, `withFallback(cfg, log, attempt)` scorre `providerChain(cfg)`
 saltando i provider non `enabled` con log esplicito, e ogni risposta salvata in
 cache/registro porta il **provider e il modello effettivi** (una risposta
 degradata su Ollama non va attribuita a ChatGPT). La chiave di cache resta
 quella del provider primario: cambiare modello primario invalida, un fallback
-no (non deve ripagare il lavoro già fatto).
+no (non deve ripagare il lavoro giï¿½ fatto).
 
 **Vision.** `codex exec` accetta solo file locali: le foto vengono scaricate
 come oggi, poi `materializeImages` le scrive in una directory temporanea e le
-passa con `-i`, con pulizia garantita. Il download è condiviso fra i due
+passa con `-i`, con pulizia garantita. Il download ï¿½ condiviso fra i due
 trasporti, quindi il fallback su Ollama riusa le stesse immagini.
 
-**Perché non `--output-schema`.** Lo schema strutturato di Codex rifiuta gli
+**Perchï¿½ non `--output-schema`.** Lo schema strutturato di Codex rifiuta gli
 schemi generici usati dagli script (`{"type":"object"}` o
 `additionalProperties: true`) con exit 1: si usa quindi un prompt che chiede
 solo JSON, con parsing tollerante (`parseJsonLoose` accetta markdown attorno)
-e fallimento dichiarato se il JSON non c'è.
+e fallimento dichiarato se il JSON non c'ï¿½.
 
 **Verifica.** `test-ai.mjs` copre 48 asserzioni offline (provider, catena,
 parser, materializzazione immagini, nessun segreto esposto: `codexAuthInfo`
@@ -4825,3 +4825,52 @@ conserva il filtro: `#/global/esclusi?extra=__incompleta__`.
 
 **Verifica.** `test-sito-selezione.mjs` Â§14: voce nel filtro, righe > 0 e
 < esclusi, hash con `extra=__incompleta__`, nessuna riga Â«SelezionatoÂ».
+
+
+## D62 - ReattivitÃ  mobile e indicatori di caricamento backend (16/12/2026)
+
+**Contesto.** Da smartphone (Chrome su Android) il sito risultava poco
+reattivo: nessun segnale durante l'attesa del payload `data.js` (~13 MB raw)
+nÃ© durante le chiamate API di salvataggio/chat, ridisegni completi della
+sidebar e della tabella a ogni interazione (listener per riga, piÃ¹
+`innerHTML` consecutivi, doppio `render()` dopo l'hash), nessun accorgimento
+touch/viewport per il browser mobile.
+
+**Decisione.**
+- Loader di avvio statico `#boot-loader` (spinner + "Caricamento datiâ€¦"),
+  rimosso da `hideBootLoader()` al primo `render()` o quando i dati mancano.
+- HUD globale `#backend-hud` (pill fissa in basso a destra, `pointer-events:
+  none`, `role=status`, `aria-live=polite`): `backendHud.begin()/end()` con
+  contatore di chiamate pendenti e anti-flicker (mostra dopo 140 ms, resta
+  visibile almeno 320 ms, nasconde con 180 ms di ritardo). Instrumentati
+  `apiFetch`, `backendDownload`, `sendChat` e `initChat`; le operazioni solo
+  locali non lo accendono.
+- Spinner inline nella bolla chat in attesa (`.chat-msg.wait.busy::before`),
+  con `animation` disattivata sotto `prefers-reduced-motion`.
+- CSS mobile: `100dvh` per sidebar/chat e altezza tabella, `touch-action:
+  manipulation`, `-webkit-overflow-scrolling: touch` + `overscroll-behavior:
+  contain`, touch target â‰¥ 24-26 px nella cella servizi, campi con
+  `font-size: max(16px, â€¦)` per evitare lo zoom automatico di Chrome Android.
+- Ottimizzazioni di render (nessuna modifica al payload nÃ© al formato
+  `data.js`): cache dell'HTML di `renderNav` (con delega click unica),
+  dashboard, `fillSelect`, `#f-extra`, `#count-help-body`, `thead`, toolbar
+  scarti/Oggi/Pipeline; tabella costruita in un unico `innerHTML` con
+  delegazione degli eventi su `#tbl tbody` e `thead`; `applyHash` a un solo
+  `render()` (i `pendingSelects` vengono applicati dentro il render);
+  `applyRegistri`/`loadMarks`/`loadPipeline` confrontano i dati prima di
+  ridisegnare e riprendono l'outbox solo se non Ã¨ vuota.
+- Invariati i progress ring esistenti dei bottoni backend (`is-busy` +
+  `::before` `button-progress`), che ora convivono con l'HUD.
+
+**Risolto.** Attesa percepibile e visibile su ogni chiamata al backend;
+nessun lampo dell'HUD per risposte veloci; meno lavoro di layout/DOM e
+listener su ogni interazione; niente zoom/overflow involontario su Android.
+
+**Verifica.** Nuovo `test-sito-mobile-progress.mjs` (Chromium Android
+emulato, Pixel 7): loader su `/data.js` lento e rimozione dopo il render,
+HUD durante API lenta e anti-flicker, progress ring del pulsante preferito
+preservato, nessuno scroll orizzontale e touch target â‰¥ 24 px, spinner chat
+con Stop. Rieseguiti con esito positivo `test-sito-backend-controls.mjs`,
+`test-sito-backend-progress.mjs`, `test-font-mobile.mjs`; suite `npm test`
+68/68 verde. Deploy produzione Cloudflare Pages `radar-flip` (branch `main`):
+versione `5a000fad`.

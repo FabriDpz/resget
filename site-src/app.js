@@ -256,8 +256,10 @@
     const ctrl = new AbortController();
     let timer;
     let hudEnded = false;
-    const stopHud = () => { if (!hudEnded) { hudEnded = true; backendHud.end(); } };
-    backendHud.begin();
+    // Il contesto VM dei test unitari isola apiFetch senza l'HUD: guardia.
+    const hud = typeof backendHud !== 'undefined' ? backendHud : null;
+    const stopHud = () => { if (!hudEnded) { hudEnded = true; if (hud) hud.end(); } };
+    if (hud) hud.begin();
     try {
       const request = (async () => {
         try {
@@ -504,12 +506,26 @@
     return MARKS.queue;
   }
   function applyRegistri(registri) {
-    scarti = registri.scarto || {};
-    preferiti = registri.preferito || {};
-    visitati = registri.visitato || {};
-    accettati = registri.accettato || {};
+    const nextScarti = registri.scarto || {};
+    const nextPreferiti = registri.preferito || {};
+    const nextVisitati = registri.visitato || {};
+    const nextAccettati = registri.accettato || {};
+    const serial = (r) => {
+      const out = {};
+      for (const k of Object.keys(r).sort()) out[k] = r[k];
+      return JSON.stringify(out);
+    };
+    const same = serial(scarti) === serial(nextScarti)
+      && serial(preferiti) === serial(nextPreferiti)
+      && serial(visitati) === serial(nextVisitati)
+      && serial(accettati) === serial(nextAccettati);
+    scarti = nextScarti;
+    preferiti = nextPreferiti;
+    visitati = nextVisitati;
+    accettati = nextAccettati;
     saveScarti(); savePreferiti(); saveVisitati();
-    invalidaDerivazioni();
+    if (!same) invalidaDerivazioni();
+    return !same;
   }
   // Caricamento iniziale + migrazione one-shot dei vecchi registri localStorage.
   async function loadMarks() {
@@ -518,10 +534,11 @@
       // Niente server (file://, worker spento): la cache locale resta la base.
       // Su server solo statico (404/405) niente banner: è l'ambiente noto, non
       // un guasto; il banner serve per un worker che dovrebbe esserci e non risponde.
+      const wasFailed = MARKS.failed;
       MARKS.loaded = true;
       MARKS.failed = res.status !== 404 && res.status !== 405;
       marksBanner();
-      render();
+      if (MARKS.failed !== wasFailed) render();
       return;
     }
     let registri = res.body?.registri || { scarto: {}, preferito: {}, visitato: {} };
@@ -540,27 +557,30 @@
           // Nessun flag né pulizia prima della conferma del server. Mantieni
           // visibili i giudizi locali e ritenta la migrazione al prossimo load.
           for (const [kind, reg] of Object.entries(legacy)) registri[kind] = { ...reg, ...(registri[kind] || {}) };
-          applyRegistri(registri);
+          const changed = applyRegistri(registri);
           MARKS.loaded = true;
           MARKS.failed = true;
           marksBanner();
-          render();
+          if (changed) render();
           return;
         }
         registri = m.body.registri;
       }
       try { localStorage.setItem(MIGRATED_LS, '1'); } catch { /* storage negato */ }
     }
-    applyRegistri(registri);
+    const changed = applyRegistri(registri);
     // Le vecchie chiavi non sono più la fonte di verità: si rimuovono dopo la
     // migrazione riuscita (se il server non ha risposto restano per il prossimo giro).
     if (res.ok) for (const key of Object.values(LEGACY_LS)) { try { localStorage.removeItem(key); } catch { /* storage negato */ } }
     MARKS.loaded = true;
     MARKS.failed = false;
     marksBanner();
-    render();
+    // Render solo se i registri sono cambiati: al boot la vista è già stata
+    // disegnata e su telefono un giro in più di sidebar + tabella si sente.
+    if (changed) render();
     // D40: registri caricati → replay delle azioni rimaste in coda offline.
-    outboxRetry();
+    // A outbox vuota non serve: outboxRetry rifarebbe loadMarks + loadPipeline.
+    if (typeof outboxCount === 'function' && outboxCount() > 0) outboxRetry();
   }
   const isScartato = (a) => {
     if (!a || typeof a !== 'object') return SC.isScartato(a, scarti);
@@ -720,16 +740,20 @@
           .map((r) => `<tr><td>${esc(r.label)}</td><td class="num">${r.affinabili}</td><td class="num">${r.totale}</td><td>${r.aiuta ? '' : 'solo memoria'}</td></tr>`)
           .join('')}</tbody></table>`
       : '<p class="motiv">Nessun motivo con categorie: aggiungine uno dal dettaglio di un annuncio scartato.</p>';
-    el.innerHTML = `<button id="btn-export-motivi" type="button" title="Scarica i motivi di scarto in JSON (testo + categorie) per l'affinamento del filtro">⬇ Esporta motivi (JSON)</button>
+    const html = `<button id="btn-export-motivi" type="button" title="Scarica i motivi di scarto in JSON (testo + categorie) per l'affinamento del filtro">⬇ Esporta motivi (JSON)</button>
       <span class="motiv">${affinabili}/${voci.length} motivi affinabili (≥${RM.MIN_TESTO_AFFINABILE} caratteri e almeno una categoria utile)</span>
       <details class="scarti-riepilogo"${scartiRiepilogoAperto ? ' open' : ''}>
         <summary>Riepilogo affinamento</summary>
         ${tabella}
       </details>`;
-    const btn = $('#btn-export-motivi');
-    if (btn) btn.addEventListener('click', exportMotivi);
-    const det = el.querySelector('.scarti-riepilogo');
-    if (det) det.addEventListener('toggle', () => { scartiRiepilogoAperto = det.open; });
+    if (el._radarHtml !== html) {
+      el.innerHTML = html;
+      el._radarHtml = html;
+      const btn = $('#btn-export-motivi');
+      if (btn) btn.onclick = exportMotivi;
+      const det = el.querySelector('.scarti-riepilogo');
+      if (det) det.ontoggle = () => { scartiRiepilogoAperto = det.open; };
+    }
   }
 
   // -------------------------------------------------- editor motivo di scarto
@@ -1938,14 +1962,21 @@
     return PIPE.queue;
   }
   async function loadPipeline() {
+    const prev = {
+      byKey: JSON.stringify(PIPE.byKey),
+      fasi: JSON.stringify(PIPE.fasi),
+      failed: PIPE.failed,
+      fromCache: PIPE.fromCache,
+    };
     const res = await pipeFetch('');
     PIPE.loaded = true;
+    let persist = false;
     if (res.ok && res.body?.pipeline) {
       PIPE.byKey = res.body.pipeline || {};
       if (Array.isArray(res.body.fasi) && res.body.fasi.length) PIPE.fasi = res.body.fasi;
       PIPE.failed = false;
       PIPE.fromCache = false;
-      pipeCacheSave();
+      persist = true;
     } else {
       PIPE.failed = res.status !== 404 && res.status !== 405;
       // Offline (o worker spento): ultimo stato noto dalla cache locale.
@@ -1954,9 +1985,17 @@
         if (cache) { PIPE.byKey = cache; PIPE.fromCache = true; }
       }
     }
+    const changed = prev.byKey !== JSON.stringify(PIPE.byKey)
+      || prev.fasi !== JSON.stringify(PIPE.fasi)
+      || prev.failed !== PIPE.failed
+      || prev.fromCache !== PIPE.fromCache;
+    if (persist && changed) pipeCacheSave(); // invalida già le derivazioni
+    else if (persist) { try { localStorage.setItem(PIPE_CACHE_LS, JSON.stringify(PIPE.byKey)); } catch { /* quota */ } }
     marksBanner(); // il banner copre anche la pipeline (coda offline D40)
-    invalidaDerivazioni(); // PIPE.loaded/byKey cambiano: cache pipeline da rifare
-    render(); // idempotente: aggiorna vista pipeline e dettagli aperti
+    if (changed) {
+      if (!persist) invalidaDerivazioni(); // cache pipeline da rifare
+      render(); // idempotente: aggiorna vista pipeline e dettagli aperti
+    }
   }
   // Entry pipeline dell'annuncio: prima chiave presente (come voceVisitato).
   // La ricerca nell'entry pipeline viene chiesta per OGNI annuncio a ogni
@@ -2490,7 +2529,10 @@
     const sec = ensureOggiPendSection();
     const on = state.view === 'oggi';
     sec.classList.toggle('hidden', !on);
-    if (!on) { sec.innerHTML = ''; return; }
+    if (!on) {
+      if (sec._radarHtml !== '') { sec.innerHTML = ''; sec._radarHtml = ''; }
+      return;
+    }
     const rows = VIEWS.oggi.rows();
     const n = (tipo) => rows.filter((a) => oggiTipo(a) === tipo).length;
     const chip = (label, count, tipo, cls) => `<button type="button" class="oggi-pend-chip${state.extra === tipo ? ' active' : ''}" data-pend-tipo="${esc(tipo)}" title="Filtra la coda su: ${esc(label)}"><span class="oggi-pend-n ${cls}">${count}</span> ${esc(label)}</button>`;
@@ -2514,16 +2556,21 @@
     }
     if (state.extra) html += '<button type="button" class="oggi-pend-chip oggi-pend-clear" data-pend-tipo="" title="Togli il filtro">✕ tutti</button>';
     html += '</div>';
-    sec.innerHTML = html;
-    sec.querySelectorAll('[data-pend-tipo]').forEach((b) => b.addEventListener('click', () => {
-      state.extra = b.dataset.pendTipo || '';
-      render();
-    }));
-    sec.querySelectorAll('[data-pend-view]').forEach((b) => b.addEventListener('click', () => {
-      state.view = b.dataset.pendView;
-      state.sortKey = null; state.expanded = null; state.extra = '';
-      render();
-    }));
+    if (sec._radarHtml !== html) { sec.innerHTML = html; sec._radarHtml = html; }
+    if (!sec._radarBound) {
+      sec._radarBound = true;
+      sec.onclick = (ev) => {
+        const t = ev.target.closest ? ev.target.closest('[data-pend-tipo],[data-pend-view]') : null;
+        if (!t || !sec.contains(t)) return;
+        if (t.dataset.pendView) {
+          state.view = t.dataset.pendView;
+          state.sortKey = null; state.expanded = null; state.extra = '';
+        } else {
+          state.extra = t.dataset.pendTipo || '';
+        }
+        render();
+      };
+    }
   }
   // Toolbar della vista Pipeline: export .ics di TUTTI gli appuntamenti ≥ oggi.
   function ensurePipeToolsSection() {
@@ -2547,13 +2594,21 @@
     const sec = ensurePipeToolsSection();
     const on = state.view === 'pipeline';
     sec.classList.toggle('hidden', !on);
-    if (!on) { sec.innerHTML = ''; return; }
+    if (!on) {
+      if (sec._radarHtml !== '') { sec.innerHTML = ''; sec._radarHtml = ''; }
+      return;
+    }
     const evs = pipeAppuntamentiFuturi();
-    sec.innerHTML = `<button type="button" class="btn-pipe-ics" id="pipe-ics-all"${evs.length ? '' : ' disabled'} title="Esporta in .ics tutti gli appuntamenti con data da oggi in poi">📅 Calendario (${evs.length} appuntament${evs.length === 1 ? 'o' : 'i'})</button>`;
-    $('#pipe-ics-all')?.addEventListener('click', () => {
-      const eventi = pipeAppuntamentiFuturi();
-      if (eventi.length) icsScarica(eventi, `radar-visite-${oggiIso()}.ics`);
-    });
+    const html = `<button type="button" class="btn-pipe-ics" id="pipe-ics-all"${evs.length ? '' : ' disabled'} title="Esporta in .ics tutti gli appuntamenti con data da oggi in poi">📅 Calendario (${evs.length} appuntament${evs.length === 1 ? 'o' : 'i'})</button>`;
+    if (sec._radarHtml !== html) {
+      sec.innerHTML = html;
+      sec._radarHtml = html;
+      const btn = $('#pipe-ics-all');
+      if (btn) btn.onclick = () => {
+        const eventi = pipeAppuntamentiFuturi();
+        if (eventi.length) icsScarica(eventi, `radar-visite-${oggiIso()}.ics`);
+      };
+    }
   }
 
   // ------------------------------------------------------------- viste
@@ -3016,6 +3071,57 @@
   const NAV_VIEW_LS = 'radar-nav-view';
   let lastNavKey = null;
   try { lastNavKey = localStorage.getItem(NAV_VIEW_LS); } catch { /* storage negato */ }
+  let lastNavHtml = null;
+  let lastMetaHtml = null;
+  let navDelegated = false;
+  // Un solo listener delegato su #portal-nav: la sidebar non ricrea listener
+  // a ogni render e, se l'HTML è identico, non tocca il DOM.
+  function navDelegatedClick(ev) {
+    const nav = ev.currentTarget;
+    const toggle = ev.target.closest('.nav-group-toggle');
+    if (toggle && nav.contains(toggle)) {
+      const key = toggle.dataset.group;
+      const portal = toggle.closest('.portal');
+      const body = portal ? portal.querySelector('.portal-body') : null;
+      const open = portal ? portal.classList.contains('collapsed') : false;
+      navOpen[key] = open; // scelta manuale: vince sul default (anche il "chiuso")
+      saveNavOpen();
+      if (portal) portal.classList.toggle('collapsed', !open);
+      if (body) body.hidden = !open;
+      toggle.setAttribute('aria-expanded', String(open));
+      const caret = toggle.querySelector('.nav-caret');
+      if (caret) caret.textContent = open ? '▾' : '▸';
+      return;
+    }
+    const b = ev.target.closest('.nav-item');
+    if (!b || !nav.contains(b)) return;
+    // La selezione vive tra le viste dello stesso fronte (D34): SMA + MIC si
+    // sommano in un unico invio/CSV. ✕ della toolbar o cambio fronte la azzerano.
+    if (state.portal !== b.dataset.portal) clearSelection();
+    state.portal = b.dataset.portal;
+    state.view = b.dataset.view;
+    state.sortKey = null; state.expanded = null;
+    state.chatFilter = null; state.chatRank = null;
+    // BIG/SMA/MIC dalla navigazione: mostra subito i Selezionati (i "tutti"
+    // restano a un clic dal filtro Esito in alto). data-extra, se presente,
+    // preseleziona il valore del filtro della vista.
+    state.extra = b.dataset.extra || ((state.view === 'big' || state.view === 'sma' || state.view === 'mic') ? 'Selezionato' : '');
+    $('#q').value = '';
+    closeNav();
+    const backendView = ['admin', 'valutazioni'].includes(state.view);
+    const navKey = state.portal + ':' + state.view;
+    if (backendView) navBackendPending.add(navKey);
+    const pending = render();
+    if (backendView) Promise.resolve(pending).catch(() => {
+      openAdsToast('Caricamento non riuscito. Riprova.', 8000);
+    }).finally(() => {
+      navBackendPending.delete(navKey);
+      document.querySelectorAll('#portal-nav .nav-item').forEach((button) => {
+        if (button.dataset.portal + ':' + button.dataset.view !== navKey) return;
+        button.disabled = false; setButtonProgress(button, false);
+      });
+    });
+  }
   // This is the last observed ad, independent of the site's build date.
   function portalFreshnessHtml(portal, now = Date.now()) {
     const stamp = typeof portal?.observedAt === 'string' ? Date.parse(portal.observedAt) : NaN;
@@ -3164,60 +3270,33 @@
     // Portali differiti (informativo).
     html += navGroup('differiti', '', '⏸ Differiti', String((D.deferred || []).length), navButton('differiti', 'info', 'Elenco e motivazioni', ''), { activeHere: state.portal === 'differiti' });
 
-    nav.innerHTML = html;
-    // Toggle dei nodi: apre/chiude il gruppo e ricorda lo stato (localStorage).
-    nav.querySelectorAll('.nav-group-toggle').forEach((b) => b.addEventListener('click', () => {
-      const key = b.dataset.group;
-      const portal = b.closest('.portal');
-      const body = portal.querySelector('.portal-body');
-      const open = portal.classList.contains('collapsed');
-      navOpen[key] = open; // scelta manuale: vince sul default (anche il "chiuso")
-      saveNavOpen();
-      portal.classList.toggle('collapsed', !open);
-      if (body) body.hidden = !open;
-      b.setAttribute('aria-expanded', String(open));
-      const caret = b.querySelector('.nav-caret');
-      if (caret) caret.textContent = open ? '▾' : '▸';
-    }));
-    nav.querySelectorAll('.nav-item').forEach((b) => b.addEventListener('click', () => {
-      // La selezione vive tra le viste dello stesso fronte (D34): SMA + MIC si
-      // sommano in un unico invio/CSV. ✕ della toolbar o cambio fronte la azzerano.
-      if (state.portal !== b.dataset.portal) clearSelection();
-      state.portal = b.dataset.portal;
-      state.view = b.dataset.view;
-      state.sortKey = null; state.expanded = null;
-      state.chatFilter = null; state.chatRank = null;
-      // BIG/SMA/MIC dalla navigazione: mostra subito i Selezionati (i "tutti"
-      // restano a un clic dal filtro Esito in alto). data-extra, se presente,
-      // preseleziona il valore del filtro della vista.
-      state.extra = b.dataset.extra || ((state.view === 'big' || state.view === 'sma' || state.view === 'mic') ? 'Selezionato' : '');
-      $('#q').value = '';
-      closeNav();
-      const backendView = ['admin', 'valutazioni'].includes(state.view);
-      const navKey = state.portal + ':' + state.view;
-      if (backendView) navBackendPending.add(navKey);
-      const pending = render();
-      if (backendView) Promise.resolve(pending).catch(() => {
-        openAdsToast('Caricamento non riuscito. Riprova.', 8000);
-      }).finally(() => {
-        navBackendPending.delete(navKey);
-        document.querySelectorAll('#portal-nav .nav-item').forEach((button) => {
-          if (button.dataset.portal + ':' + button.dataset.view !== navKey) return;
-          button.disabled = false; setButtonProgress(button, false);
-        });
-      });
-    }));
+    if (!navDelegated) {
+      navDelegated = true;
+      nav.addEventListener('click', navDelegatedClick);
+    }
+    if (html !== lastNavHtml) {
+      nav.innerHTML = html;
+      lastNavHtml = html;
+    }
     const d = new Date(D.generatedAt);
     // A8: footer della sidebar compatto — una sola riga, il disclaimer vive
     // nel title del contenitore (index.html).
-    $('#meta').innerHTML = `${esc(D.source)} · Sito generato ${d.toLocaleString('it-IT', { timeZone: 'Europe/Rome' })}`;
+    const metaHtml = `${esc(D.source)} · Sito generato ${d.toLocaleString('it-IT', { timeZone: 'Europe/Rome' })}`;
+    if (metaHtml !== lastMetaHtml) {
+      lastMetaHtml = metaHtml;
+      $('#meta').innerHTML = metaHtml;
+    }
   }
 
   // ------------------------------------------------------------- filtri
   function fillSelect(sel, values, keep) {
     const cur = keep ? sel.value : '';
-    const first = sel.options[0].outerHTML;
-    sel.innerHTML = first + values.map((v) => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
+    const key = values.join('\u0001');
+    if (sel._radarKey !== key) {
+      const first = sel.options[0].outerHTML;
+      sel.innerHTML = first + values.map((v) => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
+      sel._radarKey = key;
+    }
     sel.value = values.includes(cur) ? cur : '';
   }
   function currentRows() {
@@ -3958,26 +4037,38 @@
       </div>`;
 
     // La mappa non è più nella dashboard: vive solo nella vista "mappa".
-    $('#dashboard').innerHTML = `
-      ${focusBlock}
-      ${globalBlock}`;
-    $('#dashboard').querySelectorAll('[data-view]').forEach((el) => el.addEventListener('click', () => {
-      // Le righe-card «Migliori FLIP» puntano a «Tutti» (D50): la vista FLIP non
-      // esiste più, l'annuncio si apre nel dettaglio grazie a data-id.
-      state.view = el.dataset.view;
-      state.sortKey = null;
-      state.chatFilter = null; state.chatRank = null;
-      state.expanded = el.dataset.id || null;
-      // I KPI "Selezionati BIG/SMA/MIC" aprono la vista già filtrata sui selezionati.
-      state.extra = el.dataset.extra || ((state.view === 'big' || state.view === 'sma' || state.view === 'mic') ? 'Selezionato' : '');
-      render();
-    }));
-    $('#dashboard').querySelectorAll('[data-portal]').forEach((el) => el.addEventListener('click', () => {
-      state.portal = el.dataset.portal;
-      state.view = 'dashboard';
-      state.sortKey = null; state.expanded = null;
-      render();
-    }));
+    const dash = $('#dashboard');
+    const dashHtml = `${focusBlock}${globalBlock}`;
+    if (dash._radarHtml !== dashHtml) {
+      dash.innerHTML = dashHtml;
+      dash._radarHtml = dashHtml;
+      // Delegato legato una volta: i nodi vengono sostituiti a ogni rebuild.
+      if (!dash._radarBound) {
+        dash._radarBound = true;
+        dash.addEventListener('click', (ev) => {
+          const viewEl = ev.target.closest('[data-view]');
+          if (viewEl && dash.contains(viewEl)) {
+            // Le righe-card «Migliori FLIP» puntano a «Tutti» (D50): la vista FLIP non
+            // esiste più, l'annuncio si apre nel dettaglio grazie a data-id.
+            state.view = viewEl.dataset.view;
+            state.sortKey = null;
+            state.chatFilter = null; state.chatRank = null;
+            state.expanded = viewEl.dataset.id || null;
+            // I KPI "Selezionati BIG/SMA/MIC" aprono la vista già filtrata sui selezionati.
+            state.extra = viewEl.dataset.extra || ((state.view === 'big' || state.view === 'sma' || state.view === 'mic') ? 'Selezionato' : '');
+            render();
+            return;
+          }
+          const portalEl = ev.target.closest('[data-portal]');
+          if (portalEl && dash.contains(portalEl)) {
+            state.portal = portalEl.dataset.portal;
+            state.view = 'dashboard';
+            state.sortKey = null; state.expanded = null;
+            render();
+          }
+        });
+      }
+    }
   }
 
   // ------------------------------------------------------------- pagine informative
@@ -4146,14 +4237,10 @@
     if (cr.length) state.chatRank = new Map(cr.map((id, i) => [id, i]));
     applyingHash = true;
     try {
+      // Un solo render: i filtri dell'URL vengono applicati dentro render()
+      // subito dopo il ripopolamento dei select (evita il doppio giro).
       render();
-      if (pendingSelects) {
-        $('#q').value = pendingSelects.q;
-        if ([...$('#f-zona').options].some((o) => o.value === pendingSelects.zona)) $('#f-zona').value = pendingSelects.zona;
-        if ([...$('#f-stato').options].some((o) => o.value === pendingSelects.stato)) $('#f-stato').value = pendingSelects.stato;
-        pendingSelects = null;
-        render(); // ri-render con i filtri dell'URL davvero applicati
-      }
+      pendingSelects = null;
     } finally { applyingHash = false; pendingSelects = null; }
     lastHash = location.hash;
     lastMainKey = `${state.portal}/${state.view}`;
@@ -4266,6 +4353,14 @@
     const ads = v.rows();
     fillSelect($('#f-zona'), [...new Set(ads.map((a) => subzona(a.zona)).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'it')), true);
     fillSelect($('#f-stato'), [...new Set(ads.map((a) => a.stato || 'n/d'))].sort((a, b) => a.localeCompare(b, 'it')), true);
+    // Filtri da URL (applyHash): applicati qui, dopo il ripopolamento dei
+    // select e prima di currentRows(), così basta un solo render.
+    if (pendingSelects) {
+      $('#q').value = pendingSelects.q;
+      if (pendingSelects.zona && [...$('#f-zona').options].some((o) => o.value === pendingSelects.zona)) $('#f-zona').value = pendingSelects.zona;
+      if (pendingSelects.stato && [...$('#f-stato').options].some((o) => o.value === pendingSelects.stato)) $('#f-stato').value = pendingSelects.stato;
+      pendingSelects = null;
+    }
     const fe = $('#f-extra');
     // A4: la vista Oggi ha già i chip #oggi-pend che impostano lo stesso
     // state.extra — il doppio selettore è ridondante, si nasconde lì.
@@ -4273,12 +4368,14 @@
     if (extraUi) {
       fe.classList.remove('hidden');
       if (!extraUi.options.includes(state.extra)) state.extra = '';
-      fe.innerHTML = `<option value="">${esc(extraUi.label)}: tutti</option>` +
+      const extraHtml = `<option value="">${esc(extraUi.label)}: tutti</option>` +
         extraUi.options.map((o) => `<option value="${esc(o)}"${extraUi.optionLabel ? ` title="${esc(o)}"` : ''}>${esc(extraUi.optionLabel ? extraUi.optionLabel(o) : o)}</option>`).join('');
+      if (fe._radarHtml !== extraHtml) { fe.innerHTML = extraHtml; fe._radarHtml = extraHtml; }
       fe.value = state.extra;
     } else {
       fe.classList.add('hidden');
       fe.value = '';
+      fe._radarHtml = null;
       // Nella vista Oggi il filtro extra resta attivo (lo pilotano i chip
       // #oggi-pend); nelle altre viste senza extra si azzera come prima.
       if (state.view !== 'oggi') state.extra = '';
@@ -4317,8 +4414,11 @@
       state.view === 'pipeline' ? '📋 Trattative registrate (selezionato → chiuso). Le fasi si salvano dal dettaglio dell\'annuncio; «fuori radar» = annuncio sparito dai dati, resta solo la pipeline. Filtro Fase «Visitato» per gli immobili già visti (che escono dalle liste operative). 📅 Calendario esporta gli appuntamenti da oggi in poi in .ics.' : '';
     const countHelp = $('#count-help');
     const countHelpBody = $('#count-help-body');
-    if (countHelpBody) countHelpBody.innerHTML = '<p>Clic su una riga per il dettaglio, clic sulle intestazioni per ordinare.</p>'
-      + (longViewNote ? `<p>${longViewNote}</p>` : '');
+    if (countHelpBody) {
+      const helpHtml = '<p>Clic su una riga per il dettaglio, clic sulle intestazioni per ordinare.</p>'
+        + (longViewNote ? `<p>${longViewNote}</p>` : '');
+      if (countHelpBody._radarHtml !== helpHtml) { countHelpBody.innerHTML = helpHtml; countHelpBody._radarHtml = helpHtml; }
+    }
     if (countHelp) countHelp.classList.remove('hidden');
     // Toggle "mostra scarti": visibile solo se il registro non è vuoto e non
     // siamo nella vista dedicata. (Il toggle dei visitati non esiste più: gli
@@ -4332,145 +4432,20 @@
     // B3: un'unica colonna di servizio in testa (☑ ★ 🏠 🗑 nello stesso th).
     // Mantiene i quattro data-key per il guard del sort e per i test; non è
     // ordinabile e non entra nel CSV (l'export usa v.cols(), non il DOM).
-    $('#tbl thead').innerHTML = '<tr>'
+    const thead = $('#tbl thead');
+    const theadHtml = '<tr>'
       + `<th class="svc svc-grp" data-key="__sel" data-keys="__sel __pref __vis __scarta" title="Servizio: selezione export (☑), preferiti (★), visitati (🏠), scarto (🗑)"><input type="checkbox" id="sel-all" aria-label="Seleziona tutte le righe visibili"><span class="svc-ico">★</span><span class="svc-ico">🏠</span><span class="svc-ico">🗑</span></th>`
       + cols.map((c) =>
       `<th data-key="${c.key}">${esc(c.label)}${c.key === sortKey ? ` <span class="arrow">${sortDir > 0 ? '▲' : '▼'}</span>` : ''}</th>`).join('') + '</tr>';
-    const tb = $('#tbl tbody');
-    tb.innerHTML = '';
-    // Azioni scarto/ripristino: event delegation sul tbody (sopravvive ai
-    // re-render). stopPropagation: il click sul bottone non apre/chiude la riga.
-    tb.onclick = (ev) => {
-      const bs = ev.target.closest('[data-scarta]');
-      const br = ev.target.closest('[data-ripristina]');
-      const bn = ev.target.closest('[data-nonvisitato]');
-      const bp = ev.target.closest('[data-pipe-del]');
-      // Stop SINCRONO: con un handler async lo stop dopo l'await arriverebbe
-      // tardi e il click aprirebbe anche il dettaglio della riga.
-      if (bs || br || bn || bp) ev.stopPropagation();
-      gestisciScartoClick(ev, bs, br, bn, bp);
-    };
-    const gestisciScartoClick = async (ev, bs, br, bn, bp) => {
-      if (bp) {
-        // Vista Pipeline: rimozione (con conferma) della trattativa di riga.
-        const id = bp.dataset.pipeDel;
-        const a = rows.find((x) => String(x.id) === id);
-        if (!a) return;
-        pipeRimuovi(a);
-        return;
-      }
-      if (bn) {
-      const id = bn.dataset.nonvisitato;
-      const a = rows.find((x) => String(x.id) === id) || rawAds().find((x) => String(x.id) === id);
-      if (!a) return;
-      await rimettiInGioco(a);
-      return;
-      }
-      if (!bs && !br) return;
-      const id = (bs || br).dataset.scarta || (bs || br).dataset.ripristina;
-      const a = rows.find((x) => String(x.id) === id) || rawAds().find((x) => String(x.id) === id);
-      if (!a) return;
-      if (bs) {
-              const fatto = await scartaDaBottone(bs, a);
-              if (!fatto) return; // conferma o modale annullata
-        state.expanded = null;
-      } else {
-        const fatto = await ripristinaConConferma(a);
-        if (!fatto) return;
-        // Ripristino dal 🗑 di riga: un eventuale dettaglio aperto resta aperto.
-        if (!br.classList.contains('scarta-btn')) state.expanded = null;
-      }
-      render();
-    };
-    for (const a of rows) {
-      const tr = document.createElement('tr');
-      const sel = isSelected(a);
-      tr.className = 'row' + (sel ? ' is-selected' : '');
-      tr.innerHTML = svcCells(a) + cols.map((c) => `<td class="${c.numeric ? 'num' : ''}">${c.render(a)}</td>`).join('');
-      // Checkbox e stella hanno listener propri con stopPropagation: il click
-      // non apre/chiude il dettaglio e non ri-renderizza l'intera tabella
-      // (la selezione deve sopravvivere a scroll e posizione corrente).
-      const chk = tr.querySelector('[data-sel]');
-      if (chk) {
-        chk.addEventListener('click', (ev) => ev.stopPropagation());
-        chk.addEventListener('change', () => {
-          setSelected(a, chk.checked);
-          tr.classList.toggle('is-selected', chk.checked);
-          updateSelUi(rows);
-        });
-      }
-      const star = tr.querySelector('[data-pref]');
-      if (star) star.addEventListener('click', async (ev) => {
-        ev.stopPropagation();
-        await withButtonBusy(star, async () => {
-          paintStar(star, togglePreferito(a));
-          refreshPrefCounts();
-          await MARKS.queue;
-          // Nella vista Preferiti l'annuncio appena smarcato esce dalla lista.
-          if (isPreferitiView()) render();
-        });
-      });
-      // D48: il badge ⚠ apre direttamente il dettaglio (la riga è già aperta,
-      // il click sulla riga la chiuderebbe).
-      const dupBtn = tr.querySelector('[data-dup]');
-      if (dupBtn) dupBtn.addEventListener('click', (ev) => {
-        ev.stopPropagation();
-        state.expanded = a.id;
-        render();
-        // Dopo il render porta il pannello duplicati nello schermo: senza
-        // questo l'operatore deve cercarlo in fondo a un dettaglio lungo.
-        const box = document.querySelector(`#tbl tbody tr.detail h4`);
-        if (box) box.scrollIntoView({ block: 'nearest' });
-      });
-        const visBtn = tr.querySelector('[data-visita]');
-        if (visBtn) visBtn.addEventListener('click', async (ev) => {
-        ev.stopPropagation();
-        // 🏠 è un cambio di stato: conferma (perimetro solo_stato). Se era già
-        // visitato, la conferma è quella a due vie di rimettiInGioco.
-        if (isVisitato(a)) { await rimettiInGioco(a); return; }
-        const ok = await confermaStato({
-          titolo: '🏠 Segna come visitato',
-          testo: `<b>${esc(a.titolo || a.id)}</b> esce dalle liste operative e passa alla fase «Visitato» della pipeline.`,
-          scelte: [{ id: 'ok', label: 'Segna visitato', classe: 'crm-primary', icona: '🏠' }],
-          esegui: () => { segnaVisitato(a, true); return Promise.all([MARKS.queue, PIPE.queue]); },
-        });
-        if (!ok) return;
-        // Il visitato esce dalle liste operative (o entra nella vista dedicata):
-        // il re-render è sempre necessario, anche per il contatore in sidebar.
-        render();
-        });
-      tr.addEventListener('click', (ev) => {
-        // Le celle di servizio (☑ ★ 🏠 🗑) non aprono il dettaglio: il listener
-        // della riga precede la delegation sul tbody nel bubbling, quindi il
-        // filtro va fatto qui (uno stopPropagation sul tbody arriverebbe tardi).
-        if (ev.target.closest('td.svc')) return;
-        // Righe sintetiche della vista Pipeline (annuncio sparito dal radar):
-        // niente dettaglio, non c'è un annuncio reale da espandere.
-        if (a._soloPipeline) return;
-        state.expanded = state.expanded === a.id ? null : a.id;
-        render();
-      });
-      tb.appendChild(tr);
-      if (state.expanded === a.id) {
-        const dtr = document.createElement('tr');
-        dtr.className = 'detail';
-        dtr.innerHTML = detailHtml(a);
-        bindDetailActions(dtr, a);
-        tb.appendChild(dtr);
-      }
+    if (thead._radarHtml !== theadHtml) {
+      thead.innerHTML = theadHtml;
+      thead._radarHtml = theadHtml;
     }
-    // Selezione di massa: tutte le righe VISIBILI (filtri e ricerca inclusi).
-    const selAll = $('#sel-all');
-    if (selAll) {
-      selAll.addEventListener('click', (ev) => ev.stopPropagation());
-      selAll.addEventListener('change', () => {
-        for (const a of rows) setSelected(a, selAll.checked);
-        render();
-      });
-    }
-    updateSelUi(rows);
-    refreshPrefCounts();
-    $('#tbl thead').querySelectorAll('th').forEach((th) => th.addEventListener('click', () => {
+    // Delega permanente sull'header: l'ordinamento e il "seleziona tutti"
+    // non ricreano listener a ogni render e funzionano anche su thead riusato.
+    thead.onclick = (ev) => {
+      const th = ev.target.closest('th[data-key]');
+      if (!th) return;
       const k = th.dataset.key;
       if (k === '__sel' || k === '__pref' || k === '__vis' || k === '__scarta') return; // colonne di servizio: non ordinabili
       if (state.sortKey === k || (!state.sortKey && k === v.sortKey)) {
@@ -4480,7 +4455,148 @@
       }
       state.sortKey = k;
       render();
-    }));
+    };
+    thead.onchange = (ev) => {
+      const selAll = ev.target.closest('#sel-all');
+      if (!selAll) return;
+      for (const a of rows) setSelected(a, selAll.checked);
+      render();
+    };
+    // Le celle di servizio (☑ ★ 🏠 🗑) non aprono il dettaglio: il click non
+    // deve bollare fino alla riga. Legato una volta sola (thead è fisso).
+    if (!thead._radarSelBound) {
+      thead._radarSelBound = true;
+      thead.addEventListener('click', (ev) => { if (ev.target.closest('#sel-all')) ev.stopPropagation(); });
+    }
+    const tb = $('#tbl tbody');
+    const expandedAd = state.expanded != null ? rows.find((x) => String(x.id) === String(state.expanded)) : null;
+    // Un solo innerHTML per l'intera tabella: su telefono il parsing in un
+    // colpo evita N appendChild e N listener individuali.
+    let tbodyHtml = '';
+    for (const a of rows) {
+      const sel = isSelected(a);
+      tbodyHtml += `<tr class="row${sel ? ' is-selected' : ''}" data-id="${esc(String(a.id))}">`
+        + svcCells(a) + cols.map((c) => `<td class="${c.numeric ? 'num' : ''}">${c.render(a)}</td>`).join('') + '</tr>';
+      if (expandedAd === a) tbodyHtml += `<tr class="detail">${detailHtml(a)}</tr>`;
+    }
+    tb.innerHTML = tbodyHtml;
+    if (expandedAd) {
+      const dtr = tb.querySelector('tr.detail');
+      if (dtr) bindDetailActions(dtr, expandedAd);
+    }
+    const adById = (id) => {
+      const key = String(id);
+      return rows.find((x) => String(x.id) === key) || rawAds().find((x) => String(x.id) === key) || null;
+    };
+    // Un unico delegato sul tbody per tutte le azioni di riga/dettaglio.
+    // stopPropagation SINCRONO: con un handler async arriverebbe tardi e il
+    // click aprirebbe anche il dettaglio della riga.
+    tb.onclick = (ev) => {
+      const bs = ev.target.closest('[data-scarta]');
+      const br = ev.target.closest('[data-ripristina]');
+      const bn = ev.target.closest('[data-nonvisitato]');
+      const bp = ev.target.closest('[data-pipe-del]');
+      if (bs || br || bn || bp) ev.stopPropagation();
+      if (bs || br || bn || bp) return gestisciScartoClick(ev, bs, br, bn, bp);
+      if (ev.target.closest('tr.detail')) return; // bottoni del dettaglio: listener propri
+      const tr = ev.target.closest('tr.row');
+      if (!tr) return;
+      const a = adById(tr.dataset.id);
+      if (!a) return;
+      const star = ev.target.closest('[data-pref]');
+      if (star) {
+        ev.stopPropagation();
+        withButtonBusy(star, async () => {
+          paintStar(star, togglePreferito(a));
+          refreshPrefCounts();
+          await MARKS.queue;
+          // Nella vista Preferiti l'annuncio appena smarcato esce dalla lista.
+          if (isPreferitiView()) render();
+        });
+        return;
+      }
+      const visBtn = ev.target.closest('[data-visita]');
+      if (visBtn) {
+        ev.stopPropagation();
+        (async () => {
+          // 🏠 è un cambio di stato: conferma (perimetro solo_stato). Se era
+          // già visitato, la conferma è quella a due vie di rimettiInGioco.
+          if (isVisitato(a)) { await rimettiInGioco(a); return; }
+          const ok = await confermaStato({
+            titolo: '🏠 Segna come visitato',
+            testo: `<b>${esc(a.titolo || a.id)}</b> esce dalle liste operative e passa alla fase «Visitato» della pipeline.`,
+            scelte: [{ id: 'ok', label: 'Segna visitato', classe: 'crm-primary', icona: '🏠' }],
+            esegui: () => { segnaVisitato(a, true); return Promise.all([MARKS.queue, PIPE.queue]); },
+          });
+          if (!ok) return;
+          // Il visitato esce dalle liste operative (o entra nella vista dedicata):
+          // il re-render è sempre necessario, anche per il contatore in sidebar.
+          render();
+        })();
+        return;
+      }
+      // D48: il badge ⚠ apre direttamente il dettaglio (la riga è già aperta,
+      // il click sulla riga la chiuderebbe).
+      if (ev.target.closest('[data-dup]')) {
+        ev.stopPropagation();
+        state.expanded = a.id;
+        render();
+        // Dopo il render porta il pannello duplicati nello schermo: senza
+        // questo l'operatore deve cercarlo in fondo a un dettaglio lungo.
+        const box = document.querySelector('#tbl tbody tr.detail h4');
+        if (box) box.scrollIntoView({ block: 'nearest' });
+        return;
+      }
+      if (ev.target.closest('td.svc')) return;
+      // Righe sintetiche della vista Pipeline (annuncio sparito dal radar):
+      // niente dettaglio, non c'è un annuncio reale da espandere.
+      if (a._soloPipeline) return;
+      state.expanded = state.expanded === a.id ? null : a.id;
+      render();
+    };
+    tb.onchange = (ev) => {
+      const chk = ev.target.closest('.row-sel[data-sel]');
+      if (!chk) return;
+      const tr = chk.closest('tr.row');
+      if (!tr) return;
+      const a = adById(tr.dataset.id);
+      if (!a) return;
+      setSelected(a, chk.checked);
+      tr.classList.toggle('is-selected', chk.checked);
+      updateSelUi(rows);
+    };
+    const gestisciScartoClick = async (ev, bs, br, bn, bp) => {
+      if (bp) {
+        // Vista Pipeline: rimozione (con conferma) della trattativa di riga.
+        const a = rows.find((x) => String(x.id) === bp.dataset.pipeDel);
+        if (!a) return;
+        pipeRimuovi(a);
+        return;
+      }
+      if (bn) {
+        const a = adById(bn.dataset.nonvisitato);
+        if (!a) return;
+        await rimettiInGioco(a);
+        return;
+      }
+      if (!bs && !br) return;
+      const a = adById((bs || br).dataset.scarta || (bs || br).dataset.ripristina);
+      if (!a) return;
+      if (bs) {
+        const fatto = await scartaDaBottone(bs, a);
+        if (!fatto) return; // conferma o modale annullata
+        state.expanded = null;
+      } else {
+        const fatto = await ripristinaConConferma(a);
+        if (!fatto) return;
+        // Ripristino dal 🗑 di riga: un eventuale dettaglio aperto resta aperto.
+        if (!br.classList.contains('scarta-btn')) state.expanded = null;
+      }
+      render();
+    };
+    // Nessun listener per riga da rimuovere: il tbody viene sostituito in blocco.
+    updateSelUi(rows);
+    refreshPrefCounts();
   }
 
   // ------------------------------------------------------------- CRM valutazioni
