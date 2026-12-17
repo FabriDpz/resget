@@ -89,12 +89,12 @@ const esiti = (ad) => { const v = valuta({ ...ad }, { stadio: 'build', maxKm: 3,
   check('mq assente: non convertito in zero, MIC non escluso per superficie', !senza.v.esiti.MIC.reasonCodes.includes('min-superficie'));
 }
 {
-  const alTetto = esiti({ ...base, superficieMq: 60, locali: 3, camere: 2, prezzo: 160000 });
-  check('BIG al tetto 160k: Selezionato', alTetto.BIG === 'Selezionato');
-  const sopra = esiti({ ...base, superficieMq: 60, locali: 3, camere: 2, prezzo: 160001 });
-  check('160.001 €: BIG, SMA e MIC esclusi per tetto (160/150/130k)', sopra.BIG === 'Escluso' && sopra.v.esiti.BIG.reasonCodes.includes('tetto-prezzo') && sopra.v.esiti.SMA.reasonCodes.includes('tetto-prezzo') && sopra.v.esiti.MIC.reasonCodes.includes('tetto-prezzo'));
-  const soloSma = esiti({ ...base, superficieMq: 60, locali: 3, camere: 2, prezzo: 155000 });
-  check('155.000 € (150k < p ≤ 160k): BIG Selezionato, tetto esclude SOLO SMA e MIC (per-profilo)', soloSma.BIG === 'Selezionato' && soloSma.v.esiti.SMA.reasonCodes.includes('tetto-prezzo') && soloSma.v.esiti.MIC.reasonCodes.includes('tetto-prezzo') && !soloSma.v.esiti.BIG.reasonCodes.includes('tetto-prezzo'));
+  const alTetto = esiti({ ...base, superficieMq: 60, locali: 3, camere: 2, prezzo: 170000 });
+  check('BIG al tetto 170k: Selezionato', alTetto.BIG === 'Selezionato');
+  const sopra = esiti({ ...base, superficieMq: 60, locali: 3, camere: 2, prezzo: 170001 });
+  check('170.001 €: BIG, SMA e MIC esclusi per tetto (170/150/130k)', sopra.BIG === 'Escluso' && sopra.v.esiti.BIG.reasonCodes.includes('tetto-prezzo') && sopra.v.esiti.SMA.reasonCodes.includes('tetto-prezzo') && sopra.v.esiti.MIC.reasonCodes.includes('tetto-prezzo'));
+  const soloSma = esiti({ ...base, superficieMq: 60, locali: 3, camere: 2, prezzo: 165000 });
+  check('165.000 € (150k < p ≤ 170k): BIG Selezionato, tetto esclude SOLO SMA e MIC (per-profilo)', soloSma.BIG === 'Selezionato' && soloSma.v.esiti.SMA.reasonCodes.includes('tetto-prezzo') && soloSma.v.esiti.MIC.reasonCodes.includes('tetto-prezzo') && !soloSma.v.esiti.BIG.reasonCodes.includes('tetto-prezzo'));
   const soloBig2 = esiti({ ...base, superficieMq: 60, locali: 3, camere: 2, prezzo: 145000 });
   check('145.000 €: nessun tetto violato per BIG/SMA; SMA escluso per camere (2≠1)', soloBig2.BIG === 'Selezionato' && !soloBig2.v.esiti.SMA.reasonCodes.includes('tetto-prezzo') && soloBig2.v.esiti.SMA.reasonCodes.includes('camere-min-max'));
   check('MIC al tetto 130k incluso, 130.001 escluso', esiti({ ...base, superficieMq: 30, prezzo: 130000 }).MIC === 'Selezionato' && esiti({ ...base, superficieMq: 30, prezzo: 130001 }).MIC === 'Escluso');

@@ -457,7 +457,7 @@ export function detectAuction(ad) {
   return `Asta giudiziaria: "${(m ? m[0] : text).trim().slice(0, 140)}…"`;
 }
 
-// BIG: ≤160k, ≥2 camere reali, ≥2 locali (bilocali solo se convertibili).
+// BIG: ≤170k, ≥2 camere reali, ≥2 locali (bilocali solo se convertibili).
 // SMA: ≤150k, esattamente 1 camera reale, ≥1 locale, ≥45 m².
 // MIC (decisione utente 10/12/2026): ≤130k, ZERO camere separate (ambiente
 // unico), ≥1 locale, ≥20 m². Il monolocale è un segmento a sé: la promozione
@@ -467,7 +467,7 @@ export function detectAuction(ad) {
 // consumatori esistenti). minSuperficie 45 m² resta invariata su BIG/SMA
 // (D17, 09/12). La costante MONOLOCALE_MIN_MQ non è più usata nei filtri.
 export const PROFILES = {
-  big: { label: 'BIG', maxPrezzo: 160000, minCamere: 2, maxCamere: null, minLocali: 2, minSuperficie: 45, bilocaliRule: true, monolocaleIsCamera: false },
+  big: { label: 'BIG', maxPrezzo: 170000, minCamere: 2, maxCamere: null, minLocali: 2, minSuperficie: 45, bilocaliRule: true, monolocaleIsCamera: false },
   sma: { label: 'SMA', maxPrezzo: 150000, minCamere: 1, maxCamere: 1, minLocali: 1, minSuperficie: 45, bilocaliRule: false, monolocaleIsCamera: false },
   mic: { label: 'MIC', maxPrezzo: 130000, minCamere: 0, maxCamere: 0, minLocali: 1, minSuperficie: 20, bilocaliRule: false, monolocaleIsCamera: false },
 };

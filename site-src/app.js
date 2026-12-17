@@ -3238,7 +3238,7 @@
     selezionati: 'Gli stessi annunci della Mappa (BIG, poi SMA, poi MIC) in tabella: filtro Profilo e colore per categoria. Sola lettura',
     oggi: 'Coda per urgenza: trattative pendenti, riaperte, ribassate, nuove e selezionate dal supporter',
     novita: 'Nuovi e ribassati dall\'ultimo run',
-    big: '≤160k, almeno 2 camere',
+    big: '≤170k, almeno 2 camere',
     sma: '≤150k, 1 camera',
     mic: '≤130k, monolocale (0 camere separate)',
     tutti: 'Tutti gli annunci target (no ottimo/ristrutturato) — colonna FLIP: ROI netto dei candidati',

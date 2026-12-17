@@ -35,7 +35,7 @@ dall'utente). Un annuncio viene valutato rispetto a **entrambi** i profili.
 |---|---|---|
 | Contratto | Vendita (`idContratto=1`) | = BIG |
 | Categoria | Case / Appartamenti (`idCategoria=1`) | = BIG |
-| Budget massimo | **€ 160.000** | **€ 150.000** |
+| Budget massimo | **€ 170.000** | **€ 150.000** |
 | Camere da letto | **minimo 2 camere reali, verificate sulla planimetria** (§2ter) | **esattamente 1 camera reale, verificata sulla planimetria** (§2ter); in un monolocale il vano unico vale come camera **solo se ≥55 m² e la superficie è dichiarata** |
 | Locali minimi | 2 (bilocali solo se convertibili, §2bis) | **1 — anche monolocali ≥55 m²** |
 | Tipo proprietà | Piena proprietà (`ownershipTypes[0]=1`) | = BIG |
@@ -317,12 +317,12 @@ https://www.immobiliare.it/search-list/?idCategoria=1&idContratto=1&idNazione=IT
 Parametri effettivi dopo il redirect del sito:
 `idContratto=1&idCategoria=1&prezzoMassimo=160000&superficieMinima=55&localiMinimo=2&bathrooms[0]=1&ownershipTypes[0]=1&noAste=1&__lang=it` + `vrt`.
 
-**Raccolta come superset BIG+SMA+MIC**: lo script usa gli stessi URL ma con
-`localiMinimo=1` (anziché 2) e `superficieMinima=20` (minimo di raccolta MIC;
-la ricerca salvata resta un fatto storico dell'account) per includere anche i
-monolocali ≥55 m² candidati SMA e immobili sotto la soglia dimensionale dei
-profili BIG/SMA; il tetto di raccolta è 170k, con 10k di margine sopra il
-tetto BIG di 160k. I criteri per profilo
+**Raccolta come superset BIG+SMA+MIC**: lo script genera gli URL con
+`prezzoMassimo=170000`, `localiMinimo=1` (anziché 2) e `superficieMinima=20`
+(minimo di raccolta MIC; la ricerca salvata resta un fatto storico
+dell'account) per includere anche monolocali candidati MIC e immobili sotto la
+soglia dimensionale dei profili BIG/SMA. Il tetto di raccolta coincide con
+quello BIG, 170k. I criteri per profilo
 (§2: prezzo, camere, locali) sono applicati **lato script sul dettaglio di ogni
 annuncio**, non delegati ai parametri URL — la fonte di verità è questo documento.
 La ricerca salvata dell'utente sul sito resta quella originale (localiMinimo=2).
@@ -648,7 +648,7 @@ immobiliare.it/
 
 ### 11.5 Criteri invariati
 - I criteri business (§2–§2quinquies) sono **identici** per tutti i portali
-  attivi: BIG ≤160k ≥2 camere, SMA ≤150k 1 camera, superficie ≥45 m², whitelist comuni, ≤3km centri
+  attivi: BIG ≤170k ≥2 camere, SMA ≤150k 1 camera, superficie ≥45 m², whitelist comuni, ≤3km centri
   (o dentro il poligono D16), POI rank ≥25, flip con ROI verde ≥20%.
 - Le aste/NPL **non entrano** in BIG/SMA/FLIP/dedup standard (modello di vendita
   diverso, prezzo base ≠ prezzo di vendita, rischi legali).

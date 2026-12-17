@@ -29,7 +29,7 @@
   const VIEWS = {
     dashboard: { title: 'Dashboard' },
     big: {
-      title: 'BIG — ≤160k, ≥2 camere',
+      title: 'BIG — ≤170k, ≥2 camere',
       rows: () => targetAds(),
       sortKey: 'pmq', sortDir: 1,
       extra: { label: 'Esito BIG', get: (a) => a.esito, options: ['Selezionato', 'Escluso'] },

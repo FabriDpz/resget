@@ -36,7 +36,7 @@ export const DECISION_QUESTIONS = {
   promettente: {
     type: 'score',
     instructions:
-      'Per un piccolo investitore (budget 160.000 €, zona Bologna/Pianoro/San Lazzaro, obiettivo acquisto a sconto e rivendita dopo ristrutturazione leggera): quanto è promettente questo annuncio? Considera prezzo vs zona, stato, giorni sul mercato, ribassi e tipo di venditore.',
+      'Per un piccolo investitore (budget 170.000 €, zona Bologna/Pianoro/San Lazzaro, obiettivo acquisto a sconto e rivendita dopo ristrutturazione leggera): quanto è promettente questo annuncio? Considera prezzo vs zona, stato, giorni sul mercato, ribassi e tipo di venditore.',
     criteria: [
       'basso: scarso margine, prezzo già tirato o rischi alti',
       'medio: margine discreto, merita un approfondimento',

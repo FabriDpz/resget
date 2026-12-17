@@ -46,7 +46,7 @@ export const CRITERI = [
   // ---- prezzo ---------------------------------------------------------------
   { id: 'prezzo-nota', ambito: 'tutti', decisione: 'D2 (regola utente 22/11), D21 (spesa)', parametro: null, funzione: { file: 'core/filters.mjs', nome: 'detectTrattativaRiservata' }, stadio: 'dettaglio', politica: 'fail-closed', test: 'test-text-rules.mjs', note: 'trattativa riservata MAI; prezzo assente = budget non verificabile; prezzo-spesa azzerato da marcaPrezzoSpesaDaTesto' },
   { id: 'prezzo-da-testo', ambito: 'tutti', decisione: 'D21 (supera "vince il testo" del 2026-12-08 sera,5)', parametro: null, funzione: { file: 'core/text-rules.mjs', nome: 'correggiPrezzoDaTesto' }, stadio: 'dettaglio', politica: 'verifica', test: 'test-text-rules.mjs', note: 'testo vince verso l’ALTO o su card implausibile (<10k); ribasso forte con card plausibile → prezzo scheda + prezzoDiscordante; accessori/spese esclusi; rollback correzioni storiche non confermate' },
-  { id: 'tetto-prezzo', ambito: 'per-profilo', decisione: 'D2, D17 (SMA 150k), D18 (MIC 130k)', parametro: { file: 'core/filters.mjs', export: 'PROFILES' }, funzione: { file: 'core/filters.mjs', nome: 'applyFilters' }, stadio: 'card', politica: 'fail-closed', test: 'test-superficie.mjs', note: 'tetto inclusivo; l’esclusione colpisce solo i profili interessati; lead affitto: tetto NON applicabile (canone ≠ prezzo vendita)' },
+  { id: 'tetto-prezzo', ambito: 'per-profilo', decisione: 'D2, D17 (SMA 150k), D18 (MIC 130k), 2026-12-17 (BIG 170k)', parametro: { file: 'core/filters.mjs', export: 'PROFILES' }, funzione: { file: 'core/filters.mjs', nome: 'applyFilters' }, stadio: 'card', politica: 'fail-closed', test: 'test-catalogo.mjs', note: 'tetto inclusivo; l’esclusione colpisce solo i profili interessati; lead affitto: tetto NON applicabile (canone ≠ prezzo vendita)' },
   { id: 'scheda-valutabile', ambito: 'tutti', decisione: 'D2 (scheda vuota 22/11)', parametro: null, funzione: { file: 'core/filters.mjs', nome: 'applyFilters' }, stadio: 'dettaglio', politica: 'fail-closed', test: 'test-qualita-dati.mjs', note: 'descrizione <25 char = non valutabile; errore di rete ≠ scheda vuota (coda falliti, retry)' },
   // ---- stato ----------------------------------------------------------------
   { id: 'stato-flip-inutile', ambito: 'tutti', decisione: 'D2 (regola utente 22/11), 2026-12-11 (ristrutturato dal testo)', parametro: null, funzione: { file: 'core/filters.mjs', nome: 'detectStatoFlipInutile' }, stadio: 'dettaglio', politica: 'fail-open', test: 'test-qualita-dati.mjs', note: 'ottimo/ristrutturato/nuovo MAI nei target; stato vuoto = in valutazione; ristrutturazione già eseguita dal testo conta' },
@@ -73,7 +73,7 @@ export const CRITERI = [
 
 // Versione della policy: cambia quando cambiano regole/parametri del catalogo.
 // Serve a distinguere un cambio di policy da un nuovo annuncio nei replay.
-export const POLICY_VERSION = '2026-12-13.1';
+export const POLICY_VERSION = '2026-12-17.1';
 
 export function criterio(id) {
   return CRITERI.find((c) => c.id === id) || null;

@@ -207,7 +207,7 @@ Per modificare la dashboard globale si interviene in `site-src/` e si rigenera `
 
 ## Regole e passaggi complementari
 
-I profili correnti sono definiti in `core/filters.mjs`: BIG ha prezzo massimo 160.000 € e almeno due camere; SMA ha prezzo massimo 150.000 € e una camera. Entrambi hanno superficie minima configurata di 45 m² (la regola "il monolocale vale come camera" resta a 55 m²), con regole aggiuntive per i diversi casi. I valori geografici predefiniti sono distanza massima 3 km dai centri di riferimento (o dentro l'area designata a poligono) e punteggio POI minimo 25.
+I profili correnti sono definiti in `core/filters.mjs`: BIG ha prezzo massimo 170.000 € e almeno due camere; SMA ha prezzo massimo 150.000 € e una camera. Entrambi hanno superficie minima configurata di 45 m² (la regola "il monolocale vale come camera" resta a 55 m²), con regole aggiuntive per i diversi casi. I valori geografici predefiniti sono distanza massima 3 km dai centri di riferimento (o dentro l'area designata a poligono) e punteggio POI minimo 25.
 
 Le esclusioni comprendono, tra le altre, trattativa riservata, aste, affitti nelle selezioni di vendita, nuda proprietà e immobili già ristrutturati o nuovi. Gli affitti privati idonei possono comparire nella vista separata dei lead. Gli esiti dipendono anche dalla verificabilità dei campi: per il dettaglio operativo valgono le funzioni dei filtri e [DECISIONI.md](DECISIONI.md).
 
