@@ -63,6 +63,34 @@ evidenza (probe JSON, selettori verificati) che finisce negli adapter Playwright
 - Dopo un 403 persistente: Flusso 1 per distinguere blocco per-profilo da drift DOM
   (caso wikicasa 19/11: browser reale OK, Playwright 403 → cooldown, non fix adapter).
 
+## Regola obbligatoria — apprendimento operativo sito per sito
+
+Ogni esecuzione di scrape deve lasciare evidenze sufficienti per correggere il run
+successivo. Non fermarsi al conteggio finale e non dichiarare riuscita una raccolta
+con errori, paginazione incompleta o zero dettagli importati.
+
+1. Prima di avviare, identificare il log e il riepilogo attesi per ciascun portale.
+   Con `run-all`, conservare `logs/run-<stamp>/<portale>.log`,
+   `logs/run-<stamp>/report.json`, il `run-summary` e gli eventuali post-mortem;
+   con uno scraper avviato direttamente, salvare stdout/stderr in un log persistente
+   sotto `logs/run-<stamp>/` e conservare il relativo `run-summary`.
+2. Dopo ogni run, leggere il log del singolo sito insieme al suo riepilogo e
+   controllare exit code, blocchi/cooldown, pagine e card raccolte, dettagli visitati,
+   fallimenti accodati e file effettivamente salvati. Se un dato manca, dichiararlo;
+   non inferire il successo da un exit code isolato.
+3. Per ogni errore o resa zero, classificare la causa per sito: anti-bot/403/429/CAPTCHA,
+   timeout/rete, overlay o paginazione, selettori/DOM, errore di dettaglio o filtro
+   legittimo. Registrare evidenza, fase, pagina/annuncio coinvolti e se i dati parziali
+   sono stati conservati. Rispettare sempre i cooldown; nessun retry che aggiri un blocco.
+4. Correggere l'adapter o il flusso del sito responsabile. Modificare un helper condiviso
+   solo dopo aver verificato i suoi consumatori e i relativi comportamenti. Aggiungere
+   una regressione mirata, poi ripetere solo il portale interessato e rileggere il nuovo
+   log prima di procedere con altri siti o con il deploy.
+5. Nel resoconto finale riportare per portale esito, causa/evidenza, modifica applicata,
+   test e percorso dei log. Se il run è bloccato o parziale, non pubblicare dati vecchi
+   come se fossero il risultato del run corrente; chiedere prima di procedere col deploy
+   quando questo non è già stato autorizzato esplicitamente.
+
 ## Flusso 3 — Login per la raccolta (profili Playwright)
 
 Il login fatto nel browser reale NON travasa nei profili `<portale>/profile/`.

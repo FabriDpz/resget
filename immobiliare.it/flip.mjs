@@ -77,11 +77,11 @@ export function computeMedians(ads) {
       arvMq = override;
       fonte = CFG.arvOverrideMq[zk] != null ? 'override zona' : 'override comune';
       comparabili = n(zoneGood, zk);
-    } else if (n(zoneGood, zk) >= CFG.reno.minComparabiliZona) {
+    } else if (n(zoneGood, zk) >= CFG.flip.minComparabiliZona) {
       arvMq = med(zoneGood, zk);
       fonte = 'mediana zona (buono stato)';
       comparabili = n(zoneGood, zk);
-    } else if (n(comuneGood, comune) >= CFG.reno.minComparabiliZona) {
+    } else if (n(comuneGood, comune) >= CFG.flip.minComparabiliZona) {
       arvMq = med(comuneGood, comune);
       fonte = 'mediana comunale (buono stato)';
       comparabili = n(comuneGood, comune);

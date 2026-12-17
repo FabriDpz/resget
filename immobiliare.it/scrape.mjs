@@ -693,8 +693,24 @@ async function main() {
   const startedAt = Date.now();
   const adsAtStart = ads.length;
   const save = async () => {
-    runFlipAnalysis(ads);
-    fs.writeFileSync(jsonPath, JSON.stringify(ads, null, 2));
+    try {
+      fs.writeFileSync(jsonPath, JSON.stringify(ads, null, 2));
+    } catch (e) {
+      runError = runError || `Salvataggio JSON: ${e.message}`;
+      process.exitCode = 1;
+      log(`Salvataggio JSON fallito (${jsonPath}):`, e);
+      return false;
+    }
+    try {
+      runFlipAnalysis(ads);
+      fs.writeFileSync(jsonPath, JSON.stringify(ads, null, 2));
+      return true;
+    } catch (e) {
+      runError = runError || `Analisi FLIP: ${e.message}`;
+      process.exitCode = 1;
+      log('Analisi FLIP non completata; conservato il JSON grezzo:', e);
+      return false;
+    }
   };
   process.on('SIGINT', async () => {
     log('Interrotto: salvo i dati raccolti…');
@@ -782,20 +798,25 @@ async function main() {
     }
   } finally {
     if (ads.length) {
-      await save();
+      const saved = await save();
       const sel = ads.filter((a) => a.esito === 'Selezionato').length;
       const selSma = ads.filter((a) => a.esito !== 'Selezionato' && a.esitoSma === 'Selezionato').length;
       const flipN = ads.filter((a) => a.flip?.candidato).length;
-            log(`Completato: ${ads.length} annunci (${sel} selezionati BIG, ${selSma} selezionati SMA, ${flipN} candidati FLIP).`);
+      log(`${saved ? 'Completato' : 'Parziali salvati'}: ${ads.length} annunci (${sel} selezionati BIG, ${selSma} selezionati SMA, ${flipN} candidati FLIP).`);
       log(`JSON:  ${jsonPath}`);
-      rebuildSite(jsonPath);
+      if (saved) rebuildSite(jsonPath);
     } else {
       log('Nessun dato raccolto.');
     }
+    const browserClosedBeforeCleanup = browserClosed;
     try { await context.close(); } catch { /* già chiuso */ }
     // Run completato senza blocchi (nemmeno browser chiuso a metà): azzera il
     // cooldown. Su blocco il cooldown è già stato registrato nel catch.
-    if (!blocked && !browserClosed && !runError && !partialReasons.length) recordSuccess(HEALTH_ID);
+    if (!blocked && !browserClosedBeforeCleanup && !runError && !partialReasons.length) recordSuccess(HEALTH_ID);
+    const finalPartialReasons = [...partialReasons];
+    if (blocked) finalPartialReasons.push(`bloccato: ${blocked}`);
+    if (runError) finalPartialReasons.push(`errore: ${runError}`);
+    if (browserClosedBeforeCleanup) finalPartialReasons.push('browser chiuso prima del completamento');
     // Summary del run (miglioria D): run-all lo legge per il report globale.
     try {
       const summary = {
@@ -809,15 +830,15 @@ async function main() {
         resumed: adsAtStart,
         failed: 0,
         blocked,
-        partial: partialReasons.length > 0,
-        partialReasons,
+        partial: finalPartialReasons.length > 0,
+        partialReasons: finalPartialReasons,
         error: runError,
         json: path.basename(jsonPath),
       };
       fs.writeFileSync(path.join(OUTPUT_DIR, `run-summary-${stamp}.json`), JSON.stringify(summary, null, 2));
     } catch (e) { log(`Summary non scritto: ${e.message}`); }
     if (blocked) process.exitCode = 3;
-    else if (runError || partialReasons.length) process.exitCode = 1;
+    else if (runError || partialReasons.length || browserClosedBeforeCleanup) process.exitCode = 1;
   }
 }
 

@@ -1,8 +1,9 @@
-import { latestPortalOutput, listOutputFiles, observationTime } from './core/output-files.mjs';
+import { latestCompletePortalOutput, listOutputFiles, observationTime } from './core/output-files.mjs';
 // ---------------------------------------------------------------------------
 // Generatore del sito statico UNIFICATO multi-portale (punto sintetico GLOBAL).
 // Uso: node build-site.mjs [--out <dir>] [--no-ledger]
-// Aggrega l'ultimo JSON di ogni portale attivo, deduplica cross-portale e
+// Aggrega l'ultimo JSON completo di ogni portale attivo (salta run parziali/bloccati),
+// deduplica cross-portale e
 // produce la sezione GLOBAL con statistiche flip. Il sito si apre con doppio
 // clic su site/index.html (nessun server): dati embeddati in data.js (no CORS).
 // ---------------------------------------------------------------------------
@@ -148,7 +149,7 @@ const DEFERRED = [
   { id: 'invimit', name: 'Invimit', motivo: 'Vetrina aste RAN/confronto competitivo (schede PDF): sezione Aste dedicata.' },
 ];
 
-const latestJson = (portal) => latestPortalOutput(__dirname, portal);
+const latestJson = (portal) => latestCompletePortalOutput(__dirname, portal, { log: console.warn });
 
 // Indice storico Lifull per il recupero testo delle card cieche mitula/trovit
 // (gemello informato sparito dal feed: Roveri→CSP, Musiano→locato 2030).
