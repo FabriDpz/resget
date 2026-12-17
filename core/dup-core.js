@@ -643,6 +643,11 @@
       fontiChiavi: Array.isArray(ad.fonti)
         ? ad.fonti.map(function (f) { return (f && f.portale && f.id) ? String(f.portale) + ':' + String(f.id) : ''; }).filter(Boolean)
         : [],
+      // URL delle fonti gemelle: servono alla ricerca LIKE sugli annunci
+      // originali (oltre a url e urlOrigine).
+      fontiUrls: Array.isArray(ad.fonti)
+        ? ad.fonti.map(function (f) { return (f && f.url) ? String(f.url) : ''; }).filter(Boolean)
+        : [],
       _fonte: fonte,
       _portale: ad.portale || portale || '',
       _raw: ad,
@@ -881,17 +886,52 @@
     var stop = /^(di|del|della|delle|dei|degli|dello|da|dal|dalla|dalle|a|al|alla|alle|in|su|il|la|lo|le|i|gli|un|una)$/;
     return norm(text).split(/\s+/).filter(function (w) { return w && !stop.test(w); });
   }
+  // LIKE sugli URL: sottostringa case-insensitive, non parole intere (gli URL
+  // contengono punteggiatura, numeri e protocolli che `norm()` distruggerebbe).
+  function normUrl(text) {
+    return String(text || '')
+      .toLowerCase()
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  }
+  function paroleUrl(query) {
+    return normUrl(query).split(/\s+/).filter(Boolean);
+  }
+  // Tutti gli URL dell'annuncio: link corrente, URL originario e URL delle
+  // fonti gemelle (globali e portali grezzi).
+  function urlAnnuncio(ad) {
+    var urls = [];
+    function add(u) { if (u && urls.indexOf(String(u)) < 0) urls.push(String(u)); }
+    add(ad.url);
+    add(ad.urlOrigine);
+    (Array.isArray(ad.fontiUrls) ? ad.fontiUrls : []).forEach(add);
+    (Array.isArray(ad.fonti) ? ad.fonti : []).forEach(function (f) { if (f) add(f.url); });
+    return urls;
+  }
   function cercaTitoli(pool, query, opts) {
     var o = opts || {}, tokens = paroleRicerca(query);
     if (!tokens.length) return [];
+    var urlTokens = paroleUrl(query);
+    var queryUrl = normUrl(query).trim();
     var out = [];
     pool.forEach(function (ad) {
       var fields = ['titolo', 'indirizzo', 'zona'];
+      var matchTesto = false;
       for (var i = 0; i < fields.length; i++) {
         var words = paroleRicerca(ad[fields[i]]);
         if (tokens.every(function (t) { return words.indexOf(t) >= 0; })) {
           out.push({ ad: ad, punteggio: norm(ad[fields[i]]) === norm(query) ? 1 : 0.95 - i * 0.05,
             campo: fields[i], chiave: chiave(ad) });
+          matchTesto = true;
+          break;
+        }
+      }
+      if (matchTesto || !urlTokens.length) return;
+      var urls = urlAnnuncio(ad);
+      for (var u = 0; u < urls.length; u++) {
+        var nurl = normUrl(urls[u]);
+        if (urlTokens.every(function (t) { return nurl.indexOf(t) >= 0; })) {
+          out.push({ ad: ad, punteggio: nurl === queryUrl ? 0.9 : 0.85,
+            campo: 'url', url: urls[u], chiave: chiave(ad) });
           break;
         }
       }

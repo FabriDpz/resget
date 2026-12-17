@@ -3524,7 +3524,9 @@
     if (!v || !v.rows) return [];
     let rows = v.rows();
     const q = $('#q').value.trim().toLowerCase();
-    if (q) rows = rows.filter((a) => [a.id, a.titolo, a.zona, a.comune, a.agenzia, a.indirizzo, (a.fonti || []).map((f) => f.portale).join(' ')].join(' ').toLowerCase().includes(q));
+    if (q) rows = rows.filter((a) => [a.id, a.titolo, a.zona, a.comune, a.agenzia, a.indirizzo,
+      (a.fonti || []).map((f) => f.portale).join(' '),
+      [a.url, a.urlOrigine, ...(a.fonti || []).map((f) => f.url)].filter(Boolean).join(' ')].join(' ').toLowerCase().includes(q));
     const fz = $('#f-zona').value;
     if (fz) rows = rows.filter((a) => subzona(a.zona) === fz);
     const fs = $('#f-stato').value;
@@ -4931,7 +4933,7 @@
     const q = $('#q').value.trim();
     const el = $('#dup-body');
     if (!q) {
-      el.innerHTML = '<div class="motiv">Scrivi qualcosa nella casella di ricerca (indirizzo, zona o parole del titolo) e premi di nuovo 🔍.</div>';
+      el.innerHTML = '<div class="motiv">Scrivi qualcosa nella casella di ricerca (indirizzo, zona, parole del titolo o un pezzo di URL) e premi di nuovo 🔍.</div>';
       document.body.classList.add('dup-open');
     $('#dup-modal').classList.remove('hidden');
     $('#dup-close')?.focus();
@@ -4944,7 +4946,7 @@
     // Contesto: quanti dei risultati sono già vincitori di un cluster (quindi
     // visibili nella vista) e quanti sono gemelli fusi o annunci scartati.
     const inVista = new Set((dupPool(false) || []).map(dupKey));
-    const etichette = { titolo: 'titolo', indirizzo: 'indirizzo', zona: 'zona' };
+    const etichette = { titolo: 'titolo', indirizzo: 'indirizzo', zona: 'zona', url: 'URL' };
     const righe = hit.map((r) => {
       const ad = r.ad;
       const stato = inVista.has(r.chiave) ? '<span class="badge info">in vista</span>' : '<span class="badge giallo">fuori vista</span>';
@@ -4953,7 +4955,7 @@
         <div class="dup-head"><span class="badge ${pct >= 85 ? 'verde' : 'info'}">${pct}%</span> <b>${esc(portalName(ad.portale))}</b> ${stato} <a class="id-link" href="${esc(ad.url)}" target="_blank" rel="noopener">${esc(shortId(ad.id))}</a></div>
         <div class="dup-tit">${esc(ad.titolo || '')}</div>
         <div class="motiv">${[eur(ad.prezzo), ad.superficieMq != null ? ad.superficieMq + ' m²' : '', ad.comune, ad.zona].filter(Boolean).map(esc).join(' · ')}</div>
-        <div class="dup-motivi"><span class="badge info">match su ${esc(etichette[r.campo] || r.campo)}</span></div>
+        <div class="dup-motivi"><span class="badge info">match su ${esc(etichette[r.campo] || r.campo)}</span>${r.campo === 'url' && r.url ? ` <a class="id-link" href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.url.length > 60 ? r.url.slice(0, 57) + '…' : r.url)}</a>` : ''}</div>
       </div>`;
     }).join('');
     el.innerHTML = `<div class="motiv">«${esc(q)}» — ${hit.length} risultat${hit.length === 1 ? 'o' : 'i'} su ${pool.length} annunci del corpus (inclusi scartati e gemelli già fusi). Confronto in ${ms} ms.</div>

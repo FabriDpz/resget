@@ -4613,10 +4613,18 @@ reali (55 a 0.70, 5 a 0.65).
 
 **Ricerca su tutti i titoli.** Pulsante dedicato accanto alla casella di
 ricerca: `cercaTitoli()` attraversa il corpus intero, non la vista corrente,
-e riporta per ogni hit il campo che ha fatto match (titolo / indirizzo / zona)
-e se l'annuncio è «in vista» o «fuori vista». Risponde letteralmente alla
+e riporta per ogni hit il campo che ha fatto match (titolo / indirizzo / zona /
+URL) e se l'annuncio è «in vista» o «fuori vista». Risponde letteralmente alla
 domanda «questo immobile l'abbiamo già preso?», perché include scartati e
 gemelli fusi. Costo: ~10 ms su 1.444 annunci.
+
+**Ricerca LIKE sull'URL originale.** Oltre a titolo/indirizzo/zona, `cercaTitoli()`
+ricerca in LIKE case-insensitive (sottostringa, non parole intere, perché gli URL
+contengono punteggiatura e numeri) su `url`, `urlOrigine` e sugli URL delle fonti
+gemelle esposti in `normalizzaAd` come `fontiUrls`. L'hit riporta `campo: 'url'`
+con l'URL che ha fatto match; il punteggio è 0.9 per l'URL esatto e 0.85 per il
+match parziale. Anche il filtro della tabella (`currentRows()`) include
+`url`, `urlOrigine` e `fonti[].url`.
 
 **Fedeltà del gemello — il punto critico.** `similarity()` è ~200 righe con
 molti rami e la parità NON si può assumere. `test-dup-core.mjs` la prova su

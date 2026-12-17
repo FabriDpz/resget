@@ -224,9 +224,13 @@ function runPortal(portal, logDir, opts = {}) {
       const icon = busyRun ? '⏭' : blockedRun ? '⛔' : ok ? '✔' : '✖';
       if (busyRun) log(`⏭ ${portal}: già in esecuzione altrove (lock), saltato.`);
       const extra = summary && summary.failed ? `, ${summary.failed} falliti in coda` : '';
+      const partialNote = summary && summary.partial
+        ? `, raccolta parziale${summary.partialReasons?.length ? `: ${summary.partialReasons.join('; ')}` : ''}`
+        : '';
+      const errorNote = summary && summary.error ? `, errore: ${summary.error}` : '';
       const wNote = watchdog ? ` — ${watchdog.reason.toUpperCase()}: ${watchdog.detail}` : '';
       const eNote = spawnError.message ? ` — spawn fallito: ${spawnError.message}` : '';
-      log(`${icon} ${portal} (${mins} min, exit ${code}${signal ? `, ${signal}` : ''})${counts}${extra}${wNote}${eNote}${blockedRun && !watchdog ? ' — BLOCCATO, cooldown 24h' : ''}`);
+      log(`${icon} ${portal} (${mins} min, exit ${code}${signal ? `, ${signal}` : ''})${counts}${extra}${partialNote}${errorNote}${wNote}${eNote}${blockedRun && !watchdog ? ' — BLOCCATO, cooldown 24h' : ''}`);
 
       // Post-mortem: scritto quando il tentativo è stato interrotto dal
       // watchdog o è morto senza exit 0/3/4. È la prova dell'ultimo stato
@@ -603,6 +607,8 @@ async function main() {
           // senza --resume coincide con ads e NON sono i "nuovi veri". I nuovi
           // reali (dedup cross-run) stanno nel blocco `ledger` aggiunto sotto.
           ...(r.summary ? { ads: r.summary.ads, newAds: r.summary.newAds, big: r.summary.big, sma: r.summary.sma, failed: r.summary.failed, durationMin: r.summary.durationMin, blockReason: r.summary.blocked } : {}),
+          ...(r.summary && r.summary.partial ? { partial: true, partialReasons: r.summary.partialReasons } : {}),
+          ...(r.summary && r.summary.error ? { error: r.summary.error } : {}),
           ...(r.respawns ? { respawns: r.respawns } : {}),
           ...(r.watchdog ? { watchdog: r.watchdog.reason, watchdogDetail: r.watchdog.detail, postmortem: r.postmortem ? path.relative(ROOT, r.postmortem) : null } : {}),
         })),

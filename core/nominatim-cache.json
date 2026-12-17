@@ -14144,5 +14144,172 @@
       }
     ],
     "fetchedAt": "2026-12-14T22:32:42.309Z"
+  },
+  "via del tuscolano, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77950790,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 201502297,
+        "lat": "44.5447370",
+        "lon": "11.3669817",
+        "category": "highway",
+        "type": "unclassified",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "unclassified",
+        "name": "Via del Tuscolano",
+        "display_name": "Via del Tuscolano, Sant'Anna, Quartiere Navile, Dozza, Bologna, Emilia-Romagna, 40128, Italia",
+        "boundingbox": [
+          "44.5419046",
+          "44.5475797",
+          "11.3651622",
+          "11.3685833"
+        ]
+      },
+      {
+        "place_id": 77294110,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 150011420,
+        "lat": "44.5338700",
+        "lon": "11.3584534",
+        "category": "highway",
+        "type": "tertiary",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "tertiary",
+        "name": "Via del Tuscolano",
+        "display_name": "Via del Tuscolano, Croce Coperta, Quartiere Navile, Dozza, Bologna, Emilia-Romagna, 40128, Italia",
+        "boundingbox": [
+          "44.5311038",
+          "44.5363798",
+          "11.3571834",
+          "11.3601757"
+        ]
+      },
+      {
+        "place_id": 77473794,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 296186152,
+        "lat": "44.5372033",
+        "lon": "11.3608929",
+        "category": "highway",
+        "type": "unclassified",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "unclassified",
+        "name": "Via del Tuscolano",
+        "display_name": "Via del Tuscolano, Croce Coperta, Quartiere Navile, Dozza, Bologna, Emilia-Romagna, 40128, Italia",
+        "boundingbox": [
+          "44.5371529",
+          "44.5372781",
+          "11.3607351",
+          "11.3610416"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-16T16:27:28.006Z"
+  },
+  "via emilia ponente, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77283448,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 1119378031,
+        "lat": "44.5100392",
+        "lon": "11.2927686",
+        "category": "highway",
+        "type": "secondary",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "secondary",
+        "name": "Via Emilia Ponente",
+        "display_name": "Via Emilia Ponente, La Scala, Borgo Panigale-Reno, Casteldebole, Bologna, Emilia-Romagna, 40133, Italia",
+        "boundingbox": [
+          "44.5093440",
+          "44.5107344",
+          "11.2910131",
+          "11.2945240"
+        ]
+      },
+      {
+        "place_id": 422857486,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 1541004032,
+        "lat": "44.5088684",
+        "lon": "11.2965526",
+        "category": "highway",
+        "type": "secondary",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "secondary",
+        "name": "Via Emilia Ponente",
+        "display_name": "Via Emilia Ponente, Santa Viola, Borgo Panigale-Reno, Casteldebole, Bologna, Emilia-Romagna, 40133, Italia",
+        "boundingbox": [
+          "44.5087310",
+          "44.5090084",
+          "11.2959267",
+          "11.2971791"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-16T16:27:32.651Z"
+  },
+  "via andrea costa 131/5, bologna (bo), bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77595306,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 1704622437,
+        "lat": "44.4952908",
+        "lon": "11.3161240",
+        "category": "place",
+        "type": "house",
+        "place_rank": 30,
+        "importance": 0.00007805828946359988,
+        "addresstype": "place",
+        "name": "",
+        "display_name": "131/5, Via Andrea Costa, Saragozza, Porto-Saragozza, Bologna, Emilia-Romagna, 40134, Italia",
+        "boundingbox": [
+          "44.4952408",
+          "44.4953408",
+          "11.3160740",
+          "11.3161740"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-16T16:58:38.700Z"
+  },
+  "quarto inferiore, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77586061,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 267690019,
+        "lat": "44.5313774",
+        "lon": "11.4218061",
+        "category": "place",
+        "type": "village",
+        "place_rank": 19,
+        "importance": 0.44236263041382023,
+        "addresstype": "village",
+        "name": "Quarto Inferiore",
+        "display_name": "Quarto Inferiore, Granarolo dell'Emilia, Unione Terre di Pianura, Bologna, Emilia-Romagna, 40057, Italia",
+        "boundingbox": [
+          "44.5113774",
+          "44.5513774",
+          "11.4018061",
+          "11.4418061"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-16T17:09:02.400Z"
   }
 }

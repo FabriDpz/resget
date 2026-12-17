@@ -311,6 +311,31 @@ both('conferma forte: indirizzo uguale sblocca il punteggio pieno', (M) => {
     assert.equal(hit.length, 2, 'la ricerca deve trovare vincitore e gemello');
   });
 
+  run('cercaTitoli: LIKE sugli URL (url, urlOrigine, URL delle fonti)', (M) => {
+    const poolUrl = M.corpus({
+      global: { ads: [{
+        id: '134849411', portale: 'immobiliare', titolo: 'Trilocale a San Donato', comune: 'Bologna',
+        url: 'https://www.immobiliare.it/annunci/134849411/',
+        urlOrigine: 'https://www.immobiliare.it/annunci/134849411/?utm=old',
+        fonti: [
+          { portale: 'immobiliare', id: '134849411', url: 'https://www.immobiliare.it/annunci/134849411/' },
+          { portale: 'wikicasa', id: '31441014', url: 'https://www.wikicasa.it/annuncio/31441014' },
+        ],
+      }] },
+    });
+    const byId = M.cercaTitoli(poolUrl, '134849411');
+    assert.ok(byId.some((r) => r.campo === 'url' && /immobiliare\.it\/annunci\/134849411/.test(r.url)), 'ID nell\'URL non trovato');
+    const like = M.cercaTitoli(poolUrl, 'wikicasa.it/annuncio/31');
+    assert.ok(like.some((r) => r.campo === 'url' && r.url === 'https://www.wikicasa.it/annuncio/31441014'), 'LIKE parziale su URL fonte non trovato');
+    assert.ok(like.every((r) => r.punteggio < 0.9), 'match parziale non deve avere punteggio pieno');
+    const esatto = M.cercaTitoli(poolUrl, 'https://www.wikicasa.it/annuncio/31441014');
+    assert.equal(esatto[0].campo, 'url');
+    assert.equal(esatto[0].punteggio, 0.9, 'URL esatto deve avere punteggio 0.9');
+    // La ricerca testuale continua a funzionare e non deve generare falsi hit URL.
+    assert.equal(M.cercaTitoli(poolUrl, 'san donato')[0].campo, 'titolo');
+    assert.deepEqual(M.cercaTitoli(poolUrl, 'https://www.idealista.it/immobile/999/'), []);
+  });
+
   run('soglie: 0.75 build, 0.65 sospetto, 0.70 badge', (M) => {
     assert.equal(M.SOGLIA_BUILD, 0.75);
     assert.equal(M.SOGLIA_SOSPETTO, 0.65);

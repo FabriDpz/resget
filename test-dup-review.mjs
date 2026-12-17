@@ -37,6 +37,9 @@ await test('Fonti 22: cinque copie gia raggruppate; ricerca senza altre strade o
   // Opening any raw member keeps the same group context.
   const raw = pool.find((a) => a._fonte === 'portale');
   assert.equal(M.verificaDi(raw, pool).raggruppati.length, 5);
+  // URL delle fonti gemelle esposto in normalizzaAd per la ricerca LIKE.
+  assert.ok(a.fontiUrls.some((u) => /idealista\.it\/immobile\/37775451/.test(u)), 'fontiUrls mancante');
+  assert.ok(M.cercaTitoli(pool, 'flatsearch.it/property/7806').some((r) => r.campo === 'url'), 'ricerca LIKE URL fonte fallita');
 });
 await test('indirizzo dal titolo: civici, suffissi e accenti; stesso stabile non prova identita', () => {
   const { DUP: M } = context();

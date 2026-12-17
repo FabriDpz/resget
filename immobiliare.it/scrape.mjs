@@ -270,6 +270,7 @@ async function collectArea(page, area) {
   const found = new Map();
   let pageNum = 1;
   let prevFirstId = null;
+  let partialReason = null;
   while (pageNum <= MAX_PAGES) {
     await humanScroll(page);
     // Fonte preferita: payload XHR catturato; fallback ESATTO al DOM se vuoto.
@@ -285,30 +286,49 @@ async function collectArea(page, area) {
     }
     log(`  Pagina ${pageNum}: ${cards.length} card, ${nuovi} nuovi (totale area: ${found.size})`);
 
-    // paging naturale: click su "Successiva" o sul numero di pagina successivo
-    const next = page.locator('a', { hasText: /successiva/i }).first();
+    // Preferisci il link successivo; il DOM click resta fallback se manca href.
+    let nextLink = page.locator('a', { hasText: /successiva/i }).first();
     let hasNext = false;
-    try { hasNext = await next.isVisible({ timeout: 1500 }); } catch { /* no */ }
+    try { hasNext = await nextLink.isVisible({ timeout: 1500 }); } catch { /* no */ }
     if (!hasNext) {
       const numLink = page.locator(`a[href*="pag=${pageNum + 1}"]`).first();
       try { hasNext = await numLink.isVisible({ timeout: 1000 }); } catch { /* no */ }
-      if (hasNext) {
-        await humanPause(2000, 4500);
-        await numLink.click();
-      }
-    } else {
-      await humanPause(2000, 4500);
-      await next.click();
+      if (hasNext) nextLink = numLink;
     }
     if (!hasNext) break;
-    await page.waitForLoadState('domcontentloaded');
+
     try {
+      await humanPause(2000, 4500);
+      const href = await nextLink.getAttribute('href');
+      if (href) {
+        // Navigare all'href evita che un overlay intercetti il click sul controllo.
+        const currentUrl = new URL(page.url());
+        const targetUrl = new URL(href, currentUrl);
+        if (targetUrl.origin !== currentUrl.origin) {
+          throw new Error(`link di paginazione fuori origine: ${targetUrl.origin}`);
+        }
+        const response = await page.goto(targetUrl.href, { waitUntil: 'domcontentloaded', timeout: 60000 });
+        await checkBlocked(page, response);
+      } else {
+        await nextLink.click();
+        await page.waitForLoadState('domcontentloaded');
+      }
+      await dismissCookies(page);
       await page.waitForSelector('li.nd-list__item a[href*="/annunci/"]', { timeout: 20000 });
-    } catch { break; }
+      const nextCards = await extractCards(page);
+      if (firstId && nextCards[0]?.id === firstId) {
+        throw new Error('la pagina successiva mostra ancora gli stessi annunci');
+      }
+    } catch (e) {
+      if (e instanceof BlockedError) throw e;
+      partialReason = `pagina ${pageNum + 1}: ${e.message}`;
+      log(`  Paginazione incompleta dopo ${found.size} card (${partialReason}).`);
+      break;
+    }
     await humanPause(1500, 3000);
     pageNum++;
   }
-  return [...found.values()];
+  return { cards: [...found.values()], partialReason };
   } finally {
     cap.stop();
   }
@@ -668,6 +688,8 @@ async function main() {
   context.on('close', () => { browserClosed = true; });
   page.on('close', () => { browserClosed = true; });
   let blocked = null; // messaggio del blocco (null = nessun blocco)
+  let runError = null;
+  const partialReasons = [];
   const startedAt = Date.now();
   const adsAtStart = ads.length;
   const save = async () => {
@@ -702,8 +724,9 @@ async function main() {
       : AREAS.filter((a) => !ONLY_AREA || a.name.toLowerCase().includes(ONLY_AREA.toLowerCase()));
     const all = new Map();
     for (const area of areas) {
-      const cards = await collectArea(page, area);
+      const { cards, partialReason } = await collectArea(page, area);
       for (const c of cards) if (!all.has(c.id)) all.set(c.id, c);
+      if (partialReason) partialReasons.push(`${area.name}: ${partialReason}`);
       await humanPause(3000, 6000);
     }
     const targets = [...all.values()].filter((a) => !doneIds.has(a.id)).slice(0, MAX_ADS);
@@ -753,6 +776,8 @@ async function main() {
       recordBlock(HEALTH_ID, e.message);
       log(`STOP: ${e.message}. Nessun aggiramento delle protezioni: salvo i dati parziali. Cooldown 24h registrato.`);
     } else {
+      runError = e instanceof Error ? e.message : String(e);
+      process.exitCode = 1;
       log('Errore inatteso:', e);
     }
   } finally {
@@ -770,7 +795,7 @@ async function main() {
     try { await context.close(); } catch { /* già chiuso */ }
     // Run completato senza blocchi (nemmeno browser chiuso a metà): azzera il
     // cooldown. Su blocco il cooldown è già stato registrato nel catch.
-    if (!blocked && !browserClosed) recordSuccess(HEALTH_ID);
+    if (!blocked && !browserClosed && !runError && !partialReasons.length) recordSuccess(HEALTH_ID);
     // Summary del run (miglioria D): run-all lo legge per il report globale.
     try {
       const summary = {
@@ -784,11 +809,15 @@ async function main() {
         resumed: adsAtStart,
         failed: 0,
         blocked,
+        partial: partialReasons.length > 0,
+        partialReasons,
+        error: runError,
         json: path.basename(jsonPath),
       };
       fs.writeFileSync(path.join(OUTPUT_DIR, `run-summary-${stamp}.json`), JSON.stringify(summary, null, 2));
     } catch (e) { log(`Summary non scritto: ${e.message}`); }
     if (blocked) process.exitCode = 3;
+    else if (runError || partialReasons.length) process.exitCode = 1;
   }
 }
 
