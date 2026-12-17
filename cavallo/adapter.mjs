@@ -5,7 +5,7 @@
 //    id=realestate_search: nature_property=F, contract_property=R,
 //    relation_property=V, int_property=118, reg_property=8, prov_property=37,
 //    com_property=37006 (Bologna) / 37047 (Pianoro) / 37054 (San Lazzaro),
-//    public_price=160000, lower_price=0, categoria_rem=1 (Appartamento) / 2 (Casa indipendente).
+//    public_price=170000, lower_price=0, categoria_rem=1 (Appartamento) / 2 (Casa indipendente).
 //    (Il form UI ha select comuni popolati via AJAX srpc_switcher.php e il fill
 //    Playwright è risultato fragile: la POST form-encoded è la risposta legittima
 //    del sito alla nostra ricerca, fallback documentato e adottato.)
@@ -21,11 +21,12 @@
 import { sleep, rand, humanPause, checkBlocked, gotoResilient, BlockedError } from '../core/human.mjs';
 import { mapStato, bedroomsFromText, zonaFromDescrizione } from '../core/schema.mjs';
 import { telefonoDaJsonLd, telefonoDaHrefTel } from '../core/phone.mjs';
+import { getPortalSearchFilters } from '../core/portal-search-config.mjs';
+const { maxPrice: MAX_PREZZO, minAreaSqm: MIN_MQ } = getPortalSearchFilters('cavallo');
+
 
 const BASE = 'https://www.immobiliarecavallo.it';
-const MAX_PREZZO = 160000;
 // MIC: min 20 m² (D18); BIG/SMA filtrati a valle (45)
-const MIN_MQ = 20;
 const COMUNI = [
   { code: '37006', name: 'Bologna' },
   { code: '37047', name: 'Pianoro' },

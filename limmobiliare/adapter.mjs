@@ -6,15 +6,16 @@
 // ⚠️ Il portfolio globale include BOLZANO: filtro comune whitelist obbligatorio.
 // Card: span.price ins.property-current-price, p.property-address.
 // Dettaglio /property/<slug>/<slug>/ DOM (nessun ld+json).
-// Filtri client-side sul dettaglio: prezzo ≤160k, mq ≥20, comune whitelist.
+// Filtri client-side sul dettaglio: prezzo ≤170k, mq ≥20, comune whitelist.
 
 import { sleep, rand, humanPause, checkBlocked, gotoResilient } from '../core/human.mjs';
 import { mapStato, bedroomsFromText } from '../core/schema.mjs';
 import { telefonoDaJsonLd, telefonoDaHrefTel } from '../core/phone.mjs';
+import { getPortalSearchFilters } from '../core/portal-search-config.mjs';
+const { maxPrice: MAX_PREZZO, minAreaSqm: MIN_MQ } = getPortalSearchFilters('limmobiliare');
+
 
 const BASE = 'https://limmobiliarebologna.it';
-const MAX_PREZZO = 160000;
-const MIN_MQ = 20; // MIC: min 20 m² (D18); BIG/SMA filtrati a valle (45)
 const WHITELIST = ['San Lazzaro di Savena', 'Pianoro', 'Bologna'];
 const LISTING_URL = `${BASE}/ricerca-immobili/?status=vendita&location=bologna`;
 

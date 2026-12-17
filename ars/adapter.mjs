@@ -3,7 +3,7 @@
 //   - address + price insieme → 0 risultati (bug Directorist del sito).
 //   - address matcha anche la DESCRIZIONE → falsi positivi (comuni fuori target).
 // Strategia (due query separate, MAI address+price insieme):
-//   1) /ricerca/?directory_type=immobili-vendita&price[1]=160000&in_cat=41
+//   1) /ricerca/?directory_type=immobili-vendita&price[1]=170000&in_cat=41
 //      &custom_field[custom-number]=20-1000  (prezzo + Appartamento + mq≥20
 //      server-side, filtro verificato in audit 23/11 con mq≥40; portfolio ≤160k oggi vuoto → minLinks 0 legittimo)
 //   2) /ricerca/?directory_type=immobili-vendita&address=Pianoro  (1 villa oggi)
@@ -12,19 +12,20 @@
 // custom_field[custom-radio-2]=Da ristrutturare (stato).
 // Paginazione &paged=N. Dettaglio /immobili/<slug>/ DOM: il ld+json è
 // RealEstateAgent dell'AGENZIA, non dell'annuncio → ignorato.
-// Filtri client-side sul dettaglio: comune whitelist, prezzo ≤160k, mq ≥20.
+// Filtri client-side sul dettaglio: comune whitelist, prezzo ≤170k, mq ≥20.
 
 import { sleep, rand, humanPause, checkBlocked, gotoResilient } from '../core/human.mjs';
 import { mapStato, bedroomsFromText } from '../core/schema.mjs';
 import { telefonoDaJsonLd, telefonoDaHrefTel } from '../core/phone.mjs';
+import { getPortalSearchFilters } from '../core/portal-search-config.mjs';
+const { maxPrice: MAX_PREZZO, minAreaSqm: MIN_MQ } = getPortalSearchFilters('ars');
+
 
 const BASE = 'https://arsimmobiliare.com';
-const MAX_PREZZO = 160000;
 // MIC: min 20 m² (D18); BIG/SMA filtrati a valle (45)
-const MIN_MQ = 20;
 const WHITELIST = ['San Lazzaro di Savena', 'Pianoro', 'Bologna'];
 const QUERIES = [
-  { url: `${BASE}/ricerca/?directory_type=immobili-vendita&price%5B1%5D=160000&in_cat=41&custom_field%5Bcustom-number%5D=${MIN_MQ}-1000`, area: 'Bologna', label: `prezzo≤160k+appartamento+mq≥${MIN_MQ}` },
+  { url: `${BASE}/ricerca/?directory_type=immobili-vendita&price%5B1%5D=${MAX_PREZZO}&in_cat=41&custom_field%5Bcustom-number%5D=${MIN_MQ}-1000`, area: 'Bologna', label: `prezzo≤${MAX_PREZZO}+appartamento+mq≥${MIN_MQ}` },
   { url: `${BASE}/ricerca/?directory_type=immobili-vendita&address=Pianoro`, area: 'Pianoro', label: 'address=Pianoro' },
 ];
 

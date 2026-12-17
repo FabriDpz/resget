@@ -1,11 +1,10 @@
 // Adattatore wikicasa.it — Playwright. (casaclick.it è un alias: stesso sito.)
-// Listing: /vendita-case/{comune}/prezzo-fino-a-160000/ (path SEO).
+// Listing: /vendita-case/{comune}/prezzo-fino-a-170000/ (path SEO).
 //   ⚠️ VERIFICA BROWSER REALE 22/11: le query ?PrezzoMassimo&SuperficieMinima
 //   sono IGNORATE dal server ANCHE quando generate dal form "Filtri" del sito
 //   (URL cosmetica; reload completo → stessi risultati non filtrati).
-//   Il path SEO prezzo-fino-a-160000 è l'UNICO filtro server-side verificato
-//   (H1 "Case fino a 160.000 euro", prezzi correnti tutti ≤160k; i prezzi sopra
-//   soglia visibili nel DOM sono prezzi BARRATI pre-ribasso, non correnti).
+//   Il path SEO a 160000 è l'unico filtro server-side verificato; la raccolta
+//   ora usa la stessa forma URL a 170000, non ancora verificata live.
 //   Nessun path SEO per la superficie → filtro mq CLIENT-SIDE sulle card.
 //   Paginazione ?p=N sul path SEO (link verificati in pagina).
 // Dettaglio: JSON-LD @graph con nodo RealEstateListing → mainEntity (camere, geo,
@@ -14,6 +13,9 @@
 import { sleep, rand, humanPause, checkBlocked, gotoResilient } from '../core/human.mjs';
 import { mapStato, zonaFromDescrizione } from '../core/schema.mjs';
 import { microzonaDaSlug } from '../core/microzone.mjs';
+import { getPortalSearchFilters } from '../core/portal-search-config.mjs';
+const { maxPrice: MAX_PREZZO, minAreaSqm: MIN_MQ } = getPortalSearchFilters('wikicasa');
+
 
 const BASE = 'https://www.wikicasa.it';
 const COMUNI = [
@@ -62,7 +64,7 @@ export default {
 
   // Asserzioni verificabili da core/probe-verify.mjs (architettura ibrida D9).
   probeChecks: {
-    listingUrl: 'https://www.wikicasa.it/vendita-case/bologna/prezzo-fino-a-160000/',
+    listingUrl: `${BASE}/vendita-case/bologna/prezzo-fino-a-${MAX_PREZZO}/`,
     cardSelectors: ['a[href*="/annuncio/"]'],
     linkPattern: '\\/annuncio\\/\\d+$',
     minLinks: 5,
@@ -126,12 +128,12 @@ export default {
           const id = r.url.match(/\/annuncio\/(\d+)/)?.[1];
           if (!id || seen.has(id)) continue;   // dedup: stesso Set per comune e zona
           seen.add(id);
-          // rete client-side: prezzo corrente > budget o mq < 20 → scarta PRIMA del dettaglio
-          // (20 = minimo MIC, D18; BIG/SMA 45 m² filtrati a valle)
-          if (r.price !== null && r.price > 160000) { skipped++; continue; }
-          if (r.mq !== null && r.mq < 20) { skipped++; continue; }
+          // rete client-side: prezzo corrente > budget o mq sotto la soglia → scarta PRIMA del dettaglio
+          // (minimo MIC; BIG/SMA 45 m² filtrati a valle)
+          if (r.price !== null && r.price > MAX_PREZZO) { skipped++; continue; }
+          if (r.mq !== null && r.mq < MIN_MQ) { skipped++; continue; }
           // mq ASSENTE nella card: non scartare alla cieca (D2 fail-open), ma
-          // il dettaglio verificherà floorSize e il runner scarterà se <20.
+          // il dettaglio verificherà floorSize e il runner applicherà la soglia.
           cards.push({ id, url: r.url, area, microzona: micro });
           added++;
         }
@@ -148,7 +150,7 @@ export default {
 
     // ── Passata 1: query comunale (invariata) ──
     for (const c of COMUNI) {
-      const url = `${BASE}/vendita-case/${c.slug}/prezzo-fino-a-160000/`;
+      const url = `${BASE}/vendita-case/${c.slug}/prezzo-fino-a-${MAX_PREZZO}/`;
       log(`[wikicasa] Area ${c.name}: ${url}`);
       await sfoglia(url, c.name, c.name, 12);
 
@@ -260,7 +262,7 @@ export default {
       // <20 reale (minimo MIC, D18): flag per lo scarto nel runner
       // (post-dettaglio). null resta "in valutazione" (D2 fail-open sui dati
       // mancanti). I 20-44 m² passano: li giudica il profilo a valle.
-      fuoriTargetMq: me.floorSize?.value != null && Number(me.floorSize.value) < 20,
+      fuoriTargetMq: me.floorSize?.value != null && Number(me.floorSize.value) < MIN_MQ,
       superficieMq: me.floorSize?.value ?? null,
       piano: pianoM ? pianoM[1] : '',
       stato: mapStato(statoFromText(desc)),

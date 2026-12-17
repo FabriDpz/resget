@@ -1,5 +1,5 @@
 // Adattatore casa.it — Playwright headed.
-// Listing: /vendita/residenziale/{comune}/?priceMax=160000&page=N (SSR, link /immobili/{id}/).
+// Listing: /vendita/residenziale/{comune}/?priceMax=170000&page=N (SSR, link /immobili/{id}/).
 //   Il filtro prezzo è SERVER-SIDE solo con "priceMax" (prezzoMax/prezzo_max sono ignorati).
 //   La lista è client-rendered (no __NEXT_DATA__): card .csaSrpcard, paginazione ?page=N.
 //   I filtri/ordinamento client-side sono bloccati da DataDome (re-fetch fallisce) →
@@ -11,6 +11,9 @@
 
 import { sleep, rand, humanPause, checkBlocked, gotoResilient } from '../core/human.mjs';
 import { mapStato } from '../core/schema.mjs';
+import { getPortalSearchFilters } from '../core/portal-search-config.mjs';
+const { maxPrice: MAX_PREZZO, minAreaSqm: MIN_MQ } = getPortalSearchFilters('casait');
+
 
 const BASE = 'https://www.casa.it';
 const COMUNI = [
@@ -18,7 +21,6 @@ const COMUNI = [
   { slug: 'pianoro', name: 'Pianoro' },
   { slug: 'san-lazzaro-di-savena', name: 'San Lazzaro di Savena' },
 ];
-const MAX_PREZZO = 160000;
 
 // Estrae un valore "main" grezzo da un item delle featureLists.
 function featVal(item) {
@@ -124,7 +126,7 @@ export default {
           const p = parseInt(String(r.price).replace(/[^\d]/g, ''), 10) || null;
           if (p !== null && p > MAX_PREZZO) { skipped++; continue; }
           const mqFeat = r.feats.map((f) => f.match(/(\d{1,4})\s*m²/i)).find(Boolean);
-          if (mqFeat && parseInt(mqFeat[1], 10) < 20) { skipped++; continue; } // MIC: min 20 m²
+          if (mqFeat && parseInt(mqFeat[1], 10) < MIN_MQ) { skipped++; continue; } // MIC: min 20 m²
           cards.push({ id: r.id, url: `${BASE}/immobili/${r.id}/`, area: c.name, price: r.price, feats: r.feats, title: r.title });
           added++;
           if (cards.length >= maxAds) break;

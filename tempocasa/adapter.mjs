@@ -11,10 +11,11 @@
 import { sleep, rand, humanPause, checkBlocked, gotoResilient } from '../core/human.mjs';
 import { mapStato } from '../core/schema.mjs';
 import { telefoniNelTesto } from '../core/phone.mjs';
+import { getPortalSearchFilters } from '../core/portal-search-config.mjs';
+const { maxPrice: MAX_PREZZO, minAreaSqm: MIN_MQ } = getPortalSearchFilters('tempocasa');
+
 
 const BASE = 'https://www.tempocasa.it';
-const MAX_PREZZO = 160000;
-const MIN_MQ = 20; // MIC: min 20 m² (D18); BIG/SMA filtrati a valle (45)
 const COMUNI = [
   { slug: 'bologna', name: 'Bologna' },
   { slug: 'pianoro', name: 'Pianoro' },

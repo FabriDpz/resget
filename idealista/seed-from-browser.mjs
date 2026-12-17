@@ -1,5 +1,5 @@
 // Seed idealista da browser agent-controlled (profilo adapter WAF-bloccato).
-// Estrae le card ≤160k dalla pagina filtrata, le normalizza col core condiviso
+// Estrae le card ≤170k dalla pagina filtrata, le normalizza col core condiviso
 // e applica filtri BIG/SMA + flip. Uso: node idealista/seed-from-browser.mjs <file>
 import fs from 'node:fs';
 import path from 'node:path';
@@ -8,8 +8,10 @@ import { normalizeAd } from '../core/schema.mjs';
 import { applyProfiles, detectNonResidential } from '../core/filters.mjs';
 import { analyzeFlip } from '../core/flip.mjs';
 import { enrichAds } from '../core/enrich.mjs';
+import { getPortalSearchFilters } from '../core/portal-search-config.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const MAX_PRICE = getPortalSearchFilters('idealista').maxPrice;
 const file = process.argv[2];
 const raw = fs.readFileSync(file, 'utf8');
 // Il file è "Result: \"<json escaped>\"\nPage Title...". Estraggo il JSON.
@@ -38,7 +40,7 @@ function parseDetail(d) {
 const ads = [];
 for (const c of cards) {
   const prezzo = parsePrice(c.price);
-  if (!prezzo || prezzo > 160000) continue;
+  if (!prezzo || prezzo > MAX_PRICE) continue;
   const det = parseDetail(c.detail || '');
   // tipologia dal titolo (Monolocale/Bilocale/Trilocale/...)
   const tipM = (c.title || '').match(/^(Monolocale|Bilocale|Trilocale|Quadrilocale|Appartamento|Attico|Loft|Villa|Casa)/i);

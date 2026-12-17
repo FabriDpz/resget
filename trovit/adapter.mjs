@@ -5,19 +5,20 @@
 import { sleep, rand, humanPause, checkBlocked, gotoResilient, BlockedError } from '../core/human.mjs';
 import { bedroomsFromText } from '../core/schema.mjs';
 import { trovitOwnPhotos } from '../core/media-normalize.mjs';
+import { getPortalSearchFilters } from '../core/portal-search-config.mjs';
+const { maxPrice: MAX_PREZZO, minAreaSqm: MIN_MQ } = getPortalSearchFilters('trovit');
+
 
 const BASE = 'https://case.trovit.it';
 // ⚠️ VERIFICA BROWSER REALE 22/11: la URL SEO "-160000-euro" è "INTORNO a"
 // (il title dice "intorno 160.000 €"), non un max. Il filtro VERO è l'endpoint
 // /find della piattaforma Lifull (stesso DB di Mitula, geoId condivisi):
-//   /find?geoId={id}&operationType=sell&propertyType=apartment&maxPrice=160000&minArea=20
+//   /find?geoId={id}&operationType=sell&propertyType=apartment&maxPrice=170000&minArea=20
 //   (verifica 22/11 con minArea=40; MIC/D18: minArea ora 20, BIG/SMA filtrati a valle (45))
 // geoId verificati: Bologna=R43172, Pianoro=R43050, San Lazzaro=R43173
 // (tutte le card del comune giusto, prezzi ≤160k; i prezzi superiori visibili
 // sono prezzi BARRATI pre-ribasso). freeText=bologna matcha la PROVINCIA
 // (Monterenzio!) → mai usare freeText, sempre geoId. Paginazione &page=N.
-const MAX_PREZZO = 160000;
-const MIN_MQ = 20; // MIC: min 20 m² (D18); BIG/SMA filtrati a valle (45)
 const COMUNI = [
   { geoId: 'R43172', name: 'Bologna' },
   { geoId: 'R43050', name: 'Pianoro' },
@@ -44,7 +45,7 @@ export default {
 
   // Card article con data-id; link thribee/detailPageUrl (query preservata: stripQuery false).
   probeChecks: {
-    listingUrl: `https://case.trovit.it/find?geoId=R43172&operationType=sell&propertyType=apartment&maxPrice=160000&minArea=${MIN_MQ}`,
+    listingUrl: `https://case.trovit.it/find?geoId=R43172&operationType=sell&propertyType=apartment&maxPrice=${MAX_PREZZO}&minArea=${MIN_MQ}`,
     cardSelectors: ['article.snippet-listing', 'article[data-id]'],
     linkPattern: 'detailPageUrl=|\\/detail\\/',
     minLinks: 5,

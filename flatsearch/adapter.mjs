@@ -5,7 +5,7 @@
 // ma la home linka "Annunci per città" verso i percorsi reali, tutti pubblici.
 // robots.txt = "Allow: /" (vietati solo /api/ e /admin/). Nessun WAF osservato.
 //
-// Listing: /properties/sale/province-bologna/municipality-<slug>?price_max=160000&surface_min=20&page=N
+// Listing: /properties/sale/province-bologna/municipality-<slug>?price_max=170000&surface_min=20&page=N
 //   GOTCHA slug: gli spazi sono %20, NON trattini ("casalecchio%20di%20reno");
 //   "casalecchio-di-reno" → 404. Slug ricavati dalla pagina provincia (probe/recon-filtri.json).
 //   GOTCHA filtri: price_max E surface_min sono onorati (surface_min verificato
@@ -44,10 +44,12 @@ import { sleep, rand, humanPause, checkBlocked, gotoResilient } from '../core/hu
 import { mapStato, bedroomsFromText, zonaFromDescrizione } from '../core/schema.mjs';
 import { detectAuction } from '../core/filters.mjs';
 import { comuneContraddetto } from '../core/geo.mjs';
+import { getPortalSearchFilters } from '../core/portal-search-config.mjs';
+const { maxPrice: MAX_PREZZO, minAreaSqm: MIN_MQ } = getPortalSearchFilters('flatsearch');
+
 
 const BASE = 'https://flatsearch.it';
 const PROVINCIA = 'province-bologna';
-const MAX_PREZZO = 160000;
 
 // Slug VERIFICATI dalla pagina provincia: spazi come %20, non trattini.
 const COMUNI = [
@@ -118,7 +120,7 @@ export default {
   name: 'Flatsearch.it',
 
   probeChecks: {
-    listingUrl: 'https://www.flatsearch.it/properties/sale/province-bologna/municipality-bologna?price_max=160000&surface_min=20&ordering=-updated_at',
+    listingUrl: `https://www.flatsearch.it/properties/sale/${PROVINCIA}/municipality-bologna?price_max=${MAX_PREZZO}&surface_min=${MIN_MQ}&ordering=-updated_at`,
     cardSelectors: ['a[href*="/property/"]'],
     linkPattern: '\\/property\\/[0-9a-f-]{36}',
     minLinks: 5,
@@ -133,7 +135,7 @@ export default {
       const maxPages = 20;
       let declaredTotal = null;
       while (pageNum <= maxPages && cards.length < maxAds) {
-        const url = `${BASE}/properties/sale/${PROVINCIA}/municipality-${c.slug}?price_max=${MAX_PREZZO}&surface_min=20&ordering=-updated_at${pageNum > 1 ? `&page=${pageNum}` : ''}`;
+        const url = `${BASE}/properties/sale/${PROVINCIA}/municipality-${c.slug}?price_max=${MAX_PREZZO}&surface_min=${MIN_MQ}&ordering=-updated_at${pageNum > 1 ? `&page=${pageNum}` : ''}`;
         const resp = await gotoResilient(page, url, { log, baseWait: 25000 });
         await dismissCookies(page);
         await humanPause(2000, 3400);
@@ -187,7 +189,7 @@ export default {
           // evita di aprire il dettaglio di annunci sotto ogni profilo; i 45 m²
           // di BIG/SMA restano filtrati a valle (core/filters.mjs).
           const mqCard = parseNum((r.txt.match(/([\d.,]+)\s*m²/) || [])[1]);
-          if (mqCard !== null && mqCard < 20) { skipMq++; continue; }
+          if (mqCard !== null && mqCard < MIN_MQ) { skipMq++; continue; }
           cards.push({
             id: r.id,
             url: `${BASE}/property/${r.id}`,
@@ -199,7 +201,7 @@ export default {
           added++;
           if (cards.length >= maxAds) break;
         }
-        log(`[flatsearch] ${c.name} pag ${pageNum}: +${added} (tot ${cards.length}/${declaredTotal ?? '?'}, ${skipPrice} prezzo, ${skipMq} <20m², ${skipExcl} esclusi, ${skipSemi} semint., ${skipType} non res.)`);
+        log(`[flatsearch] ${c.name} pag ${pageNum}: +${added} (tot ${cards.length}/${declaredTotal ?? '?'}, ${skipPrice} prezzo, ${skipMq} <${MIN_MQ}m², ${skipExcl} esclusi, ${skipSemi} semint., ${skipType} non res.)`);
         if (rows.out.length === 0 || rows.empty) break;
         // ci si ferma quando il contatore dichiara di aver visto tutto
         if (declaredTotal !== null && pageNum * 20 >= declaredTotal) break;

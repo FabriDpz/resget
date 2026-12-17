@@ -12,11 +12,12 @@
 import { sleep, rand, humanPause, checkBlocked, gotoResilient } from '../core/human.mjs';
 import { mapStato, bedroomsFromText } from '../core/schema.mjs';
 import { telefonoDaJsonLd, telefonoDaHrefTel } from '../core/phone.mjs';
+import { getPortalSearchFilters } from '../core/portal-search-config.mjs';
+const { maxPrice: MAX_PREZZO, minAreaSqm: MIN_MQ } = getPortalSearchFilters('giacopini');
+
 
 const BASE = 'https://paologiacopini.it';
-const MAX_PREZZO = 160000;
 // MIC: min 20 m² (D18); BIG/SMA filtrati a valle (45)
-const MIN_MQ = 20;
 const WHITELIST = ['San Lazzaro di Savena', 'Pianoro', 'Bologna'];
 const LISTING_URL = `${BASE}/p/gli-immobili.html?cf=yes&Motivazione%5B%5D=1&Tipologia%5B%5D=1&Comune=764`;
 

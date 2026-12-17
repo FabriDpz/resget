@@ -2,14 +2,14 @@
 // ⚠️ BUG VERIFICATO 22/11, RICONFERMATO 08/12: location + max-price insieme →
 // SEMPRE 0 risultati anche con preset valido (max-price=200000+min-area=40 → 0
 // su SL, che senza prezzo ne ha 33). max-price è una SELECT a preset
-// (160000 non è un preset). Prezzo: SOLO client-side.
+// (170000 non è un preset). Prezzo: SOLO client-side.
 // ✅ min-area È un campo testo libero applicato server-side (verificato 08/12:
 // SL 33 → 26 con min-area=90; min-area=500 → 1 immobile, coerente). Adottato
 // min-area=20 su tutte le query (MIC, D18): scarta i sub-20mq server-side (su SL oggi
 // identico perché tutte le card sono ≥68mq, ma protegge Bologna/Pianoro).
 // Strategia: una query per comune SENZA prezzo:
 //   /ricerca-immobili/?status=vendita&location={comune}&min-area=20
-// + filtro CLIENT-SIDE prezzo≤160k e mq≥20 SUL DETTAGLIO (scarto loggato,
+// + filtro CLIENT-SIDE prezzo≤170k e mq≥20 SUL DETTAGLIO (scarto loggato,
 // return null, come tempocasa). Paginazione RealHomes /page/N/ sui risultati.
 // Dettaglio /immobile/<slug>/ DOM VERIFICATO 22/11: prezzo "€390,000"
 // (migliaia con VIRGOLA — le option dei preset usano lo stesso formato:
@@ -21,11 +21,12 @@
 import { sleep, rand, humanPause, checkBlocked, gotoResilient } from '../core/human.mjs';
 import { mapStato, bedroomsFromText } from '../core/schema.mjs';
 import { telefonoDaJsonLd, telefonoDaHrefTel } from '../core/phone.mjs';
+import { getPortalSearchFilters } from '../core/portal-search-config.mjs';
+const { maxPrice: MAX_PREZZO, minAreaSqm: MIN_MQ } = getPortalSearchFilters('immobiliaresanlazzaro');
+
 
 const BASE = 'https://www.immobiliaresanlazzaro.it';
 const RESULTS = `${BASE}/ricerca-immobili/`;
-const MAX_PREZZO = 160000;
-const MIN_MQ = 20; // MIC: min 20 m² (D18); BIG/SMA filtrati a valle (45)
 const LINK_RE = /\/immobile\/[^/]+\/?$/;
 const COMUNI = [
   { slug: 'bologna', name: 'Bologna' },

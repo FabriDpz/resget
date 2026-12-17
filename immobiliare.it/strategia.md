@@ -5,7 +5,7 @@
 - Requisiti completi in [requisiti-immobilare.md](./requisiti-immobilare.md) (§2 BIG/SMA, §2bis POI, §2quinquies flip, §5–§8 anti-bot).
 
 ## Accesso
-- Ricerca server-side con superset (≤160k, ≥45m², ≥1 locale) per comune (Bologna, Pianoro, San Lazzaro di Savena).
+- Ricerca server-side con tetto di raccolta ≤170k, ≥20m² e ≥1 locale; i criteri BIG/SMA restano applicati sul dettaglio per comune (Bologna, Pianoro, San Lazzaro di Savena).
 - Browser Playwright headed, profilo persistente, pause umane, scroll graduale. Cookie banner gestito.
 - CAPTCHA/403/429 → STOP graceful, salvataggio parziale, nessun aggiramento.
 - **Cooldown D4 allineato al core (23/11/2026)**: lo scraper legacy ora usa

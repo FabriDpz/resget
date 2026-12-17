@@ -1,5 +1,5 @@
 // Adattatore gabetti.it — Next.js SSR, Playwright headed.
-// Listing: /vendita/{comune}?prezzoMax=160000&mqMin=20 (filtro server-side VERIFICATO
+// Listing: /vendita/{comune}?prezzoMax=170000&mqMin=20 (filtro server-side VERIFICATO
 // 22/11 con mqMin=40: BO 10, Pianoro 1, San Lazzaro 0). Paginazione ?page=N mantenendo i filtri.
 // Dettaglio: NO JSON-LD → parsing DOM (h1, prezzo €, caratteristiche sul body
 // innerText). Comune dal path dell'URL /vendita/<comune>/<tipo>/<id>.
@@ -8,11 +8,12 @@
 
 import { sleep, rand, humanPause, checkBlocked, gotoResilient } from '../core/human.mjs';
 import { mapStato, bedroomsFromText } from '../core/schema.mjs';
+import { getPortalSearchFilters } from '../core/portal-search-config.mjs';
+const { maxPrice: MAX_PREZZO, minAreaSqm: MIN_MQ } = getPortalSearchFilters('gabetti');
+
 
 const BASE = 'https://www.gabetti.it';
-const MAX_PREZZO = 160000;
 // MIC: min 20 m² (D18); BIG/SMA filtrati a valle (45)
-const MIN_MQ = 20;
 const LINK_RE = /\/vendita\/[^/]+\/[^/]+\/\d+$/;
 const COMUNI = [
   { slug: 'bologna', name: 'Bologna' },
@@ -47,7 +48,7 @@ export default {
   name: 'Gabetti',
 
   probeChecks: {
-    listingUrl: 'https://www.gabetti.it/vendita/bologna?prezzoMax=160000&mqMin=20',
+    listingUrl: `${BASE}/vendita/bologna?prezzoMax=${MAX_PREZZO}&mqMin=${MIN_MQ}`,
     cardSelectors: ['a[href*="/vendita/"]'],
     linkPattern: '\\/vendita\\/[^/]+\\/[^/]+\\/\\d+$',
     minLinks: 3,

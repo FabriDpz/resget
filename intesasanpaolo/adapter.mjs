@@ -23,6 +23,9 @@
 
 import { sleep, rand, humanPause, gotoResilient } from '../core/human.mjs';
 import { mapStato, bedroomsFromText, zonaFromDescrizione } from '../core/schema.mjs';
+import { getPortalSearchFilters } from '../core/portal-search-config.mjs';
+const { maxPrice: MAX_PREZZO, minAreaSqm: MIN_MQ } = getPortalSearchFilters('intesasanpaolo');
+
 
 const BASE = 'https://www.proprieta.intesasanpaolo.com';
 
@@ -59,7 +62,6 @@ const COMUNI = [
   { code: '037047', name: 'Pianoro' },
   { code: '037061', name: 'Zola Predosa' },
 ];
-const MAX_PREZZO = 160000;
 
 // Il catalogo è dominato da filiali bancarie, uffici e depositi: la whitelist
 // è sulle TIPOLOGIE dichiarate, non sul testo libero (che cita "edificio a

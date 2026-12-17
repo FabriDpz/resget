@@ -1,5 +1,5 @@
 // Adattatore tecnocasa.it — Playwright (stessa piattaforma/DB di tecnorete.it).
-// Listing: /annunci/immobili/emilia-romagna/bologna/{comune}.html?max_price=160000&min_surface=20
+// Listing: /annunci/immobili/emilia-romagna/bologna/{comune}.html?max_price=170000&min_surface=20
 //   Filtri NATIVI via query (probe 21/11 su ENTRAMBI i domini: pannelli Prezzo
 //   "Prezzo max" e Superficie "Mq da" + Enter generano questi parametri; chips
 //   "Fino a 160.000 €"/"Da 40 mq" confermati; MIC/D18: min_surface ora 20). Paginazione /pag-N.html + query.
@@ -14,9 +14,11 @@
 import { sleep, rand, humanPause, checkBlocked, gotoResilient } from '../core/human.mjs';
 import { mapStato } from '../core/schema.mjs';
 import { telefoniNelTesto } from '../core/phone.mjs';
+import { getPortalSearchFilters } from '../core/portal-search-config.mjs';
+const { maxPrice: MAX_PREZZO, minAreaSqm: MIN_MQ } = getPortalSearchFilters('tecnocasa');
+
 
 const BASE_DEFAULT = 'https://www.tecnocasa.it';
-const MIN_MQ = 20; // MIC: min 20 m² (D18); BIG/SMA filtrati a valle (45)
 const COMUNI = [
   { slug: 'bologna', name: 'Bologna' },
   { slug: 'pianoro', name: 'Pianoro' },
@@ -45,7 +47,7 @@ export function makeAdapter({ id = 'tecnocasa', name = 'Tecnocasa', base = BASE_
   name,
 
   probeChecks: {
-    listingUrl: `${BASE}/annunci/immobili/emilia-romagna/bologna/bologna.html?max_price=160000&min_surface=${MIN_MQ}`,
+    listingUrl: `${BASE}/annunci/immobili/emilia-romagna/bologna/bologna.html?max_price=${MAX_PREZZO}&min_surface=${MIN_MQ}`,
     cardSelectors: ['a[href*="/vendita/"]'],
     linkPattern: '\\/vendita\\/[^/]+\\/[^/]+\\/[^/]+\\/\\d+\\.html$',
     minLinks: 3,
@@ -55,7 +57,7 @@ export function makeAdapter({ id = 'tecnocasa', name = 'Tecnocasa', base = BASE_
     const cards = [];
     const seen = new Set();
     for (const c of COMUNI) {
-      const url = `${BASE}/annunci/immobili/emilia-romagna/bologna/${c.slug}.html?max_price=160000&min_surface=${MIN_MQ}`;
+      const url = `${BASE}/annunci/immobili/emilia-romagna/bologna/${c.slug}.html?max_price=${MAX_PREZZO}&min_surface=${MIN_MQ}`;
       log(`[${id}] Area ${c.name}: ${url}`);
       let pageNum = 1;
       const maxPages = 12;
@@ -92,7 +94,7 @@ export function makeAdapter({ id = 'tecnocasa', name = 'Tecnocasa', base = BASE_
         // Guardia anti-fallback: se la maggioranza delle card con prezzo noto è
         // oltre budget, il server ha ignorato i filtri (fallback zero-risultati).
         const withPrice = rows.filter((r) => r.price !== null);
-        const over = withPrice.filter((r) => r.price > 160000).length;
+        const over = withPrice.filter((r) => r.price > MAX_PREZZO).length;
         if (withPrice.length >= 3 && over / withPrice.length > 0.5) {
           log(`[${id}] ${c.name} pag ${pageNum}: FALLBACK non filtrato rilevato (${over}/${withPrice.length} oltre budget) → area saltata`);
           break;
@@ -103,7 +105,7 @@ export function makeAdapter({ id = 'tecnocasa', name = 'Tecnocasa', base = BASE_
           const id = r.url.match(/\/(\d+)\.html$/)?.[1];
           if (!id || seen.has(id)) continue;
           seen.add(id);
-          if (r.price !== null && r.price > 160000) { skipped++; continue; }
+          if (r.price !== null && r.price > MAX_PREZZO) { skipped++; continue; }
           if (r.mq !== null && r.mq < MIN_MQ) { skipped++; continue; }
           cards.push({ id, url: r.url, area: c.name });
           added++;

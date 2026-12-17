@@ -1,5 +1,5 @@
 // Adattatore remax.it — Playwright.
-// Listing: /vendita-appartamenti/{comune}?prezzo_max=160000&superficie_min=20
+// Listing: /vendita-appartamenti/{comune}?prezzo_max=170000&superficie_min=20
 //   superficie_min=20 = superset BIG/SMA/MIC (D27, 11/12): i 45 m² di BIG/SMA
 //   restano filtrati a valle (core/filters.mjs). Valore 20 da verificare live.
 //   Filtri NATIVI via query (probe 21/11, generati dai pannelli "Fascia di prezzo"
@@ -10,6 +10,9 @@
 
 import { sleep, rand, humanPause, checkBlocked, gotoResilient } from '../core/human.mjs';
 import { mapStato } from '../core/schema.mjs';
+import { getPortalSearchFilters } from '../core/portal-search-config.mjs';
+const { maxPrice: MAX_PREZZO, minAreaSqm: MIN_MQ } = getPortalSearchFilters('remax');
+
 
 const BASE = 'https://www.remax.it';
 const COMUNI = [
@@ -57,7 +60,7 @@ export default {
   // A Bologna 0 annunci nel target (baseline 6, tutti >200k): la pagina filtrata
   // è legittimamente vuota → minLinks 0. Un 404/errore darebbe comunque -1/0 sui card.
   probeChecks: {
-    listingUrl: 'https://www.remax.it/vendita-appartamenti/bologna?prezzo_max=160000&superficie_min=20',
+    listingUrl: `${BASE}/vendita-appartamenti/bologna?prezzo_max=${MAX_PREZZO}&superficie_min=${MIN_MQ}`,
     cardSelectors: ['a[href*="prestige.remax.it/vendita-"]'],
     linkPattern: 'prestige\\.remax\\.it\\/vendita-.+-\\d+-\\d+$|\\/vendita-appartamento\\/.+-\\d+-\\d+$',
     minLinks: 0,
@@ -68,7 +71,7 @@ export default {
     const cards = [];
     const seen = new Set();
     for (const c of COMUNI) {
-      const url = `${BASE}/vendita-appartamenti/${c.slug}?prezzo_max=160000&superficie_min=20`;
+      const url = `${BASE}/vendita-appartamenti/${c.slug}?prezzo_max=${MAX_PREZZO}&superficie_min=${MIN_MQ}`;
       log(`[remax] Area ${c.name}: ${url}`);
       let pageNum = 1;
       const maxPages = 10;

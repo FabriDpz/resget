@@ -5,17 +5,18 @@
 //   - La pagina "IN VENDITA" del menu è /immobili-in-vendita/ (8 annunci, pagina unica):
 //     card .item-listing-wrap con prezzo li.item-price, titolo, indirizzo, mq, tipologia.
 // Strategia: listing /immobili-in-vendita/ + filtri CLIENT-SIDE sulle card
-//   (prezzo ≤160k, tipologia residenziale, comune whitelist dall'indirizzo della card),
+//   (prezzo ≤170k, tipologia residenziale, comune whitelist dall'indirizzo della card),
 //   poi conferma prezzo/mq/comune sul dettaglio (DOM, nessun ld+json utile).
 // Il portfolio include Budrio/Zola Predosa/Castenaso (fuori whitelist → scarto in card).
 
 import { sleep, rand, humanPause, checkBlocked, gotoResilient } from '../core/human.mjs';
 import { mapStato, bedroomsFromText } from '../core/schema.mjs';
 import { telefonoDaJsonLd, telefonoDaHrefTel } from '../core/phone.mjs';
+import { getPortalSearchFilters } from '../core/portal-search-config.mjs';
+const { maxPrice: MAX_PREZZO, minAreaSqm: MIN_MQ } = getPortalSearchFilters('vivacasa');
+
 
 const BASE = 'https://www.vivacasaimmobiliare.it';
-const MAX_PREZZO = 160000;
-const MIN_MQ = 20; // MIC: min 20 m² (D18); BIG/SMA filtrati a valle (45)
 const WHITELIST = ['San Lazzaro di Savena', 'Pianoro'];
 // Bologna va DOPO gli altri e NON deve matchare "provincia di Bologna" negli indirizzi completi.
 const LISTING_URL = `${BASE}/immobili-in-vendita/`;

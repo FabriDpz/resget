@@ -69,7 +69,7 @@ caso('Zebio escluso con motivazione extra', /valle dello Zena/i.test(MICROZONE_E
 // ── 4. matcher sugli slug REALI dei portali (browser reale 09/12) ──
 console.log('\n=== microzonaDaSlug — slug accettati');
 const ACCETTATI = [
-  // idealista (quartieri di Bologna, pagina filtrata con-prezzo_160000,dimensione_40)
+  // idealista (quartieri di Bologna, pagina filtrata con-prezzo_170000,dimensione_40)
   ['barca', 'Bologna', 'Barca'],
   ['borgo-panigale-aeroporto', 'Bologna', 'Borgo Panigale'],
   ['centro', 'Bologna', 'Centro'],

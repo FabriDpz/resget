@@ -9,6 +9,7 @@ import path from 'node:path';
 import { applyColli } from './core/colli-filters.mjs';
 import { MQ_MIN, QUOTA_MIN } from './core/colli-config.mjs';
 import { PROFILES } from './core/filters.mjs';
+import { getPortalSearchFilters } from './core/portal-search-config.mjs';
 
 let ok = 0, ko = 0;
 const check = (name, cond, detail = '') => {
@@ -20,6 +21,23 @@ const src = (f) => fs.readFileSync(path.resolve(f), 'utf8');
 console.log('— Confini di profilo (D27 non tocca i minimi di profilo) —');
 check('minSuperficie MIC = 20 (D18)', PROFILES.mic.minSuperficie === 20);
 check('minSuperficie BIG/SMA = 45 (D17)', PROFILES.big.minSuperficie === 45 && PROFILES.sma.minSuperficie === 45);
+{
+  const portalIds = [
+    'abitarebologna', 'alfaeomega', 'ars', 'attico', 'bakeca', 'caasa', 'casadaprivato',
+    'casait', 'cavallo', 'flatsearch', 'gabetti', 'giacopini', 'grandicase', 'grimaldi',
+    'idealista', 'immobiliare', 'immobiliaresanlazzaro', 'intesasanpaolo', 'kapitalre',
+    'limmobiliare', 'livingin', 'millecase', 'mitula', 'mondore', 'professionecasa',
+    'reportimmobiliare', 'remax', 'subito', 'tecnocasa', 'tempocasa', 'toscano',
+    'trovacasa', 'trovit', 'vivacasa', 'wikicasa',
+  ];
+  check('config centrale: tetto 170k su tutti i portali standard',
+    portalIds.every((id) => getPortalSearchFilters(id).maxPrice === 170000));
+  check('config centrale: minimo area 20 m², salvo Intesa senza filtro area',
+    portalIds.every((id) => getPortalSearchFilters(id).minAreaSqm === (id === 'intesasanpaolo' ? null : 20)));
+  let unknownPortalRejected = false;
+  try { getPortalSearchFilters('unknown-portal'); } catch { unknownPortalRejected = true; }
+  check('config centrale: portale sconosciuto rifiutato', unknownPortalRejected);
+}
 
 console.log('— Colli: eccezione esplicita 40 m² (D15/D24, non toccata da D27) —');
 check('MQ_MIN colli = 40', MQ_MIN === 40);
@@ -42,7 +60,8 @@ check('MQ_MIN colli = 40', MQ_MIN === 40);
 console.log('— Runner: scarto authoritative sul dettaglio a 20 —');
 {
   const s = src('core/runner.mjs');
-  check('fuoriTargetMq: messaggio "< 20"', /superficie \$\{partial\.superficieMq\} m² < 20/.test(s));
+  check('fuoriTargetMq: soglia letta dalla config centrale', /getPortalSearchFilters\(adapter\.id\)\.minAreaSqm/.test(s)
+    && /superficie \$\{partial\.superficieMq\} m² < \$\{minAreaSqm\}/.test(s));
   check('nessun residuo "< 40" nel runner', !/m² < 40/.test(s));
 }
 
@@ -50,21 +69,22 @@ console.log('— Adapter standard: URL, guardie client, probeChecks a 20 —');
 {
   const s = src('subito/adapter.mjs');
   const code = s.split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
-  check('subito: URL szs=20 (commenti storici esclusi)', /szs=20/.test(code) && !/szs=4[05]/.test(code));
-  check('subito: guardia client size < 20', /size < 20/.test(s));
-  check('subito: probeChecks szs=20', /probeChecks[\s\S]{0,220}szs=20/.test(s));
+  check('subito: URL e probe usano la config centrale', /szs=\$\{MIN_MQ\}/.test(code)
+    && /probeChecks[\s\S]{0,220}SEARCH/.test(s));
+  check('subito: guardia client usa la config centrale', /size < MIN_MQ/.test(s));
 }
 {
   const s = src('immobiliare.it/scrape.mjs');
-  check('immobiliare.it: query autonoma superficieMinima=20', /superficieMinima=20/.test(s) && !/superficieMinima=4[05]/.test(s));
+  check('immobiliare.it: query usa la config centrale', /superficieMinima=\$\{SEARCH_FILTERS\.minAreaSqm\}/.test(s));
 }
 {
   const s = src('flatsearch/adapter.mjs');
-  check('flatsearch: surface_min=20 + guardia < 20', /surface_min=20/.test(s) && /mqCard < 20/.test(s));
+  check('flatsearch: URL e guardia usano la config centrale', /surface_min=\$\{MIN_MQ\}/.test(s) && /mqCard < MIN_MQ/.test(s));
 }
 {
   const s = src('wikicasa/adapter.mjs');
-  check('wikicasa: rete client a 20 (fuoriTargetMq)', /< 20/.test(s) && !/price < 40\b/.test(s));
+  check('wikicasa: rete client e dettaglio usano la config centrale',
+    /r\.mq < MIN_MQ/.test(s) && /Number\(me\.floorSize\.value\) < MIN_MQ/.test(s));
 }
 {
   const s = src('mondore/adapter.mjs');
@@ -72,26 +92,28 @@ console.log('— Adapter standard: URL, guardie client, probeChecks a 20 —');
 }
 {
   const s = src('remax/adapter.mjs');
-  check('remax: superficie_min=20 in URL e probe (residuo D27 corretto)', (s.match(/superficie_min=20/g) || []).length >= 2 && !/superficie_min=40/.test(s));
+  check('remax: superficie_min usa la config centrale', (s.match(/superficie_min=\$\{MIN_MQ\}/g) || []).length >= 2);
 }
 {
   const s = src('caasa/adapter.mjs');
-  check('caasa: probeChecks con FILTRI interpolation (mq-da=20)', /listingUrl: `[^`]*\$\{FILTRI\}/.test(s) && /mq-da=20/.test(s));
+  check('caasa: probeChecks usa FILTRI e config centrale', /listingUrl: `[^`]*\$\{FILTRI\}/.test(s)
+    && /getPortalSearchFilters\('caasa'\)/.test(s));
 }
 {
   const s = src('mitula/refresh-links.mjs');
-  check('mitula refresh-links: minArea=20', /minArea=20/.test(s) && !/minArea=40/.test(s));
+  check('mitula refresh-links: minArea usa la config centrale', /minArea=\$\{SEARCH_FILTERS\.minAreaSqm\}/.test(s));
 }
 {
   const s = src('trovit/adapter.mjs');
-  check('trovit: MIN_MQ interpolato e probe minArea=20', /minArea=\$\{MIN_MQ\}/.test(s) && /MIN_MQ = 20/.test(s));
+  check('trovit: URL e probe usano la config centrale', /minArea=\$\{MIN_MQ\}/.test(s)
+    && /getPortalSearchFilters\('trovit'\)/.test(s));
 }
 console.log('— Token da verificare LIVE (offline: solo URL costruita, verifica PENDENTE) —');
 {
   const cases = [
-    ['idealista/adapter.mjs', /dimensione_20/, 'idealista dimensione_20'],
-    ['attico/adapter.mjs', /dimensione-20-qualsiasi-per-0-160000/, 'attico dimensione-20'],
-    ['bakeca/adapter.mjs', /mqcaseinvendita\/20-0\/prezzoimmobile\/0-160000/, 'bakeca 20-0'],
+    ['idealista/adapter.mjs', /dimensione_\$\{MIN_MQ\}/, 'idealista dimensione'],
+    ['attico/adapter.mjs', /dimensione-\$\{MIN_MQ\}-qualsiasi-per-0-\$\{MAX_PREZZO\}/, 'attico dimensione'],
+    ['bakeca/adapter.mjs', /mqcaseinvendita\/\$\{MIN_MQ\}-0\/prezzoimmobile\/0-\$\{MAX_PREZZO\}/, 'bakeca 20-0'],
   ];
   for (const [file, re, label] of cases) {
     const s = src(file);

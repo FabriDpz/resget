@@ -1,6 +1,6 @@
 // Adattatore mondore.it — Houzez, Playwright headed.
 // Listing SOLO su pagina risultati: /risultati-ricerca-immobili/?status=vendita
-//   &location[]=…&type[]=…&max-price=160000&min-area=10.
+//   &location[]=…&type[]=…&max-price=170000&min-area=10.
 // ⚠️ VERIFICATO LIVE 22/11: min-area=40 INSIEME a max-price → SEMPRE 0 (min-area
 //   è a preset: 40 non è un valore accettato in combinazione; 30 e 10 funzionano).
 //   max-price=160000 da solo OK (BO 1), min-area=40 da solo OK (BO 44).
@@ -20,12 +20,13 @@
 import { sleep, rand, humanPause, checkBlocked, gotoResilient } from '../core/human.mjs';
 import { mapStato, bedroomsFromText } from '../core/schema.mjs';
 import { telefonoDaHrefTel } from '../core/phone.mjs';
+import { getPortalSearchFilters } from '../core/portal-search-config.mjs';
+const { maxPrice: MAX_PREZZO, minAreaSqm: MIN_MQ } = getPortalSearchFilters('mondore');
+
 
 const BASE = 'https://mondore.it';
 const RESULTS = `${BASE}/risultati-ricerca-immobili/`;
-const MAX_PREZZO = 160000;
 // MIC: min 20 m² (D18); BIG/SMA filtrati a valle (45)
-const MIN_MQ = 20;
 const LINK_RE = /\/immobile\/[^/]+\/?$/;
 const TYPES = ['appartamento', 'villa', 'attico', 'monolocale', 'mansarda', 'casa-indipendente'];
 const COMUNI = [

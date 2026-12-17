@@ -1,6 +1,6 @@
 // Adattatore immobiliarekapitalre.it (JetSmartFilters/JetEngine) — Playwright headed.
 // Grammatica verificata dal parent:
-//   /vendita/?jsf=jet-engine:immobili&tax=comune:<ID>&meta=_immobili_prezzo:0,160000
+//   /vendita/?jsf=jet-engine:immobili&tax=comune:<ID>&meta=_immobili_prezzo:0,170000
 //   Bologna=204 (3 risultati con meta prezzo), Pianoro=18, San Lazzaro=218.
 // BUG NOTI:
 //   - tax≠204 + meta → sempre 0 risultati.
@@ -15,15 +15,16 @@
 import { sleep, rand, humanPause, checkBlocked, gotoResilient } from '../core/human.mjs';
 import { mapStato, bedroomsFromText } from '../core/schema.mjs';
 import { telefonoDaJsonLd, telefonoDaHrefTel } from '../core/phone.mjs';
+import { getPortalSearchFilters } from '../core/portal-search-config.mjs';
+const { maxPrice: MAX_PREZZO, minAreaSqm: MIN_MQ } = getPortalSearchFilters('kapitalre');
+
 
 const BASE = 'https://immobiliarekapitalre.it';
-const MAX_PREZZO = 160000;
 // MIC: min 20 m² (D18); BIG/SMA filtrati a valle (45)
-const MIN_MQ = 20;
 const WHITELIST = ['San Lazzaro di Savena', 'Pianoro', 'Bologna'];
 const JSF = 'jsf=jet-engine:immobili';
 const QUERIES = [
-  { area: 'Bologna', url: `${BASE}/vendita/?${JSF}&tax=comune:204&meta=_immobili_prezzo:0,160000`, paginate: false, maxPages: 1 },
+  { area: 'Bologna', url: `${BASE}/vendita/?${JSF}&tax=comune:204&meta=_immobili_prezzo:0,${MAX_PREZZO}`, paginate: false, maxPages: 1 },
   { area: 'Pianoro', url: `${BASE}/vendita/?${JSF}&tax=comune:18`, paginate: true, maxPages: 6 },
   { area: 'San Lazzaro di Savena', url: `${BASE}/vendita/?${JSF}&tax=comune:218`, paginate: true, maxPages: 6 },
 ];
@@ -132,7 +133,7 @@ export default {
   name: 'KapitalRE',
 
   probeChecks: {
-    listingUrl: `${BASE}/vendita/?${JSF}&tax=comune:204&meta=_immobili_prezzo:0,160000`,
+    listingUrl: `${BASE}/vendita/?${JSF}&tax=comune:204&meta=_immobili_prezzo:0,${MAX_PREZZO}`,
     cardSelectors: ['a[href*="/immobili/"]'],
     linkPattern: '\\/immobili\\/[a-z]*t?\\d+\\/?$',
     minLinks: 1,

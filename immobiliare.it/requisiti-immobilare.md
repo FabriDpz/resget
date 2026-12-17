@@ -52,6 +52,10 @@ dall'utente). Un annuncio viene valutato rispetto a **entrambi** i profili.
 | Distanza dai centri abitati | **≤ 3 km in linea d'aria** dal centro abitato più vicino (`--max-km`) | = BIG |
 | Rank POI (vicinanza servizi) | **≥ 35/100** (§2quater, `--min-poi`) | = BIG |
 
+Il tetto di raccolta condiviso (€ 170.000) e i parametri numerici di ricerca sono
+definiti in [core/portal-search-config.mjs](../core/portal-search-config.mjs);
+le soglie BIG/SMA/MIC restano criteri business separati.
+
 **Priorità BIG** (scelta esplicita dell'utente): un annuncio **Selezionato BIG
 non compare nella vista SMA**. Il pool SMA è l'insieme degli annunci target NON
 selezionati dal BIG, valutati con i criteri SMA. Partizione risultante:
@@ -313,11 +317,12 @@ https://www.immobiliare.it/search-list/?idCategoria=1&idContratto=1&idNazione=IT
 Parametri effettivi dopo il redirect del sito:
 `idContratto=1&idCategoria=1&prezzoMassimo=160000&superficieMinima=55&localiMinimo=2&bathrooms[0]=1&ownershipTypes[0]=1&noAste=1&__lang=it` + `vrt`.
 
-**Raccolta come superset BIG+SMA**: lo script usa gli stessi URL ma con
-`localiMinimo=1` (anziché 2) e `superficieMinima=45` (anziché 55, D17 — la
-ricerca salvata resta un fatto storico dell'account) per includere anche i
-monolocali ≥55 m² candidati SMA e gli immobili 45-54 m²; il budget resta 160k
-(il tetto più alto, BIG). I criteri per profilo
+**Raccolta come superset BIG+SMA+MIC**: lo script usa gli stessi URL ma con
+`localiMinimo=1` (anziché 2) e `superficieMinima=20` (minimo di raccolta MIC;
+la ricerca salvata resta un fatto storico dell'account) per includere anche i
+monolocali ≥55 m² candidati SMA e immobili sotto la soglia dimensionale dei
+profili BIG/SMA; il tetto di raccolta è 170k, con 10k di margine sopra il
+tetto BIG di 160k. I criteri per profilo
 (§2: prezzo, camere, locali) sono applicati **lato script sul dettaglio di ogni
 annuncio**, non delegati ai parametri URL — la fonte di verità è questo documento.
 La ricerca salvata dell'utente sul sito resta quella originale (localiMinimo=2).

@@ -13,6 +13,9 @@
 
 import { sleep, rand, humanPause, checkBlocked, gotoResilient } from '../core/human.mjs';
 import { mapStato, bedroomsFromText } from '../core/schema.mjs';
+import { getPortalSearchFilters } from '../core/portal-search-config.mjs';
+const { maxPrice: MAX_PREZZO, minAreaSqm: MIN_MQ } = getPortalSearchFilters('attico');
+
 
 const BASE = 'https://www.attico.it';
 // Luogo capitalized come generato dal form reale (Bologna verificato; gli altri
@@ -22,10 +25,8 @@ const COMUNI = [
   { slug: 'in-Pianoro', name: 'Pianoro' },
   { slug: 'in-San-Lazzaro-di-Savena', name: 'San Lazzaro di Savena' },
 ];
-const MAX_PREZZO = 160000;
 // MIC: min 20 m² (D18); BIG/SMA (45 m²) filtrati a valle. Token URL
 // dimensione-20 non verificato live: se 404, checkBlocked si ferma (D4).
-const MIN_MQ = 20;
 
 function parsePrice(txt) {
   const m = String(txt || '').replace(/\./g, '').match(/(\d{3,})/);
@@ -37,7 +38,7 @@ export default {
   name: 'Attico.it',
 
   probeChecks: {
-    listingUrl: 'https://www.attico.it/vendita-residenziale/dimensione-20-qualsiasi-per-0-160000-in-Bologna/lista-1',
+    listingUrl: `https://www.attico.it/vendita-residenziale/dimensione-${MIN_MQ}-qualsiasi-per-0-${MAX_PREZZO}-in-Bologna/lista-1`,
     cardSelectors: ['.listing-list a[href*="/immobile-"]'],
     linkPattern: '\\/immobile-[^/]+-\\d+',
     minLinks: 3,

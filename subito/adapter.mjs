@@ -3,7 +3,7 @@
 //   subject, body, features{/size,/room,/bathrooms,/building_condition,/energy_class,
 //   /price,/floor,/elevator,/heating,/garden,/balcony,/air_conditioning,/furnished},
 //   geo{region,city,town}, advertiser{name,type,company}, urls.default, date.
-// URL ricerca: /annunci-emilia-romagna/vendita/appartamenti/bologna/?pe=160000&szs=20
+// URL ricerca: /annunci-emilia-romagna/vendita/appartamenti/bologna/?pe=170000&szs=20
 //   Filtri NATIVI verificati (probe 21/11): pe=prezzo MAX (ps è il MIN: trappola!),
 //   szs=mq minimi. Paginazione &o=N. 484 risultati vs 1379 senza filtri.
 //   (il vecchio /annunci-bologna/... era 404: il segmento è la REGIONE, non la provincia).
@@ -14,6 +14,9 @@
 import { sleep, rand, humanPause, checkBlocked, gotoResilient } from '../core/human.mjs';
 import { mapStato, bedroomsFromText, zonaFromDescrizione } from '../core/schema.mjs';
 import { detectAffitto } from '../core/filters.mjs';
+import { getPortalSearchFilters } from '../core/portal-search-config.mjs';
+const { maxPrice: MAX_PREZZO, minAreaSqm: MIN_MQ } = getPortalSearchFilters('subito');
+
 
 const BASE = 'https://www.subito.it';
 // Ricerca provinciale (Emilia-Romagna / provincia di Bologna): include tutti i comuni.
@@ -22,7 +25,7 @@ const BASE = 'https://www.subito.it';
 // 20-44 m² (segmento MIC) non venivano nemmeno raccolti. Storico: szs=45
 // introdotto in D17 quando esistevano solo BIG/SMA (38/60 annunci del run
 // 08-12 erano sotto soglia); ora quel "rumore" è il target MIC.
-const SEARCH = '/annunci-emilia-romagna/vendita/appartamenti/bologna/?pe=160000&szs=20';
+const SEARCH = `/annunci-emilia-romagna/vendita/appartamenti/bologna/?pe=${MAX_PREZZO}&szs=${MIN_MQ}`;
 const COMUNI_OK = new Set(['bologna', 'pianoro', 'san lazzaro di savena']);
 
 function featVal(features, key) {
@@ -59,7 +62,7 @@ export default {
 
   // Dati da __NEXT_DATA__, non dal DOM: l'asserzione chiave è hasNextData.
   probeChecks: {
-    listingUrl: 'https://www.subito.it/annunci-emilia-romagna/vendita/appartamenti/bologna/?pe=160000&szs=20',
+    listingUrl: `${BASE}${SEARCH}`,
     cardSelectors: ['a[href$=".htm"]'],
     nextData: true,
   },
@@ -122,15 +125,15 @@ export default {
         const adv = it.advertiser || {};
         const privato = adv.type === 1 || adv.company === false;
         // Subito mescola affitti nella ricerca vendita (canoni 300-950 €):
-        // pe=160000 li lascia passare perché sotto il max. Gli affitti da
+        // pe=170000 li lascia passare perché sotto il max. Gli affitti da
         // AGENZIA si scartano qui; quelli da PRIVATO si tengono come possibili
         // lead off-market (regola utente 23/11: "interessato a vendere?").
         // Il filtro a valle (detectAffitto) li esclude da BIG/SMA standard.
         const affitto = detectAffitto({ titolo, descrizione: desc, prezzo });
         if (affitto && !privato) { seen.add(id); continue; }
-        if (!affitto && prezzo !== null && prezzo > 160000) { seen.add(id); continue; }
-        // 20 = minimo MIC (D18); i 20-44 m² passano e li giudica il profilo.
-        if (size !== null && size < 20) { seen.add(id); continue; }
+        if (!affitto && prezzo !== null && prezzo > MAX_PREZZO) { seen.add(id); continue; }
+        // Il minimo MIC è centrale; i 20-44 m² passano e li giudica il profilo.
+        if (size !== null && size < MIN_MQ) { seen.add(id); continue; }
         const comune = it.geo?.town?.value || '';
         const zona = zonaFromDescrizione(desc);
         const date = String(it.date || '').slice(0, 10);

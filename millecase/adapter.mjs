@@ -7,20 +7,21 @@
 // anon può leggere solo la lista COLONNE sotto; 'address', 'latitude',
 // 'longitude' sono negate (401). L'adapter usa la lista esplicita.
 // location testo libero con casing incoerente → sempre ilike.
-// price nullable (trattativa riservata): query con price=lte.160000 +
+// price nullable (trattativa riservata): query con price=lte.170000 +
 // seconda query price=is.null per non perdere i "in valutazione".
 
 import { sleep, rand, BlockedError } from '../core/human.mjs';
 import { mapStato, bedroomsFromText } from '../core/schema.mjs';
 import { telefoniNelTesto } from '../core/phone.mjs';
+import { getPortalSearchFilters } from '../core/portal-search-config.mjs';
+const { maxPrice: MAX_PREZZO, minAreaSqm: MIN_MQ } = getPortalSearchFilters('millecase');
+
 
 const REST = 'https://uxpqdfkyzotqnxvquayp.supabase.co/rest/v1';
 const ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InV4cHFkZmt5em90cW54dnF1YXlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgyMjgyNDIsImV4cCI6MjA5MzgwNDI0Mn0.n6Ou_FCJBekFYfPrGu-QP2AT4S8QkYBDM-ffbmkL7WA';
 const HEADERS = { apikey: ANON_KEY, Authorization: `Bearer ${ANON_KEY}` };
 const COLS = 'id,title,location,price,square_meters,property_type,bedrooms,bathrooms,description,floor,is_visible,status,contract_type,energy_class,condition,rooms,created_at,updated_at';
-const MAX_PREZZO = 160000;
 // MIC: min 20 m² (D18); BIG/SMA filtrati a valle (45)
-const MIN_MQ = 20;
 const LOC_FILTER = 'or=(location.ilike.*bologna*,location.ilike.*pianoro*,location.ilike.*lazzaro*)';
 const BASE_FILTER = 'is_visible=eq.true&status=eq.disponibile&contract_type=eq.vendita';
 
@@ -56,7 +57,7 @@ export default {
 
   async collectListings(page, { log, maxAds }) {
     const rows = [];
-    // 1) target pieno: prezzo ≤160k e mq ≥20
+    // 1) target pieno: prezzo ≤170k e mq ≥20
     rows.push(...await restQuery(`properties?select=${COLS}&${BASE_FILTER}&${LOC_FILTER}&price=lte.${MAX_PREZZO}&square_meters=gte.${MIN_MQ}&limit=100`, { log }));
     await sleep(rand(2000, 4000));
     // 2) trattativa riservata (price null): restano "in valutazione" nei filtri

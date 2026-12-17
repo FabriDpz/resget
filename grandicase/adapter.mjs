@@ -4,7 +4,7 @@
 // (pagina unica). Card: #gallery_rem → wrapper con .okno_R (.rem_listing_status
 // RESIDENZIALE/COMMERCIALE, .col_rent 'In vendita'), .texthouse (.titlehouse a,
 // .row_text Mq/Locali/Camere), .rem_house_viewlist (.price 'EUR 440.000').
-// Scarto in raccolta: non vendita, non residenziale, prezzo > 160000
+// Scarto in raccolta: non vendita, non residenziale, prezzo > 170000
 // (oggi 0 target: legittimo, il portfolio parte da 179k residenziale).
 // Dettaglio /…/view/<cat>-<nome>/<id>/<tipo>: DOM puro, nessun ld+json.
 // Cookie banner Joomla: "Ok, accetto!" / "Disattiva" (non matched da dismissCookies).
@@ -12,11 +12,12 @@
 import { rand, sleep, humanPause, checkBlocked, gotoResilient } from '../core/human.mjs';
 import { mapStato, bedroomsFromText } from '../core/schema.mjs';
 import { telefonoDaHrefTel } from '../core/phone.mjs';
+import { getPortalSearchFilters } from '../core/portal-search-config.mjs';
+const { maxPrice: MAX_PREZZO, minAreaSqm: MIN_MQ } = getPortalSearchFilters('grandicase');
+
 
 const LISTING = 'https://grandicasebologna.it/tutte-le-proposte/tutte-le-proposte/785/all_houses';
-const MAX_PREZZO = 160000;
 // MIC: min 20 m² (D18); BIG/SMA filtrati a valle (45)
-const MIN_MQ = 20;
 const WHITELIST = ['bologna', 'san lazzaro di savena', 'pianoro'];
 
 function parsePrice(txt) {

@@ -9,6 +9,9 @@
 import { sleep, rand, humanPause, checkBlocked, gotoResilient } from '../core/human.mjs';
 import { mapStato, bedroomsFromText } from '../core/schema.mjs';
 import { microzonaDaSlug } from '../core/microzone.mjs';
+import { getPortalSearchFilters } from '../core/portal-search-config.mjs';
+const { maxPrice: MAX_PREZZO, minAreaSqm: MIN_MQ } = getPortalSearchFilters('idealista');
+
 
 const BASE = 'https://www.idealista.it';
 // Slug col TRATTINO (provincia-comune), scoperto col browser agent-controlled.
@@ -17,9 +20,9 @@ const COMUNI = [
   { slug: 'bologna-pianoro', name: 'Pianoro' },
   { slug: 'bologna-san-lazzaro-di-savena', name: 'San Lazzaro di Savena' },
 ];
-// Filtro prezzo via URL "con-prezzo_160000" (impostando "Max 160.000" nel filtro
-// UI: l'URL risultante è /vendita-case/{slug}/con-prezzo_160000/, NON
-// "con-prezzo-massimo_" che dà 404). 142 annunci ≤160k a Bologna (22/11).
+// Filtro prezzo via URL "con-prezzo_N" (token verificato con Max 160.000;
+// la raccolta ora usa 170.000). NON usare "con-prezzo-massimo_" (404).
+// 142 annunci ≤160k a Bologna nel probe storico (22/11).
 // Filtro superficie: token SEO "dimensione_N" = MINIMO mq (verificato browser
 // reale 22/11 dai link preset del dropdown Dimensione: dimensione_N=min,
 // dimensione-max_N=max; 142→81 con dimensione_40). "dimensione-da_40" dà 404.
@@ -27,8 +30,7 @@ const COMUNI = [
 // preset: se il portale lo rifiuta (404) la zona è saltata fail-closed (D4),
 // da verificare al primo run live.
 // Filtro anche client-side su .item-price come rete di sicurezza.
-const MAX_PREZZO = 160000;
-const FILTRI_PATH = `con-prezzo_${MAX_PREZZO},dimensione_20`;
+const FILTRI_PATH = `con-prezzo_${MAX_PREZZO},dimensione_${MIN_MQ}`;
 
 function parsePrice(txt) {
   const m = String(txt || '').replace(/\./g, '').match(/(\d{3,})/);
@@ -54,7 +56,7 @@ export default {
   name: 'Idealista',
 
   probeChecks: {
-    listingUrl: 'https://www.idealista.it/vendita-case/bologna-bologna/con-prezzo_160000,dimensione_20/',
+    listingUrl: `https://www.idealista.it/vendita-case/bologna-bologna/${FILTRI_PATH}/`,
     cardSelectors: ['article.item[data-element-id] a.item-link'],
     linkPattern: '\\/immobile\\/\\d+',
     minLinks: 3,
@@ -65,8 +67,8 @@ export default {
     const seen = new Set();
     // Zone (microzone) scoperte nelle pagine comunali: i link di zona di
     // idealista sono già nella pagina FILTRATA e portano gli stessi token
-    // (verificato live 09/12: /vendita-case/bologna/{zona}/con-prezzo_160000,
-    // dimensione_40/; oggi dimensione_20, minimo MIC D18). La scoperta quindi
+    // (verificato live 09/12 con cap 160k: /vendita-case/bologna/{zona}/con-prezzo_N,
+    // dimensione_40/; ora il cap è 170k e dimensione_20, minimo MIC D18). La scoperta quindi
     // NON costa richieste HTTP extra.
     const zonePerComune = new Map();   // c.slug -> [{ zona, microzona }]
     // Budget della passata microzone: ≤12 pagine in tutto (1 per zona, 2 solo se

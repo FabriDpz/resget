@@ -18,6 +18,9 @@ import { sleep, rand, humanPause, checkBlocked, gotoResilient } from '../core/hu
 import { mapStato, bedroomsFromText, zonaFromDescrizione } from '../core/schema.mjs';
 import { indirizzoDaTitolo } from '../core/enrich.mjs';
 import { detectEstero } from '../core/filters.mjs';
+import { getPortalSearchFilters } from '../core/portal-search-config.mjs';
+const { maxPrice: MAX_PREZZO, minAreaSqm: MIN_MQ } = getPortalSearchFilters('casadaprivato');
+
 
 const BASE = 'https://www.casadaprivato.it';
 const COMUNI = [
@@ -25,7 +28,6 @@ const COMUNI = [
   { slug: 'pianoro-bologna', name: 'Pianoro' },
   { slug: 'san-lazzaro-di-savena-bologna', name: 'San Lazzaro di Savena' },
 ];
-const MAX_PREZZO = 160000;
 
 // Prezzo italiano: "€ 238.000" → 238000; "€ 30.000,00" → 30000 (i centesimi
 // dopo la virgola NON vanno concatenati). Si prende la parte intera prima della
@@ -130,7 +132,7 @@ export default {
           // rete mq dalle feats card ("90 mq"): 20 = minimo MIC (D18/D27);
           // BIG/SMA (45 m²) filtrati a valle, i 20-39 m² ora sono target MIC.
           const mqM = r.txt.match(/(\d{1,4})\s*mq\b/i);
-          if (mqM && parseInt(mqM[1], 10) < 20) { skippedPrice++; continue; }
+          if (mqM && parseInt(mqM[1], 10) < MIN_MQ) { skippedPrice++; continue; }
           cards.push({ id: r.id, url: r.url, area: c.name, price: r.price, title: r.title, txt: r.txt });
           added++;
           if (cards.length >= maxAds) break;

@@ -1,5 +1,5 @@
 // Adattatore professionecasa.it — ASP.NET, Playwright headed.
-// Listing: /agenzia/bologna-san-vitale?contratto=vendita&uso=abitativo&prezzomassimo=160000&mqmin=20
+// Listing: /agenzia/bologna-san-vitale?contratto=vendita&uso=abitativo&prezzomassimo=170000&mqmin=20
 // ⚠️ VERIFICATO LIVE 22/11: i parametri prezzo/mq vengono IGNORATI dal server
 // (la listing mostra anche 280k e 870k). Filtri CLIENT-SIDE sul prezzo in card
 // (come attico) + rete prezzo/mq sul dettaglio. `uso=abitativo` non esclude
@@ -11,11 +11,12 @@
 import { sleep, rand, humanPause, checkBlocked, gotoResilient } from '../core/human.mjs';
 import { mapStato, bedroomsFromText } from '../core/schema.mjs';
 import { telefoniNelTesto } from '../core/phone.mjs';
+import { getPortalSearchFilters } from '../core/portal-search-config.mjs';
+const { maxPrice: MAX_PREZZO, minAreaSqm: MIN_MQ } = getPortalSearchFilters('professionecasa');
+
 
 const BASE = 'https://www.professionecasa.it';
-const LISTING = `${BASE}/agenzia/bologna-san-vitale?contratto=vendita&uso=abitativo&prezzomassimo=160000&mqmin=20`;
-const MAX_PREZZO = 160000;
-const MIN_MQ = 20; // MIC: min 20 m² (D18); BIG/SMA filtrati a valle (45)
+const LISTING = `${BASE}/agenzia/bologna-san-vitale?contratto=vendita&uso=abitativo&prezzomassimo=${MAX_PREZZO}&mqmin=${MIN_MQ}`;
 const LINK_RE = /\/vendita\/[^/]+\/\d+$/;
 const NON_RES_RE = /\bmagazzino\b|\(C2\)|categoria catastale C2|\bbox auto in vendita\b|\bcantina in vendita\b|\bgarage in vendita\b/i;
 const WHITELIST = {

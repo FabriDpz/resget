@@ -1,6 +1,6 @@
 // Adattatore abitarebologna.it (PHP custom) — Playwright headed.
 // Listing verificata dal parent:
-//   /immobili.php?op=vendita&tip=Residenziale&loc=Bologna&mq=20|999999999999999&prezzo1=0|160000&start=0
+//   /immobili.php?op=vendita&tip=Residenziale&loc=Bologna&mq=20|999999999999999&prezzo1=0|170000&start=0
 // ⚠️ CRITICO: le chiavi `mq` e `prezzo1` vanno SEMPRE incluse (pipe %7C, valori
 //   arbitrari accettati), altrimenti risposta rotta da 538 byte.
 //   loc=San+Lazzaro+di+Savena → 0 oggi ma interrogata comunque; Pianoro NON nel select → skip.
@@ -11,11 +11,12 @@
 import { sleep, rand, humanPause, checkBlocked, gotoResilient } from '../core/human.mjs';
 import { mapStato, bedroomsFromText } from '../core/schema.mjs';
 import { telefonoDaJsonLd, telefonoDaHrefTel } from '../core/phone.mjs';
+import { getPortalSearchFilters } from '../core/portal-search-config.mjs';
+const { maxPrice: MAX_PREZZO, minAreaSqm: MIN_MQ } = getPortalSearchFilters('abitarebologna');
+
 
 const BASE = 'https://www.abitarebologna.it';
-const MAX_PREZZO = 160000;
 // MIC: min 20 m² (D18); BIG/SMA filtrati a valle (45)
-const MIN_MQ = 20;
 const WHITELIST = ['San Lazzaro di Savena', 'Pianoro', 'Bologna'];
 const MQ_KEY = `mq=${MIN_MQ}%7C999999999999999`;
 function listingUrl(loc, maxPrezzo) {
@@ -143,7 +144,7 @@ export default {
   name: 'Abitare Bologna',
 
   probeChecks: {
-    // ≤200000 per il probe: 5 risultati, più stabile (il collect usa 160000).
+    // ≤200000 per il probe: 5 risultati, più stabile (il collect usa 170000).
     listingUrl: listingUrl('Bologna', 200000),
     cardSelectors: ['a[href*="scheda.php"]'],
     linkPattern: 'scheda\\.php\\?',

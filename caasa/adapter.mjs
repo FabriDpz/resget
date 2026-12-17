@@ -5,16 +5,17 @@
 import { sleep, rand, humanPause, checkBlocked, gotoResilient } from '../core/human.mjs';
 import { bedroomsFromText } from '../core/schema.mjs';
 import { microzonaDaSlug } from '../core/microzone.mjs';
+import { getPortalSearchFilters } from '../core/portal-search-config.mjs';
+const { maxPrice: PREZZO_MAX, minAreaSqm: MQ_MIN } = getPortalSearchFilters('caasa');
+
 
 const BASE = 'https://www.caasa.it';
 // Filtri NATIVI via query (probe 21/11: ?euro-a=prezzo max &mq-da=mq min;
-// h1 conferma "superficie maggiore di Nmq … meno di 160000€"). mq-da=20 dal
+// h1 conferma "superficie maggiore di Nmq … meno del tetto prezzo"). mq-da=20 dal
 // D27 (11/12): superset MIC, BIG/SMA 45 m² filtrati a valle.
 // Soglie allineate al filtro BIG di core/filters.mjs (D2: criteri identici su
 // tutti i portali). Dichiarate qui una volta sola: servono anche alla passata
 // per microzona, che deve usare GLI STESSI filtri della query comunale.
-const PREZZO_MAX = 160000;
-const MQ_MIN = 20; // MIC: min 20 m² (D18); BIG/SMA filtrati a valle (45)
 const FILTRI = `?euro-a=${PREZZO_MAX}&mq-da=${MQ_MIN}`;
 // ATTENZIONE paginazione: CON i filtri query il vecchio /page-N.html dà 404;
 // il sito pagina con &page=N sulla URL .html (letto dai link reali in pagina).

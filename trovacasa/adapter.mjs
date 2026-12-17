@@ -1,5 +1,5 @@
 // Adattatore trovacasa.it — Playwright headed (gruppo Immobiliare.it S.p.A.).
-// Listing: /case-in-vendita/{comune}?PrezzoMax=160000&MqMin=20&page=N (SSR).
+// Listing: /case-in-vendita/{comune}?PrezzoMax=170000&MqMin=20&page=N (SSR).
 //   Filtri SERVER-SIDE verificati browser reale 22/11 leggendo i name= degli
 //   input nel pannello "+ Altre opzioni": PrezzoMax (196 su 3371) e MqMin
 //   (196→118, tutte le card ≥40 m²; MIC/D18: MqMin ora 20). "SuperficieMinima"/"superficieMinima" sono
@@ -17,6 +17,9 @@
 
 import { sleep, rand, humanPause, checkBlocked, gotoResilient, BlockedError } from '../core/human.mjs';
 import { mapStato, bedroomsFromText, zonaFromDescrizione } from '../core/schema.mjs';
+import { getPortalSearchFilters } from '../core/portal-search-config.mjs';
+const { maxPrice: MAX_PREZZO, minAreaSqm: MIN_MQ } = getPortalSearchFilters('trovacasa');
+
 
 const BASE = 'https://www.trovacasa.it';
 const COMUNI = [
@@ -24,7 +27,6 @@ const COMUNI = [
   { slug: 'pianoro', name: 'Pianoro' },
   { slug: 'san-lazzaro-di-savena', name: 'San Lazzaro di Savena' },
 ];
-const MAX_PREZZO = 160000;
 
 function parseNum(s) {
   const n = parseInt(String(s || '').replace(/[^\d]/g, ''), 10);
@@ -70,7 +72,7 @@ export default {
   name: 'Trovacasa.it',
 
   probeChecks: {
-    listingUrl: 'https://www.trovacasa.it/case-in-vendita/bologna?PrezzoMax=160000&MqMin=20',
+    listingUrl: `${BASE}/case-in-vendita/bologna?PrezzoMax=${MAX_PREZZO}&MqMin=${MIN_MQ}`,
     cardSelectors: ['.card.js_card_immobile a[href*="/annunci/"]'],
     linkPattern: '\\/annunci\\/[\\w-]+',
     minLinks: 5,
@@ -80,7 +82,7 @@ export default {
     const cards = [];
     const seen = new Set();
     for (const c of COMUNI) {
-      const url = `${BASE}/case-in-vendita/${c.slug}?PrezzoMax=${MAX_PREZZO}&MqMin=20`;
+      const url = `${BASE}/case-in-vendita/${c.slug}?PrezzoMax=${MAX_PREZZO}&MqMin=${MIN_MQ}`;
       log(`[trovacasa] Area ${c.name}: ${url}`);
       let pageNum = 1;
       const maxPages = 12;

@@ -18,6 +18,7 @@ import { detectNonResidential, applyProfiles as coreApplyProfiles } from '../cor
 import { recordBlock, recordSuccess, inCooldown } from '../core/health.mjs';
 import { attachResponseCapture } from '../core/response-capture.mjs';
 import { fillTelefono, pagePhoneData } from '../core/phone.mjs';
+import { getPortalSearchFilters } from '../core/portal-search-config.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PROFILE_DIR = path.join(__dirname, 'profile');
@@ -26,11 +27,14 @@ const SITE_DIR = path.join(__dirname, 'site');
 
 // ---------------------------------------------------------------- configurazione
 
-// Superset delle ricerche BIG/SMA/MIC: prezzo max 160k (BIG), superficie minima
-// 20 m² (minimo MIC, D18) e localiMinimo=1 (monolocali = segmento MIC). I criteri
-// per profilo (BIG/SMA 45 m²) sono applicati lato script.
-const COMMON_FILTERS =
-  'prezzoMassimo=160000&superficieMinima=20&localiMinimo=1&bathrooms[0]=1&ownershipTypes[0]=1&noAste=1';
+// Superset di raccolta BIG/SMA/MIC: tetto 170k (10k oltre BIG) e minimo 20 m²
+// per MIC, con almeno un locale. Gli esiti BIG/SMA restano valutati sul dettaglio.
+const SEARCH_FILTERS = getPortalSearchFilters('immobiliare');
+const COMMON_FILTERS = `prezzoMassimo=${SEARCH_FILTERS.maxPrice}&superficieMinima=${SEARCH_FILTERS.minAreaSqm}`
+  + `&localiMinimo=${SEARCH_FILTERS.minRooms}&bathrooms[0]=${SEARCH_FILTERS.minBathrooms}`
+  + `&ownershipTypes[0]=${SEARCH_FILTERS.ownershipTypeId}&noAste=${SEARCH_FILTERS.excludeAuctions ? 1 : 0}`;
+const CATEGORY_FILTERS = `idCategoria=${SEARCH_FILTERS.propertyTypeId}`
+  + `&idContratto=${SEARCH_FILTERS.contractTypeId}&idNazione=${SEARCH_FILTERS.countryId}`;
 
 const VRT_BOLOGNA =
   '44.519129%2C11.229828%3B44.523463%2C11.251906%3B44.509516%2C11.257427%3B44.510116%2C11.267407%3B44.497753%2C11.269748%3B44.482524%2C11.258946%3B44.47815%2C11.287022%3B44.445016%2C11.294923%3B44.436448%2C11.308169%3B44.420691%2C11.310881%3B44.413699%2C11.293766%3B44.400256%2C11.30766%3B44.395161%2C11.301711%3B44.402707%2C11.276586%3B44.391475%2C11.265938%3B44.391107%2C11.300454%3B44.374176%2C11.301676%3B44.362932%2C11.287037%3B44.365856%2C11.306805%3B44.385201%2C11.310101%3B44.388501%2C11.319999%3B44.340158%2C11.320347%3B44.338203%2C11.33539%3B44.351075%2C11.339726%3B44.35307%2C11.350413%3B44.366377%2C11.344044%3B44.377596%2C11.365422%3B44.389486%2C11.35941%3B44.395125%2C11.394233%3B44.414891%2C11.395858%3B44.419917%2C11.414876%3B44.434177%2C11.40716%3B44.446221%2C11.415161%3B44.424077%2C11.438552%3B44.44513%2C11.473624%3B44.461404%2C11.464522%3B44.465211%2C11.471944%3B44.425302%2C11.615819%3B44.465874%2C11.493371%3B44.482222%2C11.483221%3B44.5027%2C11.491507%3B44.527779%2C11.457688%3B44.545155%2C11.453325%3B44.547944%2C11.439928%3B44.559666%2C11.432258%3B44.553702%2C11.420047%3B44.566882%2C11.412304%3B44.56859%2C11.395973%3B44.574941%2C11.391446%3B44.583365%2C11.404141%3B44.632007%2C11.426198%3B44.565632%2C11.381013%3B44.556303%2C11.336398%3B44.543785%2C11.334582%3B44.531244%2C11.31484%3B44.54106%2C11.307288%3B44.531185%2C11.293092%3B44.531966%2C11.261488%3B44.519129%2C11.229828';
@@ -38,7 +42,7 @@ const VRT_BOLOGNA =
 const AREAS = [
   {
     name: 'Bologna (area salvata)',
-    url: `https://www.immobiliare.it/search-list/?idCategoria=1&idContratto=1&idNazione=IT&${COMMON_FILTERS}&pag=1&vrt=${VRT_BOLOGNA}&id=183235176&imm_source=bookmarkricerche`,
+    url: `https://www.immobiliare.it/search-list/?${CATEGORY_FILTERS}&${COMMON_FILTERS}&pag=1&vrt=${VRT_BOLOGNA}&id=183235176&imm_source=bookmarkricerche`,
   },
   {
     name: 'Pianoro',

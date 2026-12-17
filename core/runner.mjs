@@ -39,6 +39,7 @@ import { loadLearnedRules } from './filters-learned-load.mjs';
 import { d1Client } from './d1-api.mjs';
 import { deleteMark } from './marks-db.mjs';
 import { chiaviRipristino, urlConfrontabile } from './scarti.mjs';
+import { getPortalSearchFilters } from './portal-search-config.mjs';
 
 // Tetto annunci per run. TETTO_D4 = volume personale ammesso dalla policy D4.
 // MAX_ADS_DEROGA è il limite di sicurezza oltre il quale un --max-ads esplicito
@@ -575,8 +576,10 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
       // Soglia 20 m² = minimo MIC (D18); BIG/SMA (45 m²) filtrati a valle.
       // Scarto qui = scarti-*.json, non coda falliti (riaprire ridà lo stesso dato).
       if (partial && partial.fuoriTargetMq) {
-        scarti.push({ id: card.id, url: card.url || null, motivo: `superficie ${partial.superficieMq} m² < 20 (verificata sul dettaglio)`, scartatoAt: new Date().toISOString() });
-        log(`  Scartato: superficie ${partial.superficieMq} m² < 20 (dato del dettaglio).`);
+        const minAreaSqm = getPortalSearchFilters(adapter.id).minAreaSqm;
+        if (minAreaSqm == null) throw new Error(`Missing minimum-area filter for portal: ${adapter.id}`);
+        scarti.push({ id: card.id, url: card.url || null, motivo: `superficie ${partial.superficieMq} m² < ${minAreaSqm} (verificata sul dettaglio)`, scartatoAt: new Date().toISOString() });
+        log(`  Scartato: superficie ${partial.superficieMq} m² < ${minAreaSqm} (dato del dettaglio).`);
         return;
       }
       if (partial) {

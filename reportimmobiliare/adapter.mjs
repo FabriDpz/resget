@@ -14,11 +14,12 @@
 import { sleep, rand, humanPause, checkBlocked, gotoResilient } from '../core/human.mjs';
 import { mapStato, bedroomsFromText, zonaFromDescrizione } from '../core/schema.mjs';
 import { telefonoDaHrefTel } from '../core/phone.mjs';
+import { getPortalSearchFilters } from '../core/portal-search-config.mjs';
+const { maxPrice: MAX_PREZZO, minAreaSqm: MIN_MQ } = getPortalSearchFilters('reportimmobiliare');
+
 
 const BASE = 'https://reportimmobiliare.it';
 const LISTING = `${BASE}/property-status/residenziale-vendita/`;
-const MAX_PREZZO = 160000;
-const MIN_MQ = 20; // MIC: min 20 m² (D18); BIG/SMA filtrati a valle (45)
 const WHITELIST = ['bologna', 'san lazzaro di savena', 'pianoro'];
 
 function parsePrice(txt) {
