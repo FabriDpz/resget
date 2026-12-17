@@ -5822,16 +5822,6 @@
       "0d8ec849cd4b4f0f"
     ]
   },
-  "tecnocasa:61307173": {
-    "sig": "https://cdn-media.medialabtc.it/it/agencies/bocd6/estates/61307173/images/67414828/detail.jpeg",
-    "sha": [
-      "20ba2bd2d902d916"
-    ],
-    "d": [
-      "43b4909119081707",
-      "3dd2f67667ef171f"
-    ]
-  },
   "tecnocasa:61273402": {
     "sig": "https://cdn-media.medialabtc.it/it/agencies/bocfd/estates/61273402/images/66413738/detail.jpeg",
     "sha": [
@@ -5840,16 +5830,6 @@
     "d": [
       "424e6d2767c0264f",
       "bd8d491b19fc9b0d"
-    ]
-  },
-  "tecnocasa:61291408": {
-    "sig": "https://cdn-media.medialabtc.it/it/agencies/boca6/estates/61291408/images/66944679/detail.jpeg",
-    "sha": [
-      "84152dbdeca55f79"
-    ],
-    "d": [
-      "a3a4b98929070f0f",
-      "3ada626e6b1f0f0f"
     ]
   },
   "tecnocasa:61183660": {
@@ -5902,16 +5882,6 @@
       "6963099971b1af46"
     ]
   },
-  "tecnorete:61307173": {
-    "sig": "https://cdn-media.medialabtc.it/it/agencies/bocd6/estates/61307173/images/67414828/detail.jpeg",
-    "sha": [
-      "20ba2bd2d902d916"
-    ],
-    "d": [
-      "43b4909119081707",
-      "3dd2f67667ef171f"
-    ]
-  },
   "tecnorete:61273402": {
     "sig": "https://cdn-media.medialabtc.it/it/agencies/bocfd/estates/61273402/images/66413738/detail.jpeg",
     "sha": [
@@ -5920,16 +5890,6 @@
     "d": [
       "424e6d2767c0264f",
       "bd8d491b19fc9b0d"
-    ]
-  },
-  "tecnorete:61291408": {
-    "sig": "https://cdn-media.medialabtc.it/it/agencies/boca6/estates/61291408/images/66944679/detail.jpeg",
-    "sha": [
-      "84152dbdeca55f79"
-    ],
-    "d": [
-      "a3a4b98929070f0f",
-      "3ada626e6b1f0f0f"
     ]
   },
   "tecnorete:61183660": {
@@ -9939,22 +9899,6 @@
       "83838383a38383c6"
     ]
   },
-  "attico:55430753": {
-    "sig": "https://images-1.casa.it/655x483/listing/0/8d/b0/50/867757091.jpg|https://images-1.casa.it/70x50/listing/0/8d/b0/50/867757091.jpg|https://images-1.casa.it/70x50/listing/0/75/34/7b/867757103.jpg",
-    "sha": [
-      "f5c07bd4a6880e10",
-      "38f7ee6df868dcdb",
-      "7bee4c440cd40857"
-    ],
-    "d": [
-      "89c3a31430e28701",
-      "6e3c3ad7f3b81e7f",
-      "89c3a39418e28709",
-      "6e3c3ad6e7b81e6f",
-      "3535357555151143",
-      "535353515557773d"
-    ]
-  },
   "attico:55430186": {
     "sig": "https://images-1.casa.it/655x483/listing/0/d7/45/f2/867733879.jpg|https://images-1.casa.it/70x50/listing/0/d7/45/f2/867733879.jpg|https://images-1.casa.it/70x50/listing/0/4f/71/c2/867733881.jpg",
     "sha": [
@@ -11879,16 +11823,6 @@
       "cccccccdc9c8c9ac"
     ]
   },
-  "cavallo:942": {
-    "sig": "https://bologna-city.realestatemanage.net/rem/files/29/img/thumbs/1779537301_gemini_generated_image_3xsugm3xsugm3xsu_640x360.jpg",
-    "sha": [
-      "bd5ee52ecd846045"
-    ],
-    "d": [
-      "4c64a4e48cac3a3e",
-      "cdd9dad8cecaa383"
-    ]
-  },
   "immobiliare:135565069": {
     "sig": "https://pwm.im-cdn.it/image/2077313261/xxl.jpg|https://pwm.im-cdn.it/image/2077313037/xxl.jpg|https://pwm.im-cdn.it/image/2077313163/xxl.jpg",
     "sha": [
@@ -12378,26 +12312,6 @@
       "97867c0c0c0ccf84"
     ]
   },
-  "trovacasa:bo-tc-37336-74483538": {
-    "sig": "https://pic.trovacasa.it/image/1887450784/l-c.jpg",
-    "sha": [
-      "a544d50dfcd964df"
-    ],
-    "d": [
-      "3e7c6c4cce4e663e",
-      "83c1c9cd8c8d9983"
-    ]
-  },
-  "trovacasa:bo-tc-51677-74492892": {
-    "sig": "https://pic.trovacasa.it/image/2079403327/l-c.jpg",
-    "sha": [
-      "deead01c18ba01ec"
-    ],
-    "d": [
-      "e9e9e8dab1f0df3f",
-      "6868e8a472f00403"
-    ]
-  },
   "trovacasa:bo-tc-3427-73522905": {
     "sig": "https://pic.trovacasa.it/image/2025300972/l-c.jpg",
     "sha": [
@@ -12406,16 +12320,6 @@
     "d": [
       "3dc5c3cbcbc3c707",
       "435c3c2c2c3c1c1f"
-    ]
-  },
-  "trovacasa:bo-tc-3427-67255400": {
-    "sig": "https://pic.trovacasa.it/image/2077142381/l-c.jpg",
-    "sha": [
-      "bdb7b0be924f0fa1"
-    ],
-    "d": [
-      "1217cbcbcbd9b81c",
-      "b7172c2c2c64e2c7"
     ]
   },
   "flatsearch:6456eb51-85b6-46a9-9d3a-1e7f52228445": {
@@ -12691,6 +12595,16 @@
     "d": [
       "6c555b7b670d3dfd",
       "c9552521194f4340"
+    ]
+  },
+  "cavallo:942": {
+    "sig": "https://bologna-city.realestatemanage.net/rem/files/29/img/thumbs/1779537332_gemini_generated_image_w7xii6w7xii6w7xi_640x360.jpg",
+    "sha": [
+      "6fb9d37babf502ba"
+    ],
+    "d": [
+      "c6c4ccccccc48726",
+      "9cdcccccccdc1e9b"
     ]
   }
 }

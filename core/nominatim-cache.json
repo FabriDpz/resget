@@ -14311,5 +14311,837 @@
       }
     ],
     "fetchedAt": "2026-12-16T17:09:02.400Z"
+  },
+  "via martin luther king a bologna, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77607150,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 76909738,
+        "lat": "44.5217509",
+        "lon": "11.2664424",
+        "category": "highway",
+        "type": "residential",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "residential",
+        "name": "Via Martin Luther King",
+        "display_name": "Via Martin Luther King, Borgo Panigale, Borgo Panigale-Reno, Casteldebole, Bologna, Emilia-Romagna, 40132, Italia",
+        "boundingbox": [
+          "44.5210531",
+          "44.5223003",
+          "11.2646296",
+          "11.2682036"
+        ]
+      },
+      {
+        "place_id": 78029380,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 142457174,
+        "lat": "44.5427080",
+        "lon": "11.5294740",
+        "category": "highway",
+        "type": "residential",
+        "place_rank": 26,
+        "importance": 0.05339204623483631,
+        "addresstype": "residential",
+        "name": "Via Martin Luther King",
+        "display_name": "Via Martin Luther King, Riccardina, Budrio, Bologna, Emilia-Romagna, 40054, Italia",
+        "boundingbox": [
+          "44.5421011",
+          "44.5433370",
+          "11.5290072",
+          "11.5299102"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-17T12:11:07.463Z"
+  },
+  "corso degli anni e si presenta in buono stato, bologna, italia": {
+    "rows": [],
+    "fetchedAt": "2026-12-17T12:11:08.871Z"
+  },
+  "via toscana 94, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77755440,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 1704388877,
+        "lat": "44.4603936",
+        "lon": "11.3705554",
+        "category": "place",
+        "type": "house",
+        "place_rank": 30,
+        "importance": 0.00007805828946359988,
+        "addresstype": "place",
+        "name": "",
+        "display_name": "94, Via Toscana, San Ruffillo, Savena, Monte Donato, Bologna, Emilia-Romagna, 40141, Italia",
+        "boundingbox": [
+          "44.4603436",
+          "44.4604436",
+          "11.3705054",
+          "11.3706054"
+        ]
+      },
+      {
+        "place_id": 77964049,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 4778724443,
+        "lat": "44.1415039",
+        "lon": "11.1690931",
+        "category": "place",
+        "type": "house",
+        "place_rank": 30,
+        "importance": 0.000057867551689891165,
+        "addresstype": "place",
+        "name": "",
+        "display_name": "94, Via Toscana, Ca' de' Cerri, Crocicchie, Ca' di Landino, Castiglione dei Pepoli, Unione dell'Appennino Bolognese, Bologna, Emilia-Romagna, 40035, Italia",
+        "boundingbox": [
+          "44.1414539",
+          "44.1415539",
+          "11.1690431",
+          "11.1691431"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-17T12:17:13.265Z"
+  },
+  "via agucchi, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77593298,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 150052364,
+        "lat": "44.5176976",
+        "lon": "11.3097702",
+        "category": "highway",
+        "type": "unclassified",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "unclassified",
+        "name": "Via Agucchi",
+        "display_name": "Via Agucchi, Bertalia, Quartiere Navile, Bologna, Emilia-Romagna, 40131, Italia",
+        "boundingbox": [
+          "44.5146186",
+          "44.5211720",
+          "11.3074219",
+          "11.3121683"
+        ]
+      },
+      {
+        "place_id": 77610080,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 27032912,
+        "lat": "44.5135770",
+        "lon": "11.3009448",
+        "category": "highway",
+        "type": "tertiary",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "tertiary",
+        "name": "Via Agucchi",
+        "display_name": "Via Agucchi, Santa Viola, Borgo Panigale-Reno, Casteldebole, Bologna, Emilia-Romagna, 40133, Italia",
+        "boundingbox": [
+          "44.5120356",
+          "44.5147702",
+          "11.2989635",
+          "11.3029355"
+        ]
+      },
+      {
+        "place_id": 77570396,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 150052357,
+        "lat": "44.5145258",
+        "lon": "11.3081302",
+        "category": "highway",
+        "type": "unclassified",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "unclassified",
+        "name": "Via Agucchi",
+        "display_name": "Via Agucchi, Lazzaretto, Quartiere Navile, Bologna, Emilia-Romagna, 40133, Italia",
+        "boundingbox": [
+          "44.5144262",
+          "44.5146186",
+          "11.3080896",
+          "11.3081493"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-17T12:21:46.450Z"
+  },
+  "via fossa cava cerchi, bologna, italia": {
+    "rows": [],
+    "fetchedAt": "2026-12-17T12:22:12.501Z"
+  },
+  "via emilio zago 8, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77089718,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 1704192766,
+        "lat": "44.5056645",
+        "lon": "11.3548397",
+        "category": "place",
+        "type": "house",
+        "place_rank": 30,
+        "importance": 0.00007805828946359988,
+        "addresstype": "place",
+        "name": "",
+        "display_name": "8, Via Emilio Zago, San Donato, San Donato-San Vitale, Bologna, Emilia-Romagna, 40128, Italia",
+        "boundingbox": [
+          "44.5056145",
+          "44.5057145",
+          "11.3547897",
+          "11.3548897"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-17T12:26:14.035Z"
+  },
+  "via dello sport, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 78063336,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 23287261,
+        "lat": "44.4920418",
+        "lon": "11.3082117",
+        "category": "highway",
+        "type": "residential",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "residential",
+        "name": "Via dello Sport",
+        "display_name": "Via dello Sport, Meloncello, Saragozza, Porto-Saragozza, Bologna, Emilia-Romagna, 40135, Italia",
+        "boundingbox": [
+          "44.4906349",
+          "44.4934483",
+          "11.3079867",
+          "11.3082117"
+        ]
+      },
+      {
+        "place_id": 77943077,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 26429596,
+        "lat": "44.4831165",
+        "lon": "11.2815713",
+        "category": "highway",
+        "type": "residential",
+        "place_rank": 26,
+        "importance": 0.05339245059891658,
+        "addresstype": "residential",
+        "name": "Via dello Sport",
+        "display_name": "Via dello Sport, La Bastia, Croce di Casalecchio, Ceretolo, Casalecchio di Reno, Unione dei comuni Valli del Reno, Lavino e Samoggia, Bologna, Emilia-Romagna, 40033, Italia",
+        "boundingbox": [
+          "44.4812983",
+          "44.4839282",
+          "11.2805132",
+          "11.2832778"
+        ]
+      },
+      {
+        "place_id": 77629054,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 192749360,
+        "lat": "44.5382970",
+        "lon": "11.5441603",
+        "category": "highway",
+        "type": "residential",
+        "place_rank": 26,
+        "importance": 0.05339204623483631,
+        "addresstype": "residential",
+        "name": "Via dello sport",
+        "display_name": "Via dello sport, Riccardina, Budrio, Bologna, Emilia-Romagna, 40054, Italia",
+        "boundingbox": [
+          "44.5376591",
+          "44.5389873",
+          "11.5435916",
+          "11.5450751"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-17T12:40:32.591Z"
+  },
+  "via andrea costa 131 /5, bologna (bo), bologna, italia": {
+    "rows": [
+      {
+        "place_id": 78268742,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 1704622437,
+        "lat": "44.4952908",
+        "lon": "11.3161240",
+        "category": "place",
+        "type": "house",
+        "place_rank": 30,
+        "importance": 0.00007805828946359988,
+        "addresstype": "place",
+        "name": "",
+        "display_name": "131/5, Via Andrea Costa, Saragozza, Porto-Saragozza, Bologna, Emilia-Romagna, 40134, Italia",
+        "boundingbox": [
+          "44.4952408",
+          "44.4953408",
+          "11.3160740",
+          "11.3161740"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-17T12:42:38.373Z"
+  },
+  "via porrettana 35, bologna (bo), bologna, italia": {
+    "rows": [
+      {
+        "place_id": 78012352,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 1704713258,
+        "lat": "44.4903488",
+        "lon": "11.3096743",
+        "category": "place",
+        "type": "house",
+        "place_rank": 30,
+        "importance": 0.00007805828946359988,
+        "addresstype": "place",
+        "name": "",
+        "display_name": "35, Via Porrettana, Meloncello, Saragozza, Porto-Saragozza, Bologna, Emilia-Romagna, 40135, Italia",
+        "boundingbox": [
+          "44.4902988",
+          "44.4903988",
+          "11.3096243",
+          "11.3097243"
+        ]
+      },
+      {
+        "place_id": 77823663,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 4762542647,
+        "lat": "44.4859209",
+        "lon": "11.2921278",
+        "category": "place",
+        "type": "house",
+        "place_rank": 30,
+        "importance": 0.0000591172655832306,
+        "addresstype": "place",
+        "name": "",
+        "display_name": "35, Via Porrettana, La Bastia, Croce di Casalecchio, Casalecchio di Reno, Unione dei comuni Valli del Reno, Lavino e Samoggia, Bologna, Emilia-Romagna, 40033, Italia",
+        "boundingbox": [
+          "44.4858709",
+          "44.4859709",
+          "11.2920778",
+          "11.2921778"
+        ]
+      },
+      {
+        "place_id": 77573901,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 4762674525,
+        "lat": "44.4430387",
+        "lon": "11.2716269",
+        "category": "place",
+        "type": "house",
+        "place_rank": 30,
+        "importance": 0.000057998779278202754,
+        "addresstype": "place",
+        "name": "",
+        "display_name": "35, Via Porrettana, Borgonuovo, Sasso Marconi, Unione dei comuni Valli del Reno, Lavino e Samoggia, Bologna, Emilia-Romagna, 40050, Italia",
+        "boundingbox": [
+          "44.4429887",
+          "44.4430887",
+          "11.2715769",
+          "11.2716769"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-17T12:42:45.464Z"
+  },
+  "via dello sport, bologna (bo), bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77909331,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 23287261,
+        "lat": "44.4920418",
+        "lon": "11.3082117",
+        "category": "highway",
+        "type": "residential",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "residential",
+        "name": "Via dello Sport",
+        "display_name": "Via dello Sport, Meloncello, Saragozza, Porto-Saragozza, Bologna, Emilia-Romagna, 40135, Italia",
+        "boundingbox": [
+          "44.4906349",
+          "44.4934483",
+          "11.3079867",
+          "11.3082117"
+        ]
+      },
+      {
+        "place_id": 77872108,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 26429596,
+        "lat": "44.4831165",
+        "lon": "11.2815713",
+        "category": "highway",
+        "type": "residential",
+        "place_rank": 26,
+        "importance": 0.05339245059891658,
+        "addresstype": "residential",
+        "name": "Via dello Sport",
+        "display_name": "Via dello Sport, La Bastia, Croce di Casalecchio, Ceretolo, Casalecchio di Reno, Unione dei comuni Valli del Reno, Lavino e Samoggia, Bologna, Emilia-Romagna, 40033, Italia",
+        "boundingbox": [
+          "44.4812983",
+          "44.4839282",
+          "11.2805132",
+          "11.2832778"
+        ]
+      },
+      {
+        "place_id": 77697896,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 192749360,
+        "lat": "44.5382970",
+        "lon": "11.5441603",
+        "category": "highway",
+        "type": "residential",
+        "place_rank": 26,
+        "importance": 0.05339204623483631,
+        "addresstype": "residential",
+        "name": "Via dello sport",
+        "display_name": "Via dello sport, Riccardina, Budrio, Bologna, Emilia-Romagna, 40054, Italia",
+        "boundingbox": [
+          "44.5376591",
+          "44.5389873",
+          "11.5435916",
+          "11.5450751"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-17T12:42:47.386Z"
+  },
+  "via emilia levante, bologna (bo), bologna, italia": {
+    "rows": [
+      {
+        "place_id": 78401279,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 1115567486,
+        "lat": "44.4838694",
+        "lon": "11.3736844",
+        "category": "highway",
+        "type": "primary",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "primary",
+        "name": "Via Emilia Levante",
+        "display_name": "Via Emilia Levante, Cirenaica, San Donato-San Vitale, Bologna, Emilia-Romagna, 40137, Italia",
+        "boundingbox": [
+          "44.4836322",
+          "44.4841089",
+          "11.3730739",
+          "11.3742958"
+        ]
+      },
+      {
+        "place_id": 78072875,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 1115567466,
+        "lat": "44.4786512",
+        "lon": "11.3872942",
+        "category": "highway",
+        "type": "primary",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "primary",
+        "name": "Via Emilia Levante",
+        "display_name": "Via Emilia Levante, Bitone, Due Madonne, Savena, Bologna, Emilia-Romagna, 40139, Italia",
+        "boundingbox": [
+          "44.4785370",
+          "44.4787659",
+          "11.3869856",
+          "11.3876029"
+        ]
+      },
+      {
+        "place_id": 77822805,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 451714746,
+        "lat": "44.4774861",
+        "lon": "11.3904337",
+        "category": "highway",
+        "type": "primary",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "primary",
+        "name": "Via Emilia Levante",
+        "display_name": "Via Emilia Levante, Due Madonne, Savena, Bologna, Emilia-Romagna, 40139, Italia",
+        "boundingbox": [
+          "44.4774094",
+          "44.4775610",
+          "11.3902387",
+          "11.3906279"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-17T12:42:49.781Z"
+  },
+  "via fossa cava 1, bologna (bo), bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77934473,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 1704765785,
+        "lat": "44.5452512",
+        "lon": "11.2823096",
+        "category": "place",
+        "type": "house",
+        "place_rank": 30,
+        "importance": 0.00007805828946359988,
+        "addresstype": "place",
+        "name": "",
+        "display_name": "1, Via Fossa Cava, Borgo Panigale-Reno, Bologna, Emilia-Romagna, 40132, Italia",
+        "boundingbox": [
+          "44.5452012",
+          "44.5453012",
+          "11.2822596",
+          "11.2823596"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-17T12:42:54.588Z"
+  },
+  "via caduti di casteldebole 78, bologna (bo), bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77891222,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 1704850648,
+        "lat": "44.4988239",
+        "lon": "11.2750827",
+        "category": "place",
+        "type": "house",
+        "place_rank": 30,
+        "importance": 0.00007805828946359988,
+        "addresstype": "place",
+        "name": "",
+        "display_name": "78, Via Caduti di Casteldebole, Barca, Borgo Panigale-Reno, Casteldebole, Bologna, Emilia-Romagna, 40132, Italia",
+        "boundingbox": [
+          "44.4987739",
+          "44.4988739",
+          "11.2750327",
+          "11.2751327"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-17T12:42:59.762Z"
+  },
+  "via ponte romano, bologna (bo), bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77496050,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 219381822,
+        "lat": "44.5116898",
+        "lon": "11.2974373",
+        "category": "highway",
+        "type": "residential",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "residential",
+        "name": "Via Ponte Romano",
+        "display_name": "Via Ponte Romano, Santa Viola, Borgo Panigale-Reno, Casteldebole, Bologna, Emilia-Romagna, 40133, Italia",
+        "boundingbox": [
+          "44.5114264",
+          "44.5119612",
+          "11.2963318",
+          "11.2985445"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-17T12:43:01.075Z"
+  },
+  "via della fornace 8, bologna (bo), bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77796212,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 1704851429,
+        "lat": "44.5277272",
+        "lon": "11.2784357",
+        "category": "place",
+        "type": "house",
+        "place_rank": 30,
+        "importance": 0.00007805828946359988,
+        "addresstype": "place",
+        "name": "",
+        "display_name": "8, Via della Fornace, Borgo Panigale, Borgo Panigale-Reno, Bologna, Emilia-Romagna, 40132, Italia",
+        "boundingbox": [
+          "44.5276772",
+          "44.5277772",
+          "11.2783857",
+          "11.2784857"
+        ]
+      },
+      {
+        "place_id": 77876851,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 4781384072,
+        "lat": "44.4356987",
+        "lon": "11.3570831",
+        "category": "place",
+        "type": "house",
+        "place_rank": 30,
+        "importance": 0.000058264286259205274,
+        "addresstype": "place",
+        "name": "",
+        "display_name": "8, Via della Fornace, Rastignano, Pianoro, Unione dei comuni Savena-Idice, Bologna, Emilia-Romagna, 40067, Italia",
+        "boundingbox": [
+          "44.4356487",
+          "44.4357487",
+          "11.3570331",
+          "11.3571331"
+        ]
+      },
+      {
+        "place_id": 78442097,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 10186268478,
+        "lat": "44.4957368",
+        "lon": "11.2092275",
+        "category": "place",
+        "type": "house",
+        "place_rank": 30,
+        "importance": 0.00005792706187528828,
+        "addresstype": "place",
+        "name": "",
+        "display_name": "8, Via della Fornace, San Pancrazio, Ponte Ronca, Zola Predosa, Unione dei comuni Valli del Reno, Lavino e Samoggia, Bologna, Emilia-Romagna, 40069, Italia",
+        "boundingbox": [
+          "44.4956868",
+          "44.4957868",
+          "11.2091775",
+          "11.2092775"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-17T12:43:09.282Z"
+  },
+  "via lelio dalla volpe san vitale, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77986138,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 171597015,
+        "lat": "44.4897461",
+        "lon": "11.3682749",
+        "category": "highway",
+        "type": "residential",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "residential",
+        "name": "Via Lelio Dalla Volpe",
+        "display_name": "Via Lelio Dalla Volpe, Cirenaica, San Donato-San Vitale, Bologna, Emilia-Romagna, 40137, Italia",
+        "boundingbox": [
+          "44.4895314",
+          "44.4899609",
+          "11.3681378",
+          "11.3684120"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-17T13:21:00.849Z"
+  },
+  "via porrettana, 35, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 78012352,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 1704713258,
+        "lat": "44.4903488",
+        "lon": "11.3096743",
+        "category": "place",
+        "type": "house",
+        "place_rank": 30,
+        "importance": 0.00007805828946359988,
+        "addresstype": "place",
+        "name": "",
+        "display_name": "35, Via Porrettana, Meloncello, Saragozza, Porto-Saragozza, Bologna, Emilia-Romagna, 40135, Italia",
+        "boundingbox": [
+          "44.4902988",
+          "44.4903988",
+          "11.3096243",
+          "11.3097243"
+        ]
+      },
+      {
+        "place_id": 77823663,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 4762542647,
+        "lat": "44.4859209",
+        "lon": "11.2921278",
+        "category": "place",
+        "type": "house",
+        "place_rank": 30,
+        "importance": 0.0000591172655832306,
+        "addresstype": "place",
+        "name": "",
+        "display_name": "35, Via Porrettana, La Bastia, Croce di Casalecchio, Casalecchio di Reno, Unione dei comuni Valli del Reno, Lavino e Samoggia, Bologna, Emilia-Romagna, 40033, Italia",
+        "boundingbox": [
+          "44.4858709",
+          "44.4859709",
+          "11.2920778",
+          "11.2921778"
+        ]
+      },
+      {
+        "place_id": 77573901,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 4762674525,
+        "lat": "44.4430387",
+        "lon": "11.2716269",
+        "category": "place",
+        "type": "house",
+        "place_rank": 30,
+        "importance": 0.000057998779278202754,
+        "addresstype": "place",
+        "name": "",
+        "display_name": "35, Via Porrettana, Borgonuovo, Sasso Marconi, Unione dei comuni Valli del Reno, Lavino e Samoggia, Bologna, Emilia-Romagna, 40050, Italia",
+        "boundingbox": [
+          "44.4429887",
+          "44.4430887",
+          "11.2715769",
+          "11.2716769"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-17T13:21:03.434Z"
+  },
+  "via dello sport costa saragozza, bologna, italia": {
+    "rows": [],
+    "fetchedAt": "2026-12-17T13:21:06.587Z"
+  },
+  "via fossa cava, 1, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77934473,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 1704765785,
+        "lat": "44.5452512",
+        "lon": "11.2823096",
+        "category": "place",
+        "type": "house",
+        "place_rank": 30,
+        "importance": 0.00007805828946359988,
+        "addresstype": "place",
+        "name": "",
+        "display_name": "1, Via Fossa Cava, Borgo Panigale-Reno, Bologna, Emilia-Romagna, 40132, Italia",
+        "boundingbox": [
+          "44.5452012",
+          "44.5453012",
+          "11.2822596",
+          "11.2823596"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-17T13:21:15.679Z"
+  },
+  "via della fornace, 8, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77335235,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 1704851429,
+        "lat": "44.5277272",
+        "lon": "11.2784357",
+        "category": "place",
+        "type": "house",
+        "place_rank": 30,
+        "importance": 0.00007805828946359988,
+        "addresstype": "place",
+        "name": "",
+        "display_name": "8, Via della Fornace, Borgo Panigale, Borgo Panigale-Reno, Bologna, Emilia-Romagna, 40132, Italia",
+        "boundingbox": [
+          "44.5276772",
+          "44.5277772",
+          "11.2783857",
+          "11.2784857"
+        ]
+      },
+      {
+        "place_id": 77882667,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 4781384072,
+        "lat": "44.4356987",
+        "lon": "11.3570831",
+        "category": "place",
+        "type": "house",
+        "place_rank": 30,
+        "importance": 0.000058264286259205274,
+        "addresstype": "place",
+        "name": "",
+        "display_name": "8, Via della Fornace, Rastignano, Pianoro, Unione dei comuni Savena-Idice, Bologna, Emilia-Romagna, 40067, Italia",
+        "boundingbox": [
+          "44.4356487",
+          "44.4357487",
+          "11.3570331",
+          "11.3571331"
+        ]
+      },
+      {
+        "place_id": 77911432,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 10186268478,
+        "lat": "44.4957368",
+        "lon": "11.2092275",
+        "category": "place",
+        "type": "house",
+        "place_rank": 30,
+        "importance": 0.00005792706187528828,
+        "addresstype": "place",
+        "name": "",
+        "display_name": "8, Via della Fornace, San Pancrazio, Ponte Ronca, Zola Predosa, Unione dei comuni Valli del Reno, Lavino e Samoggia, Bologna, Emilia-Romagna, 40069, Italia",
+        "boundingbox": [
+          "44.4956868",
+          "44.4957868",
+          "11.2091775",
+          "11.2092775"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-17T13:21:18.224Z"
   }
 }
