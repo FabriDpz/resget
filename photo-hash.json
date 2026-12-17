@@ -12606,5 +12606,1523 @@
       "c6c4ccccccc48726",
       "9cdcccccccdc1e9b"
     ]
+  },
+  "tecnocasa:61268454": {
+    "sig": "https://cdn-media.medialabtc.it/it/agencies/boca6/estates/61268454/images/66264364/detail.jpeg",
+    "sha": [
+      "6af830e3b8518474"
+    ],
+    "d": [
+      "83843333c9de9180",
+      "3ede33336c8476fe"
+    ]
+  },
+  "tecnocasa:61237829": {
+    "sig": "https://cdn-media.medialabtc.it/it/agencies/boca6/estates/61237829/images/65344988/detail.jpeg",
+    "sha": [
+      "7da53d69a31810c8"
+    ],
+    "d": [
+      "5303931b0f1e9f9f",
+      "353f36270f870606"
+    ]
+  },
+  "tecnocasa:61244089": {
+    "sig": "https://cdn-media.medialabtc.it/it/agencies/bocff/estates/61244089/images/65546591/detail.jpeg",
+    "sha": [
+      "02461d18a7296f31"
+    ],
+    "d": [
+      "802e2e090d0c0e07",
+      "fe8b8b6f4fcf8f1f"
+    ]
+  },
+  "tecnorete:61268454": {
+    "sig": "https://cdn-media.medialabtc.it/it/agencies/boca6/estates/61268454/images/66264364/detail.jpeg",
+    "sha": [
+      "6af830e3b8518474"
+    ],
+    "d": [
+      "83843333c9de9180",
+      "3ede33336c8476fe"
+    ]
+  },
+  "tecnorete:61237829": {
+    "sig": "https://cdn-media.medialabtc.it/it/agencies/boca6/estates/61237829/images/65344988/detail.jpeg",
+    "sha": [
+      "7da53d69a31810c8"
+    ],
+    "d": [
+      "5303931b0f1e9f9f",
+      "353f36270f870606"
+    ]
+  },
+  "tecnorete:61244089": {
+    "sig": "https://cdn-media.medialabtc.it/it/agencies/bocff/estates/61244089/images/65546591/detail.jpeg",
+    "sha": [
+      "02461d18a7296f31"
+    ],
+    "d": [
+      "802e2e090d0c0e07",
+      "fe8b8b6f4fcf8f1f"
+    ]
+  },
+  "subito:671474002": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/ba/ba1c6e25-fdee-45af-bced-d5207ae63b99?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/e7/e7598cd1-cfa6-41b8-92da-30534be771d6?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/6f/6f53b5f4-3457-4be3-98ee-ce7aa65de8b9?rule=large-fixed-card-2x-auto&format=jpg",
+    "sha": [
+      "8448575cf2ef99cb",
+      "d1654e29a4b17f17",
+      "c67cbf4f692e8194"
+    ],
+    "d": [
+      "57231baaa3b103a3",
+      "153b27aa3a723f3a",
+      "1ef7cbcbc7d7b7c7",
+      "87102c2c1c14121c",
+      "2d9f1333392818d8",
+      "4b06373363ebe7e4"
+    ]
+  },
+  "subito:671473435": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/1c/1cb93e48-dc39-4d80-832e-395f28c60a94?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/2a/2a81b4df-a299-4adc-8555-0f9dc1d03c5d?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/b5/b54eb76d-7a31-46df-af9e-7d4277b73913?rule=large-fixed-card-2x-auto&format=jpg",
+    "sha": [
+      "19b3026b72c945fa",
+      "87fced65a81e4a72",
+      "0a80ae110c6b02cf"
+    ],
+    "d": [
+      "253b133369c0de9b",
+      "5b23373369fc8426",
+      "2537353d19940406",
+      "5b13534367d6df9f",
+      "c1c1d1e1e1f1c1c1",
+      "7c7c747878707c7c"
+    ]
+  },
+  "subito:671121896": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/75/7557cd4e-eaef-49a2-a291-80236423f743?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/e4/e484a130-9ad6-4776-9c89-97ccfbdebbce?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/ca/cab13583-afae-4794-a5c9-1c22a7b6e20b?rule=large-fixed-card-2x-auto&format=jpg",
+    "sha": [
+      "66d65b6bae0869b8",
+      "98e33499308ceaf5",
+      "7ef8447841d2c3db"
+    ],
+    "d": [
+      "daf9b9cc4e0e2686",
+      "a46062cc8d8f9b9e",
+      "cecccec24f43f3b2",
+      "8ccc8cbc0d3d30b2",
+      "6373793530637178",
+      "39316153f33971e1"
+    ]
+  },
+  "subito:670351445": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/dd/ddfa6fd4-047c-4b7e-8e3d-a808a1c32c68?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/f4/f45c1c95-c5c6-4a8f-afa6-7ab2ba0c4de3?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/17/17789340-a71f-42fd-b8c8-272ba7dae53c?rule=large-fixed-card-2x-auto&format=jpg",
+    "sha": [
+      "af87390ef61975a4",
+      "8a554d94073d129d",
+      "b9bdd8bed6fe0235"
+    ],
+    "d": [
+      "3b03664b73766f4f",
+      "233f992d3191090d",
+      "7ce1c3e0487e70fe",
+      "c1783cf8ed81f180",
+      "66560323202078f8",
+      "99953f3bfbfbe1e0"
+    ]
+  },
+  "subito:670275245": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/2a/2a7458b6-2bea-4252-9a8e-ef08fcc079ef?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/d3/d31711c7-0b11-41b5-bd6e-154a687762bc?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/9d/9d69020d-7f0b-4788-9cd7-69b0f81631b8?rule=large-fixed-card-2x-auto&format=jpg",
+    "sha": [
+      "f6ba362d0fb66e3e",
+      "020974caf6b3566c",
+      "677040201672220f"
+    ],
+    "d": [
+      "4545890b19610a8e",
+      "5d5d6e2f6779af8e",
+      "69e1f0e4644727ad",
+      "6978f0d8d91d1b4a",
+      "aba9a1b1b1939391",
+      "2a6a7a7272363676"
+    ]
+  },
+  "subito:670126635": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/05/05459992-dd88-4613-9997-c8f5c221718d?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/16/16c27d29-c39f-409d-8e32-a9c8b6e35c60?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/44/4493dd8c-7eb7-4073-8c86-0d8818ef31d6?rule=large-fixed-card-2x-auto&format=jpg",
+    "sha": [
+      "b35d4d12db224a8e",
+      "b6cc3183c2166b1c",
+      "4d2e8669de453534"
+    ],
+    "d": [
+      "0083848498b666e4",
+      "ff3ededee69299d8",
+      "b3d25a4c4c705858",
+      "32b4a5cdcdf1e5e5",
+      "67661e4c65733289",
+      "199987cd5931b36e"
+    ]
+  },
+  "subito:669181810": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/04/04a258f0-2eb7-463a-af5e-b073539b3aea?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/fe/fe462e66-f3f4-465e-8719-252929c6a2c7?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/08/08e2bef7-af0d-463b-9c79-ebeec3423e72?rule=large-fixed-card-2x-auto&format=jpg",
+    "sha": [
+      "2af7dcbc8ae44dcf",
+      "1f63ec7695b4308d",
+      "fc9af7e7975b5a5f"
+    ],
+    "d": [
+      "0b1333434761898f",
+      "2f37333d1d796e0e",
+      "92f2f6b6f6fafb9b",
+      "b6b0909290a02026",
+      "6e2a2c2c6cecce9a",
+      "89abcbcbc9c88ca6"
+    ]
+  },
+  "subito:668844234": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/e7/e7fe9c44-0455-4814-85af-7dc35229add5?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/55/553283d5-9d5e-4186-aa72-a90f8d6cc611?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/cc/ccc191ff-bbb5-46f5-be5c-2f28638fcbd0?rule=large-fixed-card-2x-auto&format=jpg",
+    "sha": [
+      "47f1e2e36c7c0440",
+      "6e46c58f2d562f86",
+      "f50f24c8ddbcf21f"
+    ],
+    "d": [
+      "1c8f1e5fcececc4e",
+      "c70e87058c8ccc8d",
+      "f161e5e5eeeabcb4",
+      "7079585888a8c2d2",
+      "16ccdc36362caee3",
+      "97ccc49393cb8a38"
+    ]
+  },
+  "subito:661025518": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/eb/eb2cb405-654b-46df-87c6-095ae06f3a17?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/b1/b15e6643-14b7-4253-8826-4fbc91537de3?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/87/8750a2b3-e065-4865-bdce-fe137b7e143e?rule=large-fixed-card-2x-auto&format=jpg",
+    "sha": [
+      "d51ebf7fb593329d",
+      "e448e29d1271adcd",
+      "471af9c73ebfb6dc"
+    ],
+    "d": [
+      "cb44931a2444040f",
+      "2cdd36a7dbdddf0f",
+      "dfce96cccc4f4b8d",
+      "048c96cccc0d2d4e",
+      "ebcbe76fa7b93939",
+      "282c18091a626363"
+    ]
+  },
+  "attico:55465356": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/52/8b/3d/869486589.jpg|https://images-1.casa.it/70x50/listing/0/52/8b/3d/869486589.jpg|https://images-1.casa.it/70x50/listing/0/e5/73/8e/869486591.jpg",
+    "sha": [
+      "c1d4341f82e9cf87",
+      "6e5f481d079c8688",
+      "ca7892c81ea0462a"
+    ],
+    "d": [
+      "10d207c9e2c6f371",
+      "f7b41f6cb89c3071",
+      "119027c1eac7e3f3",
+      "77f61b7ca81c3830",
+      "658f27364e47036f",
+      "590e1b938d1d3f09"
+    ]
+  },
+  "attico:55430753": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/21/cb/68/869450895.jpg|https://images-1.casa.it/70x50/listing/0/21/cb/68/869450895.jpg|https://images-1.casa.it/70x50/listing/0/fe/ff/79/869450898.jpg",
+    "sha": [
+      "18c3a25c484aa0d5",
+      "2596d0661f6deb88",
+      "78f40f4e88fb0f1f"
+    ],
+    "d": [
+      "2b2b2b552b2b1b2b",
+      "2b2b2b552b2b272b",
+      "292929d629292929",
+      "6b6b6b946b6b6b6b",
+      "5929eded6c333ba9",
+      "656b4848c933236a"
+    ]
+  },
+  "attico:55419145": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/48/2b/54/867293941.jpg|https://images-1.casa.it/70x50/listing/0/48/2b/54/867293941.jpg|https://images-1.casa.it/70x50/listing/0/d8/4b/3f/867293977.jpg",
+    "sha": [
+      "e57343ff546f518a",
+      "6b8b2be5d06f9764",
+      "c1a19e75bbc6e144"
+    ],
+    "d": [
+      "2f4f8d890d6d1d1d",
+      "0b0d4e6e4f494747",
+      "2f4f8fadad6c2f1c",
+      "0b0d0e4a4ac90bc7",
+      "33373f3d67636378",
+      "33130343193939e1"
+    ]
+  },
+  "attico:55395701": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/e0/d0/50/866219325.jpg|https://images-1.casa.it/70x50/listing/0/e0/d0/50/866219325.jpg|https://images-1.casa.it/70x50/listing/0/27/bf/76/866219329.jpg",
+    "sha": [
+      "c00be5e92bc7f62a",
+      "0265063e18d6db3d",
+      "167f7720e5b2a5f2"
+    ],
+    "d": [
+      "d9f9b96c6e0eb686",
+      "646062c9898f929e",
+      "daf9bccc4e2f3626",
+      "a460c2cc8d0b939b",
+      "cecececb4fcff3b3",
+      "8c8c8c2c0d0c3032"
+    ]
+  },
+  "attico:55366735": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/b4/51/50/868261832.jpg|https://images-1.casa.it/70x50/listing/0/b4/51/50/868261832.jpg|https://images-1.casa.it/70x50/listing/0/93/07/e6/868261914.jpg",
+    "sha": [
+      "f864e70b5c42ae9d",
+      "34135ea7bc2c605c",
+      "c7ed6d2646f1489b"
+    ],
+    "d": [
+      "673a0fde5c1d9713",
+      "19a30f84c5471637",
+      "673a0f5e5e149692",
+      "19a30f8585d796b6",
+      "0e2c2c2c2c295e5e",
+      "8fcbcbcbcb6b8585"
+    ]
+  },
+  "attico:55357988": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/2e/33/7c/864555689.jpg|https://images-1.casa.it/70x50/listing/0/2e/33/7c/864555689.jpg|https://images-1.casa.it/70x50/listing/0/60/f5/36/864555690.jpg",
+    "sha": [
+      "3e9c4f798e006ad8",
+      "85eaff377c26c75f",
+      "7d33cab3aab2b8fc"
+    ],
+    "d": [
+      "3b03260b3376674f",
+      "233f9b2f3391190d",
+      "3b03230b3b73674f",
+      "233f3b2f2331190d",
+      "6ec1c1c0585d30fc",
+      "897c7cfce545f3c0"
+    ]
+  },
+  "attico:55332052": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/7e/4f/54/863564444.jpg|https://images-1.casa.it/70x50/listing/0/7e/4f/54/863564444.jpg|https://images-1.casa.it/70x50/listing/0/19/d5/f1/863564445.jpg",
+    "sha": [
+      "0e608d8ca8948dab",
+      "195db8fb9d62a01b",
+      "51f2893369e3d31c"
+    ],
+    "d": [
+      "0633650901041fe3",
+      "9f33596f7fdf0738",
+      "c54589090d61088e",
+      "5c5d6e6f4f79ef8e",
+      "3969f0e06247433d",
+      "6369f0f8b91d3d43"
+    ]
+  },
+  "attico:55244310": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/4f/0d/20/859351966.jpg|https://images-1.casa.it/70x50/listing/0/4f/0d/20/859351966.jpg|https://images-1.casa.it/70x50/listing/0/ae/e6/d5/859351975.jpg",
+    "sha": [
+      "6ae741c3644c8ad5",
+      "1697151409512192",
+      "c505530ee540ffaa"
+    ],
+    "d": [
+      "34bce5b531f06666",
+      "d3c2585273f09999",
+      "3ebce4b535f26666",
+      "83c2d85253b09999",
+      "9793969c98ccccc6",
+      "163696c6e6cccc9c"
+    ]
+  },
+  "attico:55240297": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/2c/ab/3e/859093179.jpg|https://images-1.casa.it/70x50/listing/0/2c/ab/3e/859093179.jpg|https://images-1.casa.it/70x50/listing/0/32/6d/e0/859093157.jpg",
+    "sha": [
+      "406c8e708ac20b34",
+      "34a0acd1c5e74ae8",
+      "747faec639271174"
+    ],
+    "d": [
+      "56b66c74743b1adb",
+      "9592c9d1d123a724",
+      "56b66e767c783adb",
+      "95928991c1e1a324",
+      "3a1a9b1939390d5f",
+      "a3a7266763634f05"
+    ]
+  },
+  "attico:55240272": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/49/f7/2e/859092229.jpg|https://images-1.casa.it/70x50/listing/0/49/f7/2e/859092229.jpg|https://images-1.casa.it/70x50/listing/0/31/82/44/859092230.jpg",
+    "sha": [
+      "ac714e59c670cefd",
+      "a3d8278260f0aa86",
+      "dd7059774f3b96ae"
+    ],
+    "d": [
+      "e0dc9cdeced6b69e",
+      "f8c4c6848c949286",
+      "b59c9edfeecce7be",
+      "52c6860488cc1882",
+      "8db3b3b393939397",
+      "4e32323236363616"
+    ]
+  },
+  "attico:55223605": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/c3/f6/c4/858479187.jpg|https://images-1.casa.it/70x50/listing/0/c3/f6/c4/858479187.jpg|https://images-1.casa.it/70x50/listing/0/37/33/f8/858479171.jpg",
+    "sha": [
+      "87be47d717fa7cc2",
+      "20e97d8bcc792345",
+      "9f6f278c43265ed2"
+    ],
+    "d": [
+      "6b79e1d1b18ecec5",
+      "29617874728e8c5c",
+      "6b79c1c9b1a28ec6",
+      "29617c6c72ba8e9c",
+      "8494828091438231",
+      "ded6befe763dbe73"
+    ]
+  },
+  "attico:55148705": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/42/bf/ce/854858240.jpg|https://images-1.casa.it/70x50/listing/0/42/bf/ce/854858240.jpg|https://images-1.casa.it/70x50/listing/0/21/0d/eb/854858241.jpg",
+    "sha": [
+      "a518a07baebfeddc",
+      "a4f7ac402fe5fe26",
+      "9fca41f722173b54"
+    ],
+    "d": [
+      "bfbd7bf7b7cf1786",
+      "02422110120c179e",
+      "bfbcb9f6b7e71696",
+      "02c2629012189796",
+      "fe979cdcdc8fcd9e",
+      "8016c6c4c40e4c86"
+    ]
+  },
+  "attico:55118812": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/05/82/63/853696791.jpg|https://images-1.casa.it/70x50/listing/0/05/82/63/853696791.jpg|https://images-1.casa.it/70x50/listing/0/58/8d/b5/853696790.jpg",
+    "sha": [
+      "57e711ec08806357",
+      "43bd9d5ef5bdad7f",
+      "25de0618c53bf77c"
+    ],
+    "d": [
+      "e7b4f6d21a1ace0c",
+      "18d290b4a7a78ccf",
+      "92f292934a1b1b4a",
+      "b6b0b636ad2727ad",
+      "f2b2b24243cfc666",
+      "b0b2b2bd3d0c9c99"
+    ]
+  },
+  "attico:55084282": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/60/9b/ef/852042419.jpg|https://images-1.casa.it/70x50/listing/0/60/9b/ef/852042419.jpg|https://images-1.casa.it/70x50/listing/0/3e/8f/a9/852042436.jpg",
+    "sha": [
+      "0d308b19f601abf1",
+      "d8ad1852fb43c7f7",
+      "e755663bf4d3f3bd"
+    ],
+    "d": [
+      "46474a4e0684c3d9",
+      "9d1dad8d9fde3c64",
+      "4647cd4e4686c3c9",
+      "9d1d4c8d9d9e3c6c",
+      "4050ecae0bcf491b",
+      "fdf5c88a2f0c6d27"
+    ]
+  },
+  "attico:55049187": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/bb/17/52/850534470.jpg|https://images-1.casa.it/70x50/listing/0/bb/17/52/850534470.jpg|https://images-1.casa.it/70x50/listing/0/49/67/45/850534480.jpg",
+    "sha": [
+      "da9fd00c6d45e975",
+      "f5c5734344858dc5",
+      "41f51f4eafc31a40"
+    ],
+    "d": [
+      "cdcdccc4842e9904",
+      "4c4cccdcde8b66df",
+      "ccec8c84862f9906",
+      "ccc8cede9e0b669f",
+      "3577777370504038",
+      "53111131f1f5fde3"
+    ]
+  },
+  "attico:54798648": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/d3/11/a0/840050332.jpg|https://images-1.casa.it/70x50/listing/0/d3/11/a0/840050332.jpg|https://images-1.casa.it/70x50/listing/0/a3/e9/b4/840050363.jpg",
+    "sha": [
+      "dbbe55cc2745ccf8",
+      "4ed41de436ee506a",
+      "d4ee7903907f0cf7"
+    ],
+    "d": [
+      "c093c3e3f8cc8723",
+      "fc363c38e0cc1e3b",
+      "c0d7c2e3f8cc8403",
+      "fc14bc38e0ccde3f",
+      "666c7878f838b0e4",
+      "99c9e1e1e0e3f2d8"
+    ]
+  },
+  "attico:54746727": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/a5/f6/08/838291865.jpg|https://images-1.casa.it/70x50/listing/0/a5/f6/08/838291865.jpg|https://images-1.casa.it/70x50/listing/0/19/e5/02/838291895.jpg",
+    "sha": [
+      "0a06fe4ceefe02a1",
+      "86179e67acc12ac7",
+      "2c2a94f90633bc26"
+    ],
+    "d": [
+      "eb45d31a2444050b",
+      "285d34a7dbdd5f2f",
+      "ebc6921a2256060b",
+      "289cb6a7bb959f2f",
+      "9fcfa6ceccd74fcd",
+      "060c9a8ccc140d4c"
+    ]
+  },
+  "attico:54474842": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/99/03/21/822373894.jpg|https://images-1.casa.it/70x50/listing/0/99/03/21/822373894.jpg|https://images-1.casa.it/70x50/listing/0/23/b7/e2/822373917.jpg",
+    "sha": [
+      "23a44ca9a8a25ae7",
+      "8c993be75aebfaf5",
+      "598ae2b884f36a49"
+    ],
+    "d": [
+      "79736763796d0793",
+      "6131193961491f36",
+      "d8f1e3e2fcc62331",
+      "e47038b8c09c3b73",
+      "b7f5777636393132",
+      "12501191936373b3"
+    ]
+  },
+  "attico:54427393": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/7c/f6/80/820546292.jpg|https://images-1.casa.it/70x50/listing/0/7c/f6/80/820546292.jpg|https://images-1.casa.it/70x50/listing/0/42/3c/72/820546296.jpg",
+    "sha": [
+      "ed2ef782eab1a5bc",
+      "25656cb9ff71e2c8",
+      "3221d6a840b85ff9"
+    ],
+    "d": [
+      "78376779dbcbc8ce",
+      "e1131961242cec8c",
+      "7c37c6d979c989ca",
+      "c1139c64616c6eac",
+      "292a3a118721696d",
+      "6baba3771e7b6949"
+    ]
+  },
+  "attico:54416768": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/f4/bd/7f/820110058.jpg|https://images-1.casa.it/70x50/listing/0/f4/bd/7f/820110058.jpg|https://images-1.casa.it/70x50/listing/0/ec/5c/6b/820110060.jpg",
+    "sha": [
+      "607bb221e38e14ec",
+      "06d6239d770f7469",
+      "cd694b74809fa087"
+    ],
+    "d": [
+      "4c6a50c4aa3239e8",
+      "cda9f5dcaab363e8",
+      "ce6a5ac4aa323060",
+      "8ca9a5dcaab3f3f9",
+      "6a22376712f2e2c7",
+      "a9bb1319b7b0b81c"
+    ]
+  },
+  "attico:54169868": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/2c/44/ea/808740743.jpg|https://images-1.casa.it/70x50/listing/0/2c/44/ea/808740743.jpg|https://images-1.casa.it/70x50/listing/0/13/8a/0a/808740738.jpg",
+    "sha": [
+      "dfa688784b335057",
+      "0a184ab0f5771c40",
+      "5a2d226e2df64bc6"
+    ],
+    "d": [
+      "67652da9299b3131",
+      "19594b6a6b267373",
+      "67652d2d29299131",
+      "19594b4b6b6b7673",
+      "076e343666767773",
+      "1f89d39399911131"
+    ]
+  },
+  "attico:53452346": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/39/31/bb/868676684.jpg|https://images-1.casa.it/70x50/listing/0/39/31/bb/868676684.jpg|https://images-1.casa.it/70x50/listing/0/fa/7a/90/868676694.jpg",
+    "sha": [
+      "40c0a7d124b5162b",
+      "9ac2a89222d7758e",
+      "77fa9016f6fafb36"
+    ],
+    "d": [
+      "3ce2e6e0e4ee7e7e",
+      "c3b898f8d8888181",
+      "e2e6e6e1e0deee6e",
+      "b8989878f8848889",
+      "3b3b292b91313331",
+      "23236b2b76733373"
+    ]
+  },
+  "attico:53329063": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/f6/e9/13/772114515.jpg|https://images-1.casa.it/655x483/listing/0/45/1a/5a/772114514.jpg|https://images-1.casa.it/70x50/listing/0/f6/e9/13/772114515.jpg",
+    "sha": [
+      "6debea280379226b",
+      "13bf397475e4d72f",
+      "c905933e86d51bab"
+    ],
+    "d": [
+      "9a8686a4ccc8d4d8",
+      "a69e9edaccecd4e4",
+      "c6cccc86c684a48e",
+      "9ccccc9e9cdeda8e",
+      "980787a4c4c8acdc",
+      "e61f1edadceccac4"
+    ]
+  },
+  "attico:52454792": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/94/c1/c9/731909747.jpg|https://images-1.casa.it/70x50/listing/0/94/c1/c9/731909747.jpg|https://images-1.casa.it/70x50/listing/0/f7/fd/0b/731909718.jpg",
+    "sha": [
+      "97a2f09f7607035f",
+      "5653914b2650ea77",
+      "56c1f49b1ecdef70"
+    ],
+    "d": [
+      "90894c0690cccaa4",
+      "f66ecd9ff6ccacda",
+      "908d4c4690c8cee5",
+      "f64ecd9df6ec8c58",
+      "29293131e6c71b7d",
+      "6b6b7373981c2741"
+    ]
+  },
+  "trovacasa:bo-tc-61714-74606188": {
+    "sig": "https://pic.trovacasa.it/image/2074204375/l-c.jpg",
+    "sha": [
+      "6905a33beb1edad0"
+    ],
+    "d": [
+      "daf92ccc4f0f6727",
+      "a460cbcc0d0f191b"
+    ]
+  },
+  "trovacasa:bo-tc-60444-74626658": {
+    "sig": "https://pic.trovacasa.it/image/2074934297/l-c.jpg",
+    "sha": [
+      "e3f1a2521517e17c"
+    ],
+    "d": [
+      "130f363f7e7efffa",
+      "370f9303818100a0"
+    ]
+  },
+  "trovacasa:bo-tc-87054-74630181": {
+    "sig": "https://pic.trovacasa.it/image/2074999281/l-c.jpg",
+    "sha": [
+      "f5095b8cf7d33851"
+    ],
+    "d": [
+      "d08c9cdecf97bc1d",
+      "f4cec6840c16c247"
+    ]
+  },
+  "trovacasa:bo-tc-35198-74635639": {
+    "sig": "https://pic.trovacasa.it/image/2076413181/l-c.jpg",
+    "sha": [
+      "2a84dd4f80bcad92"
+    ],
+    "d": [
+      "4f4e4e0d4c4c3e1c",
+      "0d8d8d4fcdcd83c7"
+    ]
+  },
+  "trovacasa:bo-tc-40101-74638196": {
+    "sig": "https://pic.trovacasa.it/image/2076714371/l-c.jpg",
+    "sha": [
+      "e472e8815766f108"
+    ],
+    "d": [
+      "c6f4f4c4e4f8dccc",
+      "9cd0d0dcd8e0c4cc"
+    ]
+  },
+  "trovacasa:bo-tc-75356-74642627": {
+    "sig": "https://pic.trovacasa.it/image/2076770891/l-c.jpg",
+    "sha": [
+      "38c7dd13ab75c9c1"
+    ],
+    "d": [
+      "926b292929291163",
+      "b6296b6b6b6b7739"
+    ]
+  },
+  "trovacasa:bo-tc-88473-74653820": {
+    "sig": "https://pic.trovacasa.it/image/2075448327/l-c.jpg",
+    "sha": [
+      "d2b0cf9051f4ac1e"
+    ],
+    "d": [
+      "8d2c2e0d0d1c0407",
+      "4ecb8b4f4fc7df1f"
+    ]
+  },
+  "trovacasa:bo-tc-3427-74668855": {
+    "sig": "https://pic.trovacasa.it/image/2080331759/l-c.jpg",
+    "sha": [
+      "fa4b272ad336f02a"
+    ],
+    "d": [
+      "64bb963346fc3703",
+      "d92296339dc0133f"
+    ]
+  },
+  "trovacasa:bo-tc-4505-74419381": {
+    "sig": "https://pic.trovacasa.it/image/2065058331/l-c.jpg",
+    "sha": [
+      "fa42c050d611d3c1"
+    ],
+    "d": [
+      "c74f9d17d7c2c2d3",
+      "1c0d461714bcbc34"
+    ]
+  },
+  "trovacasa:bo-tc-87051-74430021": {
+    "sig": "https://pic.trovacasa.it/image/1980752376/l-c.jpg",
+    "sha": [
+      "553e0e84aa18a99a"
+    ],
+    "d": [
+      "8f8d9797998cb9a6",
+      "0e4e161666ce629a"
+    ]
+  },
+  "trovacasa:bo-tc-81167-74480281": {
+    "sig": "https://pic.trovacasa.it/image/2067429767/l-c.jpg",
+    "sha": [
+      "84d26594efa438e2"
+    ],
+    "d": [
+      "000106060937e7c6",
+      "ff7f9f9f6f13189c"
+    ]
+  },
+  "trovacasa:bo-tc-37336-74483537": {
+    "sig": "https://pic.trovacasa.it/image/1887450784/l-c.jpg",
+    "sha": [
+      "a544d50dfcd964df"
+    ],
+    "d": [
+      "3e7c6c4cce4e663e",
+      "83c1c9cd8c8d9983"
+    ]
+  },
+  "trovacasa:bo-tc-37336-74483538": {
+    "sig": "https://pic.trovacasa.it/image/2072247821/l-c.jpg",
+    "sha": [
+      "529f88de7cd29c96"
+    ],
+    "d": [
+      "593d2b6ba7f51747",
+      "65432b291a50171d"
+    ]
+  },
+  "trovacasa:bo-tc-51677-74492892": {
+    "sig": "https://pic.trovacasa.it/image/2073469229/l-c.jpg",
+    "sha": [
+      "f162d8ad708027f5"
+    ],
+    "d": [
+      "0f8e8e8dcdce8eca",
+      "0f8e8e4e4c8c8eac"
+    ]
+  },
+  "trovacasa:bo-tc-13243-74495705": {
+    "sig": "https://pic.trovacasa.it/image/2068722751/l-c.jpg",
+    "sha": [
+      "17ba9efacdd3701e"
+    ],
+    "d": [
+      "39034b0bb9e34fcb",
+      "633f2d2f62380d2c"
+    ]
+  },
+  "trovacasa:bo-tc-96020-74504634": {
+    "sig": "https://pic.trovacasa.it/image/2068432701/l-c.jpg",
+    "sha": [
+      "26e4272d858f4913"
+    ],
+    "d": [
+      "e1dc94ceedf4b49d",
+      "78c4d68c48d0d246"
+    ]
+  },
+  "trovacasa:bo-tc-81727-74529631": {
+    "sig": "https://pic.trovacasa.it/image/2070404339/l-c.jpg",
+    "sha": [
+      "42436aa82283fc9a"
+    ],
+    "d": [
+      "781c1c1e1a1a1850",
+      "e1c7c787a7a7e7f5"
+    ]
+  },
+  "trovacasa:bo-tc-86441-74259434": {
+    "sig": "https://pic.trovacasa.it/image/2057221039/l-c.jpg",
+    "sha": [
+      "cf6894950adf62a5"
+    ],
+    "d": [
+      "a9992d099d14b23a",
+      "6a664b6f46d7b2a3"
+    ]
+  },
+  "trovacasa:bo-tc-86441-74259435": {
+    "sig": "https://pic.trovacasa.it/image/2057222247/l-c.jpg",
+    "sha": [
+      "cf6894950adf62a5"
+    ],
+    "d": [
+      "a9992d099d14b23a",
+      "6a664b6f46d7b2a3"
+    ]
+  },
+  "trovacasa:bo-tc-67566-74271351": {
+    "sig": "https://pic.trovacasa.it/image/2056667603/l-c.jpg",
+    "sha": [
+      "86e09fdce94bba83"
+    ],
+    "d": [
+      "d9f9e199210e8ec4",
+      "646078667b8f8edc"
+    ]
+  },
+  "trovacasa:bo-tc-51736-74283181": {
+    "sig": "https://pic.trovacasa.it/image/2058201023/l-c.jpg",
+    "sha": [
+      "446b0480399e7f73"
+    ],
+    "d": [
+      "9488c7e4fadedfd1",
+      "d6ee1cd8a0840474"
+    ]
+  },
+  "trovacasa:bo-tc-70530-74284500": {
+    "sig": "https://pic.trovacasa.it/image/2058676213/l-c.jpg",
+    "sha": [
+      "fd774ac61a7c349b"
+    ],
+    "d": [
+      "c09c9cdecef4b41d",
+      "fcc6c6848cd0d247"
+    ]
+  },
+  "trovacasa:bo-tc-86966-74288751": {
+    "sig": "https://pic.trovacasa.it/image/2058369589/l-c.jpg",
+    "sha": [
+      "09fea4ad1b800c6a"
+    ],
+    "d": [
+      "3064c5f0dcfc587d",
+      "f3d95cf0c4c0e541"
+    ]
+  },
+  "trovacasa:bo-tc-39334-74300209": {
+    "sig": "https://pic.trovacasa.it/image/2059150431/l-c.jpg",
+    "sha": [
+      "cd5d78e5726415d7"
+    ],
+    "d": [
+      "96366e76747a3bdb",
+      "96938991d1a12324"
+    ]
+  },
+  "trovacasa:bo-tc-67566-74301568": {
+    "sig": "https://pic.trovacasa.it/image/2059575847/l-c.jpg",
+    "sha": [
+      "e4319dccf00adc93"
+    ],
+    "d": [
+      "93b2acb5b7b232cc",
+      "36b2ca5212b2b3cc"
+    ]
+  },
+  "trovacasa:bo-tc-75043-74319849": {
+    "sig": "https://pic.trovacasa.it/image/2060077593/l-c.jpg",
+    "sha": [
+      "9df33840d5e66c80"
+    ],
+    "d": [
+      "c19c9c5ecfeeb43c",
+      "7cc6c6850c88d2c3"
+    ]
+  },
+  "trovacasa:bo-tc-34452-74335515": {
+    "sig": "https://pic.trovacasa.it/image/2061405901/l-c.jpg",
+    "sha": [
+      "561799be0f4b1027"
+    ],
+    "d": [
+      "19191242636b431b",
+      "6767b7bd39293d27"
+    ]
+  },
+  "trovacasa:bo-tc-94993-74339329": {
+    "sig": "https://pic.trovacasa.it/image/2060889601/l-c.jpg",
+    "sha": [
+      "0130d2774489781c"
+    ],
+    "d": [
+      "70646e6e767a6e6e",
+      "f1d9898991a18989"
+    ]
+  },
+  "trovacasa:bo-tc-96862-74339491": {
+    "sig": "https://pic.trovacasa.it/image/2060798391/l-c.jpg",
+    "sha": [
+      "b9294e2d0d4005b0"
+    ],
+    "d": [
+      "7969796969696969",
+      "6169616969696969"
+    ]
+  },
+  "trovacasa:bo-tc-49044-74352072": {
+    "sig": "https://pic.trovacasa.it/image/2061585669/l-c.jpg",
+    "sha": [
+      "dc8a406de35e1193"
+    ],
+    "d": [
+      "09313181c3504c0f",
+      "6f73737e3cf5cd0f"
+    ]
+  },
+  "trovacasa:bo-tc-69048-74381158": {
+    "sig": "https://pic.trovacasa.it/image/2058751677/l-c.jpg",
+    "sha": [
+      "758787faef3f4a59"
+    ],
+    "d": [
+      "9e9e1a9fcece8f9e",
+      "8686a7068c8c0e86"
+    ]
+  },
+  "trovacasa:bo-tc-8591-74061141": {
+    "sig": "https://pic.trovacasa.it/image/2050300277/l-c.jpg",
+    "sha": [
+      "a486e6d312f776da"
+    ],
+    "d": [
+      "47cf9fe7240e9fbb",
+      "1d0c0618db8f0622"
+    ]
+  },
+  "trovacasa:bo-tc-86441-74173348": {
+    "sig": "https://pic.trovacasa.it/image/2052921201/l-c.jpg",
+    "sha": [
+      "1877c9538f5265a7"
+    ],
+    "d": [
+      "7e3c3cbcbcecc797",
+      "81c3c3c2c2c81c16"
+    ]
+  },
+  "trovacasa:bo-tc-86441-74173349": {
+    "sig": "https://pic.trovacasa.it/image/2052919769/l-c.jpg",
+    "sha": [
+      "38b9c2d59c961fb8"
+    ],
+    "d": [
+      "26a6a6a4a5921f07",
+      "9b9a9ada5ab6071f"
+    ]
+  },
+  "trovacasa:bo-tc-87047-74208265": {
+    "sig": "https://pic.trovacasa.it/image/2068223679/l-c.jpg",
+    "sha": [
+      "e29cb2760d4774f3"
+    ],
+    "d": [
+      "63999e0d2d3c1c52",
+      "3966864f4bc3c7b5"
+    ]
+  },
+  "trovacasa:bo-tc-40995-73929231": {
+    "sig": "https://pic.trovacasa.it/image/2039431737/l-c.jpg",
+    "sha": [
+      "421f007fa9b733ba"
+    ],
+    "d": [
+      "c6c5cdce4286c518",
+      "9c5c4c8cbd9e5ce7"
+    ]
+  },
+  "trovacasa:bo-tc-65718-73989922": {
+    "sig": "https://pic.trovacasa.it/image/2046460497/l-c.jpg",
+    "sha": [
+      "f565a7be2a67891b"
+    ],
+    "d": [
+      "b4f6f282561b5ace",
+      "d290b0be9527a58c"
+    ]
+  },
+  "trovacasa:bo-tc-6208-73990966": {
+    "sig": "https://pic.trovacasa.it/image/2047253181/l-c.jpg",
+    "sha": [
+      "065a306542471c93"
+    ],
+    "d": [
+      "f2f2662664578f8f",
+      "b0b0999bd9150e0e"
+    ]
+  },
+  "trovacasa:bo-tc-6208-73990970": {
+    "sig": "https://pic.trovacasa.it/image/2051093223/l-c.jpg",
+    "sha": [
+      "e6965f98b505e741"
+    ],
+    "d": [
+      "6366667666e3e341",
+      "399999919938387d"
+    ]
+  },
+  "trovacasa:bo-tc-77419-74002875": {
+    "sig": "https://pic.trovacasa.it/image/2059874777/l-c.jpg",
+    "sha": [
+      "9a251b1cbf134cc8"
+    ],
+    "d": [
+      "131e432b0d1b131f",
+      "37873d2b4f273707"
+    ]
+  },
+  "trovacasa:bo-tc-86441-73766981": {
+    "sig": "https://pic.trovacasa.it/image/2032398736/l-c.jpg",
+    "sha": [
+      "c0b8aaf33adac894"
+    ],
+    "d": [
+      "2604071726c50c54",
+      "9bdf1f179b5ccfd5"
+    ]
+  },
+  "trovacasa:bo-tc-86441-73766982": {
+    "sig": "https://pic.trovacasa.it/image/2032404084/l-c.jpg",
+    "sha": [
+      "c0b8aaf33adac894"
+    ],
+    "d": [
+      "2604071726c50c54",
+      "9bdf1f179b5ccfd5"
+    ]
+  },
+  "trovacasa:bo-tc-38518-73827072": {
+    "sig": "https://pic.trovacasa.it/image/2034831442/l-c.jpg",
+    "sha": [
+      "2d60b76e947e3d2c"
+    ],
+    "d": [
+      "8e86ca82c282de8e",
+      "8e9eacbebcbe848e"
+    ]
+  },
+  "trovacasa:bo-tc-58134-73830777": {
+    "sig": "https://pic.trovacasa.it/image/2034849980/l-c.jpg",
+    "sha": [
+      "98fd02e491b8b66b"
+    ],
+    "d": [
+      "c44c8486062d2c52",
+      "dccdde9e9f4bcbb5"
+    ]
+  },
+  "trovacasa:bo-tc-23138-73901710": {
+    "sig": "https://pic.trovacasa.it/image/2036617336/l-c.jpg",
+    "sha": [
+      "344c6cb29e233d34"
+    ],
+    "d": [
+      "9b9b9dc3535b9a0d",
+      "2626463c3525a64f"
+    ]
+  },
+  "trovacasa:bo-tc-77419-73535411": {
+    "sig": "https://pic.trovacasa.it/image/2024127582/l-c.jpg",
+    "sha": [
+      "647726fb58e67e4b"
+    ],
+    "d": [
+      "dddefa5a6c7c32bb",
+      "4484a0a5c9c1b322"
+    ]
+  },
+  "trovacasa:bo-tc-86441-73570308": {
+    "sig": "https://pic.trovacasa.it/image/2026408434/l-c.jpg",
+    "sha": [
+      "c0b8aaf33adac894"
+    ],
+    "d": [
+      "2604071726c50c54",
+      "9bdf1f179b5ccfd5"
+    ]
+  },
+  "trovacasa:bo-tc-60612-73610925": {
+    "sig": "https://pic.trovacasa.it/image/2027314016/l-c.jpg",
+    "sha": [
+      "e3554ade8bf718de"
+    ],
+    "d": [
+      "1000d0f0e9d00080",
+      "f7fff4f068f4fffe"
+    ]
+  },
+  "trovacasa:bo-tc-86441-73313435": {
+    "sig": "https://pic.trovacasa.it/image/2014663860/l-c.jpg",
+    "sha": [
+      "7fca8bf43ee87353"
+    ],
+    "d": [
+      "070a0a060e03c309",
+      "1fafaf9f8f3f3c6f"
+    ]
+  },
+  "trovacasa:bo-tc-87396-73399023": {
+    "sig": "https://pic.trovacasa.it/image/2020838772/l-c.jpg",
+    "sha": [
+      "ff5cfd096e78d150"
+    ],
+    "d": [
+      "9ccc7379f9f9033b",
+      "c6cc316160603f23"
+    ]
+  },
+  "trovacasa:bo-tc-85379-64506145": {
+    "sig": "https://pic.trovacasa.it/image/1865908535/l-c.jpg",
+    "sha": [
+      "28869f8974db3230"
+    ],
+    "d": [
+      "34272f1f86064c2d",
+      "d31b0b079e9fcd4b"
+    ]
+  },
+  "trovacasa:bo-tc-3427-67255400": {
+    "sig": "https://pic.trovacasa.it/image/2075475239/l-c.jpg",
+    "sha": [
+      "657381922b177db8"
+    ],
+    "d": [
+      "7359d9d1ddb7b7df",
+      "3165647444121204"
+    ]
+  },
+  "trovacasa:bo-tc-3427-68238168": {
+    "sig": "https://pic.trovacasa.it/image/1768852724/l-c.jpg",
+    "sha": [
+      "34fbf6707ae5ce24"
+    ],
+    "d": [
+      "2f1c9436a49ccee7",
+      "0bc7d693dac68c18"
+    ]
+  },
+  "casadaprivato:347456": {
+    "sig": "https://static.casadaprivato.it/images/properties/largethumbs/347456/1615a10a96304989a8a79e307ef68ea6.jpg",
+    "sha": [
+      "afc7c32449087f36"
+    ],
+    "d": [
+      "b8b0d090da9092b0",
+      "e2f2f4f6a4f6b6f2"
+    ]
+  },
+  "casadaprivato:336355": {
+    "sig": "https://static.casadaprivato.it/images/properties/largethumbs/336355/4af6b07c175d4d8394e329e842e3b789.jpg",
+    "sha": [
+      "27bd9e12ad2c3a64"
+    ],
+    "d": [
+      "b12020303060b0b0",
+      "72fbfbf3f3f9f2f2"
+    ]
+  },
+  "flatsearch:33b128f5-61db-4fb0-9eb9-c799b5a604a1": {
+    "sig": "https://pwm.im-cdn.it/image/2081508549/xl-c.jpg",
+    "sha": [
+      "fe5a337fdbd2fb4d"
+    ],
+    "d": [
+      "2c25a52525a56529",
+      "cb5b5a5b5b5a596b"
+    ]
+  },
+  "flatsearch:eb3e79a8-6fd7-4423-b7c7-ab1d743c0d7d": {
+    "sig": "https://pwm.im-cdn.it/image/2079993213/xl-c.jpg",
+    "sha": [
+      "dac03b10d521e883"
+    ],
+    "d": [
+      "d3f363674743fdbe",
+      "343039191d3d4082"
+    ]
+  },
+  "flatsearch:cb8568ff-e00a-495c-9da0-90b093d16b48": {
+    "sig": "https://pwm.im-cdn.it/image/2079973359/xl-c.jpg",
+    "sha": [
+      "65cedf4b3d156e52"
+    ],
+    "d": [
+      "87c6e66c9cedfdf1",
+      "1e9c98c9c6484070"
+    ]
+  },
+  "flatsearch:60e868bb-0625-4203-a417-16057396116f": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/80/45/4b/867302439.jpg",
+    "sha": [
+      "304f2b85d0c174d4"
+    ],
+    "d": [
+      "92222bab2b320363",
+      "b6bb2b2a2bb33f39"
+    ]
+  },
+  "flatsearch:3932a231-330c-4ffc-9359-76be5c9226cc": {
+    "sig": "https://pwm.im-cdn.it/image/2001520522/xl-c.jpg",
+    "sha": [
+      "053a8946050709ea"
+    ],
+    "d": [
+      "1b1b1b8b69330707",
+      "2727272e69331f1f"
+    ]
+  },
+  "flatsearch:3b85e75c-8885-43ad-9ea4-9c746b81eba7": {
+    "sig": "https://pwm.im-cdn.it/image/2076413181/xl-c.jpg",
+    "sha": [
+      "013baef527c44a77"
+    ],
+    "d": [
+      "0e4f0d890d6d3d1d",
+      "8f0d4f6e4f494347"
+    ]
+  },
+  "flatsearch:7c761a5e-b167-4f2c-b8a5-074d5c92d05f": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/f5/f6/69/867274657.jpg",
+    "sha": [
+      "ee1f9e2912650362"
+    ],
+    "d": [
+      "8a9998c2c6a2cc8e",
+      "ae66e6bc9cbacc8e"
+    ]
+  },
+  "flatsearch:fd2faeda-6166-4624-8676-01ee06b995f7": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/e0/d0/50/866219325.jpg",
+    "sha": [
+      "62d738257f7c98f3"
+    ],
+    "d": [
+      "daf9accc4e0e6607",
+      "a460cacc8d8f991f"
+    ]
+  },
+  "flatsearch:139b6911-61a9-4226-836e-2e94df1caafd": {
+    "sig": "https://pwm.im-cdn.it/image/2071246065/xl-c.jpg",
+    "sha": [
+      "414c3a4599049161"
+    ],
+    "d": [
+      "611111515858c246",
+      "79777775e5e5bc9d"
+    ]
+  },
+  "flatsearch:806a5a8e-89ab-499f-8aa7-2692af1b2911": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/24/2493b111-47b9-47b6-816d-6de497a7d452?rule=gallery-desktop-3x-auto",
+    "sha": [
+      "1d4d86ee1434083c"
+    ],
+    "d": [
+      "2c2e2e8e8e0e8c42",
+      "cb8b8b8e8e8fcebd"
+    ]
+  },
+  "flatsearch:1d05c63e-3e3b-4b75-8522-588cc7a0a3dc": {
+    "sig": "https://pwm.im-cdn.it/image/2070404331/xl-c.jpg",
+    "sha": [
+      "174fa9e392a013d5"
+    ],
+    "d": [
+      "b43424a4a4246d8d",
+      "d2d3dbdadadb494e"
+    ]
+  },
+  "flatsearch:d77fb44a-468f-4f63-a067-b7e017d9df53": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/61/48/d7/836553650.jpg",
+    "sha": [
+      "e8bcf390538d2f4e"
+    ],
+    "d": [
+      "6545890919618e0f",
+      "595d6e6f67798e0f"
+    ]
+  },
+  "flatsearch:794888b2-e942-4556-a722-120292c081b4": {
+    "sig": "https://pwm.im-cdn.it/image/2067429843/xl-c.jpg",
+    "sha": [
+      "e8c97496b550f4a2"
+    ],
+    "d": [
+      "7878735774747a6c",
+      "e1e13115d1d1a1c9"
+    ]
+  },
+  "flatsearch:07b47133-8790-460e-bf1b-5c188385db53": {
+    "sig": "https://pwm.im-cdn.it/image/2065065515/xl-c.jpg",
+    "sha": [
+      "5f9602848fe0fc05"
+    ],
+    "d": [
+      "b04ece4b73723212",
+      "f28d8c2d31b1b3b7"
+    ]
+  },
+  "flatsearch:5aee688d-2a6e-4fee-9533-01c5777a1ba1": {
+    "sig": "https://pwm.im-cdn.it/image/2064991439/xl-c.jpg",
+    "sha": [
+      "dc5b00d08fe9bd33"
+    ],
+    "d": [
+      "e3338999c9c9b1b1",
+      "38336e666c6c7272"
+    ]
+  },
+  "flatsearch:977c53c0-899f-4d86-8c90-2761c95a9812": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/42/bf/ce/854858240.jpg",
+    "sha": [
+      "eae21f56203a520a"
+    ],
+    "d": [
+      "bfbd7bf7b7cf1786",
+      "02422110120c179e"
+    ]
+  },
+  "flatsearch:d9b525ff-9f76-4de3-8bee-cb6193952f19": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/d5/a8/79/860858661.jpg",
+    "sha": [
+      "68605e3203744c0c"
+    ],
+    "d": [
+      "1070c8812747c304",
+      "f7f1ec7e1b1d3cdf"
+    ]
+  },
+  "flatsearch:080c9e2e-4a73-4795-9adf-fa960cefaa23": {
+    "sig": "https://pwm.im-cdn.it/image/2061586333/xl-c.jpg",
+    "sha": [
+      "f603272c54668379"
+    ],
+    "d": [
+      "da72f6b67c7a7219",
+      "a4b19092c1a1b167"
+    ]
+  },
+  "flatsearch:8c8d4a96-aa5d-48e0-bea6-e3e66d614fed": {
+    "sig": "https://pwm.im-cdn.it/image/2061412355/xl-c.jpg",
+    "sha": [
+      "a42dc7bbb4d2cead"
+    ],
+    "d": [
+      "d6969e9adc741a18",
+      "949686a6c4d1a7e7"
+    ]
+  },
+  "flatsearch:cc1a2406-ff99-436b-aac7-54060e103bbd": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/72/4d/fb/857465022.jpg",
+    "sha": [
+      "b8efea0a5b4fcc9a"
+    ],
+    "d": [
+      "2107295b535cacae",
+      "7b1f6b2535c5ca8a"
+    ]
+  },
+  "flatsearch:a9885b87-82a4-4994-905b-4f4dceb5a04c": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/2c/ab/3e/859093179.jpg",
+    "sha": [
+      "4202a060d222786e"
+    ],
+    "d": [
+      "54b66c74757b3adb",
+      "d592c9d15121a324"
+    ]
+  },
+  "flatsearch:088d680b-d84b-46f7-b55e-4ecad41e25ad": {
+    "sig": "https://pwm.im-cdn.it/image/2058201023/xl-c.jpg",
+    "sha": [
+      "a16f5c9769e9bc12"
+    ],
+    "d": [
+      "9883e7ecfafcdedb",
+      "e63e18c8a0c08424"
+    ]
+  },
+  "flatsearch:eebfc937-5e0a-44dc-a42e-d22caee514dc": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/c3/f6/c4/858479187.jpg",
+    "sha": [
+      "a57d75ff1c9b9564"
+    ],
+    "d": [
+      "5b79e1d1b18ecec5",
+      "25617874728e8c5c"
+    ]
+  },
+  "flatsearch:712f7978-079f-4520-bead-2d6e44e4c85c": {
+    "sig": "https://pwm.im-cdn.it/image/2057221065/xl-c.jpg",
+    "sha": [
+      "abdbd73ac86c8d94"
+    ],
+    "d": [
+      "8c0c0ca32362c262",
+      "cecfcf3a3bb9bcb9"
+    ]
+  },
+  "flatsearch:74080c96-f66d-47d1-b367-2125e6e61e98": {
+    "sig": "https://pwm.im-cdn.it/image/2057222509/xl-c.jpg",
+    "sha": [
+      "b81e14940080a5d8"
+    ],
+    "d": [
+      "070f0dfb9f3933c9",
+      "1f0f4f200663336c"
+    ]
+  },
+  "flatsearch:5cdd6112-ef91-412c-8bd7-6c96aec6cfbc": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/bb/17/52/850534470.jpg",
+    "sha": [
+      "9546a8252402f381"
+    ],
+    "d": [
+      "cccc8c84862d9d56",
+      "cccccede9e4b4695"
+    ]
+  },
+  "flatsearch:9ca84338-efc4-4338-8bd8-e9eb24611a6d": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/d5/92/8b/855372499.jpg",
+    "sha": [
+      "ef3e2fb9e658a1f3"
+    ],
+    "d": [
+      "35341c1b3b198cae",
+      "53d3c7272367ce8a"
+    ]
+  },
+  "flatsearch:dcf6d49b-0632-4033-84a9-51bf7533f5c6": {
+    "sig": "https://static.bakeca.it/immagini/9d8/9d8ec8f02682c905f6a42b8cd66abfp3.jpg?context=case_VVF8a4Shfym9Nrz1",
+    "sha": [
+      "6a8d16b69f082994"
+    ],
+    "d": [
+      "f7f337b63a2e2e4c",
+      "10301392a38b8bcd"
+    ]
+  },
+  "flatsearch:003819cf-7309-40e7-abb5-2e4aef3b672d": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/ce/e5/81/854330818.jpg",
+    "sha": [
+      "0bffc125c22514c4"
+    ],
+    "d": [
+      "27229232323f1841",
+      "1bbbb6b3b303e77d"
+    ]
+  },
+  "flatsearch:8c50b01d-ac76-4a8a-bc35-3a760641a648": {
+    "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/c0/c089dd6c-1623-406f-aaf2-c83cef86b7c7?rule=card-desktop-new-large-1x-auto",
+    "sha": [
+      "0e3c21921f1ede30"
+    ],
+    "d": [
+      "0a4a4a47c642736b",
+      "afadad1d9cbd3129"
+    ]
+  },
+  "flatsearch:2857668b-4014-485d-bb6f-777d9e13211f": {
+    "sig": "https://pwm.im-cdn.it/image/2047351785/xl-c.jpg",
+    "sha": [
+      "73d114a3c846e4e8"
+    ],
+    "d": [
+      "4f8e949494945455",
+      "0d8ed6d6d6d6d555"
+    ]
+  },
+  "flatsearch:1d7578dc-4a44-4cb8-81d0-38b0e0193331": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/44/66/fa/854107530.jpg",
+    "sha": [
+      "1484e59a43a5ad27"
+    ],
+    "d": [
+      "226464636652321e",
+      "bbd9d93999b5b387"
+    ]
+  },
+  "flatsearch:d6921e2a-82cc-4767-9825-80c78690fb80": {
+    "sig": "https://pwm.im-cdn.it/image/2047253325/xl-c.jpg",
+    "sha": [
+      "719773a964d193ab"
+    ],
+    "d": [
+      "66060b1636171e56",
+      "999f2f9793178795"
+    ]
+  },
+  "flatsearch:c2ec359f-1521-4159-a532-bd6b0258d231": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/05/82/63/853696791.jpg",
+    "sha": [
+      "f0425531e903deda"
+    ],
+    "d": [
+      "b6769286521b1a4e",
+      "9291b69eb527a78d"
+    ]
+  },
+  "flatsearch:4172223d-c548-440d-9ea8-56a8a2749756": {
+    "sig": "https://pwm.im-cdn.it/image/2046456087/xl-c.jpg",
+    "sha": [
+      "6d6a6b3747e9f393"
+    ],
+    "d": [
+      "c292aea2822f2f32",
+      "bcb68ababe0b0bb3"
+    ]
+  },
+  "flatsearch:884f1816-cfec-490e-bb03-067937c714ea": {
+    "sig": "https://img4.idealista.it/blur/480_360_mq/0/id.pro.it.image.master/60/9b/ef/852042419.jpg",
+    "sha": [
+      "6dafff0e4d802b61"
+    ],
+    "d": [
+      "4e47ca4a4686c399",
+      "8d1dacad9d9e3c66"
+    ]
+  },
+  "mondore:appartamento-vendita-bologna-saffi-ospedale-maggiore-boc169frc": {
+    "sig": "https://www.mondore.it/wp-content/uploads/photo-3499_BOC169FRC-9.jpg",
+    "sha": [
+      "931accbdd666fab5"
+    ],
+    "d": [
+      "6ddbca5e3c1e3736",
+      "4924ac85c3871393"
+    ]
+  },
+  "abitarebologna:0002693A": {
+    "sig": "https://static3.agimonline.com/images/4Zzoy2Nzky0O2M63Mjtp2ZDo15MTk40ODtl3eHQ65anBn2O3Y60MTt33OjE72Y29t5cDox0/m/0/51988.jpg",
+    "sha": [
+      "56a344e67610aab9"
+    ],
+    "d": [
+      "2f4f8d890d6d3d1d",
+      "0b0d4e6e4f494347"
+    ]
   }
 }

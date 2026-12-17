@@ -15143,5 +15143,145 @@
       }
     ],
     "fetchedAt": "2026-12-17T13:21:18.224Z"
+  },
+  "via di corticella, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77379224,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 23729995,
+        "lat": "44.5283218",
+        "lon": "11.3509463",
+        "category": "highway",
+        "type": "primary",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "primary",
+        "name": "Via di Corticella",
+        "display_name": "Via di Corticella, Croce Coperta, Quartiere Navile, Dozza, Bologna, Emilia-Romagna, 40128, Italia",
+        "boundingbox": [
+          "44.5281051",
+          "44.5285385",
+          "11.3508102",
+          "11.3510823"
+        ]
+      },
+      {
+        "place_id": 77233280,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 23393747,
+        "lat": "44.5490805",
+        "lon": "11.3547237",
+        "category": "highway",
+        "type": "residential",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "residential",
+        "name": "Via di Corticella",
+        "display_name": "Via di Corticella, Villaggio Rurale, Corticella, Quartiere Navile, Bologna, Emilia-Romagna, 40013, Italia",
+        "boundingbox": [
+          "44.5489196",
+          "44.5492414",
+          "11.3546193",
+          "11.3548280"
+        ]
+      },
+      {
+        "place_id": 77344504,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 1350494465,
+        "lat": "44.5269883",
+        "lon": "11.3502148",
+        "category": "highway",
+        "type": "secondary",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "secondary",
+        "name": "Via di Corticella",
+        "display_name": "Via di Corticella, Caserme Rosse, Quartiere Navile, Dozza, Bologna, Emilia-Romagna, 40128, Italia",
+        "boundingbox": [
+          "44.5268692",
+          "44.5270980",
+          "11.3500794",
+          "11.3503579"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-17T18:17:50.018Z"
+  },
+  "via augusto murri 61, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77279308,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 1704583121,
+        "lat": "44.4816628",
+        "lon": "11.3604734",
+        "category": "place",
+        "type": "house",
+        "place_rank": 30,
+        "importance": 0.00007805828946359988,
+        "addresstype": "place",
+        "name": "",
+        "display_name": "61, Via Augusto Murri, Sterlino, Murri, Santo Stefano, Bologna, Emilia-Romagna, 40137, Italia",
+        "boundingbox": [
+          "44.4816128",
+          "44.4817128",
+          "11.3604234",
+          "11.3605234"
+        ]
+      },
+      {
+        "place_id": 77335240,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 7552378748,
+        "lat": "44.4816111",
+        "lon": "11.3603756",
+        "category": "shop",
+        "type": "books",
+        "place_rank": 30,
+        "importance": 0.00007805828946359988,
+        "addresstype": "shop",
+        "name": "At Work Office srl",
+        "display_name": "At Work Office srl, 61, Via Augusto Murri, Sterlino, Murri, Santo Stefano, Bologna, Emilia-Romagna, 40137, Italia",
+        "boundingbox": [
+          "44.4815611",
+          "44.4816611",
+          "11.3603256",
+          "11.3604256"
+        ]
+      },
+      {
+        "place_id": 77813887,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 7552350105,
+        "lat": "44.4816111",
+        "lon": "11.3605633",
+        "category": "shop",
+        "type": "optician",
+        "place_rank": 30,
+        "importance": 0.00007805828946359988,
+        "addresstype": "shop",
+        "name": "Ottica Sacchetti",
+        "display_name": "Ottica Sacchetti, 61, Via Augusto Murri, Sterlino, Murri, Santo Stefano, Bologna, Emilia-Romagna, 40137, Italia",
+        "boundingbox": [
+          "44.4815611",
+          "44.4816611",
+          "11.3605133",
+          "11.3606133"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-17T18:17:57.052Z"
+  },
+  "via malagoli. l’immobile è, bologna, italia": {
+    "rows": [],
+    "fetchedAt": "2026-12-17T18:18:07.342Z"
   }
 }
