@@ -9,6 +9,7 @@ import { latestCompletePortalOutput, listOutputFiles, observationTime } from './
 // ---------------------------------------------------------------------------
 
 import fs from 'node:fs';
+import { writeCatalogAssets } from './core/catalog-assets.mjs';
 import { assertValidSiteData } from './core/site-validation.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -36,7 +37,7 @@ import {
 } from './core/ledger.mjs';
 // D38: registri macchina e ledger su D1 dev (RADAR_REGISTRY_ENV). La forma
 // dei dati è identica ai vecchi JSON: i consumatori qui sotto non cambiano.
-import { loadRegistro } from './core/registri.mjs';
+import { loadRegistri } from './core/registri.mjs';
 import { loadLedgerD1, saveLedgerD1 } from './core/ledger-store.mjs';
 import { buildLifullHistoryIndex, recoverHistoricalText } from './core/lifull-history.mjs';
 
@@ -62,13 +63,8 @@ const ledger = NO_LEDGER ? null : await loadLedgerD1('ledger', LEDGER_FILE);
 // Verifiche manuali "privato" dei lead da affitto (caso per caso, regola
 // utente 23/11): {"<portale>:<id>": {privato, data, nota}} — la verifica umana
 // vince sul flag dell'adapter.
-const [verificheLead, visionAffitti, visionRegistro, decisionRegistro, dedupAiRegistro, residuiAI] = await Promise.all([
-  loadRegistro('lead_verifiche'),   // lead-verifiche.json
-  loadRegistro('affitti_vision'),   // affitti-vision.json (ai-affitto-vision.mjs)
-  loadRegistro('vision'),           // vision-registro.json (vision-run.mjs)
-  loadRegistro('decision'),         // decision-registro.json (decision-pilot.mjs)
-  loadRegistro('dedup_ai'),         // dedup-ai-registro.json (dedup-ai.mjs)
-  loadRegistro('residui'),          // ai-residui.json (ai-residui.mjs)
+const [verificheLead, visionAffitti, visionRegistro, decisionRegistro, dedupAiRegistro, residuiAI] = await loadRegistri([
+  'lead_verifiche', 'affitti_vision', 'vision', 'decision', 'dedup_ai', 'residui',
 ]);
 console.log(`[registri D1] vision ${Object.keys(visionRegistro).length}, decision ${Object.keys(decisionRegistro).length}, dedup-ai ${Object.keys(dedupAiRegistro).length}, residui ${Object.keys(residuiAI).length}, lead ${Object.keys(verificheLead).length}, affitti-vision ${Object.keys(visionAffitti).length}`);
 
@@ -492,17 +488,9 @@ fs.copyFileSync(path.join(__dirname, 'core', 'motivi-scarto-core.js'), path.join
 fs.copyFileSync(path.join(__dirname, 'core', 'dup-core.js'), path.join(OUT_DIR, 'dup-core.js'));
 fs.copyFileSync(path.join(__dirname, 'core', 'scarti-identita.js'), path.join(OUT_DIR, 'scarti-identita.js'));
 
-// Cache-busting: il browser tiene in cache data.js/app.js tra una build e
-// l'altra (aperto via file:// o server locale) → "il sito non si aggiorna".
-// Ogni build appende ?v=<timestamp> agli asset, così il reload carica sempre
-// la versione appena generata. index.html è piccolo e si ricarica subito.
-{
-  const v = Date.now();
-  const idxPath = path.join(OUT_DIR, 'index.html');
-  let html = fs.readFileSync(idxPath, 'utf8');
-  html = html.replace(/(src|href)="(theme\.js|font\.js|style\.css|data\.js|price-chart\.js|scarti-core\.js|motivi-scarto-core\.js|dup-core\.js|scarti-identita\.js|app\.js)(\?[^"]*)?"/g, `$1="$2?v=${v}"`);
-  fs.writeFileSync(idxPath, html);
-}
-
+// Catalog filenames and asset versions depend on content, preserving the cache
+// for unchanged UI assets when only the property data changes.
+const catalog = writeCatalogAssets(OUT_DIR, payload);
+console.log(`[catalogo] ${catalog.bytes} byte, rappresentazione compatta senza perdita di dati`);
 console.log(`Sito generato: ${path.join(OUT_DIR, 'index.html')}`);
 console.log('Apri index.html con doppio clic (nessun server necessario).');

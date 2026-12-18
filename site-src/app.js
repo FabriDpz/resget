@@ -4516,6 +4516,48 @@
   window.addEventListener('popstate', onHashNav);
   window.addEventListener('hashchange', onHashNav);
 
+  // Keep the full filtered result for export, selection and CRM. Only the DOM
+  // is paged; opening an ad from a deep link reveals its page automatically.
+  let tablePage = 0, tablePageKey = '';
+  const TABLE_PAGE_SIZE = 100;
+  function paginateRows(rows, page, size = TABLE_PAGE_SIZE) {
+    const pages = Math.max(1, Math.ceil(rows.length / size));
+    const index = Math.max(0, Math.min(pages - 1, page));
+    return { page: index, pages, rows: rows.slice(index * size, (index + 1) * size) };
+  }
+  function tableWindow(rows) {
+    const key = JSON.stringify([state.portal, state.view, state.sortKey, state.sortDir,
+      $('#q').value, $('#f-zona').value, $('#f-stato').value, state.extra, state.mostraScarti, state.chatFilter, state.chatRank]);
+    if (key !== tablePageKey) { tablePage = 0; tablePageKey = key; }
+    if (state.expanded != null) {
+      const at = rows.findIndex((a) => String(a.id) === String(state.expanded));
+      if (at >= 0) tablePage = Math.floor(at / TABLE_PAGE_SIZE);
+    }
+    const window = paginateRows(rows, tablePage);
+    tablePage = window.page;
+    let pager = $('#table-pagination');
+    if (!pager) {
+      pager = document.createElement('nav');
+      pager.id = 'table-pagination';
+      pager.className = 'table-pagination';
+      pager.setAttribute('aria-label', 'Pagine risultati');
+      $('#table-wrap').appendChild(pager);
+      pager.onclick = (event) => {
+        const button = event.target.closest('button[data-page]');
+        if (!button || button.disabled) return;
+        tablePage += Number(button.dataset.page);
+        state.expanded = null;
+        render();
+        $('#tbl').scrollIntoView({ block: 'start' });
+      };
+    }
+    pager.hidden = window.pages <= 1;
+    pager.innerHTML = `<button type="button" data-page="-1"${window.page === 0 ? ' disabled' : ''}>Precedente</button>
+      <span role="status">Pagina ${window.page + 1} di ${window.pages} ? ${window.page * TABLE_PAGE_SIZE + 1}?${Math.min(rows.length, (window.page + 1) * TABLE_PAGE_SIZE)} di ${rows.length}</span>
+      <button type="button" data-page="1"${window.page + 1 === window.pages ? ' disabled' : ''}>Successiva</button>`;
+    return window.rows;
+  }
+
   // ------------------------------------------------------------- render
   function render() {
     hideBootLoader();
@@ -4656,7 +4698,7 @@
     // ordinabile e non entra nel CSV (l'export usa v.cols(), non il DOM).
     const thead = $('#tbl thead');
     const theadHtml = '<tr>'
-      + `<th class="svc svc-grp" data-key="__sel" data-keys="__sel __pref __vis __scarta" title="Servizio: selezione export (☑), preferiti (★), visitati (🏠), scarto (🗑)"><input type="checkbox" id="sel-all" aria-label="Seleziona tutte le righe visibili"><span class="svc-ico">★</span><span class="svc-ico">🏠</span><span class="svc-ico">🗑</span></th>`
+      + `<th class="svc svc-grp" data-key="__sel" data-keys="__sel __pref __vis __scarta" title="Servizio: selezione export (☑), preferiti (★), visitati (🏠), scarto (🗑)"><input type="checkbox" id="sel-all" aria-label="Seleziona tutti i risultati filtrati"><span class="svc-ico">★</span><span class="svc-ico">🏠</span><span class="svc-ico">🗑</span></th>`
       + cols.map((c) =>
       `<th data-key="${c.key}">${esc(c.label)}${c.key === sortKey ? ` <span class="arrow">${sortDir > 0 ? '▲' : '▼'}</span>` : ''}</th>`).join('') + '</tr>';
     if (thead._radarHtml !== theadHtml) {
@@ -4695,7 +4737,8 @@
     // Un solo innerHTML per l'intera tabella: su telefono il parsing in un
     // colpo evita N appendChild e N listener individuali.
     let tbodyHtml = '';
-    for (const a of rows) {
+    const visibleRows = tableWindow(rows);
+    for (const a of visibleRows) {
       const sel = isSelected(a);
       tbodyHtml += `<tr class="row${sel ? ' is-selected' : ''}" data-id="${esc(String(a.id))}">`
         + svcCells(a) + cols.map((c) => `<td class="${c.numeric ? 'num' : ''}">${c.render(a)}</td>`).join('') + '</tr>';

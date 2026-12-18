@@ -1,4 +1,4 @@
-import { RADAR_DATA } from '../../data.mjs';
+import { loadPublishedData } from '../../core/published-data.mjs';
 import { passwordMatches } from '../../core/site-auth.mjs';
 import { startJob, getJob, publicJob, workerStatus, claimJob, completeJob, heartbeat } from '../../core/dup-ai-jobs.mjs';
 const json = (body, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
@@ -22,7 +22,7 @@ export async function onRequestPost({ request, env }) {
     if (!body || typeof body !== 'object' || Array.isArray(body)) return json({ error: 'Richiesta AI non valida.' }, 400);
   } catch { return json({ error: 'JSON non valido.' }, 400); }
   try {
-    if (body.action === 'start') return json(await startJob(env.CRM_DB, RADAR_DATA, String(body.key || ''), body.stamp), 202);
+    if (body.action === 'start') return json(await startJob(env.CRM_DB, await loadPublishedData(env), String(body.key || ''), body.stamp), 202);
     if (!env.DUP_WORKER_TOKEN || !passwordMatches(request.headers.get('X-Dup-Worker-Token'), env.DUP_WORKER_TOKEN)) return json({ error: 'Processo AI non autorizzato.' }, 403);
     if (body.action === 'heartbeat') { await heartbeat(env.CRM_DB, body.providers); return json({ ok: true }); }
     if (body.action === 'claim') return json({ job: await claimJob(env.CRM_DB, body.providers) });

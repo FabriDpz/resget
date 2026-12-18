@@ -314,7 +314,7 @@ export async function agentState(db, request, nowMs = now()) {
 // `esito`: omesso conserva, null annulla esplicitamente la scelta.
 // `tags`: undefined/null = conserva le categorie salvate, altrimenti sostituisce
 // (array vuoto = svuota). Gli id ignoti sono scartati da normalizzaCategorie.
-export async function saveAnswer(db, request, { itemId, esito, note = null, tags, rev = 0 }, nowMs = now()) {
+export async function saveAnswer(db, request, { itemId, esito, note = null, tags, rev = 0, loadPublished = null }, nowMs = now()) {
   const ctx = await agentContext(db, request, nowMs);
   if (!ctx) return { ok: false, status: 401, reason: 'unauthorized' };
   if (ctx.reason) return { ok: false, status: 403, reason: ctx.reason };
@@ -347,7 +347,7 @@ export async function saveAnswer(db, request, { itemId, esito, note = null, tags
      WHERE excluded.rev >= answers.rev`
   ).bind(item.id, ctx.request.id, clean, noteText ?? '', nextTags, incoming, nowMs,
     esito === undefined ? 1 : 0, noteText === null ? 1 : 0, keepTags ? 1 : 0);
-  const identita = await publishedReference(agentScartoKeys(item), item.url);
+  const identita = await publishedReference(agentScartoKeys(item), item.url, loadPublished);
   await db.batch([write, ...agentAnswerSyncStatements(db, item, ctx.request, incoming, nowMs, identita)]);
   const actual = await one(db, 'SELECT * FROM answers WHERE request_item_id = ?', item.id);
   return {

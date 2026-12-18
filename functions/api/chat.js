@@ -10,7 +10,7 @@
 // ---------------------------------------------------------------------------
 
 import { handleChatCore } from '../../core/chat-core.mjs';
-import { RADAR_DATA } from '../../data.mjs'; // generato da scripts/build-cf.mjs (gitignored)
+import { loadPublishedData } from '../../core/published-data.mjs';
 
 const callTimes = [];
 const budgetOk = (max, now = Date.now()) => {
@@ -74,9 +74,12 @@ export async function onRequestPost(context) {
     return Response.json({ error: 'JSON non valido' }, { status: 400 });
   }
   const max = Number(env.CHAT_MAX_CALLS_PER_HOUR || 60);
+  let data;
+  try { data = await loadPublishedData(env); }
+  catch { return Response.json({ error: 'Dati del sito non disponibili.' }, { status: 503 }); }
   const r = await handleChatCore({
     cfg: cfgFromEnv(env),
-    data: RADAR_DATA,
+    data,
     body,
     aiChat: aiChatWorker,
     budgetOk: () => budgetOk(max),

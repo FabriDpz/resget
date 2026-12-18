@@ -27,7 +27,7 @@ const server = http.createServer((request, response) => {
   if (asset === '/valutazione') { response.setHeader('Content-Type', 'text/html'); response.end(agentHtml); return; }
   if (asset.startsWith('/v/')) { response.setHeader('Content-Type', 'text/html'); response.end(introHtml); return; }
   if (asset === '/test-login') { response.setHeader('Content-Type', 'text/html'); response.end(loginHtml); return; }
-  if (asset === '/data.js') { response.setHeader('Content-Type', 'text/javascript'); response.end('window.RADAR_DATA=' + JSON.stringify(data)); return; }
+  if (/^\/(?:data|catalog-[a-f0-9]+)\.js$/.test(asset)) { response.setHeader('Content-Type', 'text/javascript'); response.end('window.RADAR_DATA=' + JSON.stringify(data)); return; }
   if (asset.startsWith('/api/') || asset.startsWith('/agent-api/')) { response.writeHead(500).end('Unmocked API'); return; }
   const name = asset === '/' ? 'index.html' : asset.slice(1);
   const file = path.resolve(root, name === 'scarti-identita.js' ? 'core' : ['app.js', 'style.css'].includes(name) ? 'site-src' : 'site', name);

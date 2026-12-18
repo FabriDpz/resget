@@ -172,7 +172,8 @@ export async function saveBlob(db, store, value, nowMs = Date.now()) {
   // dal run-lock per-portale; il ledger è scritto solo dalla build, singola).
   const stmts = chunks.map((v, seq) => ({
     sql: `INSERT INTO blobs (store, seq, v, updated_at) VALUES (?, ?, ?, ?)
-          ON CONFLICT(store, seq) DO UPDATE SET v = excluded.v, updated_at = excluded.updated_at`,
+          ON CONFLICT(store, seq) DO UPDATE SET v = excluded.v, updated_at = excluded.updated_at
+          WHERE blobs.v <> excluded.v`,
     params: [store, seq, v, nowMs],
   }));
   await runBatches(db, stmts);

@@ -17,6 +17,7 @@ import { listMarks, saveMark, deleteMark, migrateMarks, MOTIVO_MAX } from '../..
 // MAI dal body (un client potrebbe spacciarsi per un altro operatore).
 import { operatorFromRequest } from '../../core/site-auth.mjs';
 import { publishedReference } from '../../core/scarti-memoria.mjs';
+import { loadPublishedData } from '../../core/published-data.mjs';
 
 export async function onRequestGet({ env }) {
   const db = env.CRM_DB;
@@ -52,7 +53,7 @@ export async function onRequestPost({ request, env }) {
     const chi = await operatorFromRequest(request, env.CHAT_PASSWORD);
     if (body.op === 'save') {
       const entry = { ...(body.entry || {}), chi };
-      if (body.kind === 'scarto' && !entry.identita && Array.isArray(body.keys)) entry.identita = await publishedReference(body.keys, entry.url);
+      if (body.kind === 'scarto' && !entry.identita && Array.isArray(body.keys)) entry.identita = await publishedReference(body.keys, entry.url, () => loadPublishedData(env));
       const keys = await saveMark(db, body.kind, body.keys, entry);
       return jsonResponse({ ok: true, keys, chi });
     }

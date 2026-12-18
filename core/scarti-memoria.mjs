@@ -8,8 +8,11 @@ export function referenceForMark(data, keys, url = '') {
   return hit ? referenzaScarto(hit) : null;
 }
 
-export async function publishedReference(keys, url = '') {
-  try { return referenceForMark((await import('../data.mjs')).RADAR_DATA, keys, url); }
+export async function publishedReference(keys, url = '', loadData = null) {
+  try {
+    const data = typeof loadData === 'function' ? await loadData() : loadData;
+    return data ? referenceForMark(data, keys, url) : null;
+  }
   catch { return null; } // Standalone offline tests need no generated site.
 }
 

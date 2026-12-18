@@ -955,3 +955,9 @@ button, a, summary, select, input, label { touch-action: manipulation; }
   .dup-ai-providers, .dup-ai-grid { grid-template-columns: minmax(0, 1fr); }
   #dup-ai-start { width: 100%; white-space: normal; }
 }
+
+.table-pagination { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:12px; padding:16px 8px; }
+.table-pagination[hidden] { display:none; }
+.table-pagination button { padding:8px 12px; cursor:pointer; }
+.table-pagination button:disabled { opacity:.45; cursor:default; }
+.table-pagination span { font-size: .9rem; color:var(--muted); }

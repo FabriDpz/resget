@@ -96,7 +96,7 @@ await test('CLI: exit 0 con avvisi, exit 1 per struttura/JSON/file non validi', 
 function deploySandbox(data) {
   const box = sandbox(), dir = box.dir;
   for (const sub of ['scripts', 'core', 'site', 'dist-cf', 'node_modules/wrangler/bin']) fs.mkdirSync(path.join(dir, sub), { recursive: true });
-  for (const file of ['scripts/deploy.mjs', 'scripts/build-cf.mjs', 'core/site-validation.mjs']) fs.copyFileSync(path.join(ROOT, file), path.join(dir, file));
+  for (const file of ['scripts/deploy.mjs', 'scripts/build-cf.mjs', 'core/site-validation.mjs', 'core/catalog-assets.mjs', 'core/catalog-codec.mjs']) fs.copyFileSync(path.join(ROOT, file), path.join(dir, file));
   fs.writeFileSync(path.join(dir, 'wrangler.toml'), 'name = "radar-flip"\ndatabase_name = "radar-crm"\n');
   fs.writeFileSync(path.join(dir, 'wrangler.dev.toml'), 'name = "radar-flip-dev"\ndatabase_name = "radar-crm-dev"\n');
   fs.writeFileSync(path.join(dir, 'candidate.js'), encode(data));

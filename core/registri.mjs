@@ -40,6 +40,22 @@ export function openRegistro(nome) {
   return kvStore(d1Client(registryEnv()), nome, { legacyFile: path.join(ROOT, legacy) });
 }
 
+// Batch independent registry reads without caching mutable state. Empty stores
+// still go through the legacy importer, preserving first-run behavior.
+export async function loadRegistri(nomi, { db = d1Client(registryEnv()) } = {}) {
+  for (const nome of nomi) if (!REGISTRI[nome]) throw new Error(`registro ignoto: ${nome}`);
+  if (!nomi.length) return [];
+  const placeholders = nomi.map(() => '?').join(',');
+  const rows = (await db.prepare(`SELECT store, k, v FROM registry WHERE store IN (${placeholders})`).bind(...nomi).all()).results || [];
+  return Promise.all(nomi.map(async (nome) => {
+    const group = rows.filter((r) => r.store === nome);
+    if (!group.length) return kvStore(db, nome, { legacyFile: path.join(ROOT, REGISTRI[nome]) }).load();
+    const data = {};
+    for (const row of group) { try { data[row.k] = JSON.parse(row.v); } catch { /* same as kvStore */ } }
+    return data;
+  }));
+}
+
 export async function loadRegistro(nome) {
   const s = openRegistro(nome);
   return s.load();

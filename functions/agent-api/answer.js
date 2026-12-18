@@ -11,6 +11,7 @@
 
 import { jsonResponse, readJson } from '../../core/crm.mjs';
 import { saveAnswer } from '../../core/crm-db.mjs';
+import { loadPublishedData } from '../../core/published-data.mjs';
 
 export async function onRequestPost({ request, env }) {
   const db = env.CRM_DB;
@@ -24,6 +25,7 @@ export async function onRequestPost({ request, env }) {
   }
 
   const res = await saveAnswer(db, request, {
+    loadPublished: () => loadPublishedData(env),
     itemId: body.itemId,
     esito: body.esito,
     note: body.note === undefined ? null : body.note,

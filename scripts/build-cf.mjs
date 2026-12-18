@@ -5,7 +5,7 @@
 //   3. data.mjs (root)                 → modulo ES dei dati per il Worker
 //      (data.js assegna window.RADAR_DATA, che nel runtime Worker non esiste)
 //   4. wrangler pages functions build  → dist-cf/_worker.js: functions/ + core/
-//      + data.mjs compilati in un solo script (niente sorgenti serviti come asset)
+//      senza incorporare il catalogo: le API lo caricano da env.ASSETS
 //   5. routes custom                   → dist-cf/_routes.json: include ["/*"],
 //      TUTTO passa dal Worker (gate password sull'intero sito, non solo /api/*);
 //      gli asset arrivano via next() → env.ASSETS dopo il controllo del cookie
@@ -14,6 +14,7 @@
 // ---------------------------------------------------------------------------
 
 import fs from 'node:fs';
+import { writeCatalogAssets } from '../core/catalog-assets.mjs';
 import { parseSiteData, assertValidSiteData, formatSiteValidation } from '../core/site-validation.mjs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -40,7 +41,7 @@ console.log(formatSiteValidation(assertValidSiteData(payload)));
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 
-// Il Worker riceve gli stessi dati validati, senza eseguire data.js.
+// Modulo legacy per script locali; il Worker usa il catalogo da env.ASSETS.
 fs.writeFileSync(path.join(ROOT, 'data.mjs'), 'export const RADAR_DATA = ' + JSON.stringify(payload).replace(/</g, '\\u003c') + ';\n');
 
 // Statici per il browser (data.js incluso, come in locale).
@@ -48,8 +49,10 @@ for (const f of fs.readdirSync(SITE)) {
   const src = path.join(SITE, f);
   if (fs.statSync(src).isFile()) fs.copyFileSync(src, path.join(OUT, f));
 }
+// Also upgrades older site/ output when --skip-build is used.
+writeCatalogAssets(OUT, payload);
 
-// Compila functions/ (+ import di core/ e data.mjs) in un unico modulo ES.
+// Compila functions/ e core/ in un unico modulo ES, senza incorporare i dati.
 // --outdir produce un modulo piano (index.js); --outfile produrrebbe un
 // multipart non eseguibile da pages dev. wrangler via node diretto: niente
 // shell/npx (EINVAL su Windows con .cmd).

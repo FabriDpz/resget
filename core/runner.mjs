@@ -334,8 +334,8 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
   context.on('close', () => { browserClosed = true; });
   page.on('close', () => { browserClosed = true; });
 
-  const save = async () => {
-    for (const ad of ads) {
+  const save = async (changed = null) => {
+    for (const ad of changed || ads) {
       // Testo completo autorevole sul prezzo (API errate) + flag sotto prezzo.
       const isAffitto = Boolean(detectAffitto(ad));
       correggiPrezzoDaTesto(ad, { isAffitto });
@@ -343,8 +343,11 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
       marcaSottoPrezzo(ad, { isAffitto });
       profileAd(ad);
     }
-    await runFlip(ads);
-    fs.writeFileSync(jsonPath, JSON.stringify(ads, null, 2));
+    // Checkpoints persist every acquired detail; final saves recompute the pool.
+    if (!changed) await runFlip(ads);
+    const tmp = jsonPath + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(ads, null, 2));
+    fs.renameSync(tmp, jsonPath);
   };
   process.on('SIGINT', async () => {
     log('Interrotto: salvo i dati raccolti…');
@@ -441,7 +444,7 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
           } else {
             fresh.redetailAt = new Date().toISOString();
             ads[ri] = fresh;
-            await save();
+            await save([fresh]);
             ok++;
             log(`  ✓ aggiornato (${(fresh.descrizione || '').length} char, ${(fresh.fotoLista || []).length} foto)`);
           }
@@ -604,7 +607,7 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
         const detailDecision = decisioneCard(marksIdx, ad, { sogliaPct: marksSettings.riaperturaRibassoPct, attivo: !!marksIdx });
         if (detailDecision.azione === 'riapri') await riapriScarto(ad, detailDecision);
         ads.push(ad);
-        await save();
+        await save([ad]);
         log(`  ✓ ${ad.comune || '?'} — ${ad.prezzo ?? '?'} € — ${ad.superficieMq ?? '?'} m²`);
       } else {
         // Scarto DECISO dall'adapter (dettaglio vuoto, annuncio rimosso, post non

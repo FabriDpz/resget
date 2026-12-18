@@ -53,7 +53,7 @@ async function session(t, { data = fixture(), mobile = false, reject = false, of
       const body = p === '/api/marks' ? { ok: true, registri } : p === '/api/pipeline' ? { ok: true, pipeline: {} } : {};
       return route.fulfill({ status: 200, json: body });
     }
-    if (p === '/data.js') return route.fulfill({ contentType: 'application/javascript', body: 'window.RADAR_DATA=' + JSON.stringify(data) + ';' });
+    if (/^\/(?:data|catalog-[a-f0-9]+)\.js$/.test(p)) return route.fulfill({ contentType: 'application/javascript', body: 'window.RADAR_DATA=' + JSON.stringify(data) + ';' });
     const name = p === '/' ? 'index.html' : p.slice(1);
     if (!/^[\w.-]+$/.test(name)) return route.fulfill({ status: 404 });
     const core = ['dup-core.js', 'scarti-core.js', 'scarti-identita.js', 'motivi-scarto-core.js'].includes(name);

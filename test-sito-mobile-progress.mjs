@@ -77,7 +77,7 @@ try {
     const f = await fixture();
     try {
       const gate = deferred();
-      await f.page.route('**/data.js', async (route) => { await gate.promise; await route.continue(); });
+      await f.page.route(/\/(?:data|catalog-[a-f0-9]+)\.js(?:\?.*)?$/, async (route) => { await gate.promise; await route.continue(); });
       await f.page.goto(base + '/#/global/tutti', { waitUntil: 'commit' });
       await f.page.locator('#boot-loader .boot-spin').waitFor({ state: 'visible', timeout: 8000 });
       assert.equal(await f.page.locator('#boot-loader .boot-spin').evaluate((s) => getComputedStyle(s).animationName), 'hud-spin');

@@ -7,10 +7,11 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { dbLike } from './core/crm-db.mjs';
+import { packCatalog } from './core/catalog-codec.mjs';
 async function setup(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'radar-dup-api-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  for (const f of ['functions/api/duplicates.js', 'core/dup-ai-jobs.mjs', 'core/dup-core.js', 'core/site-auth.mjs']) {
+  for (const f of ['functions/api/duplicates.js', 'core/dup-ai-jobs.mjs', 'core/dup-core.js', 'core/site-auth.mjs', 'core/published-data.mjs', 'core/catalog-codec.mjs']) {
     const dest = path.join(dir, f);fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.copyFileSync(new URL('./' + f, import.meta.url), dest);
   }
@@ -22,7 +23,8 @@ async function setup(t) {
   const api = await import(pathToFileURL(path.join(dir, 'functions/api/duplicates.js')));
   const sqlite = new DatabaseSync(':memory:');t.after(() => sqlite.close());
   sqlite.exec(fs.readFileSync(new URL('./migrations/0007_registry.sql', import.meta.url), 'utf8'));
-  const env = { CRM_DB: dbLike(sqlite), DUP_WORKER_TOKEN: 'test-worker-secret' };
+  const env = { CRM_DB: dbLike(sqlite), DUP_WORKER_TOKEN: 'test-worker-secret', ASSETS: { fetch: async (req) => Response.json(
+    new URL(req.url).pathname === '/catalog-manifest.json' ? { asset: '/catalog-00000000000000000000.json', datiOk: true } : packCatalog(data)) } };
   const post = (body, token = '') => api.onRequestPost({ env, request: new Request('https://radar.test/api/duplicates', { method: 'POST', headers: { 'X-Dup-Worker-Token': token }, body: typeof body === 'string' ? body : JSON.stringify(body) }) });
   return { api, env, post, data };
 }

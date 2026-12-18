@@ -4926,3 +4926,38 @@ per fase, escaping, integrità sintattica), `node test-sito-appuntamento.mjs`
 (Playwright: pulsante → modale → ora salvata → mailto al supporter, `/api/*`
 intercettato senza D1), poi suite `node scripts/test-all.mjs` 68/68 verde. La
 migration `0014` va applicata PRIMA del deploy delle Functions aggiornate.
+
+## D64 - Prestazioni: catalogo compatto e paginazione (18/12/2026)
+
+- Stack invariato (Node/Playwright, UI statica, Pages/Workers e D1).
+- `core/catalog-codec.mjs`: trasporto JSON con dizionario dei valori ripetuti e
+  delle strutture. La decodifica ricostruisce tutti i campi e oggetti indipendenti;
+  i criteri immobiliari, le identita e lo schema consumato dalla UI non cambiano.
+- `core/catalog-assets.mjs`: genera `catalog-<hash>.js` per il browser (anche
+  `file://`), il corrispondente JSON e `catalog-manifest.json`. Gli hash includono
+  dati e decoder; le versioni di JS/CSS dipendono dal contenuto. `data.js` e
+  `data.mjs` restano disponibili per validazione, strumenti locali ed export.
+- Il Worker non incorpora piu `data.mjs`. `core/published-data.mjs` legge dal
+  binding ASSETS quando una API necessita del catalogo, deduplica i caricamenti
+  concorrenti e aggiorna il manifest ogni 30 secondi. Lo stato chat legge solo il
+  manifest. Marks e risposte agente ricevono esplicitamente il loader per
+  conservare il riferimento identitario degli scarti; l'autenticazione resta
+  applicata a tutti gli asset, inclusi quelli del catalogo.
+- Tabella: massimo 100 righe per pagina. Filtri, ordinamenti, contatori, seleziona
+  tutti, CSV e invio al CRM continuano a usare l'intero risultato. Un link con
+  `open=` apre automaticamente la pagina che contiene l'annuncio.
+- Runner: ogni dettaglio viene ancora salvato immediatamente (file temporaneo e
+  rename), ma i checkpoint profilano solo gli annunci cambiati. I salvataggi di
+  fine fase/interruzione ricalcolano filtri e flip su tutto il pool.
+- Build: una SELECT raggruppa i sei registri macchina; store vuoti conservano
+  l'import legacy e gli errori D1 restano bloccanti. I blob identici non vengono
+  riscritti nel database.
+
+Misure sul dataset locale: catalogo da 14.223.214 a 7.065.894 byte, gzip da
+2.191.351 a 1.424.332 byte; Worker da circa 15,5 MB a circa 273 KB non compressi.
+Sono misure degli artefatti, non una promessa sui tempi in produzione.
+
+Verifica: `node scripts/test-all.mjs`, `node test-performance-e2e.mjs`,
+`node test-sito-backend-controls.mjs`, `node test-sito-mobile-progress.mjs` e
+`node test-dup-review-e2e.mjs`. API simulate nei test browser: nessuna modifica a
+D1 remoto. Build locale con `node scripts/build-cf.mjs --skip-build`; nessun deploy.

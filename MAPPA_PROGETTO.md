@@ -584,3 +584,18 @@ Memoria persistente degli scarti (migrazione 0013_marks_identita.sql):
 Test: test-scarti-memoria.mjs (persistenza, nuovo scrape senza vecchia fonte,
 ripristino, prezzo -10%, unita multiple, backfill concorrente) e il caso browser
 nuovo scrape in test-dup-review-e2e.mjs.
+
+## Prestazioni e catalogo compatto (D64)
+
+La build conserva `site/data.js` per validazione e script locali e pubblica
+`catalog-<hash>.js` (caricato dalla UI, compatibile con file://), il relativo
+JSON e `catalog-manifest.json`. Codec e asset sono in
+`core/catalog-codec.mjs` e `core/catalog-assets.mjs`. Le Functions usano
+`core/published-data.mjs` con il binding ASSETS: il dataset non viene piu
+incorporato nel codice del Worker. La tabella mostra 100 righe per pagina;
+esportazioni, selezione completa e invii CRM mantengono l'intero risultato.
+
+`test-performance.mjs` verifica equivalenza dei dati, cache degli asset,
+checkpoint del runner, letture raggruppate e scritture D1.
+`test-performance-e2e.mjs` verifica paginazione, CSV completo, collegamenti
+diretti, ricerca e apertura file:// su Chromium con API simulate.
