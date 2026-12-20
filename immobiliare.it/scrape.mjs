@@ -611,25 +611,10 @@ async function main() {
   }
   const doneIds = new Set(ads.map((a) => a.id));
 
-  // Apre la homepage; se il profilo è marcato dall'anti-bot (403/429), lo ricrea
-  // vergine (le ricerche sono pubbliche: la sessione salvata non è indispensabile).
+  // Apre la homepage e si ferma su qualsiasi blocco, senza alterare il profilo.
   const openHome = async () => {
     const resp = await page.goto('https://www.immobiliare.it/', { waitUntil: 'domcontentloaded', timeout: 60000 });
-    if (resp && (resp.status() === 403 || resp.status() === 429)) {
-      log(`Profilo bloccato (HTTP ${resp.status()}): ricreo un profilo browser vergine…`);
-      await context.close();
-      fs.rmSync(PROFILE_DIR, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
-      context = await chromium.launchPersistentContext(PROFILE_DIR, {
-        headless: HEADLESS,
-        locale: 'it-IT',
-        timezoneId: 'Europe/Rome',
-        viewport: { width: 1366, height: 900 },
-        args: ['--disable-blink-features=AutomationControlled'],
-      });
-      page = context.pages()[0] || (await context.newPage());
-      page.setDefaultTimeout(30000);
-      await page.goto('https://www.immobiliare.it/', { waitUntil: 'domcontentloaded', timeout: 60000 });
-    }
+    await checkBlocked(page, resp);
     await dismissCookies(page);
   };
 

@@ -15283,5 +15283,99 @@
   "via malagoli. l’immobile è, bologna, italia": {
     "rows": [],
     "fetchedAt": "2026-12-17T18:18:07.342Z"
+  },
+  "via remorsella, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 78187009,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 23271851,
+        "lat": "44.4882160",
+        "lon": "11.3526430",
+        "category": "highway",
+        "type": "service",
+        "place_rank": 27,
+        "importance": 0.04007805828946363,
+        "addresstype": "road",
+        "name": "Via Remorsella",
+        "display_name": "Via Remorsella, Galvani, Santo Stefano, Bologna, Emilia-Romagna, 40125, Italia",
+        "boundingbox": [
+          "44.4880015",
+          "44.4884730",
+          "11.3522626",
+          "11.3529936"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-20T14:29:33.586Z"
+  },
+  "via fondazza, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77980043,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 34349826,
+        "lat": "44.4885171",
+        "lon": "11.3544964",
+        "category": "highway",
+        "type": "residential",
+        "place_rank": 26,
+        "importance": 0.05341139162279694,
+        "addresstype": "residential",
+        "name": "Via Fondazza",
+        "display_name": "Via Fondazza, Galvani, Santo Stefano, Bologna, Emilia-Romagna, 40125, Italia",
+        "boundingbox": [
+          "44.4871595",
+          "44.4898959",
+          "11.3534809",
+          "11.3554835"
+        ]
+      },
+      {
+        "place_id": 77774386,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 605703898,
+        "lat": "44.3524190",
+        "lon": "11.7196760",
+        "category": "highway",
+        "type": "residential",
+        "place_rank": 26,
+        "importance": 0.053399088273441635,
+        "addresstype": "residential",
+        "name": "Via Fondazza",
+        "display_name": "Via Fondazza, Centro, Imola, Nuovo Circondario Imolese, Bologna, Emilia-Romagna, 40026, Italia",
+        "boundingbox": [
+          "44.3519581",
+          "44.3528634",
+          "11.7195041",
+          "11.7198846"
+        ]
+      },
+      {
+        "place_id": 77634871,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "way",
+        "osm_id": 203022286,
+        "lat": "44.5509007",
+        "lon": "11.5722003",
+        "category": "highway",
+        "type": "residential",
+        "place_rank": 26,
+        "importance": 0.05339204623483631,
+        "addresstype": "residential",
+        "name": "Via Fondazza",
+        "display_name": "Via Fondazza, San Leo, Vedrana, Budrio, Bologna, Emilia-Romagna, 40054, Italia",
+        "boundingbox": [
+          "44.5471660",
+          "44.5550096",
+          "11.5713602",
+          "11.5742527"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-20T14:55:37.215Z"
   }
 }

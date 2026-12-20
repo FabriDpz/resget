@@ -1600,6 +1600,24 @@
     }
   }
 
+  // Date dichiarate dal portale: non usare firstSeen/lastSeen del radar.
+  function annuncioDate(a, field) {
+    const iso = String(a[field] || '').trim().slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
+    const date = new Date(iso + 'T00:00:00Z');
+    return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === iso ? iso : null;
+  }
+  function annuncioDateCell(a, field) {
+    const iso = annuncioDate(a, field);
+    return iso ? `<time datetime="${iso}">${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}</time>`
+      : '<span class="motiv" title="Data non disponibile dal portale">n/d</span>';
+  }
+  function dateCols() {
+    return [
+      col('pub', 'Data inserimento', (a) => annuncioDateCell(a, 'pubblicatoIl'), (a) => annuncioDate(a, 'pubblicatoIl')),
+      col('aggiornatoIl', 'Ultima modifica', (a) => annuncioDateCell(a, 'aggiornatoIl'), (a) => annuncioDate(a, 'aggiornatoIl')),
+    ];
+  }
   function baseCols() {
     return [
       col('id', 'Annuncio', (a) => {
@@ -1619,6 +1637,7 @@
       col('camere', 'Camere', (a) => camereCell(a), (a) => a.camere ?? a.camereAI, true),
       col('stato', 'Stato', (a) => esc(a.stato) + (a.fonteStato ? ` <span class="badge info" title="${esc(a.fonteStato)}">AI</span>` : ''), (a) => a.stato),
       col('piano', 'Piano', (a) => esc(a.pianoSolo ?? a.piano), (a) => a.pianoSolo ?? a.piano),
+      ...dateCols(),
     ];
   }
   // Camere: dato portale in chiaro; se manca, il valore verificato dall'AI
@@ -3018,7 +3037,8 @@
             if (o.importo == null) return '';
             return eur(o.importo) + (o.esito ? ' ' + badge(o.esito, o.esito === 'accettata' ? 'verde' : o.esito === 'rifiutata' ? 'rosso' : 'giallo') : '');
           }, (a) => pe(a).offerta?.importo, true),
-          col('pipeAgg', 'Aggiornato', (a) => { const t = Number(pe(a).updatedAt); return t > 0 ? esc(new Date(t).toISOString().slice(0, 10)) : ''; }, (a) => Number(pe(a).updatedAt) || 0, true),
+          col('pipeAgg', 'Aggiornamento trattativa', (a) => { const t = Number(pe(a).updatedAt); return t > 0 ? esc(new Date(t).toISOString().slice(0, 10)) : ''; }, (a) => Number(pe(a).updatedAt) || 0, true),
+          ...dateCols(),
           col('pipeDel', '', (a) => {
             // Unificazione 2026-11: gli immobili visti non hanno più una vista
             // propria; il loro «Rimetti in gioco» vive qui, nel filtro Fase
@@ -3138,7 +3158,7 @@
         col('locali', 'Locali', (a) => num(a.locali), (a) => a.locali, true),
         col('camere', 'Camere', (a) => num(a.camere), (a) => a.camere, true),
         col('stato', 'Stato', (a) => esc(a.stato), (a) => a.stato),
-        col('pub', 'Pubblicato', (a) => esc((a.pubblicatoIl || '').slice(0, 10)), (a) => a.pubblicatoIl),
+        ...dateCols(),
       ],
     },
     affitto: {
@@ -3171,7 +3191,7 @@
         col('scontoCanone', 'Sconto zona', (a) => a.opportunitaAffitto?.scontoCanone == null ? '—' : num(a.opportunitaAffitto.scontoCanone * 100, 0) + '%', (a) => a.opportunitaAffitto?.scontoCanone, true),
         col('mq', 'm²', (a) => num(a.superficieMq), (a) => a.superficieMq, true),
         col('stato', 'Stato', (a) => esc(a.stato), (a) => a.stato),
-        col('pub', 'Pubblicato', (a) => esc((a.pubblicatoIl || '').slice(0, 10)), (a) => a.pubblicatoIl),
+        ...dateCols(),
       ],
     },
     // ------------------------------------------------- FRONTE COLLI (D15)
@@ -3227,6 +3247,7 @@
       col('bagni', 'Bagni', (a) => num(a.bagni ?? a.bagniAI), (a) => a.bagni ?? a.bagniAI, true),
       col('stato', 'Stato', (a) => esc(a.stato), (a) => a.stato),
       col('fonte', 'Fonte', (a) => badge(a.portale || 'colli'), (a) => a.portale),
+      ...dateCols(),
     ];
   }
   const isColliView = () => String(state.view).startsWith('colli');
@@ -3748,7 +3769,7 @@
       const pipeHtml = pipelineHtml(a);
 
     return `<div class="detail"><div class="detail-grid">
-      <div class="detail-imgs">${imgsHtml}<div class="motiv">${esc(a.indirizzo || '')} — ${esc(a.comune || '')}<br>${a.agenzia ? 'Agenzia: ' + esc(a.agenzia) : 'Privato'}<br>Pubblicato: ${esc((a.pubblicatoIl || '').slice(0, 10))} · Aggiornato: ${esc((a.aggiornatoIl || '').slice(0, 10))}</div></div>
+      <div class="detail-imgs">${imgsHtml}<div class="motiv">${esc(a.indirizzo || '')} — ${esc(a.comune || '')}<br>${a.agenzia ? 'Agenzia: ' + esc(a.agenzia) : 'Privato'}<br>Data inserimento: ${annuncioDateCell(a, 'pubblicatoIl')} · Ultima modifica: ${annuncioDateCell(a, 'aggiornatoIl')}</div></div>
       <div>
         ${telHtml}
         ${azioniHtml}
