@@ -130,17 +130,26 @@
   };
 
   function originKeyFromUrl(url) {
-    var u = String(url || '');
-    if (!u) return '';
-    var m;
-    if ((m = u.match(/wikicasa\.it\/annuncio\/(\d+)/i))) return 'wikicasa:' + m[1];
-    if ((m = u.match(/immobiliare\.it\/annunci\/(\d+)/i))) return 'immobiliare:' + m[1];
-    if ((m = u.match(/idealista\.it\/(?:immobile|en\/immobile)\/(\d+)/i))) return 'idealista:' + m[1];
-    if ((m = u.match(/casa\.it\/immobili\/(?:idl\/)?(\d+)/i))) return 'casait:' + m[1];
-    if ((m = u.match(/subito\.it\/.*?(\d{6,})\.htm/i))) return 'subito:' + m[1];
-    if ((m = u.match(/trovacasa\.it\/(?:annuncio\/)?(bo-tc-[\d-]+)/i))) return 'trovacasa:' + m[1];
-    return '';
+  var parsed = String(url || '').match(/^https?:\/\/([^/?#]+)(\/[^?#]*)?/i);
+  if (!parsed) return '';
+  var host = parsed[1].toLowerCase().replace(/:\d+$/, '');
+  var pathname = parsed[2] || '/';
+  var rules = [
+    ['wikicasa.it', /^\/annuncio\/(\d+)(?:\/|$)/i, 'wikicasa'],
+    ['immobiliare.it', /^\/annunci\/(\d+)(?:\/|$)/i, 'immobiliare'],
+    ['idealista.it', /^\/(?:[a-z]{2}\/)?immobile\/(\d+)(?:\/|$)/i, 'idealista'],
+    ['casa.it', /^\/immobili\/(?:idl\/)?(\d+)(?:\/|$)/i, 'casait'],
+    ['subito.it', /^\/.*?-(\d{6,})\.htm$/i, 'subito'],
+    ['trovacasa.it', /^\/(?:(?:annunci|annuncio)\/)?(bo-tc-[\d-]+)(?:\/|$)/i, 'trovacasa'],
+  ];
+  for (var i = 0; i < rules.length; i++) {
+    var rule = rules[i];
+    if (host !== rule[0] && !host.endsWith('.' + rule[0])) continue;
+    var match = pathname.match(rule[1]);
+    if (match) return rule[2] + ':' + match[1];
   }
+  return '';
+}
 
   function originKeys(ad) {
     var out = [];
@@ -156,6 +165,8 @@
     }
     var k = originKeyFromUrl(ad.urlOrigine);
     if (k && out.indexOf(k) < 0) out.push(k);
+    var direct = originKeyFromUrl(ad.url);
+    if (direct && out.indexOf(direct) < 0) out.push(direct);
     return out;
   }
 

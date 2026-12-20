@@ -1,0 +1,35 @@
+{
+  "unavailable": [
+    {
+      "url": "https://www.casa.it/immobili/55336091/",
+      "verificatoIl": "2026-12-20T17:02:51.420Z",
+      "nota": "Annuncio non disponibile, segnalato dall'utente."
+    },
+    {
+      "url": "https://www.casa.it/immobili/54107386/",
+      "verificatoIl": "2026-12-20T17:02:51.420Z",
+      "nota": "Annuncio non disponibile, segnalato dall'utente."
+    },
+    {
+      "url": "https://www.immobiliare.it/annunci/135060813/",
+      "verificatoIl": "2026-12-20T17:02:51.420Z",
+      "nota": "Annuncio non disponibile, segnalato dall'utente."
+    },
+    {
+      "key": "mitula|mitula-IT-4120000795774903502",
+      "verificatoIl": "2026-12-20T17:02:51.420Z",
+      "nota": "Link non disponibile, segnalato dall'utente; il tracker risponde Access Denied, non prova una scheda attiva."
+    }
+  ],
+  "duplicates": [
+    {
+      "keys": [
+        "mitula:mitula-IT-5580000796465974451",
+        "caasa:caasa-1716160099"
+      ],
+      "urlFinale": "https://www.immobiliare.it/annunci/135355883/",
+      "nota": "Stesso annuncio finale confermato dall'utente. Caasa risolve a immobiliare:135355883; la zona della card non identifica l'immobile.",
+      "verificatoIl": "2026-12-20"
+    }
+  ]
+}

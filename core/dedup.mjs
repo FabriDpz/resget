@@ -5,6 +5,7 @@
 
 import { lifullImgId } from './media-normalize.mjs';
 import { comuneDaFrazione } from './frazione-centri.mjs';
+import { availabilityRank } from './listing-checks.mjs';
 
 export const norm = (s) => String(s || '')
   .toLowerCase()
@@ -106,20 +107,31 @@ function originKeys(ad) {
   // doppi Santa Viola/Corticella). Si estrae la chiave dall'URL diretto.
   const k = originKeyFromUrl(ad.urlOrigine);
   if (k && !out.includes(k)) out.push(k);
+  const direct = originKeyFromUrl(ad.url);
+  if (direct && !out.includes(direct)) out.push(direct);
   return out;
 }
 
 // Chiave "<portale>:<id>" dall'URL di un portale d'origine verificato.
 export function originKeyFromUrl(url) {
-  const u = String(url || '');
-  if (!u) return '';
-  let m;
-  if ((m = u.match(/wikicasa\.it\/annuncio\/(\d+)/i))) return `wikicasa:${m[1]}`;
-  if ((m = u.match(/immobiliare\.it\/annunci\/(\d+)/i))) return `immobiliare:${m[1]}`;
-  if ((m = u.match(/idealista\.it\/(?:immobile|en\/immobile)\/(\d+)/i))) return `idealista:${m[1]}`;
-  if ((m = u.match(/casa\.it\/immobili\/(?:idl\/)?(\d+)/i))) return `casait:${m[1]}`;
-  if ((m = u.match(/subito\.it\/.*?(\d{6,})\.htm/i))) return `subito:${m[1]}`;
-  if ((m = u.match(/trovacasa\.it\/(?:annuncio\/)?(bo-tc-[\d-]+)/i))) return `trovacasa:${m[1]}`;
+  var parsed = String(url || '').match(/^https?:\/\/([^/?#]+)(\/[^?#]*)?/i);
+  if (!parsed) return '';
+  var host = parsed[1].toLowerCase().replace(/:\d+$/, '');
+  var pathname = parsed[2] || '/';
+  var rules = [
+    ['wikicasa.it', /^\/annuncio\/(\d+)(?:\/|$)/i, 'wikicasa'],
+    ['immobiliare.it', /^\/annunci\/(\d+)(?:\/|$)/i, 'immobiliare'],
+    ['idealista.it', /^\/(?:[a-z]{2}\/)?immobile\/(\d+)(?:\/|$)/i, 'idealista'],
+    ['casa.it', /^\/immobili\/(?:idl\/)?(\d+)(?:\/|$)/i, 'casait'],
+    ['subito.it', /^\/.*?-(\d{6,})\.htm$/i, 'subito'],
+    ['trovacasa.it', /^\/(?:(?:annunci|annuncio)\/)?(bo-tc-[\d-]+)(?:\/|$)/i, 'trovacasa'],
+  ];
+  for (var i = 0; i < rules.length; i++) {
+    var rule = rules[i];
+    if (host !== rule[0] && !host.endsWith('.' + rule[0])) continue;
+    var match = pathname.match(rule[1]);
+    if (match) return rule[2] + ':' + match[1];
+  }
   return '';
 }
 
@@ -705,11 +717,15 @@ function pickWinner(cluster) {
   const informed = (ad) => Boolean(ad.descrizioneDaOrigine) || String(ad.descrizione || '').length >= 300;
   const anyInformed = cluster.some(informed);
   return cluster.slice().sort((x, y) => {
+    const dead = Number(availabilityRank(x) === 2) - Number(availabilityRank(y) === 2);
+    if (dead) return dead;
     if (anyInformed) {
       const ix = informed(x) ? 0 : 1;
       const iy = informed(y) ? 0 : 1;
       if (ix !== iy) return ix - iy;
     }
+    const available = availabilityRank(x) - availabilityRank(y);
+    if (available) return available;
     const px = SOURCE_PRIORITY.indexOf(x.portale);
     const py = SOURCE_PRIORITY.indexOf(y.portale);
     const rx = px < 0 ? 99 : px;
@@ -821,6 +837,8 @@ export function deduplicate(ads, { threshold = 0.75, photoIndex = null, verified
     merged.assorbiti = [...(merged.assorbiti || []), {
       portale: blind.portale, id: blind.id, url: blind.url || '', prezzo: blind.prezzo,
       agenzia: blind.agenzia || '', telefono: blind.telefono || '',
+      ...(blind.urlOrigine ? { urlOrigine: blind.urlOrigine } : {}),
+      ...(blind.verificaOrigine ? { verificaOrigine: blind.verificaOrigine } : {}),
     }];
     ads[best] = merged;
   }
@@ -873,8 +891,8 @@ export function deduplicate(ads, { threshold = 0.75, photoIndex = null, verified
       byOrigin.get(k).push(i);
     }
   });
-  for (const idxs of byOrigin.values()) {
-    if (idxs.length > 1) buckets.set(`origin|${idxs[0]}`, idxs);
+  for (const [origin, idxs] of byOrigin) {
+    if (idxs.length > 1) buckets.set(`origin|${origin}`, idxs);
   }
   // Terzo blocking sulle foto: stessa immagine (sha esatto o dHash vicino)
   // = stesso immobile anche con prezzo diverso. Chiave "<portale>:<id>".
@@ -982,7 +1000,16 @@ export function deduplicate(ads, { threshold = 0.75, photoIndex = null, verified
   });
 
   return [...groups.values()].map((cluster) => {
+    const assorbiti = cluster.flatMap((a) => a.assorbiti || []);
+    const sources = [...cluster, ...assorbiti];
     let winner = pickWinner(cluster);
+    if (winner.alternativaDaVerificare) { winner = { ...winner }; delete winner.alternativaDaVerificare; }
+    // Dati dal gemello informato, navigazione dalla fonte verificata viva.
+    const live = sources.find((a) => availabilityRank(a) === 0);
+    if (live && availabilityRank(winner) !== 0) {
+      winner = { ...winner, urlOrigine: live.urlOrigine || live.url, verificaOrigine: live.verificaOrigine };
+    }
+    if (!live && sources.some((a) => availabilityRank(a) === 2)) winner = { ...winner, alternativaDaVerificare: true };
     // Telefono: se il vincitore non lo pubblica, prendi il primo del cluster
     // che lo espone. Copia difensiva: pickWinner ritorna l'oggetto originale.
     if (!winner.telefono) {
@@ -991,13 +1018,14 @@ export function deduplicate(ads, { threshold = 0.75, photoIndex = null, verified
     }
     // R3: le card cieche assorbite nel pre-merge non sono più nell'array, ma
     // restano fonti dell'annuncio e vanno contate tra i duplicati.
-    const assorbiti = cluster.flatMap((a) => a.assorbiti || []);
     if (assorbiti.length || winner.assorbiti) {
       const { assorbiti: _drop, ...rest } = winner;
       winner = rest;
     }
     const fonti = cluster.map((a) => ({
       portale: a.portale, id: a.id, url: a.url, prezzo: a.prezzo, agenzia: a.agenzia || '', telefono: a.telefono || '',
+      ...(a.urlOrigine ? { urlOrigine: a.urlOrigine } : {}),
+      ...(a.verificaOrigine ? { verificaOrigine: a.verificaOrigine } : {}),
     })).concat(assorbiti);
     return {
       winner,

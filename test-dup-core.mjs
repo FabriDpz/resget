@@ -78,10 +78,9 @@ both('originKeyFromUrl: estrae l\'identità dichiarata dai portali noti', (M) =>
   assert.equal(M.originKeyFromUrl('https://www.casa.it/immobili/123456/'), 'casait:123456');
   assert.equal(M.originKeyFromUrl('https://www.subito.it/annunci-immobiliari/bologna/appartamento-661078728.htm'), 'subito:661078728');
   assert.equal(M.originKeyFromUrl('https://www.trovacasa.it/annuncio/bo-tc-3427-67367154'), 'trovacasa:bo-tc-3427-67367154');
-  // Path reale del portale è /annunci/<id>: la regex (identica nei due file)
-  // non lo copre, quindi trovacasa non dichiara identità via URL. Non è una
-  // divergenza del gemello: è il comportamento del build.
-  assert.equal(M.originKeyFromUrl('https://www.trovacasa.it/annunci/bo-tc-3427-67367154'), '');
+  assert.equal(M.originKeyFromUrl('https://www.trovacasa.it/annunci/bo-tc-3427-67367154'), 'trovacasa:bo-tc-3427-67367154');
+  assert.equal(M.originKeyFromUrl('https://example.test/?next=https://www.casa.it/immobili/123456/'), '');
+  assert.equal(M.originKeyFromUrl('https://casa.it.example.test/immobili/123456/'), '');
   assert.equal(M.originKeyFromUrl('https://www.caasa.it/ClickTag?id=1'), '');
   assert.equal(M.originKeyFromUrl(''), '');
 });

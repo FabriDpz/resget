@@ -14,6 +14,7 @@ import { assertValidSiteData } from './core/site-validation.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deduplicate } from './core/dedup.mjs';
+import { applyListingChecks, applyClusterAvailability } from './core/listing-checks.mjs';
 import { sanitizeZona, zonaFromDescrizione, bedroomsFromText } from './core/schema.mjs';
 import { fillTelefono } from './core/phone.mjs';
 import { analyzeFlip } from './core/flip.mjs';
@@ -251,6 +252,11 @@ for (const p of ACTIVE) {
 // dai cluster: il loro prezzo è un canone e potrebbe fondersi con una vendita
 // economica dello stesso stabile. Entrano in GLOBAL come singleton (i lead
 // privati hanno la loro sezione dedicata nel sito).
+const listingReviews = JSON.parse(fs.readFileSync(path.join(__dirname, 'core', 'listing-reviews.json'), 'utf8'));
+let originiCache = {};
+try { originiCache = JSON.parse(fs.readFileSync(path.join(__dirname, 'core', 'origini-cache.json'), 'utf8')); } catch { /* prima verifica non ancora eseguita */ }
+// Prima del dedup: il redirect risolto e l'esito aggiornato guidano identita e fonte vincente.
+applyListingChecks(allAds, originiCache, listingReviews);
 const affittoAds = allAds.filter((a) => detectAffitto(a));
 // Hash fotografici dall'archivio media (cache persistente): il dedup unisce
 // anche le copie con foto identica/specchiata e testo/mq ritoccati dagli
@@ -267,7 +273,9 @@ const photoIndex = buildPhotoIndex(adsWithHashes);
 console.log(`[foto-dedup] ${adsWithHashes.length} annunci con hash foto (${photoIndex.bySha.size} sha, ${photoIndex.byPrefix.size} bucket dHash)`);
 const dedupAiPairs = verifiedPairsFromRegistry(dedupAiRegistro);
 if (dedupAiPairs.length) console.log(`[dedup-ai] ${dedupAiPairs.length} coppie confermate dal giudice AI (noul ≥ 0.8)`);
-const clusters = deduplicate(allAds.filter((a) => !detectAffitto(a)), { photoIndex, verifiedPairs: dedupAiPairs });
+const confirmedPairs = [...dedupAiPairs, ...listingReviews.duplicates.map((r) => r.keys)];
+const clusters = deduplicate(allAds.filter((a) => !detectAffitto(a)), { photoIndex, verifiedPairs: confirmedPairs });
+applyClusterAvailability(allAds, clusters);
 const globalAds = clusters.map((c) => ({
   ...c.winner,
   fonti: c.fonti,
@@ -277,26 +285,6 @@ const globalAds = clusters.map((c) => ({
 for (const a of affittoAds) {
   globalAds.push({ ...a, fonti: [{ portale: a.portale, id: a.id, url: a.url, prezzo: a.prezzo, agenzia: a.agenzia || '', telefono: a.telefono || '' }], duplicati: 0, multiPortale: false });
 }
-// Verifiche origini dal registro persistente (core/origini-cache.json): il
-// runner le scrive su ad.verificaOrigine, ma una run fresca senza carry-over
-// le perde. Il sito deve mostrare il badge ⚠ link morto anche quando il run
-// corrente non ha riverificato (regola 09/12: badge, mai esclusione).
-try {
-  const originiCache = JSON.parse(fs.readFileSync(path.join(__dirname, 'core', 'origini-cache.json'), 'utf8'));
-  let badgeApplicati = 0;
-  for (const a of globalAds) {
-    if (a.verificaOrigine) continue;
-    // Il winner può essere la card cieca di un aggregatore mentre la verifica
-    // (manuale o live) è su un'altra fonte del cluster (Lemonia: verifica sul
-    // caasa, winner mitula). Si cerca su TUTTE le fonti, non solo sul winner.
-    const keys = [`${a.portale}|${a.id}`, ...(a.fonti || []).map((f) => `${f.portale}|${f.id}`)];
-    for (const k of keys) {
-      const v = originiCache[k];
-      if (v && v.esito) { a.verificaOrigine = v; badgeApplicati++; break; }
-    }
-  }
-  if (badgeApplicati) console.log(`[origini] ${badgeApplicati} verifiche origini applicate dalla cache (badge ⚠)`);
-} catch { /* registro assente: nessun badge */ }
 const removed = allAds.length - globalAds.length;
 const multi = globalAds.filter((a) => a.multiPortale).length;
 console.log(`[GLOBAL] ${allAds.length} annunci → ${globalAds.length} unici (${removed} duplicati, ${multi} multi-portale, ${affittoAds.length} affitti fuori dedup)`);

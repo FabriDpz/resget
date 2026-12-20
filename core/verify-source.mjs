@@ -26,9 +26,9 @@ import { fileURLToPath } from 'node:url';
 import { humanPause } from './human.mjs';
 import { readJson, updateJson } from './json-store.mjs';
 import { originKeyFromUrl } from './dedup.mjs';
+import { freshCheck, selectedForCheck, normalizeSource, originsForCheck } from './listing-checks.mjs';
 
 const CACHE_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'origini-cache.json');
-const CACHE_TTL_DAYS = 7;
 
 const DEAD_RE = /non\s+è\s+più\s+(?:disponibile|pubblicato)|non\s+più\s+disponibile|questo\s+non\s+è\s+più\s+disponibile|ha\s+cancellato\s+l['’]annuncio|l['’]inserzionista\s+lo\s+ha\s+disattivato|annuncio\s+(?:scaduto|rimosso|non\s+trovato|non\s+disponibile)|pagina\s+non\s+trovata|questo\s+annuncio\s+non\s+sembra\s+esserci\s+più|l['’]annuncio\s+che\s+cerchi\s+non|immobile\s+non\s+(?:più\s+)?disponibile|questo\s+annuncio\s+è\s+stato\s+(?:rimosso|venduto)|page\s+not\s+found|errore\s*404|404\s*not\s*found/i;
 // Blocchi anti-bot: le pagine Cloudflare/DataDome contengono riferimenti a
@@ -70,9 +70,7 @@ function saveCache(cache) {
 }
 
 function cacheFresh(entry) {
-  if (!entry || !entry.verificatoIl || entry.esito === 'sconosciuto') return false;
-  const age = (Date.now() - new Date(entry.verificatoIl).getTime()) / 86400000;
-  return age < CACHE_TTL_DAYS;
+  return entry?.esito !== 'sconosciuto' && freshCheck(entry);
 }
 
 // Gli URL tracker mitula cambiano a ogni listing (t_pvid nuovo): un esito
@@ -114,7 +112,20 @@ function needsDescBackfill(ad, entry) {
 
 // Domini di portali d'ORIGINE noti: un rimbalzo su pagine Mitula globali
 // (pisos.mitula.com/botalert) NON prova che l'annuncio è vivo.
-const ORIGIN_HOST_RE = /wikicasa\.it|immobiliare\.it|pcase\.it|idealista\.it|subito\.it|casa\.it|trovacasa\.it|bakeca\.it|attico\.it/i;
+const ORIGIN_HOST_RE = /^https?:\/\/(?:[a-z0-9-]+\.)*(?:wikicasa\.it|immobiliare\.it|pcase\.it|idealista\.it|subito\.it|casa\.it|trovacasa\.it|bakeca\.it|attico\.it)(?:[/:?#]|$)/i;
+
+export function classifyListingPage({ status, url, body = '' }) {
+  if (status === 403 || status === 429 || BLOCK_RE.test(body)) return { esito: 'sconosciuto', bloccato: true, nota: 'Verifica bloccata' };
+  if (!status) return { esito: 'sconosciuto', nota: 'Nessuna risposta HTTP' };
+  const tracker = /^https?:\/\/(?:[^/]+\.)?(?:thribee\.com|flatsearch\.it)\//i.test(url || '');
+  if ((status === 404 || status === 410) && tracker) return { esito: 'sconosciuto', nota: 'Errore del tracker, non dell’annuncio' };
+  if (status === 404 || status === 410 || DEAD_RE.test(body)) return { esito: 'morto', evidenza: `HTTP ${status} — ${body.slice(0, 300)}` };
+  let u;
+  try { u = new URL(url); } catch { return { esito: 'sconosciuto' }; }
+  if (ORIGIN_HOST_RE.test(url) && u.pathname === '/' && !u.search) return { esito: 'morto', nota: 'Redirect alla home del portale' };
+  if (status >= 400 || body.trim().length < 80 || !ORIGIN_HOST_RE.test(url)) return { esito: 'sconosciuto', nota: 'La risposta non conferma una scheda annuncio' };
+  return { esito: 'vivo' };
+}
 
 // Dalla scheda INTERNA mitula (adclickdetail?type=traffic) segue il link
 // "Contact from <origine>" (clk.thribee.com) e valuta l'annuncio sul portale
@@ -138,12 +149,12 @@ async function mitulaOriginFromCard(page) {
       const u3 = page.url();
       const body3 = await page.evaluate(() => document.body?.innerText?.slice(0, 4000) || '').catch(() => '');
       if (st === 403 || st === 429 || BLOCK_RE.test(body3)) {
-        return { esito: 'sconosciuto', urlFinale, nota: 'origine bloccata (anti-bot)' };
+        return { esito: 'sconosciuto', bloccato: true, urlFinale, nota: 'origine bloccata (anti-bot)' };
       }
       if (st === 404 || st === 410 || DEAD_RE.test(body3)) {
         return { esito: 'morto', urlFinale: u3, evidenza: `origine HTTP ${st} — ${body3.slice(0, 200)}` };
       }
-      if (st < 400 && ORIGIN_HOST_RE.test(new URL(u3).hostname)) {
+      if (classifyListingPage({ status: st, url: u3, body: body3 }).esito === 'vivo') {
         return { esito: 'vivo', urlFinale: u3, nota: 'vivo sul portale d\'origine (via scheda mitula)' };
       }
       // Rimbalzo su pagina mitula globale (botalert): UNA riapertura della
@@ -165,7 +176,7 @@ async function mitulaOriginFromCard(page) {
             if (st2 === 404 || st2 === 410 || DEAD_RE.test(body2)) {
               return { esito: 'morto', urlFinale: u2, evidenza: `origine HTTP ${st2} — ${body2.slice(0, 200)}` };
             }
-            if (st2 < 400 && ORIGIN_HOST_RE.test(new URL(u2).hostname)) {
+            if (classifyListingPage({ status: st2, url: u2, body: body2 }).esito === 'vivo') {
               return { esito: 'vivo', urlFinale: u2, nota: 'vivo sul portale d\'origine (via scheda mitula, 2° tentativo)' };
             }
           }
@@ -198,12 +209,13 @@ async function probe(page, { portale, id, trackUrl, url, urlBase }, { log = () =
   // descrive l'annuncio → sconosciuto (mai morto da un endpoint tecnico).
   try {
     if (status === 404 && /flatsearch\.it|thribee\.com/i.test(new URL(urlFinale).hostname)) {
+      if (urlBase && urlBase !== (trackUrl || url)) return probe(page, { portale, id, url: urlBase }, { log });
       return { esito: 'sconosciuto', portale, id, urlFinale, nota: '404 del tracker (endpoint tecnico), non dell\'annuncio' };
     }
   } catch { /* URL non parsabile: si prosegue */ }
   // PRIMA i blocchi: un 403 anti-bot NON è un annuncio morto.
   if (status === 403 || status === 429 || BLOCK_RE.test(body)) {
-    return { esito: 'sconosciuto', portale, id, urlFinale };
+    return { esito: 'sconosciuto', bloccato: true, portale, id, urlFinale, nota: 'Verifica bloccata (anti-bot)' };
   }
   // 410 Gone = rimosso definitivamente (Subito lo usa per gli annunci scaduti).
   if (status === 404 || status === 410 || DEAD_RE.test(body)) {
@@ -222,7 +234,7 @@ async function probe(page, { portale, id, trackUrl, url, urlBase }, { log = () =
           && !(st2 === 404 || st2 === 410 || DEAD_RE.test(body2)) && st2 < 400) {
           const origin2 = await mitulaOriginFromCard(page);
           if (origin2) return { ...origin2, portale, id };
-          if (ORIGIN_HOST_RE.test(new URL(u2).hostname)) {
+          if (classifyListingPage({ status: st2, url: u2, body: body2 }).esito === 'vivo') {
             return { esito: 'vivo', portale, id, urlFinale: u2, nota: 'URL tracker stantia: viva la URL nuda' };
           }
         }
@@ -253,7 +265,7 @@ async function probe(page, { portale, id, trackUrl, url, urlBase }, { log = () =
       return { esito: 'sconosciuto', portale, id, urlFinale, nota: 'rimbalzo su pagina mitula globale, annuncio non verificato' };
     }
   } catch { /* URL non parsabile */ }
-  return { esito: 'vivo', portale, id, urlFinale };
+  return { ...classifyListingPage({ status, url: urlFinale, body }), portale, id, urlFinale };
 }
 
 // Estrae la descrizione dell'inserzionista dalla pagina d'origine già aperta.
@@ -316,8 +328,11 @@ export async function verifyDirect(page, ad, opts = {}) {
   // richiedere i query params originali.
   let urlBase = '';
   if (/mitula/i.test(String(ad.portale || ''))) {
-    const m = String(ad.url || '').match(/^(https?:\/\/[^/]+\/adclickdetail\/[^?#]+)/i);
-    if (m) urlBase = m[1];
+    try {
+      const input = new URL(ad.url);
+      const detail = /(?:^|\.)thribee\.com$/i.test(input.hostname) ? new URL(input.searchParams.get('detailPageUrl')) : input;
+      if (/(?:^|\.)mitula\.it$/i.test(detail.hostname) && /^\/adclickdetail\//.test(detail.pathname)) urlBase = detail.origin + detail.pathname;
+    } catch { /* tracker senza scheda interna valida */ }
   }
   return probe(page, { portale: ad.portale, id: ad.id, url: ad.url, urlBase }, opts);
 }
@@ -347,12 +362,10 @@ export async function verifyOrigins(ads, page, { log = () => {}, force = false }
   const cache = loadCache();
   let morti = 0, verificati = 0;
   for (const ad of ads) {
-    const origini = Array.isArray(ad.idsOrigine) ? ad.idsOrigine : [];
-    const direct = !origini.length
-      && (ad.fonteAggregata || DIRECT_LINK_AGGREGATORS.has(String(ad.portale || '').toLowerCase()))
-      && /^https?:/i.test(ad.url || '');
+    const origini = originsForCheck(ad);
+    const direct = !origini.length && /^https?:/i.test(ad.url || '');
     if (!origini.length && !direct) continue;
-    const selected = ad.esito === 'Selezionato' || ad.esitoSma === 'Selezionato';
+    const selected = selectedForCheck(ad);
     if (!selected && !force) continue;
     if (direct) {
       const key = `${String(ad.portale).toLowerCase()}|${ad.id}`;
@@ -365,7 +378,7 @@ export async function verifyOrigins(ads, page, { log = () => {}, force = false }
       // Fallback (caso MG150 09/12): il contact tracker rimbalza su botalert
       // in Playwright, ma l'URL dell'origine è già nota da un run precedente
       // (ad.urlOrigine) → apri l'annuncio originale DIRETTAMENTE, senza tracker.
-      if (ad.urlOrigine && ORIGIN_HOST_RE.test(ad.urlOrigine)
+      if (!entry.bloccato && ad.urlOrigine && ORIGIN_HOST_RE.test(ad.urlOrigine)
         && (entry.esito === 'sconosciuto' || (entry.esito === 'vivo' && String(ad.descrizione || '').length < 300))) {
         try {
           const r = await page.goto(ad.urlOrigine, { waitUntil: 'domcontentloaded', timeout: 40000 });
@@ -376,7 +389,7 @@ export async function verifyOrigins(ads, page, { log = () => {}, force = false }
           if (!(st === 403 || st === 429 || BLOCK_RE.test(b))) {
             if (st === 404 || st === 410 || DEAD_RE.test(b)) {
               entry = { ...entry, esito: 'morto', urlFinale: u, nota: '', evidenza: `origine HTTP ${st} — ${b.slice(0, 200)}`, verificatoIl: new Date().toISOString() };
-            } else if (st < 400 && ORIGIN_HOST_RE.test(new URL(u).hostname)) {
+            } else if (classifyListingPage({ status: st, url: u, body: b }).esito === 'vivo') {
               entry = { ...entry, esito: 'vivo', urlFinale: u, nota: 'vivo sul portale d\'origine (URL origine diretta)', verificatoIl: new Date().toISOString() };
             }
           }
@@ -408,7 +421,7 @@ export async function verifyOrigins(ads, page, { log = () => {}, force = false }
         // aggregatore col gemello diretto anche quando QUEL portale non è
         // stato raccolto nel run (immobiliare.it in cooldown, 09/12 pom.).
         const ok = originKeyFromUrl(entry.urlFinale);
-        if (ok) {
+        if (ok && ok !== `${normalizeSource(ad.portale)}:${ad.id}`) {
           const [p, oid] = ok.split(':');
           if (!Array.isArray(ad.idsOrigine)) ad.idsOrigine = [];
           if (!ad.idsOrigine.some((o) => String(o.id) === oid)) ad.idsOrigine.push({ portale: p, id: oid });
@@ -434,23 +447,30 @@ export async function verifyOrigins(ads, page, { log = () => {}, force = false }
         }
       }
       if (entry.esito === 'morto') morti++;
+      if (entry.bloccato) { log('[verifica] blocco del portale: interrompo i controlli live di questo lotto.'); break; }
       continue;
     }
     let esitoFinale = 'sconosciuto';
     let dettaglio = null;
+    let origineSconosciuta = false;
     for (const o of origini) {
       const key = `${String(o.portale).toLowerCase()}|${o.id}`;
       let entry = !force && cacheFresh(cache[key]) && !needsDescBackfill(ad, cache[key]) ? cache[key] : null;
       if (!entry) {
-        entry = { ...(await verifyOne(page, o, { log })), verificatoIl: new Date().toISOString() };
+        const knownUrl = originKeyFromUrl(ad.urlOrigine) === `${normalizeSource(o.portale)}:${o.id}`;
+        const result = knownUrl
+          ? await verifyDirect(page, { portale: normalizeSource(o.portale), id: o.id, url: ad.urlOrigine }, { log })
+          : await verifyOne(page, o, { log });
+        entry = { ...result, verificatoIl: new Date().toISOString() };
         if (entry.esito !== 'sconosciuto') cache[key] = entry;
         verificati++;
         await humanPause(2500, 4500);
       }
+      if (entry.bloccato) { origineSconosciuta = true; dettaglio = entry; break; }
       // Fallback (09/12 pom.): tracker tecnico in 404/bloccato ma l'URL
       // dell'origine è nota (ad.urlOrigine dai run precedenti) → apri
       // l'annuncio originale DIRETTAMENTE, come nel ramo a link diretto.
-      if (entry.esito === 'sconosciuto' && ad.urlOrigine && ORIGIN_HOST_RE.test(ad.urlOrigine)) {
+      if (!entry.bloccato && entry.esito === 'sconosciuto' && ad.urlOrigine && ORIGIN_HOST_RE.test(ad.urlOrigine)) {
         try {
           const r = await page.goto(ad.urlOrigine, { waitUntil: 'domcontentloaded', timeout: 40000 });
           await humanPause(1500, 2500);
@@ -461,7 +481,7 @@ export async function verifyOrigins(ads, page, { log = () => {}, force = false }
             if (st === 404 || st === 410 || DEAD_RE.test(b)) {
               entry = { ...entry, esito: 'morto', urlFinale: u, evidenza: `origine HTTP ${st} — ${b.slice(0, 200)}`, verificatoIl: new Date().toISOString() };
               cache[key] = entry;
-            } else if (st < 400 && ORIGIN_HOST_RE.test(new URL(u).hostname)) {
+            } else if (classifyListingPage({ status: st, url: u, body: b }).esito === 'vivo') {
               entry = { ...entry, esito: 'vivo', urlFinale: u, nota: 'vivo sul portale d\'origine (URL origine diretta)', verificatoIl: new Date().toISOString() };
               cache[key] = entry;
             }
@@ -493,9 +513,8 @@ export async function verifyOrigins(ads, page, { log = () => {}, force = false }
                   entry = { ...entry, esito: 'morto', urlFinale: u, evidenza: `origine HTTP ${st} — ${b.slice(0, 200)}`, verificatoIl: new Date().toISOString() };
                   cache[key] = entry;
                   dettaglio = entry;
-                  break;
                 }
-                sullOrigine = st < 400 && ORIGIN_HOST_RE.test(new URL(u).hostname);
+                sullOrigine = classifyListingPage({ status: st, url: u, body: b }).esito === 'vivo';
                 if (sullOrigine) entry = { ...entry, urlFinale: u };
               }
             } catch { /* origine non raggiungibile: niente backfill */ }
@@ -514,8 +533,10 @@ export async function verifyOrigins(ads, page, { log = () => {}, force = false }
         if (esitoFinale === 'vivo') break;
       }
       if (entry.esito === 'morto') { esitoFinale = 'morto'; dettaglio = entry; }
-      else if (!dettaglio) dettaglio = entry;
+      else if (entry.esito !== 'vivo') { origineSconosciuta = true; if (!dettaglio) dettaglio = entry; }
     }
+    if (esitoFinale !== 'vivo' && origineSconosciuta) esitoFinale = 'sconosciuto';
+    if (esitoFinale === 'vivo' && dettaglio?.urlFinale) ad.urlOrigine = dettaglio.urlFinale;
     ad.verificaOrigine = {
       esito: esitoFinale,
       portale: dettaglio?.portale || origini[0].portale,
@@ -525,6 +546,7 @@ export async function verifyOrigins(ads, page, { log = () => {}, force = false }
       ...(dettaglio?.evidenza ? { evidenza: dettaglio.evidenza } : {}),
     };
     if (esitoFinale === 'morto') morti++;
+    if (dettaglio?.bloccato) { log('[verifica] blocco del portale: interrompo i controlli live di questo lotto.'); break; }
   }
   saveCache(cache);
   log(`[verifica] origini: ${verificati} controlli live, ${morti} annunci morti`);

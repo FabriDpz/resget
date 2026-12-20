@@ -14,6 +14,8 @@ const ads = [
   { id: 'new', pubblicatoIl: '2026-12-02T10:00:00+01:00', aggiornatoIl: '2026-02-20' },
   { id: 'missing', pubblicatoIl: '', aggiornatoIl: null },
   { id: 'invalid', pubblicatoIl: '2026-02-30', aggiornatoIl: '<script>bad</script>' },
+  { id: 'dead', pubblicatoIl: '2026-12-01', aggiornatoIl: '2026-12-02', verificaOrigine: { esito: 'morto' } },
+  { id: 'pending-alternative', alternativaDaVerificare: true, verificaOrigine: { esito: 'sconosciuto' } },
 ].map((a) => ({ ...structuredClone(seed), fonti: [], ledger: { firstSeen: '2026-01-01', lastSeen: '2026-12-20' },
   url: 'https://example.test/' + a.id, titolo: 'Date test ' + a.id, ...a }));
 const fixture = { ...data, global: { ...data.global, ads },
@@ -44,6 +46,10 @@ try {
     try {
       await page.goto('http://radar.test/#/global/tutti');
       await page.waitForSelector('#tbl tbody tr.row');
+      assert.equal(await page.locator('tr.row[data-id="dead"]').count(), 0, 'annuncio non disponibile escluso dalle liste operative');
+      await page.evaluate(() => { window.openedAds = []; window.open = (url) => { window.openedAds.push(url); return { opener: null }; }; });
+      await page.locator('#btn-open-ads').click();
+      assert.deepEqual((await page.evaluate(() => window.openedAds)).sort(), ['old', 'new', 'missing', 'invalid'].map((id) => 'https://example.test/' + id).sort());
       const ids = () => page.locator('#tbl tbody tr.row').evaluateAll((rows) => rows.map((r) => r.dataset.id));
       const order = async (expected) => assert.deepEqual(await ids(), expected);
       const pub = page.locator('#tbl th[data-key="pub"]');

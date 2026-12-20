@@ -705,7 +705,7 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
     await save();
     // Aggregatori con idsOrigine: verifica che gli annunci selezionati esistano
     // ancora sui portali d'origine (regola progetto), poi riapplica i filtri.
-    if (!NO_VERIFY && !browserClosed && ads.some((a) => (Array.isArray(a.idsOrigine) && a.idsOrigine.length) || ((a.fonteAggregata || DIRECT_LINK_AGGREGATORS.has(adapter.id)) && /^https?:/i.test(a.url || '')))) {
+    if (!NO_VERIFY && !browserClosed && ads.some((a) => /^https?:/i.test(a.url || '') || a.idsOrigine?.length)) {
       try {
         fase('verify');
         await verifyOrigins(ads, page, { log });

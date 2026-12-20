@@ -34,6 +34,36 @@ function context(ads = [], byKey = {}, visited = []) {
     src.match(/const vocePipeline = .*;/)[0], ctx);
   return ctx;
 }
+await test('Griglia: contattato e fasi successive mostrano Selezionato anche senza selezione automatica', () => {
+  const ctx = context();
+  ctx.PIPE_FASI = ['selezionato', 'contattato', 'appuntamento', 'visitato', 'offerta', 'risposta', 'chiuso'];
+  ctx.isAccettato = () => false;
+  ctx.badge = (label) => `<span>${label}</span>`;
+  vm.runInContext(extract('haSelezioneUmana') + '\n' + extract('selezionatoBadge'), ctx);
+  for (const fase of ctx.PIPE_FASI.slice(1)) {
+    const ad = { id: fase, portale: 'p', esito: 'Escluso' };
+    ctx.PIPE.byKey['p:' + fase] = { fase };
+    assert.match(ctx.selezionatoBadge(ad), /Selezionato/, fase);
+    assert.match(ctx.selezionatoBadge({ _pipeEntry: { fase } }), /Selezionato/, 'fuori radar: ' + fase);
+  }
+  assert.equal(ctx.selezionatoBadge({ id: 'missing', portale: 'p' }), '');
+  assert.equal(ctx.selezionatoBadge({ _pipeEntry: { fase: 'non-valida' } }), '');
+  for (const field of ['esito', 'esitoSma', 'esitoMic']) {
+    assert.equal(ctx.selezionatoBadge({ [field]: 'Selezionato' }), '', 'selezione automatica senza valutazione: ' + field);
+  }
+  assert.equal(ctx.selezionatoBadge({ _pipeEntry: { fase: 'contattato', origine: 'agente' } }), '');
+  assert.match(ctx.selezionatoBadge({ _pipeEntry: { fase: 'contattato', origine: 'manuale' } }), /Selezionato/);
+  ctx.isAccettato = () => true;
+  ctx.voceAccettato = () => ({ entry: { data: '2026-12-20' } });
+  assert.match(ctx.selezionatoBadge({}), /selezionato/);
+  ctx.isAccettato = () => false;
+  const ad = { id: 'edit', portale: 'p' };
+  assert.equal(ctx.selezionatoBadge(ad), '');
+  ctx.PIPE.byKey['p:edit'] = { fase: 'contattato' };
+  ctx.ad = ad;
+  vm.runInContext('flagsCache.delete(ad)', ctx);
+  assert.match(ctx.selezionatoBadge(ad), /Selezionato/, 'aggiornamento della fase dopo invalidazione cache');
+});
 await test('Pipeline: una riga per immobile con fonti replicate e visitati senza pipeline', () => {
   const a = { id: '1', portale: 'p', url: 'https://p.test/annunci/1', fonti: [{ id: '2', portale: 'q' }] };
   const ctx = context([a, { id: '3', portale: 'p' }], JSON.parse(JSON.stringify({

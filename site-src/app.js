@@ -97,9 +97,10 @@
       return v;
     };
   };
-  // Regola utente 09/12: link morto = badge ⚠, MAI esclusione. Gli annunci
-  // vengono disattivati/riattivati: si telefona comunque al privato/agenzia.
+  // Gli annunci confermati non disponibili escono dalle liste operative;
+  // restano nel corpus e nella pipeline per conservare note e contatti.
   const linkMorto = memoize((a) => a.verificaOrigine?.esito === 'morto');
+  const nonDisponibile = (a) => linkMorto(a) || a.alternativaDaVerificare === true;
   const mortoBadge = (a) => linkMorto(a)
     ? `<span class="badge giallo" title="Link non più attivo (verificato il ${esc(String(a.verificaOrigine.verificatoIl || '').slice(0, 10))}): l'annuncio può essere riattivato — contattare il privato/l'agenzia d'origine">⚠ link</span> `
     : '';
@@ -1183,12 +1184,12 @@
 // dedicata: sono la fase «Visitato» della pipeline, si vedono col filtro Fase).
   // Per rivederli in tabella c'è il filtro Fase della vista Pipeline.
   const notVisitato = (a) => !isVisitato(a);
-  const notNascosto = (a) => isScartiView() || (notScartato(a) && notVisitato(a));
+  const notNascosto = (a) => isScartiView() || (notScartato(a) && notVisitato(a) && !nonDisponibile(a));
   const rawAds = () => memoDer(derivKey('raw'), () => {
     const ads = isGlobal() ? (D.global?.ads || []) : (D.portals.find((p) => p.id === state.portal)?.ads || []);
     if (isScartiView()) return (D.global?.ads || []).filter(isScartato);
     if (state.mostraScarti) return ads;
-    return ads.filter((a) => !isScartato(a) && !isVisitato(a));
+    return ads.filter((a) => !isScartato(a) && !isVisitato(a) && !nonDisponibile(a));
   });
   const targetAds = () => memoDer(derivKey('target'), () =>
     rawAds().filter((a) => (isScartiView() || inTarget(a)) && !isAffitto(a)));
@@ -1618,14 +1619,24 @@
       col('aggiornatoIl', 'Ultima modifica', (a) => annuncioDateCell(a, 'aggiornatoIl'), (a) => annuncioDate(a, 'aggiornatoIl')),
     ];
   }
+  function haSelezioneUmana(a) {
+    if (isAccettato(a)) return true;
+    const entry = vocePipeline(a);
+    // Il profilo automatico BIG/SMA/MIC non implica una valutazione umana.
+    const inTrattativa = entry && (entry.origine || 'manuale') === 'manuale'
+      && PIPE_FASI.indexOf(entry.fase) >= PIPE_FASI.indexOf('contattato');
+    return Boolean(inTrattativa);
+  }
+  function selezionatoBadge(a) {
+    const va = isAccettato(a) ? voceAccettato(a)?.entry : null;
+    if (va) return `<span class="badge verde" title="Selezionato dal supporter il ${esc(va.data || '?')}${va.motivo ? ' — ' + esc(va.motivo) : ''}">🤝 selezionato</span> `;
+    return haSelezioneUmana(a) ? badge('Selezionato', 'verde') + ' ' : '';
+  }
   function baseCols() {
     return [
       col('id', 'Annuncio', (a) => {
         const l = a.ledger;
-        // D38: selezionato dal supporter (registro accettato) — evidenzia, non nasconde.
-        const va = isAccettato(a) ? voceAccettato(a)?.entry : null;
-        const accBadge = va ? `<span class="badge verde" title="Selezionato dal supporter il ${esc(va.data || '?')}${va.motivo ? ' — ' + esc(va.motivo) : ''}">🤝 selezionato</span> ` : '';
-        const flags = accBadge + mortoBadge(a) + (l?.nuovo ? badge('NUOVO', 'verde') + ' ' : '') + (l?.ribassatoOggi ? badge('RIBASSATO', 'giallo') + ' ' : '');
+        const flags = selezionatoBadge(a) + mortoBadge(a) + (l?.nuovo ? badge('NUOVO', 'verde') + ' ' : '') + (l?.ribassatoOggi ? badge('RIBASSATO', 'giallo') + ' ' : '');
         const obs = l?.giorniOsservati > 0 ? ` title="Visto dal radar dal ${esc(l.firstSeen)} (${l.giorniOsservati} gg)"` : '';
         return `${flags}<a class="id-link" href="${esc(a.urlOrigine || a.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()"${obs || ` title="${esc(a.id)}"`}>${esc(shortId(a.id))}</a>`;
       }, (a) => a.id),
@@ -1802,11 +1813,11 @@
     if (btn) btn.title = n
       ? `Esporta in CSV SOLO le ${n} righe selezionate, anche di altre viste (✕ per azzerare)`
       : 'Esporta la vista corrente (righe filtrate e ordinate) in CSV';
-      // Apertura annunci originali: stessa regola del CSV (selezione o vista).
+      // Solo annunci ancora da valutare, nella selezione o nella vista.
       const ob = $('#btn-open-ads');
       if (ob && !ob._resetTimer) ob.title = n
-        ? `Apre gli annunci originali delle ${n} righe selezionate (anche di altre viste) in nuove schede`
-        : 'Apre gli annunci originali della vista corrente in nuove schede. Chrome può chiedere di consentire i popup per questo sito.';
+        ? `Apre in nuove schede solo gli annunci senza marker Selezionato fra le ${n} righe selezionate (anche di altre viste)`
+        : 'Apre in nuove schede solo gli annunci della vista corrente senza marker Selezionato. Consenti i popup per aprire tutte le schede.';
       // Invio in valutazione: parte dalla stessa selezione, a zero è disabilitato.
       // A1: il conteggio NON è duplicato nell'etichetta (vive già in #sel-count
       // e nel title); la topbar resta compatta.
@@ -3018,9 +3029,9 @@
       cols: () => {
         const pe = (a) => (a._soloPipeline ? a._pipeEntry : vocePipeline(a)) || {};
         return [
-          col('id', 'Annuncio', (a) => a.url
+          col('id', 'Annuncio', (a) => selezionatoBadge(a) + (a.url
             ? `<a class="id-link" href="${esc(a.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="${esc(a.id)}">${esc(shortId(a.id))}</a>${a._soloPipeline ? ' <span class="badge giallo" title="Annuncio non più presente nei dati del radar: resta solo la pipeline">fuori radar</span>' : ''}`
-            : esc(shortId(a.id)), (a) => String(a.id)),
+            : esc(shortId(a.id))), (a) => String(a.id)),
           col('titolo', 'Titolo', (a) => esc(a.titolo || ''), (a) => a.titolo || ''),
           col('pipeFase', 'Fase', (a) => {
             const f = pe(a).fase || (isVisitato(a) ? 'visitato' : '');
@@ -3108,7 +3119,7 @@
         // Righe sintetiche (annuncio fuori radar): niente flip/ledger, le
         // colonne base si svuotano da sole ma il link e la fase restano utili.
         ...baseCols().map((c) => c.key === 'id' ? col('id', 'Annuncio', (a) => a._soloPipeline
-          ? `${a.url ? `<a class="id-link" href="${esc(a.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="${esc(a.id)}">${esc(shortId(a.id))}</a>` : esc(shortId(a.id))} <span class="badge giallo" title="Annuncio non più presente nei dati del radar: resta solo la trattativa">fuori radar</span>`
+          ? `${selezionatoBadge(a)}${a.url ? `<a class="id-link" href="${esc(a.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="${esc(a.id)}">${esc(shortId(a.id))}</a>` : esc(shortId(a.id))} <span class="badge giallo" title="Annuncio non più presente nei dati del radar: resta solo la trattativa">fuori radar</span>`
           : c.render(a), c.sortVal) : c),
         col('oggiFase', 'Trattativa', (a) => {
           const e = a._soloPipeline ? a._pipeEntry : vocePipeline(a);
@@ -3150,7 +3161,7 @@
           return `<span class="badge ${cls}" title="${esc(title)}">${esc(s)}</span>`;
         }, (a) => a.leadAffitto?.statoPrivato),
         ...(isGlobal() ? [fonteCol()] : []),
-        col('id', 'Annuncio', (a) => `${mortoBadge(a)}<a class="id-link" href="${esc(a.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="${esc(a.id)}">${esc(shortId(a.id))}</a>`, (a) => a.id),
+        col('id', 'Annuncio', (a) => `${selezionatoBadge(a)}${mortoBadge(a)}<a class="id-link" href="${esc(a.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="${esc(a.id)}">${esc(shortId(a.id))}</a>`, (a) => a.id),
         col('titolo', 'Titolo', (a) => esc(a.titolo), (a) => a.titolo),
         col('zona', 'Zona', (a) => esc(subzona(a.zona) || a.zona), (a) => subzona(a.zona)),
         col('canone', 'Canone/mese', (a) => eur(a.prezzo), (a) => a.prezzo, true),
@@ -3183,7 +3194,7 @@
           return badge(a.agenzia || 'agenzia', 'giallo');
         }, (a) => a.privato === true ? 'privato' : (a.agenzia || 'agenzia')),
         ...(isGlobal() ? [fonteCol()] : []),
-        col('id', 'Annuncio', (a) => `${mortoBadge(a)}<a class="id-link" href="${esc(a.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="${esc(a.id)}">${esc(shortId(a.id))}</a>`, (a) => a.id),
+        col('id', 'Annuncio', (a) => `${selezionatoBadge(a)}${mortoBadge(a)}<a class="id-link" href="${esc(a.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="${esc(a.id)}">${esc(shortId(a.id))}</a>`, (a) => a.id),
         col('titolo', 'Titolo', (a) => esc(a.titolo), (a) => a.titolo),
         col('zona', 'Zona', (a) => esc(subzona(a.zona) || a.zona), (a) => subzona(a.zona)),
         col('canone', 'Canone/mese', (a) => eur(a.prezzo), (a) => a.prezzo, true),
@@ -3238,7 +3249,7 @@
       }, (a) => a.quota?.elev, true),
       col('quasiRank', 'Criteri', (a) => `${num(a.colli?.criteriSoddisfatti)}/${num(a.colli?.criteriTotali)} <span class="badge info" title="Punteggio bonus soft">★ ${num(a.colli?.score)}</span>`, (a) => a.colli?.quasiRank ?? a.colli?.criteriSoddisfatti, true),
       col('hard', 'Criteri hard', (a) => (a.colli?.criteri || []).filter((c) => c.tipo === 'hard').map(criterioBadge).join(' '), (a) => a.colli?.hardOk, true),
-      col('id', 'Annuncio', (a) => `${mortoBadge(a)}<a class="id-link" href="${esc(a.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="${esc(a.id)}">${esc(shortId(a.id))}</a>`, (a) => a.id),
+      col('id', 'Annuncio', (a) => `${selezionatoBadge(a)}${mortoBadge(a)}<a class="id-link" href="${esc(a.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="${esc(a.id)}">${esc(shortId(a.id))}</a>`, (a) => a.id),
       col('titolo', 'Titolo', (a) => esc(a.titolo), (a) => a.titolo),
       col('comune', 'Comune', (a) => esc(a.comune || subzona(a.zona) || a.zona), (a) => a.comune),
       col('prezzo', 'Prezzo', (a) => eur(a.prezzo), (a) => a.prezzo, true),
@@ -5976,8 +5987,8 @@
     setTimeout(() => URL.revokeObjectURL(link.href), 5000);
   }
   $('#btn-csv').addEventListener('click', exportCsv);
-  // Apre gli annunci ORIGINALI sui portali in nuove schede: le selezionate
-  // (anche di altre viste, D34) o, senza selezione, la vista corrente.
+  // Apre solo gli annunci senza selezione umana, dalla selezione di righe
+  // (anche di altre viste, D34) o, senza selezione, dalla vista corrente.
   // Tetto 25 schede per clic: oltre, Chrome strozza i popup e il browser soffre.
   const OPEN_ADS_MAX = 25;
   let openAdsCursor = 0; // riprende da dove era rimasto tra un clic e l'altro
@@ -6002,9 +6013,12 @@
     el._t = setTimeout(() => el.remove(), howLong);
   }
   function openSelectedAds() {
-    const rows = selectionCount() ? selectedAdsAll() : currentRows();
+    const rows = (selectionCount() ? selectedAdsAll() : currentRows()).filter((a) => !haSelezioneUmana(a) && !nonDisponibile(a));
     const urls = [...new Set(rows.map((a) => a.urlOrigine || a.url).filter((u) => /^https?:\/\//i.test(String(u || ''))))];
-    if (!urls.length) return;
+    if (!urls.length) {
+      openAdsToast('Nessun annuncio da valutare con un link disponibile.');
+      return;
+    }
     const sig = urls.join('|');
     if (sig !== openAdsSig) { openAdsSig = sig; openAdsCursor = 0; }
     const batch = urls.slice(openAdsCursor, openAdsCursor + OPEN_ADS_MAX);
@@ -6020,7 +6034,7 @@
     const rest = urls.length - openAdsCursor;
     const btn = $('#btn-open-ads');
     if (btn) {
-      const orig = '🔗 Apri annunci';
+      const orig = '🔗 Apri da valutare';
       btn.textContent = rest > 0 ? `🔗 Aperte ${openAdsCursor}/${urls.length} — next ${Math.min(rest, OPEN_ADS_MAX)}` : `🔗 Aperte ${urls.length}`;
       clearTimeout(btn._resetTimer);
       btn._resetTimer = setTimeout(() => {
