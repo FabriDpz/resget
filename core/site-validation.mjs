@@ -100,6 +100,58 @@ export function validateSiteData(data) {
   }
   for (const field of ['leadAffitti', 'opportunitaAffitti']) if (data[field] != null) ads(data[field], field);
   if (data.novita != null && !object(data.novita)) issue('novita', 'deve essere un oggetto o null');
+  // D65 — profili di selezione: sezione ADDITIVA (tollerata assente, il
+  // payload storico resta valido). Gli esiti per annuncio stanno in array
+  // paralleli a global.ads: si valida la coerenza delle lunghezze.
+  if (data.profiles != null) {
+    const path = 'profiles';
+    if (!object(data.profiles)) issue(path, 'deve essere un oggetto o null');
+    else {
+      if (data.profiles.version !== 1) issue(`${path}.version`, 'versione non supportata');
+      if (!Array.isArray(data.profiles.active) || data.profiles.active.some((v) => !text(v))) issue(`${path}.active`, 'deve essere un array di id');
+      if (!text(data.profiles.hash)) issue(`${path}.hash`, 'hash dei profili mancante');
+      if (!object(data.profiles.items)) issue(`${path}.items`, 'deve essere un oggetto');
+      else {
+        const total = Array.isArray(data.global?.ads) ? data.global.ads.length : 0;
+        for (const [id, item] of Object.entries(data.profiles.items)) {
+          const ip = `${path}.items.${id}`;
+          if (!object(item)) { issue(ip, 'deve essere un oggetto'); continue; }
+          if (item.id !== id) issue(`${ip}.id`, 'incoerente con la chiave');
+          if (!text(item.name)) issue(`${ip}.name`, 'nome mancante');
+          if (!['vendita', 'colli'].includes(item.kind)) issue(`${ip}.kind`, 'tipo profilo sconosciuto');
+          if (!text(item.paramsHash)) issue(`${ip}.paramsHash`, 'hash dei parametri mancante');
+          if (!object(item.params)) issue(`${ip}.params`, 'parametri mancanti');
+          if (item.ads != null) {
+            const esiti = item.ads.esiti;
+            if (!Array.isArray(esiti)) { issue(`${ip}.ads.esiti`, 'deve essere un array'); continue; }
+            if (esiti.length !== total) issue(`${ip}.ads.esiti`, `lunghezza incoerente: ${esiti.length}, attesi ${total} (global.ads)`);
+            esiti.forEach((e, i) => {
+              if (!Array.isArray(e) || e.length !== 2 || !text(e[0]) || typeof e[1] !== 'string') issue(`${ip}.ads.esiti[${i}]`, 'attesa coppia [esito, motivazione]');
+            });
+          }
+          if (!object(item.counts)) issue(`${ip}.counts`, 'conteggi mancanti');
+          else {
+            const sel = item.ads?.esiti && Array.isArray(item.ads.esiti)
+              ? item.ads.esiti.filter((e) => Array.isArray(e) && e[0] === 'Selezionato').length : null;
+            if (sel !== null && item.counts.selezionati !== sel) issue(`${ip}.counts.selezionati`, `incoerente: ${item.counts.selezionati}, atteso ${sel}`);
+            if (item.ads && Array.isArray(item.ads.esiti) && item.counts.totale !== item.ads.esiti.length) issue(`${ip}.counts.totale`, `incoerente: ${item.counts.totale}, atteso ${item.ads.esiti.length}`);
+          }
+        }
+        for (const id of Array.isArray(data.profiles.active) ? data.profiles.active : []) {
+          if (!(id in (data.profiles.items || {}))) issue(`${path}.active`, `profilo attivo ${id} assente da items`);
+        }
+      }
+    }
+  }
+  // Ultimo esito per profilo (id → record): additivo, tollerato assente.
+  if (data.profileRuns != null) {
+    if (!object(data.profileRuns)) issue('profileRuns', 'deve essere un oggetto o null');
+    else {
+      for (const [pid, rec] of Object.entries(data.profileRuns)) {
+        if (!object(rec)) issue(`profileRuns.${pid}`, 'deve essere un oggetto');
+      }
+    }
+  }
   return result();
 }
 

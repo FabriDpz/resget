@@ -26,6 +26,7 @@ import { detectAuction } from '../core/filters.mjs';
 import {
   COMUNI_COLLI, PREZZO_MAX, PREZZO_TARGET, MQ_MIN, comuneColli,
 } from '../core/colli-config.mjs';
+import { getActiveProfile } from '../core/profile-context.mjs';
 
 const FS_BASE = 'https://flatsearch.it';
 const WC_BASE = 'https://www.wikicasa.it';
@@ -75,9 +76,31 @@ const FS_SLUG_BO = {
 
 // Ordine di visita: prima i comuni più promettenti per il criterio climatico
 // (alta collina/Appennino, dove luglio è ≥5 °C sotto Savena), poi gli altri.
-const FS_COMUNI = COMUNI_COLLI
+const fsComuniDi = (c) => ({ name: c.name, provincia: c.provincia, slugUrl: FS_SLUG_BO[c.name] });
+const FS_COMUNI_ALL = COMUNI_COLLI
   .filter((c) => c.provincia === 'BO' && FS_SLUG_BO[c.name])
-  .map((c) => ({ name: c.name, provincia: c.provincia, slugUrl: FS_SLUG_BO[c.name] }));
+  .map(fsComuniDi);
+
+// D64 — parametri Colli del profilo attivo (se c'è), letti a runtime: il
+// profilo riduce comuni/prezzo/superficie; senza profilo restano i default.
+function colliRuntimeParams() {
+  const p = getActiveProfile();
+  const pr = p && p.kind === 'colli' ? (p.params || {}) : {};
+  const slug = (x) => String(x || '').trim().toLowerCase();
+  const ammessi = Array.isArray(pr.comuni) && pr.comuni.length
+    ? new Set(pr.comuni.map(slug))
+    : null;
+  const comuniFronte = ammessi
+    ? COMUNI_COLLI.filter((c) => ammessi.has(slug(c.slug)) || ammessi.has(slug(c.name)))
+    : COMUNI_COLLI;
+  const fsComuni = FS_COMUNI_ALL.filter((c) => !ammessi || ammessi.has(slug(c.name)) || ammessi.has(slug(c.slug)));
+  return {
+    comuniFronte,
+    fsComuni: fsComuni.length ? fsComuni : FS_COMUNI_ALL,
+    prezzoMax: Number.isFinite(Number(pr.prezzoMax)) && Number(pr.prezzoMax) > 0 ? Number(pr.prezzoMax) : PREZZO_MAX,
+    mqMin: Number.isFinite(Number(pr.mqMin)) && Number(pr.mqMin) > 0 ? Number(pr.mqMin) : MQ_MIN,
+  };
+}
 
 const MAX_PAGINE_PER_COMUNE = 2;  // ritmo D4: a ≤30k le liste sono cortissime
                                   // (2 pag × 16 comuni = 32 pagine, sotto il tetto D4 di 40)
@@ -113,17 +136,30 @@ function statoFromText(text) {
 // di colli-config o null: il gate hard "comune ammesso" resta centrale
 // (applyColli), qui si normalizza e si scarta ciò che è fuori dal fronte.
 export function pickComuneColli(candidates) {
+  return pickComuneColliIn(candidates, colliRuntimeParams().comuniFronte);
+}
+
+function pickComuneColliIn(candidates, comuniFronte = COMUNI_COLLI) {
+  const ammessi = new Set(comuniFronte.map((c) => c.name));
   for (const raw of candidates) {
     const s = String(raw || '').replace(/\s+/g, ' ').trim();
     if (!s) continue;
     const hit = comuneColli(s.replace(/\s*\((?:BO|MO|Bologna|Modena)\)\s*$/i, '').trim());
-    if (hit) return hit;
-    for (const c of COMUNI_COLLI) {
+    if (hit && ammessi.has(hit.name)) return hit;
+    for (const c of comuniFronte) {
       if (s.toLowerCase().includes(c.name.toLowerCase())) return c;
     }
   }
   return null;
 }
+
+function probeListingUrl() {
+  const r = colliRuntimeParams();
+  const c = r.fsComuni[0] || FS_COMUNI_ALL[0];
+  return `${FS_BASE}/properties/sale/province-bologna/municipality-${c.slugUrl}?price_max=${r.prezzoMax}&ordering=-updated_at`;
+}
+
+const probeListingUrlDefault = probeListingUrl();
 
 export default {
   id: 'colli',
@@ -135,7 +171,7 @@ export default {
   // Asserzioni per `npm run probe:verify -- --id colli --live` (architettura D9).
   // Punta sulla fonte primaria attiva: il primo comune flatsearch del fronte.
   probeChecks: {
-    listingUrl: `${FS_BASE}/properties/sale/province-bologna/municipality-${FS_COMUNI[0].slugUrl}?price_max=${PREZZO_MAX}&ordering=-updated_at`,
+    get listingUrl() { return probeListingUrl(); },
     cardSelectors: ['a[href*="/property/"]'],
     linkPattern: '\\/property\\/[0-9a-f-]{36}',
     minLinks: 1,
@@ -147,12 +183,13 @@ export default {
     const cards = [];
     const seen = new Set();
     const attive = Object.keys(FONTI).filter((k) => FONTI[k]);
-    log(`[colli] fonti attive: ${attive.join(', ') || '(nessuna)'} | comuni fronte ${COMUNI_COLLI.length} (flatsearch: ${FS_COMUNI.length}) | budget ${budget} card, prezzo ≤ ${PREZZO_MAX.toLocaleString('it-IT')} €`);
+    const rp = colliRuntimeParams();
+    log(`[colli] fonti attive: ${attive.join(', ') || '(nessuna)'} | comuni fronte ${rp.comuniFronte.length} (flatsearch: ${rp.fsComuni.length}) | budget ${budget} card, prezzo ≤ ${rp.prezzoMax.toLocaleString('it-IT')} €`);
     if (!attive.length) {
       log('[colli] Nessuna fonte attiva: run vuoto. Vedi colli/strategia.md per le URL differite.');
       return cards;
     }
-    if (FONTI.flatsearch) await collectFlatsearch(page, { log, dismissCookies, cards, seen, budget });
+    if (FONTI.flatsearch) await collectFlatsearch(page, { log, dismissCookies, cards, seen, budget, rp });
     if (FONTI.wikicasa) await collectWikicasa(page, { log, dismissCookies, cards, seen, budget });
     if (FONTI.subito) await collectSubito(page, { log, dismissCookies, cards, seen, budget });
     log(`[colli] Raccolta conclusa: ${cards.length} card (${[...new Set(cards.map((c) => c.area))].length} comuni)`);
@@ -170,8 +207,8 @@ export default {
 // ===========================================================================
 // FLATSEARCH — listing per comune + dettaglio JSON-LD (parser verificato)
 // ===========================================================================
-async function collectFlatsearch(page, { log, dismissCookies, cards, seen, budget }) {
-  for (const c of FS_COMUNI) {
+async function collectFlatsearch(page, { log, dismissCookies, cards, seen, budget, rp = colliRuntimeParams() }) {
+  for (const c of rp.fsComuni) {
     if (cards.length >= budget) break;
     let pageNum = 1;
     let declaredTotal = null;
@@ -181,7 +218,7 @@ async function collectFlatsearch(page, { log, dismissCookies, cards, seen, budge
       // nasconderebbe annunci buoni. Il filtro authoritative è applyColli
       // (≥40 mq solo se noti). price_max invece è onorato dal sito.
       const url = `${FS_BASE}/properties/sale/province-bologna/municipality-${c.slugUrl}`
-        + `?price_max=${PREZZO_MAX}&ordering=-updated_at${pageNum > 1 ? `&page=${pageNum}` : ''}`;
+        + `?price_max=${rp.prezzoMax}&ordering=-updated_at${pageNum > 1 ? `&page=${pageNum}` : ''}`;
       const resp = await gotoResilient(page, url, { log, baseWait: 25000 });
       await dismissCookies(page);
       await humanPause(2200, 3600);
@@ -218,7 +255,7 @@ async function collectFlatsearch(page, { log, dismissCookies, cards, seen, budge
         if (seen.has(r.id)) continue;
         seen.add(r.id);
         const price = parseNum((r.txt.match(/€\s?([\d.]+)/) || [])[1]);
-        if (price === null || price < PREZZO_MIN_PLAUSIBILE || price > PREZZO_MAX) { skipPrice++; continue; }
+        if (price === null || price < PREZZO_MIN_PLAUSIBILE || price > rp.prezzoMax) { skipPrice++; continue; }
         if (NON_RESIDENZIALI.test(r.title)) { skipType++; continue; }
         if (detectAuction({ titolo: r.title, descrizione: r.txt })) { skipAsta++; continue; }
         cards.push({
@@ -452,7 +489,7 @@ async function detailSubito(page, card, { log }) {
 // `fuoriTargetMq` (rete del radar per mq < 20, minimo MIC D27). Questo adapter NON lo
 // imposta mai: i mq mancanti restano "in valutazione" (fail-open D2) e il
 // criterio hard "superficie ≥ 40 mq (se nota)" vive in applyColli.
-function scartoTestuale({ titolo, descrizione, prezzo, mq }) {
+function scartoTestuale({ titolo, descrizione, prezzo, mq, prezzoMax = PREZZO_MAX, mqMin = MQ_MIN } = {}) {
   const t = `${titolo || ''}\n${descrizione || ''}`;
   const tl = t.toLowerCase();
   if (/\b(affitto|locazione|mensile|al mese)\b/.test(tl) && !/\b(vendita|vendesi|in vendita)\b/.test(tl)) return 'affitto';
@@ -460,10 +497,10 @@ function scartoTestuale({ titolo, descrizione, prezzo, mq }) {
   if (detectAuction({ titolo, descrizione })) return 'asta';
   if (NON_RESIDENZIALI.test(t)) return 'non residenziale';
   if (/\bseminterrato\b|\bpiano\s+interrato\b/.test(tl) && !/\b(fuori\s+terra|rialzato)\b/.test(tl)) return 'seminterrato';
-  if (prezzo != null && prezzo > PREZZO_MAX) return `prezzo ${prezzo} € > ${PREZZO_MAX} €`;
+  if (prezzo != null && prezzo > prezzoMax) return `prezzo ${prezzo} € > ${prezzoMax} €`;
   if (prezzo != null && prezzo < PREZZO_MIN_PLAUSIBILE) return `prezzo ${prezzo} € implausibile per una vendita`;
-  if (mq != null && mq > 0 && mq < MQ_MIN) return `superficie ${mq} mq < ${MQ_MIN} mq`;
+  if (mq != null && mq > 0 && mq < mqMin) return `superficie ${mq} mq < ${mqMin} mq`;
   return null;
 }
 
-export { FS_COMUNI, NON_RESIDENZIALI, PREZZO_MIN_PLAUSIBILE, scartoTestuale, PREZZO_TARGET };
+export { FS_COMUNI_ALL as FS_COMUNI, NON_RESIDENZIALI, PREZZO_MIN_PLAUSIBILE, scartoTestuale, PREZZO_TARGET, colliRuntimeParams, probeListingUrlDefault };

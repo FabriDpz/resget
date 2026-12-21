@@ -123,6 +123,26 @@ await test('ultimoFile: sceglie per mtime, non per nome', () => {
   fs.rmSync(root, { recursive: true, force: true });
 });
 
+await test('ultimoFile con profilo: solo i file del profilo, legacy per i profili di base', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rev-'));
+  const out = path.join(root, 'p', 'output');
+  fs.mkdirSync(out, { recursive: true });
+  const legacy = path.join(out, 'annunci-2026-12-10-08-00.json');
+  const mic = path.join(out, 'annunci-2026-12-11-08-00-mic.json');
+  const custom = path.join(out, 'annunci-2026-12-12-08-00-custom-1.json');
+  for (const p of [legacy, mic, custom]) fs.writeFileSync(p, '[]');
+  const t = Date.now();
+  fs.utimesSync(legacy, new Date(t - 3000), new Date(t - 3000));
+  fs.utimesSync(mic, new Date(t - 2000), new Date(t - 2000));
+  fs.utimesSync(custom, new Date(t - 1000), new Date(t - 1000));
+  const RE = /^annunci-.*\.json$/;
+  eq(ultimoFile(out, RE, 'mic'), mic, 'il profilo ignora i file di altri profili');
+  eq(ultimoFile(out, RE, 'big'), legacy, 'profilo di base senza file propri → legacy');
+  eq(ultimoFile(out, RE, 'custom-1'), custom, 'profilo custom legge solo il proprio');
+  eq(ultimoFile(out, RE, 'altro'), null, 'profilo custom senza file → nessun legacy');
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
 await test('candidatiRevisioneRun: due fonti, dedup per chiave, salta i bloccati', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rev-'));
   albero(root, {

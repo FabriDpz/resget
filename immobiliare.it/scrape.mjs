@@ -14,16 +14,59 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { MIN_POI_RANK } from './poi-config.mjs';
 import { analyzeFlip } from './flip.mjs';
-import { detectNonResidential, applyProfiles as coreApplyProfiles } from '../core/filters.mjs';
+import { detectNonResidential, applyFilters as coreApplyFilters, applyProfiles as coreApplyProfiles } from '../core/filters.mjs';
 import { recordBlock, recordSuccess, inCooldown } from '../core/health.mjs';
 import { attachResponseCapture } from '../core/response-capture.mjs';
 import { fillTelefono, pagePhoneData } from '../core/phone.mjs';
 import { getPortalSearchFilters } from '../core/portal-search-config.mjs';
+import { setActiveProfile } from '../core/profile-context.mjs';
+import { toApplyProfile, defaultProfile, isProfileId } from '../core/profiles.mjs';
+import { getProfileRow } from '../core/profiles-db.mjs';
+import { d1Client } from '../core/d1-api.mjs';
+import { settingsEnv } from '../core/settings.mjs';
+import { profileOutputName } from '../core/profile-files.mjs';
+import { acquireRunLock } from '../core/run-lock.mjs';
+import { startHeartbeat } from '../core/heartbeat.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PROFILE_DIR = path.join(__dirname, 'profile');
-const OUTPUT_DIR = path.join(__dirname, 'output');
 const SITE_DIR = path.join(__dirname, 'site');
+
+// ---------------------------------------------------------------- profilo (D64)
+
+const args = process.argv.slice(2);
+const hasFlag = (f) => args.includes(f);
+const getOpt = (name, def) => {
+  const i = args.indexOf(name);
+  return i >= 0 && args[i + 1] ? args[i + 1] : def;
+};
+
+// --profile <id> (o RADAR_PROFILE_ID): stessa semantica del runner condiviso.
+// Deve precedere OGNI lettura di getPortalSearchFilters: gli URL di ricerca
+// (prezzoMassimo/superficieMinima) dipendono dai parametri del profilo.
+const PROFILE_REQ = getOpt('--profile', process.env.RADAR_PROFILE_ID || null);
+let profilo = null;
+if (PROFILE_REQ) {
+  if (!isProfileId(PROFILE_REQ)) {
+    console.error(`[profilo] id non valido: ${PROFILE_REQ} (atteso [a-z][a-z0-9-]{1,31}). Esco.`);
+    process.exit(1);
+  }
+  let daD1 = null;
+  let erroreD1 = null;
+  try {
+    daD1 = await getProfileRow(d1Client(settingsEnv()), PROFILE_REQ, { includeDeleted: false });
+  } catch (e) { erroreD1 = String(e?.message || e).slice(0, 160); }
+  profilo = daD1 || defaultProfile(PROFILE_REQ);
+  if (!profilo) {
+    console.error(`[profilo] "${PROFILE_REQ}" non trovato in D1${erroreD1 ? ` (D1: ${erroreD1})` : ''} e non è un profilo di base. Esco.`);
+    process.exit(1);
+  }
+  setActiveProfile(profilo);
+  console.log(`[profilo ${profilo.id}] ${profilo.name} (${profilo.kind}${profilo.builtIn ? ', base' : ''}) — parametri da ${daD1 ? 'D1' : 'default'}${erroreD1 ? ` (D1 non raggiungibile: ${erroreD1})` : ''}`);
+}
+// Archivio unico (D64): nessuna cartella per profilo, il profilo va nel nome.
+const PROFILO_ID = profilo ? profilo.id : null;
+const OUTPUT_DIR = path.join(__dirname, 'output');
 
 // ---------------------------------------------------------------- configurazione
 
@@ -54,12 +97,6 @@ const AREAS = [
   },
 ];
 
-const args = process.argv.slice(2);
-const hasFlag = (f) => args.includes(f);
-const getOpt = (name, def) => {
-  const i = args.indexOf(name);
-  return i >= 0 && args[i + 1] ? args[i + 1] : def;
-};
 const LOGIN_ONLY = hasFlag('--login');
 // --help/-h: uso ed uscita SENZA raccolta (parity con core/runner.mjs, incidente
 // 08/12: uno scraper senza --help avviava un run reale su flag sconosciuto).
@@ -73,10 +110,13 @@ if (hasFlag('--help') || hasFlag('-h')) {
   --rebuild-site --resume <json>      rigenera il sito dal JSON senza browser
   --enrich --resume <json>            geocoding degli annunci senza coordinate
   --max-km N --min-poi N --min-bedrooms N   soglie dei filtri
+  --profile <id>       esegue per un profilo di selezione (D64)
+  --no-minimize        lascia visibile la finestra (debug)
   --headless --force --login`);
   process.exit(0);
 }
 const HEADLESS = hasFlag('--headless');
+const NO_MINIMIZE = hasFlag('--no-minimize');
 const MAX_ADS = parseInt(getOpt('--max-ads', '200'), 10);
 const MIN_BEDROOMS = parseInt(getOpt('--min-bedrooms', '2'), 10); // override camere minime del profilo BIG
 const ONLY_AREA = getOpt('--only', null);
@@ -523,6 +563,21 @@ async function scrapeDetail(page, ad) {
 // applyProfiles resta il nome usato dai call site storici; delega al core con
 // le opzioni CLI locali (--max-km/--min-poi/--min-bedrooms preservate).
 function applyProfiles(ad) {
+  // D64: con un profilo vendita si valuta col suo applyFilters singolo e si
+  // replica l'esito sui tre campi storici; senza profilo resta il triplo.
+  if (profilo && profilo.kind === 'vendita' && toApplyProfile(profilo)) {
+    const r = coreApplyFilters(ad, toApplyProfile(profilo), {
+      maxKm: profilo.params?.maxKm ?? MAX_KM,
+      minPoi: profilo.params?.minPoi ?? MIN_POI,
+    });
+    delete ad.motivazioneFiltro;
+    return {
+      convertibile: r.convertibile, centroVicino: r.centroVicino, distanzaKm: r.distanzaKm,
+      esito: r.esito, motivazione: r.motivazione, reasonCodes: r.reasonCodes,
+      esitoSma: r.esito, motivazioneSma: r.motivazione, reasonCodesSma: r.reasonCodes,
+      esitoMic: r.esito, motivazioneMic: r.motivazione, reasonCodesMic: r.reasonCodes,
+    };
+  }
   return coreApplyProfiles(ad, { maxKm: MAX_KM, minPoi: MIN_POI, minBedrooms: MIN_BEDROOMS });
 }
 
@@ -553,7 +608,7 @@ function rebuildSite(jsonPath) {
 async function main() {
   fs.mkdirSync(OUTPUT_DIR, { recursive: true });
   const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
-  const jsonPath = path.join(OUTPUT_DIR, `annunci-${stamp}.json`);
+  const jsonPath = path.join(OUTPUT_DIR, profileOutputName('annunci', stamp, PROFILO_ID));
 
   if (ENRICH && !RESUME_FILE) throw new Error('--enrich richiede --resume <json>');
   if (REBUILD_SITE || REAPPLY_FILTERS) {
@@ -594,10 +649,20 @@ async function main() {
     locale: 'it-IT',
     timezoneId: 'Europe/Rome',
     viewport: { width: 1366, height: 900 },
-    args: ['--disable-blink-features=AutomationControlled'],
+    args: ['--disable-blink-features=AutomationControlled', ...(!HEADLESS && !NO_MINIMIZE ? ['--start-minimized'] : [])],
   });
   let page = context.pages()[0] || (await context.newPage());
   page.setDefaultTimeout(30000);
+  // D64: run headed ma finestra ridotta a icona (fallback CDP, fail-open).
+  if (!HEADLESS && !NO_MINIMIZE) {
+    try {
+      const sess = await context.newCDPSession(page);
+      const { windowId, bounds } = await sess.send('Browser.getWindowForTarget');
+      if (bounds?.windowState !== 'minimized') {
+        await sess.send('Browser.setWindowBounds', { windowId, bounds: { windowState: 'minimized' } });
+      }
+    } catch { /* finestra già ridotta o CDP non disponibile */ }
+  }
 
   const ads = [];
   if (RESUME_FILE) {
@@ -681,6 +746,21 @@ async function main() {
   const partialReasons = [];
   const startedAt = Date.now();
   const adsAtStart = ads.length;
+  // D64: lock e battito col suffisso del profilo (l'archivio è unico: senza
+  // suffisso due profili sullo stesso portale si bloccherebbero a vicenda).
+  const lock = acquireRunLock(OUTPUT_DIR, { log, profileId: PROFILO_ID });
+  if (!lock.ok) {
+    log(`${HEALTH_ID} GIÀ IN ESECUZIONE (pid ${lock.holder.pid}, da ${lock.holder.startedAt}). Esco senza toccare nulla (exit 4).`);
+    try { await context.close(); } catch { /* già chiuso */ }
+    process.exitCode = 4;
+    return;
+  }
+  let faseRun = 'avvio';
+  const heartbeat = startHeartbeat(OUTPUT_DIR, () => ({
+    id: HEALTH_ID, startedAt: new Date(startedAt).toISOString(), fase: faseRun,
+    ads: ads.length, blocked: blocked || null,
+  }), { log, profileId: PROFILO_ID });
+  process.once('exit', () => { try { heartbeat.stop(); } catch { /* best effort */ } });
   const save = async () => {
     try {
       fs.writeFileSync(jsonPath, JSON.stringify(ads, null, 2));
@@ -711,6 +791,8 @@ async function main() {
   try {
     await openHome();
     await humanPause(1500, 3000);
+    faseRun = 'raccolta';
+    heartbeat.beat();
 
     if (LOGIN_ONLY || process.env.IMMOBILIARE_EMAIL) {
       await ensureLogin(page);
@@ -799,6 +881,7 @@ async function main() {
     }
     const browserClosedBeforeCleanup = browserClosed;
     try { await context.close(); } catch { /* già chiuso */ }
+    try { heartbeat.stop(); } catch { /* best effort */ }
     // Run completato senza blocchi (nemmeno browser chiuso a metà): azzera il
     // cooldown. Su blocco il cooldown è già stato registrato nel catch.
     if (!blocked && !browserClosedBeforeCleanup && !runError && !partialReasons.length) recordSuccess(HEALTH_ID);
@@ -810,6 +893,7 @@ async function main() {
     try {
       const summary = {
         id: HEALTH_ID,
+        ...(profilo ? { profileId: profilo.id } : {}),
         startedAt: new Date(startedAt).toISOString(),
         durationMin: +((Date.now() - startedAt) / 60000).toFixed(1),
         ads: ads.length,
@@ -824,7 +908,7 @@ async function main() {
         error: runError,
         json: path.basename(jsonPath),
       };
-      fs.writeFileSync(path.join(OUTPUT_DIR, `run-summary-${stamp}.json`), JSON.stringify(summary, null, 2));
+      fs.writeFileSync(path.join(OUTPUT_DIR, profileOutputName('run-summary', stamp, PROFILO_ID)), JSON.stringify(summary, null, 2));
     } catch (e) { log(`Summary non scritto: ${e.message}`); }
     if (blocked) process.exitCode = 3;
     else if (runError || partialReasons.length || browserClosedBeforeCleanup) process.exitCode = 1;

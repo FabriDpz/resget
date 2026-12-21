@@ -1,4 +1,3 @@
-import { latestPortalOutput } from './core/output-files.mjs';
 // ---------------------------------------------------------------------------
 // FASE VISION — scarica foto/PDF di TUTTI gli annunci raccolti e li analizza:
 // rendering vs foto vere, stato reale, camere da planimetria, dotazioni,
@@ -40,10 +39,21 @@ import { VISION_TASKS } from './core/vision-tasks.mjs';
 import { pdfToImages } from './core/pdf.mjs';
 import { detectAffitto } from './core/filters.mjs';
 import { settingsEnv } from './core/settings.mjs';
+import { latestPortalOutput, latestProfilePortalOutput } from './core/output-files.mjs';
+import { isProfileId } from './core/profiles.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
 const getOpt = (n, d) => { const i = args.indexOf(n); return i >= 0 && args[i + 1] ? args[i + 1] : d; };
+// D64: --profile <id> limita la vision all'archivio del profilo (output e media).
+const PROFILE_ID = getOpt('--profile', process.env.RADAR_PROFILE_ID || null);
+if (PROFILE_ID && !isProfileId(PROFILE_ID)) {
+  console.error(`[profilo] id non valido: ${PROFILE_ID} (atteso [a-z][a-z0-9-]{1,31}). Esco.`);
+  process.exit(1);
+}
+// Archivio unico (D64): nessuna cartella per profilo, il profilo va nel nome
+// dei file di output e nel manifest dei media.
+const MEDIA_ROOT = __dirname;
 // Provider vision: chatgpt (DEFAULT, abbonamento via Codex headless) oppure
 // ollama (locale, ~60-100 s, costo zero) o token-plan (solo esplicito).
 // --model sceglie il modello nel provider attivo.
@@ -78,7 +88,9 @@ function queueFlush(store) {
 
 // Ultimo JSON per mtime, non per nome (stesso fix di run-all/decision-pilot:
 // uno scrape parziale può avere stamp nel nome più recente ma mtime minore).
-const latestJson = (portal) => latestPortalOutput(__dirname, portal);
+const latestJson = (portal) => (PROFILE_ID
+  ? latestProfilePortalOutput(__dirname, portal, PROFILE_ID)
+  : latestPortalOutput(__dirname, portal));
 
 // Tutti gli annunci dell'ultimo run di ogni portale (dedup per portale:id).
 // immobiliare.it è uno scraper standalone (niente adapter.mjs): incluso per
@@ -187,7 +199,7 @@ async function processAd(ad) {
 
   // 1. Archivio media locale (cache permanente per URL). Manifest e file per
   //    annuncio sono disgiunti tra worker: nessun lock necessario qui.
-  const media = await ensureMedia(ad, { rootDir: __dirname, log: console.log });
+  const media = await ensureMedia(ad, { rootDir: MEDIA_ROOT, log: console.log, profileId: PROFILE_ID });
   stats.download += media.nuovi;
   if (ONLY_DOWNLOAD) { stats.ads++; return; }
 
@@ -310,7 +322,7 @@ if (processed >= MAX_ADS && queue.length) console.log(`\nBudget annunci (${MAX_A
 
 // 3. Pulizia archivio: media non referenziati da 3 run + orfani da 30 giorni.
 const referenced = collectReferencedUrls(allAds);
-const purge = await purgeMedia({ rootDir: __dirname, referencedUrls: referenced, log: console.log, dryRun: PURGE_DRY });
+const purge = await purgeMedia({ rootDir: MEDIA_ROOT, referencedUrls: referenced, log: console.log, dryRun: PURGE_DRY, profileId: PROFILE_ID });
 console.log(`\nPulizia${PURGE_DRY ? ' (dry-run)' : ''}: ${purge.rimossi} media rimossi (${Math.round(purge.bytesLiberati / 1048576)} MB), ${purge.orfani} orfani.`);
 await sCache.flush(); // idempotente: eventuali chiavi cache non ancora flushate
 await queueFlush(sReg);

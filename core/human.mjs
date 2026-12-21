@@ -17,17 +17,38 @@ export const humanPause = (min = 2000, max = 5000) =>
 export class BlockedError extends Error {}
 
 // Profilo persistente per portale: cookies/sessione restano tra i run.
-export async function launchPortal(profileDir, { headless = false } = {}) {
+// D64: i run di profilo sono SEMPRE headed ma con la finestra minimizzata
+// (`minimized` default true): l'utente vede la finestra solo nella barra.
+// Argomento Chromium + fallback CDP (nessuna dipendenza): se il flag non basta
+// a ridurre la finestra, si chiede il minimize via CDP. `minimized:false` = debug.
+export async function launchPortal(profileDir, { headless = false, minimized = true } = {}) {
+  const args = ['--disable-blink-features=AutomationControlled'];
+  if (!headless && minimized) args.push('--start-minimized');
   const context = await chromium.launchPersistentContext(profileDir, {
     headless,
     locale: 'it-IT',
     timezoneId: 'Europe/Rome',
     viewport: { width: 1366, height: 900 },
-    args: ['--disable-blink-features=AutomationControlled'],
+    args,
   });
   const page = context.pages()[0] || (await context.newPage());
+  if (!headless && minimized) await minimizeContext(context, page);
   page.setDefaultTimeout(30000);
   return { context, page };
+}
+
+// Riduce a icona la finestra del browser (headless: no-op). Fail-open: non
+// deve mai far fallire una raccolta se Chromium non espone la sessione CDP.
+// Nota: con `launchPersistentContext` context.browser() è null → si passa
+// dalla sessione CDP della pagina (i comandi Browser.* sono di dominio browser).
+async function minimizeContext(context, page) {
+  try {
+    const sess = await context.newCDPSession(page);
+    const { windowId, bounds } = await sess.send('Browser.getWindowForTarget');
+    if (bounds?.windowState !== 'minimized') {
+      await sess.send('Browser.setWindowBounds', { windowId, bounds: { windowState: 'minimized' } });
+    }
+  } catch { /* finestra già ridotta o CDP non disponibile */ }
 }
 
 // Banner cookie: preferisce il rifiuto, poi l'accettazione (minimo indispensabile).

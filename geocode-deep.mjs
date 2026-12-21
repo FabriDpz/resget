@@ -13,10 +13,12 @@ import { geocodeAds, enrichPoi } from './core/enrich.mjs';
 import { applyProfiles } from './core/filters.mjs';
 import { analyzeFlip } from './core/flip.mjs';
 import { detectNonResidential } from './core/filters.mjs';
+import { listProfileOutputFiles } from './core/output-files.mjs';
 
 const argv = process.argv.slice(2);
 const DRY = argv.includes('--dry-run');
 const ONLY = (() => { const i = argv.indexOf('--only'); return i >= 0 ? argv[i + 1] : null; })();
+const PROFILE = (() => { const i = argv.indexOf('--profile'); return i >= 0 ? argv[i + 1] : null; })();
 const log = (s) => console.log(s);
 
 const dirs = fs.readdirSync('.', { withFileTypes: true })
@@ -27,13 +29,13 @@ const dirs = fs.readdirSync('.', { withFileTypes: true })
 let totMissing = 0, totOk = 0;
 for (const dir of dirs) {
   const outDir = path.join(dir, 'output');
-  const files = fs.readdirSync(outDir).filter((f) => /^annunci-.*\.json$/.test(f)).sort();
+  const files = listProfileOutputFiles(outDir, PROFILE);
   if (!files.length) continue;
-  const file = path.join(outDir, files[files.length - 1]);
+  const file = files[0].path;
   const ads = JSON.parse(fs.readFileSync(file, 'utf8'));
   const missing = ads.filter((a) => (a.lat == null || a.lon == null) && /bologna|pianoro|san lazzaro/i.test(a.comune || ''));
   if (!missing.length) continue;
-  log(`\n[${dir}] ${files[files.length - 1]}: ${missing.length} senza coordinate`);
+  log(`\n[${dir}] ${files[0].name}: ${missing.length} senza coordinate`);
   totMissing += missing.length;
   if (DRY) {
     for (const a of missing.slice(0, 5)) log(`  - ${a.id} zona="${a.zona}" ind="${a.indirizzo}" titolo="${String(a.titolo).slice(0, 50)}"`);

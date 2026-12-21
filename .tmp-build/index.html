@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Cache-Control" content="no-cache, must-revalidate">
+<title>Radar Immobiliare — Multi-portale</title>
+<script src="theme.js?v=53f0c7f0eb17"></script>
+<script src="font.js?v=8f068ccdc331"></script>
+<link rel="stylesheet" href="style.css?v=79cb990bb1db">
+</head>
+<body>
+<div id="boot-loader" class="boot-loader" role="status" aria-live="polite">
+  <span class="boot-spin" aria-hidden="true"></span>
+  <span>Caricamento dati…</span>
+</div>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">🏠 Radar<span>analisi immobiliare multi-portale</span></div>
+    <nav id="portal-nav"></nav>
+    <div class="sidebar-footer" title="Margini e punteggi sono stime indicative (parametri in flip-config.mjs), non perizie.">
+      <div id="meta"></div>
+    </div>
+  </aside>
+  <div id="nav-backdrop" class="nav-backdrop"></div>
+  <main class="main">
+    <header class="topbar">
+      <div class="title-row">
+        <button id="nav-toggle" class="nav-toggle" type="button" aria-label="Apri il menu di navigazione" aria-expanded="false">☰</button>
+        <h1 id="view-title">Dashboard</h1>
+        <button id="map-exit" type="button" class="hidden" title="Torna alla vista elenco (Esc)">✕ Esci dalla mappa</button>
+      </div>
+      <div class="controls">
+        <input type="search" id="q" placeholder="Cerca (zona, titolo, ID, agenzia, URL…)">
+        <button id="btn-dup-search" type="button" class="hidden" title="Cerca il testo in TUTTI i titoli del corpus (anche annunci scartati e fuori dalla vista corrente) e in LIKE sull'URL degli annunci originali, per capire se lo stesso immobile è già stato raccolto altrove">🔍 Cerca in tutti i titoli</button>
+        <details id="f-pop" class="f-pop">
+          <summary id="f-pop-sum" title="Filtra per zona, stato e criteri della vista">⚙ Filtri</summary>
+          <div class="f-pop-body">
+            <select id="f-zona"><option value="">Tutte le zone</option></select>
+            <select id="f-stato"><option value="">Tutti gli stati</option></select>
+            <select id="f-extra" class="hidden"></select>
+          </div>
+        </details>
+        <div class="azioni">
+          <button id="btn-csv" type="button" title="Esporta la vista corrente (righe filtrate e ordinate) in CSV">⬇ CSV</button>
+          <button id="btn-open-ads" type="button" title="Apre in nuove schede gli annunci senza marker Selezionato: nelle righe selezionate o, senza selezione, nella vista corrente.">🔗 Apri da valutare</button>
+          <button id="btn-crm" type="button" disabled title="Invia gli immobili selezionati al tuo supporter per una valutazione">📤 Invia in valutazione</button>
+          <div id="sel-bar" class="sel-bar hidden" title="Righe selezionate con la checkbox: la selezione resta passando tra le viste (SMA + MIC insieme); CSV e invio usano tutte le selezionate">
+            <span id="sel-count">0 selez.</span>
+            <button id="btn-sel-clear" type="button" title="Azzera la selezione">✕</button>
+          </div>
+        </div>
+        <div class="toggle-grp">
+          <label id="lbl-scarti" class="toggle-scarti hidden" title="Mostra temporaneamente anche gli annunci scartati (restano esclusi dai conteggi operative)"><input type="checkbox" id="chk-scarti"> 🗑 scarti</label>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <button id="btn-chat" type="button" title="Assistente: cerca e confronta annunci in linguaggio naturale" aria-expanded="false">💬</button>
+        <select id="f-tema" title="Tema grafico (dal chiaro allo scuro)" aria-label="Tema grafico"></select>
+        <select id="f-font" title="Dimensione del testo (utile su smartphone)" aria-label="Dimensione del testo"></select>
+      </div>
+    </header>
+    <section id="dashboard" class="hidden"></section>
+    <section id="table-wrap">
+      <div class="count-row">
+        <div id="count" class="count"></div>
+        <details id="count-help" class="count-help hidden">
+          <summary title="Come funziona questa vista">ⓘ</summary>
+          <div id="count-help-body" class="count-help-body"></div>
+        </details>
+      </div>
+      <!-- C3: slot unico per le toolbar dipendenti dalla vista (Scarti, Oggi,
+           Pipeline). Le sezioni create in JS si ancorano qui, non più sparse
+           prima di #table-wrap: una sola posizione, zero salti di layout. -->
+      <div id="view-toolbar"></div>
+      <div class="table-scroll"><table id="tbl"><thead></thead><tbody></tbody></table></div>
+    </section>
+  </main>
+  <div id="mapview" class="mapview hidden">
+    <div id="mapview-canvas"></div>
+    <div class="mapview-ctrls">
+      <div class="mapview-info">
+        <div id="mapview-counts" class="mapview-counts"></div>
+        <div class="mapview-legend">
+          <span><i class="dot dot-big"></i>BIG</span>
+          <span><i class="dot dot-sma"></i>SMA</span>
+          <span><i class="dot dot-mic"></i>MIC</span>
+          <span><i class="dot dot-reno"></i>ROI% FLIP</span>
+          <span class="mapview-hint">Clic = dettaglio · Ctrl+rotella = zoom · Esc = esci</span>
+        </div>
+      </div>
+    </div>
+    <aside id="mapview-side" class="mapview-side" aria-label="Dettaglio immobile selezionato"></aside>
+  </div>
+  <aside id="chat-panel" class="chat-panel" aria-label="Assistente radar">
+    <div id="chat-resizer" class="chat-resizer" title="Trascina per ridimensionare" role="separator" aria-orientation="vertical" aria-label="Ridimensiona il pannello assistente" tabindex="0"></div>
+    <div class="chat-head">
+      <span class="chat-title">💬 Assistente radar</span>
+      <span id="chat-model" class="chat-model"></span>
+      <button id="chat-close" type="button" aria-label="Chiudi la chat">✕</button>
+    </div>
+    <div id="chat-log" class="chat-log"></div>
+    <div id="chat-chips" class="chat-chips"></div>
+    <form id="chat-form" class="chat-form">
+      <input id="chat-input" type="text" placeholder="Es. trilocali a San Lazzaro sotto 130k da ristrutturare" autocomplete="off" maxlength="500">
+      <button id="chat-send" type="submit" aria-label="Invia">➤</button>
+    </form>
+  </aside>
+  <div id="chat-backdrop" class="chat-backdrop"></div>
+</div>
+  <div id="crm-modal" class="crm-modal hidden" role="dialog" aria-modal="true" aria-labelledby="crm-modal-title">
+    <div class="crm-sheet">
+      <div class="crm-head">
+        <h2 id="crm-modal-title">Invia in valutazione</h2>
+        <button id="crm-close" type="button" class="crm-x" aria-label="Chiudi">✕</button>
+      </div>
+      <div id="crm-body" class="crm-body"></div>
+    </div>
+  </div>
+  <div id="dup-modal" class="crm-modal hidden" role="dialog" aria-modal="true" aria-labelledby="dup-modal-title">
+    <div class="crm-sheet">
+      <div class="crm-head">
+        <h2 id="dup-modal-title">Ricerca in tutti i titoli</h2>
+        <button id="dup-close" type="button" class="crm-x" aria-label="Chiudi">✕</button>
+      </div>
+      <div id="dup-body" class="crm-body"></div>
+    </div>
+  </div>
+<script src="catalog-9e2fba70718538d3d4ef.js"></script>
+<script src="price-chart.js?v=5ea19a5acf94"></script>
+<script src="scarti-core.js?v=3828ef155289"></script>
+<script src="motivi-scarto-core.js?v=b4587cdf84cf"></script>
+<script src="dup-core.js?v=b6f9e228f14f"></script>
+<script src="scarti-identita.js?v=2a027f1607f0"></script>
+<script src="app.js?v=8b02b1b01fc7"></script>
+</body>
+</html>

@@ -31,9 +31,15 @@ export function lockTroppoVecchio(prev, nowMs = Date.now(), maxAge = LOCK_MAX_AG
   return nowMs - t > maxAge;
 }
 
+// Nome del lock nell'archivio unico (D64): il profilo aggiunge il suffisso al
+// nome, così due profili sullo stesso portale non si bloccano a vicenda.
+export function lockFileName(profileId = null) {
+  return profileId ? `.run-${profileId}.lock` : '.run.lock';
+}
+
 // Ritorna { ok: true, lockFile, release } oppure { ok: false, holder }.
-export function acquireRunLock(outputDir, { log = () => {}, nowMs = Date.now(), maxAge = LOCK_MAX_AGE_MS } = {}) {
-  const lockFile = path.join(outputDir, '.run.lock');
+export function acquireRunLock(outputDir, { log = () => {}, nowMs = Date.now(), maxAge = LOCK_MAX_AGE_MS, profileId = null } = {}) {
+  const lockFile = path.join(outputDir, lockFileName(profileId));
   try {
     const prev = JSON.parse(fs.readFileSync(lockFile, 'utf8'));
     if (prev && prev.pid && prev.pid !== process.pid && pidAlive(prev.pid)) {

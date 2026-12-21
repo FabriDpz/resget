@@ -34,11 +34,23 @@ const cookieHdr = cookies.map((c) => `${c.name}=${c.value}`).join('; ');
 // Stato pulito SENZA distruggere dati (D37: il worker dev è collegato al D1
 // remoto condiviso). Snapshot → azzeramento → ripristino finale.
 const marksSnapshot = (await (await fetch(`${BASE}/api/marks`, { headers: { Cookie: cookieHdr } })).json()).registri || {};
+// Idem per la pipeline: il test scrive fasi su annunci reali del D1 condiviso
+// (le righe pre-esistenti restano, ma la riga toccata va rimessa com'era).
+const pipeSnapshot = (await (await fetch(`${BASE}/api/pipeline`, { headers: { Cookie: cookieHdr } })).json()).pipeline || {};
+// deleteMark accetta al massimo 50 chiavi per scrittura: si inviano a blocchi.
+const delMarks = async (kind, keys) => {
+  for (let i = 0; i < keys.length; i += 50) {
+    const res = await fetch(`${BASE}/api/marks`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookieHdr },
+      body: JSON.stringify({ op: 'delete', kind, keys: keys.slice(i, i + 50) }),
+    });
+    if (!res.ok) console.error(`delete ${kind} fallito: ${res.status}`);
+  }
+};
 for (const kind of ['scarto', 'preferito', 'visitato']) {
   const keys = Object.keys(marksSnapshot[kind] || {});
-  if (keys.length) {
-    await fetch(`${BASE}/api/marks`, { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookieHdr }, body: JSON.stringify({ op: 'delete', kind, keys }) });
-  }
+  if (keys.length) await delMarks(kind, keys);
 }
 const ripristinaSnapshot = async () => {
   for (const kind of ['scarto', 'preferito', 'visitato']) {
@@ -59,9 +71,18 @@ const context = await browser.newContext();
 await context.addCookies(cookies);
 const page = await context.newPage();
 const errors = [];
+// D55: il test provoke di proposito un 409 (passaggio «Visitato» → «Chiuso»
+// rifiutato dal server) per verificare il comportamento del client. Il browser
+// logga ogni risposta 409 come console error: va escluso dal collettore.
+const atteso409 = (txt) => /status of 409/.test(txt) || /TRANSIZIONE_NON_VALIDA/.test(txt);
 page.on('pageerror', (e) => errors.push(String(e)));
 // La chat online può non essere configurata sul worker di test (pre-esistente).
-page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('/api/chat/status')) errors.push('console: ' + m.text()); });
+page.on('console', (m) => {
+  const txt = m.text();
+  if (m.type() !== 'error') return;
+  if (txt.includes('/api/chat/status') || atteso409(txt)) return;
+  errors.push('console: ' + txt);
+});
 
 // Le azioni di stato passano da #conf-modal: il test conferma o annulla
 // cliccando la voce data-conf-scelta (o «Annulla»).
@@ -81,6 +102,9 @@ const gotoView = async (hash) => {
   await page.waitForSelector('#tbl tbody tr.row', { timeout: 90000 });
   await page.waitForTimeout(250);
 };
+// D64: la tabella pagina a 100 righe, quindi il numero di `tr.row` nel DOM è
+// quello della pagina corrente. Il totale degli annunci filtrati sta in #count.
+const totRows = (st) => Number((String(st.count).match(/^(\d+) annunci/) || [0, 0])[1]);
 const stato = () => page.evaluate(() => ({
   rows: document.querySelectorAll('#tbl tbody tr.row').length,
   detail: !!document.querySelector('#tbl tbody tr.detail'),
@@ -109,8 +133,8 @@ t('unificazione: la voce Pipeline c\'è', s0.navPipe === true);
 t('unificazione: nessun toggle #chk-visitati in topbar', s0.lblVisitati === false);
 await gotoView('#/global/tutti');
 const s0b = await stato();
-const baseRows = s0b.rows;
-t('partenza: la vista Tutti ha annunci', baseRows > 1, `righe=${baseRows}`);
+const baseRows = totRows(s0b);
+t('partenza: la vista Tutti ha annunci', baseRows > 1, `righe=${baseRows} (pagina=${s0b.rows})`);
 
 // --- 2. 🏠 chiede conferma, poi esce dalla lista
 const visId = await page.locator('#tbl tbody tr.row .visita-btn').first().getAttribute('data-visita');
@@ -121,12 +145,12 @@ const m1 = await page.evaluate(() => ({
   righe: document.querySelectorAll('#tbl tbody tr.row').length,
   detail: !!document.querySelector('#tbl tbody tr.detail'),
 }));
-t('🏠 apre la conferma (non agisce subito)', m1.righe === baseRows, `${m1.righe} vs ${baseRows}`);
+t('🏠 apre la conferma (non agisce subito)', m1.righe === s0b.rows, `${m1.righe} vs ${s0b.rows}`);
 t('🏠 la conferma spiega la fase «Visitato»', m1.testo.includes('Visitato'), m1.testo.slice(0, 120));
 await annullaConf();
 const s1a = await stato();
 t('🏠 annullato: nessun mark scritto', s1a.reg.length === 0, JSON.stringify(s1a.reg));
-t('🏠 annullato: la riga resta in lista', s1a.rows === baseRows, `${s1a.rows} vs ${baseRows}`);
+t('🏠 annullato: la riga resta in lista', totRows(s1a) === baseRows, `${totRows(s1a)} vs ${baseRows}`);
 
 await page.locator('#tbl tbody tr.row .visita-btn').first().click();
 await conferma('ok');
@@ -134,8 +158,11 @@ await page.waitForTimeout(400);
 const s1 = await stato();
 t('clic 🏠 NON apre il dettaglio', !s1.detail);
 t('🏠 scrive la cache radar-cache-visitati', s1.reg.length >= 1 && s1.reg.some((k) => k.endsWith(':' + visId)), s1.reg.slice(0, 3).join(', '));
-t('🏠 toglie subito la riga dalla lista', s1.rows === baseRows - 1, `${s1.rows} vs ${baseRows - 1}`);
+t('🏠 toglie subito la riga dalla lista', totRows(s1) === baseRows - 1, `${totRows(s1)} vs ${baseRows - 1}`);
 t('🏠: nota nel contatore che rimanda alla Pipeline', s1.count.includes('visitati') && s1.count.includes('Pipeline'), s1.count.slice(0, 200));
+// Chiavi del cluster dell'annuncio marcato (servono per ripristinare i registri
+// via API più avanti, dopo che l'UI li avrà rimossi).
+const keysReg = s1.reg.slice();
 t('il visitato NON finisce negli scarti', s1.scarti.length === 0, JSON.stringify(s1.scarti));
 
 // --- 3. la sincronizzazione server: la fase 'visitato' finisce in pipeline
@@ -195,18 +222,60 @@ const v3 = await page.evaluate(() => ({
 }));
 t('Rimetti in gioco annullato: nessun cambiamento', v3.reg >= 1 && v3.rows >= 1, JSON.stringify(v3));
 
-await page.locator('#tbl tbody tr.row [data-nonvisitato]').first().click();
-await conferma('chiuso');
-await page.waitForTimeout(500);
-const v4 = await page.evaluate(() => ({
+// D55: «chiuso» si raggiunge SOLO da «risposta». La riga creata dal 🏠 è in
+// fase «visitato», quindi il clic su «Trattativa chiusa» viene rifiutato dal
+// server con 409 (toast, fase invariata). Poi si porta la riga in «risposta»
+// via API (visitato → offerta → risposta, un livello per volta) e si ripete il
+// clic: qui il passaggio è ammesso e la riga diventa «Chiuso».
+const apiPipe = async (body) => {
+  const r = await fetch(`${BASE}/api/pipeline`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookieHdr },
+    body: JSON.stringify(body),
+  });
+  if (!r.ok) console.error(`apiPipe ${body.op} ${body.v?.fase || ''}: ${r.status} ${await r.text()}`);
+  return r;
+};
+const waitToast = () => page.waitForSelector('#ads-toast', { timeout: 10000 })
+  .then(() => page.locator('#ads-toast').textContent());
+const phaseRow = () => page.evaluate(() => ({
   reg: Object.keys(JSON.parse(localStorage.getItem('radar-cache-visitati') || '{}')),
   fasi: Array.from(document.querySelectorAll('#tbl tbody tr.row td:nth-child(4)')).map((td) => td.textContent.trim()),
 }));
-t('«Trattativa chiusa»: il 🏠 viene tolto', v4.reg.length === 0, JSON.stringify(v4.reg));
-t('«Trattativa chiusa»: la pipeline resta, in fase «Chiuso»', v4.fasi.some((f) => f.includes('Chiuso')), JSON.stringify(v4.fasi));
-await gotoView('#/global/tutti');
-const v5 = await stato();
-t('«Trattativa chiusa»: l\'annuncio è tornato in Tutti', v5.rows === baseRows, `${v5.rows} vs ${baseRows}`);
+
+// 5a. clic su «Trattativa chiusa» dalla fase «Visitato»: 409 atteso
+await page.locator('#tbl tbody tr.row [data-nonvisitato]').first().click();
+await conferma('chiuso');
+const toast409 = await waitToast();
+const v4a = await phaseRow();
+t('D55: da «Visitato» il passaggio a «Chiuso» è rifiutato (409)', toast409.includes('Passaggio non ammesso'), toast409.slice(0, 200));
+t('D55: il rifiuto lascia la fase «Visitato»', v4a.fasi.some((f) => f.includes('Visitato')) && !v4a.fasi.some((f) => f.includes('Chiuso')), JSON.stringify(v4a.fasi));
+t('D55: il 🏠 viene tolto comunque', v4a.reg.length === 0, JSON.stringify(v4a.reg));
+
+// 5b. percorso positivo: riga in «risposta» (visitato → offerta → risposta).
+// Le chiavi sono quelle del cluster dell'annuncio marcato al punto 2.
+if (keysReg.length) {
+  const pipeOra = (await (await fetch(`${BASE}/api/pipeline`, { headers: { Cookie: cookieHdr } })).json()).pipeline || {};
+  const entry = keysReg.map((k) => pipeOra[k]).find(Boolean) || null;
+  const v = { data: new Date().toISOString().slice(0, 10), url: entry?.url || '', titolo: entry?.titolo || '' };
+  await apiPipe({ op: 'save', keys: keysReg, v: { ...v, fase: 'offerta' } });
+  await apiPipe({ op: 'save', keys: keysReg, v: { ...v, fase: 'risposta' } });
+  await page.reload({ waitUntil: 'load', timeout: 180000 });
+  await page.waitForSelector('#portal-nav .nav-item', { timeout: 90000 });
+  await page.waitForTimeout(600);
+  await gotoView('#/global/pipeline');
+  // La riga è ora in «Risposta»: resta «visitato» (mark) → bottone presente.
+  await page.locator('#tbl tbody tr.row [data-nonvisitato]').first().click();
+  await conferma('chiuso');
+  await page.waitForTimeout(600);
+  const v4b = await phaseRow();
+  t('«Trattativa chiusa» (da «Risposta»): la pipeline resta, in fase «Chiuso»', v4b.fasi.some((f) => f.includes('Chiuso')), JSON.stringify(v4b.fasi));
+  await gotoView('#/global/tutti');
+  const v5 = await stato();
+  t('«Trattativa chiusa»: l\'annuncio è tornato in Tutti', totRows(v5) === baseRows, `${totRows(v5)} vs ${baseRows}`);
+} else {
+  t('«Trattativa chiusa» (da «Risposta»): la pipeline resta, in fase «Chiuso»', false, 'nessuna chiave visitato in cache');
+  t('«Trattativa chiusa»: l\'annuncio è tornato in Tutti', false, 'nessuna chiave visitato in cache');
+}
 
 // --- 6. secondo giro: «Segnato per sbaglio» elimina anche la riga di pipeline
 await page.locator('#tbl tbody tr.row .visita-btn').first().click();
@@ -313,11 +382,34 @@ t('nessun errore JS a runtime', errors.length === 0, errors.slice(0, 4).join(' |
 const regFin = await (await fetch(`${BASE}/api/marks`, { headers: { Cookie: cookieHdr } })).json();
 for (const kind of ['scarto', 'preferito', 'visitato']) {
   const keys = Object.keys(regFin.registri?.[kind] || {});
-  if (keys.length) {
-    await fetch(`${BASE}/api/marks`, { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookieHdr }, body: JSON.stringify({ op: 'delete', kind, keys }) });
-  }
+  if (keys.length) await delMarks(kind, keys);
 }
 await ripristinaSnapshot();
+// Ripristino della pipeline (D37): le righe toccate dal test vengono
+// riportate esattamente com'erano. `op:'delete'` prima di `op:'save'` perché
+// un save su una riga in fase avanzata sarebbe soggetto a D55 e rifiutato.
+const pipeFin = (await (await fetch(`${BASE}/api/pipeline`, { headers: { Cookie: cookieHdr } })).json()).pipeline || {};
+const chiaviToccate = [...new Set([...Object.keys(pipeSnapshot), ...Object.keys(pipeFin)])]
+  .filter((k) => JSON.stringify(pipeSnapshot[k] || null) !== JSON.stringify(pipeFin[k] || null));
+for (let i = 0; i < chiaviToccate.length; i += 50) {
+  const blocco = chiaviToccate.slice(i, i + 50);
+  await fetch(`${BASE}/api/pipeline`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookieHdr },
+    body: JSON.stringify({ op: 'delete', keys: blocco }),
+  });
+  for (const k of blocco) {
+    const e = pipeSnapshot[k];
+    if (!e) continue;
+    const v = {
+      fase: e.fase, data: e.data, note: e.note || '', url: e.url || '', titolo: e.titolo || '',
+      ora: e.ora || '', visitaEsito: e.visitaEsito || '', offerta: e.offerta || undefined,
+    };
+    await fetch(`${BASE}/api/pipeline`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookieHdr },
+      body: JSON.stringify({ op: 'save', keys: [k], v }),
+    });
+  }
+}
 await browser.close();
 console.log(`\nRISULTATO: ${ok} ok, ${ko} ko`);
 process.exit(ko ? 1 : 0);

@@ -10,8 +10,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { CRITERI, criterio, POLICY_VERSION } from './core/criteri.mjs';
 import { reasonFor, reasonCodes } from './core/reason-codes.mjs';
-import { valuta, esclusioniCerteCard } from './core/valutatore.mjs';
+import { valuta, valutaProfilo, esclusioniCerteCard } from './core/valutatore.mjs';
 import { applyProfiles, applyFilters, PROFILES } from './core/filters.mjs';
+import { defaultProfile } from './core/profiles.mjs';
 
 let ok = 0, ko = 0;
 const check = (name, cond, detail = '') => {
@@ -132,6 +133,37 @@ const esiti = (ad) => { const v = valuta({ ...ad }, { stadio: 'build', maxKm: 3,
   check('esclusioniCerteCard: 15 m² + 200k = fuori da ogni profilo', esclusioniCerteCard({ superficieMq: 15, prezzo: 200000 }).length === 2);
   check('esclusioniCerteCard: 30 m² 120k = nessuna esclusione certa (MIC possibile)', esclusioniCerteCard({ superficieMq: 30, prezzo: 120000 }).length === 0);
   check('esclusioniCerteCard: card senza mq non prova violazione', esclusioniCerteCard({ superficieMq: null, prezzo: 120000 }).length === 0);
+}
+
+console.log('— valutaProfilo(): un profilo per volta, parametri dal profilo (D65) —');
+{
+  const big = defaultProfile('big'), sma = defaultProfile('sma'), mic = defaultProfile('mic');
+  for (const [id, prof, key] of [['big', big, 'BIG'], ['sma', sma, 'SMA'], ['mic', mic, 'MIC']]) {
+    let diffs = 0;
+    for (const f of fixtures) {
+      const a1 = { ...f }; const a2 = { ...f };
+      const v = valuta(a2, { stadio: 'build', maxKm: 3, minPoi: 25 });
+      const r = valutaProfilo(a1, prof, { maxKm: prof.params.maxKm, minPoi: prof.params.minPoi });
+      if (r.esito !== v.esiti[key].esito || r.motivazione !== v.esiti[key].motivazione
+        || JSON.stringify(r.reasonCodes) !== JSON.stringify(v.esiti[key].reasonCodes)) diffs++;
+      if (a1.motivazioneFiltro !== undefined) diffs++;
+    }
+    check(`profilo ${id}: parità con valuta().esiti.${key} su ${fixtures.length} fixture`, diffs === 0, `${diffs} differenze`);
+  }
+  // I parametri del profilo vincono sui default: tetto più basso → escluso.
+  const ad = { ...base, superficieMq: 60, locali: 3, camere: 2, prezzo: 145000 };
+  const stretto = { ...big, params: { ...big.params, maxPrezzo: 140000 } };
+  check('profilo con maxPrezzo 140k: annuncio 145k escluso per tetto', valutaProfilo({ ...ad }, stretto).reasonCodes.includes('tetto-prezzo'));
+  check('profilo big default: stesso annuncio selezionato', valutaProfilo({ ...ad }, big).esito === 'Selezionato');
+  const colli = defaultProfile('colline');
+  const adColli = {
+    comune: 'Pianoro', prezzo: 30000, superficieMq: 60, lat: 44.38, lon: 11.34, locali: 3, camere: 1,
+    descrizione: 'Casale in pietra sui colli con vista panoramica e terreno.', stato: 'Buono / Abitabile',
+  };
+  const rc = valutaProfilo({ ...adColli }, colli);
+  check('profilo colline: esito + criteri colli', ['Selezionato', 'Quasi idoneo', 'Escluso'].includes(rc.esito) && rc.colli?.criteri?.length > 0);
+  check('profilo colline: prezzoMax dal profilo (tetto 40k → 41k escluso)', valutaProfilo({ ...adColli, prezzo: 41000 }, colli).esito === 'Escluso');
+  check('kind sconosciuto: valutaProfilo solleva', (() => { try { valutaProfilo({ ...ad }, { id: 'x', kind: 'boh', params: {} }); return false; } catch { return true; } })());
 }
 
 console.log('— reasonCodes: ogni motivazione reale del dataset è mappata —');

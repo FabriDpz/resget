@@ -9,11 +9,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runPortal } from '../core/runner.mjs';
-import adapter from './adapter.mjs';
 import { readSchedule, isDue, waitMs, pianificaSeTetto } from './scheduler.mjs';
+import { fileBelongsToProfile, parseOutputName } from '../core/profile-files.mjs';
 
 const argv = process.argv.slice(2);
 const AUTO = argv.includes('--auto-restart');
+// D64: l'adapter si carica DOPO setActiveProfile (filtri di raccolta del profilo).
+const loadAdapter = () => import('./adapter.mjs').then((m) => m.default);
+const getOptArg = (name) => { const i = argv.indexOf(name); return i >= 0 && argv[i + 1] ? argv[i + 1] : null; };
+const PROFILE_ID = getOptArg('--profile') || process.env.RADAR_PROFILE_ID || null;
+// Archivio unico (D64): nessuna cartella per profilo, il profilo va nel nome.
 const OUTPUT_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'output');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (m) => console.log(`[${new Date().toISOString().slice(11, 19)}] ${m}`);
@@ -24,7 +29,8 @@ function ultimoSummary(dopo) {
   let best = null;
   try {
     for (const f of fs.readdirSync(OUTPUT_DIR)) {
-      if (!/^run-summary-.*\.json$/.test(f)) continue;
+      if (parseOutputName(f)?.kind !== 'run-summary') continue;
+      if (!fileBelongsToProfile(f, PROFILE_ID)) continue;
       const p = path.join(OUTPUT_DIR, f);
       const st = fs.statSync(p);
       if (st.mtimeMs < dopo - 1000) continue;
@@ -46,7 +52,7 @@ async function main() {
       }
     }
     const startedAt = Date.now();
-    await runPortal(adapter, import.meta.url, argv);
+    await runPortal(loadAdapter, import.meta.url, argv);
     if (!AUTO) return;
 
     const sum = ultimoSummary(startedAt);

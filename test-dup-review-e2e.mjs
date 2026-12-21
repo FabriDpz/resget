@@ -56,7 +56,7 @@ async function session(t, { data = fixture(), mobile = false, reject = false, of
     if (/^\/(?:data|catalog-[a-f0-9]+)\.js$/.test(p)) return route.fulfill({ contentType: 'application/javascript', body: 'window.RADAR_DATA=' + JSON.stringify(data) + ';' });
     const name = p === '/' ? 'index.html' : p.slice(1);
     if (!/^[\w.-]+$/.test(name)) return route.fulfill({ status: 404 });
-    const core = ['dup-core.js', 'scarti-core.js', 'scarti-identita.js', 'motivi-scarto-core.js'].includes(name);
+    const core = ['dup-core.js', 'scarti-core.js', 'scarti-identita.js', 'motivi-scarto-core.js', 'reason-codes-core.js'].includes(name);
     const file = (core ? 'core/' : 'site-src/') + name;
     if (!fs.existsSync(path.join(ROOT, file))) return route.fulfill({ status: 404 });
     return route.fulfill({ contentType: name.endsWith('.html') ? 'text/html' : name.endsWith('.css') ? 'text/css' : 'application/javascript', body: read(file) });

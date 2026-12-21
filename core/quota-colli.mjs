@@ -111,18 +111,19 @@ async function throttled(points, log) {
 // geocoding, insieme ad applyClimaAds, prima della profilatura finale:
 // applyColli legge ad.quota in modo sincrono). Ritorna { valutati, sopra,
 // nonValutabili }.
-export async function applyQuotaAds(ads, { log = () => {} } = {}) {
+export async function applyQuotaAds(ads, { log = () => {}, quotaMin = QUOTA_MIN } = {}) {
+  const soglia = Number.isFinite(Number(quotaMin)) ? Number(quotaMin) : QUOTA_MIN;
   const c = loadCache();
   const stamp = (a, entry) => {
     if (!entry) { a.quota = { ok: null, motivazione: 'quota non ricavabile (API altimetrica)' }; return; }
     a.quota = {
-      ok: entry.elev >= QUOTA_MIN,
+      ok: entry.elev >= soglia,
       elev: entry.elev,
       fonte: entry.fonte,
       calcolatoIl: entry.calcolatoIl,
-      motivazione: entry.elev >= QUOTA_MIN
-        ? `quota ${entry.elev} m s.l.m. (≥ ${QUOTA_MIN} m)`
-        : `quota ${entry.elev} m s.l.m. (< ${QUOTA_MIN} m)`,
+      motivazione: entry.elev >= soglia
+        ? `quota ${entry.elev} m s.l.m. (≥ ${soglia} m)`
+        : `quota ${entry.elev} m s.l.m. (< ${soglia} m)`,
     };
   };
 
@@ -165,6 +166,6 @@ export async function applyQuotaAds(ads, { log = () => {} } = {}) {
     if (a.quota.ok === null) nonValutabili++;
     else { valutati++; if (a.quota.ok) sopra++; }
   }
-  log(`[quota] ${valutati}/${ads.length} annunci valutati (${sopra} con quota ≥ ${QUOTA_MIN} m), ${nonValutabili} non valutabili`);
+  log(`[quota] ${valutati}/${ads.length} annunci valutati (${sopra} con quota ≥ ${soglia} m), ${nonValutabili} non valutabili`);
   return { valutati, sopra, nonValutabili };
 }

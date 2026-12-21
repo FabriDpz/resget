@@ -30,7 +30,7 @@ const server = http.createServer((request, response) => {
   if (/^\/(?:data|catalog-[a-f0-9]+)\.js$/.test(asset)) { response.setHeader('Content-Type', 'text/javascript'); response.end('window.RADAR_DATA=' + JSON.stringify(data)); return; }
   if (asset.startsWith('/api/') || asset.startsWith('/agent-api/')) { response.writeHead(500).end('Unmocked API'); return; }
   const name = asset === '/' ? 'index.html' : asset.slice(1);
-  const file = path.resolve(root, name === 'scarti-identita.js' ? 'core' : ['app.js', 'style.css'].includes(name) ? 'site-src' : 'site', name);
+  const file = path.resolve(root, ['scarti-identita.js', 'reason-codes-core.js'].includes(name) ? 'core' : ['app.js', 'style.css'].includes(name) ? 'site-src' : 'site', name);
   if (!file.startsWith(root + path.sep) || !fs.existsSync(file)) { response.writeHead(404).end(); return; }
   response.setHeader('Content-Type', name.endsWith('.js') ? 'text/javascript' : name.endsWith('.css') ? 'text/css' : 'text/html');
   response.end(fs.readFileSync(file));

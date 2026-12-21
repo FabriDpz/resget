@@ -31,11 +31,15 @@ export function mediaPaths(rootDir, portale, id) {
 const emptyManifest = () => ({ version: 1, files: {} });
 
 // Lettura fail-safe: assente/corrotto/struttura errata → manifest vuoto.
+// `profiles` (D64): ultima vision per profilo di selezione — i media stanno in
+// un archivio unico, il manifest ricorda chi li ha visti per ultimo.
 export function loadManifest(dir) {
   try {
     const m = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
     if (!m || typeof m !== 'object' || typeof m.files !== 'object' || m.files === null) return emptyManifest();
-    return { version: 1, files: m.files };
+    const out = { version: 1, files: m.files };
+    if (m.profiles && typeof m.profiles === 'object') out.profiles = m.profiles;
+    return out;
   } catch { return emptyManifest(); }
 }
 
@@ -152,7 +156,7 @@ export function collectReferencedUrls(ads) {
 
 // Assicura su disco i media di un annuncio. Cache permanente per URL:
 // le foto già nel manifest E su disco non si riscaricano MAI.
-export async function ensureMedia(ad, { rootDir = process.cwd(), log = () => {}, maxParallel, pausaMs } = {}) {
+export async function ensureMedia(ad, { rootDir = process.cwd(), log = () => {}, maxParallel, pausaMs, profileId = null } = {}) {
   const out = { foto: [], pdf: [], nuovi: 0, falliti: 0 };
   const urls = adMediaUrls(ad);
   if (!urls.length) return out;
@@ -165,8 +169,13 @@ export async function ensureMedia(ad, { rootDir = process.cwd(), log = () => {},
   const [pausaMin, pausaMax] = pausaMs ?? MEDIA_CONFIG.pausaMs;
 
   // URL spariti dall'annuncio: missingRuns++ (la pulizia decide a soglia).
+  // Archivio unico (D64): il conteggio vale per il profilo che sta guardando
+  // l'annuncio — il run di un altro profilo fa ripartire il conteggio da 1.
   for (const [u, entry] of Object.entries(manifest.files)) {
-    if (!referenced.has(u) && entry) entry.missingRuns = (entry.missingRuns || 0) + 1;
+    if (!referenced.has(u) && entry) {
+      entry.missingRuns = entry.missingProfile === profileId ? (entry.missingRuns || 0) + 1 : 1;
+      entry.missingProfile = profileId;
+    }
   }
 
   // Mancanti = non nel manifest oppure entry senza file su disco.
@@ -210,7 +219,12 @@ export async function ensureMedia(ad, { rootDir = process.cwd(), log = () => {},
   // Referenziati presenti: aggiorna timestamp e azzera missingRuns.
   for (const u of urls) {
     const e = manifest.files[u];
-    if (e) { e.ultimoReferenziatoIl = now; e.missingRuns = 0; }
+    if (e) { e.ultimoReferenziatoIl = now; e.missingRuns = 0; e.missingProfile = null; }
+  }
+  // Ultima vision per profilo: serve alla pulizia mirata (--purge <id>).
+  if (profileId) {
+    if (!manifest.profiles || typeof manifest.profiles !== 'object') manifest.profiles = {};
+    manifest.profiles[profileId] = now;
   }
   saveManifest(dir, manifest);
 
@@ -239,7 +253,10 @@ function pruneEmptyDirs(dir, stopDir) {
 // - entry con missingRuns >= soglia E url non referenziato → file + entry via;
 // - file su disco in nessun manifest con mtime > N giorni → orfani via;
 // - directory vuote rimosse. dryRun non cancella nulla.
-export async function purgeMedia({ rootDir = process.cwd(), referencedUrls = new Set(), log = () => {}, dryRun = false } = {}) {
+export async function purgeMedia({ rootDir = process.cwd(), referencedUrls = new Set(), log = () => {}, dryRun = false, profileId = null } = {}) {
+  // `profileId` (D64): pulizia di un solo profilo. Archivio unico: si cancella
+  // solo ciò che quel profilo ha smesso di referenziare, mai i media che un
+  // altro profilo continua a usare.
   const out = { rimossi: 0, bytesLiberati: 0, orfani: 0 };
   const mediaRoot = path.join(rootDir, MEDIA_CONFIG.dir);
   const referenced = referencedUrls instanceof Set ? referencedUrls : new Set(referencedUrls || []);
@@ -265,7 +282,10 @@ export async function purgeMedia({ rootDir = process.cwd(), referencedUrls = new
       for (const [u, entry] of Object.entries(manifest.files)) {
         if (!entry?.file) { delete manifest.files[u]; changed = true; continue; }
         keep.add(entry.file);
-        const stale = (entry.missingRuns || 0) >= MEDIA_CONFIG.purgeMissingRuns && !referenced.has(u);
+        // Archivio unico (D64): la soglia vale solo per lo streak di QUESTO
+        // profilo — i media visti da un altro profilo non si toccano.
+        const proprio = !profileId || entry.missingProfile === profileId;
+        const stale = proprio && (entry.missingRuns || 0) >= MEDIA_CONFIG.purgeMissingRuns && !referenced.has(u);
         if (!stale) continue;
         const file = path.join(dir, entry.file);
         let bytes = entry.bytes || 0;
@@ -298,6 +318,61 @@ export async function purgeMedia({ rootDir = process.cwd(), referencedUrls = new
       }
 
       if (!dryRun) pruneEmptyDirs(dir, mediaRoot);
+    }
+    if (!dryRun) pruneEmptyDirs(portaleDir, mediaRoot);
+  }
+  return out;
+}
+// ---------------------------------------------------------------------------
+// Eliminazione TOTALE dei media di un profilo (D65, purge dopo «Elimina
+// profilo»). Archivio unico: un file si rimuove solo se il profilo è
+// registrato in `manifest.profiles` E nessun ALTRO profilo lo ha come
+// `missingProfile`; un manifest che cita SOLO questo profilo viene rimosso
+// per intero (annuncio sparito da ogni altro fronte).
+// Restituisce i statistics di cancellazione; `dryRun` non cancella nulla.
+// ---------------------------------------------------------------------------
+export function purgeMediaForProfile({ rootDir = process.cwd(), profileId, log = () => {}, dryRun = false } = {}) {
+  const out = { annunci: 0, rimossi: 0, bytesLiberati: 0, manifestRimossi: 0 };
+  if (!profileId) throw new Error('purgeMediaForProfile: profileId obbligatorio');
+  const mediaRoot = path.join(rootDir, MEDIA_CONFIG.dir);
+  let portali = [];
+  try { portali = fs.readdirSync(mediaRoot, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name); }
+  catch { return out; }
+
+  for (const portale of portali) {
+    const portaleDir = path.join(mediaRoot, portale);
+    let ids = [];
+    try { ids = fs.readdirSync(portaleDir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name); }
+    catch { continue; }
+
+    for (const id of ids) {
+      const dir = path.join(portaleDir, id);
+      const manifest = loadManifest(dir);
+      const profili = manifest.profiles && typeof manifest.profiles === 'object' ? manifest.profiles : {};
+      if (!Object.prototype.hasOwnProperty.call(profili, profileId)) continue;
+      out.annunci++;
+      const altri = new Set(Object.keys(profili).filter((p) => p !== profileId));
+      for (const [u, entry] of Object.entries(manifest.files)) {
+        if (!entry?.file) continue;
+        // Un altro profilo ha smarrito questo URL (streak attivo): il file serve ancora.
+        if (altri.size && entry.missingProfile && entry.missingProfile !== profileId) continue;
+        const file = path.join(dir, entry.file);
+        let bytes = entry.bytes || 0;
+        try { bytes = fs.statSync(file).size; } catch { /* già assente */ }
+        if (!dryRun) { try { fs.rmSync(file, { force: true }); } catch { /* best effort */ } }
+        delete manifest.files[u];
+        out.rimossi++;
+        out.bytesLiberati += bytes;
+      }
+      delete manifest.profiles[profileId];
+      const rimasti = Object.keys(manifest.profiles || {}).length;
+      if (!rimasti) {
+        if (!dryRun) { try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* best effort */ } }
+        out.manifestRimossi++;
+        continue;
+      }
+      if (!dryRun) saveManifest(dir, manifest);
+      log(`media: ${portale}/${id}: ${Object.keys(manifest.files).length} file restano ad altri profili`);
     }
     if (!dryRun) pruneEmptyDirs(portaleDir, mediaRoot);
   }

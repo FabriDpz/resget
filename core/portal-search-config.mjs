@@ -1,5 +1,7 @@
 // Raccolta standard; gli adapter traducono questi valori nella sintassi di ciascun sito.
 // I filtri business e il fronte Colli restano configurati separatamente.
+import { applyProfileToSearchFilters, getActiveProfile } from './profile-context.mjs';
+
 const DEFAULT_FILTERS = Object.freeze({
   maxPrice: 170000,
   minAreaSqm: 20,
@@ -32,8 +34,12 @@ export function getPortalSearchFilters(portalId) {
     throw new Error(`Missing portal search filter configuration: ${portalId}`);
   }
 
-  return Object.freeze({
+  // D64: i filtri di raccolta del profilo attivo (se c'è) si sovrappongono ai
+  // default D27. Fuori da un run di profilo (CLI legacy, test, build) il
+  // risultato è identico a prima.
+  const base = {
     ...DEFAULT_FILTERS,
     ...PORTAL_FILTER_OVERRIDES[portalId],
-  });
+  };
+  return getActiveProfile() ? applyProfileToSearchFilters(portalId, base) : Object.freeze(base);
 }

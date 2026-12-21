@@ -4961,3 +4961,27 @@ Verifica: `node scripts/test-all.mjs`, `node test-performance-e2e.mjs`,
 `node test-sito-backend-controls.mjs`, `node test-sito-mobile-progress.mjs` e
 `node test-dup-review-e2e.mjs`. API simulate nei test browser: nessuna modifica a
 D1 remoto. Build locale con `node scripts/build-cf.mjs --skip-build`; nessun deploy.
+
+## D65 - Profili di selezione come astrazione: aree sito, parametri da D1, run per profilo (18/12/2026)
+
+- Un **profilo** e una configurazione di selezione + raccolta, non una cartella:
+  archivio unico `<portale>/output` con suffisso `-<profileId>`. Nessun file
+  dedicato per profilo.
+- Default: 4 profili `builtIn` (`big` Split BIG, `sma` Split SMA, `mic` Split MIC,
+  `colline` Colline BO/MO). La selezione resta quella dei motori esistenti
+  (`core/filters.mjs`, `core/colli-filters.mjs`): il profilo produce un esito
+  parallelo per annuncio (`profiles.items[id].ads.esiti[i] = [esito, motivo]`).
+- Persistenza in D1 (`selection_profiles`, `profile_audit`, migration 0015/0016):
+  creazione/modifica/eliminazione/`restore-default`. L'eliminazione e soft delete
+  sul server; i file locali del profilo si rimuovono con
+  `npm run profile:purge -- --id <id>` (Worker non vede il filesystem della
+  macchina del radar). Creazione ed eliminazione richiedono il gate admin.
+- I filtri di RACCOLTA (`collect.maxPrice`, `collect.minAreaSqm`) vengono
+  iniettati negli adapter: la raccolta non puo essere piu stretta della selezione.
+- Il run resta locale con comando manuale (`npm run profile -- --id <id>`,
+  `npm run profile:recalc -- --id <id>`): il sito mostra il comando pronto da
+  copiare e l'esito dell'ultimo run (`profile_runs` in D1 dev, esposto dal
+  payload `profileRuns`). Parsing headed ma la finestra parte minimizzata.
+- Effetti al prossimo ricalcolo/run: i parametri salvati che differiscono da
+  quelli pubblicati (hash per profilo) mostrano il badge «parametri modificati —
+  da applicare».

@@ -30,6 +30,8 @@ export const REGISTRI = {
   residui: 'ai-residui.json',
   lead_verifiche: 'lead-verifiche.json',
   affitti_vision: 'affitti-vision.json',
+  // D65: esito dell'ultimo run locale per profilo di selezione (area profilo).
+  profile_runs: 'profile-runs.json',
 };
 
 export const registryEnv = () => process.env.RADAR_REGISTRY_ENV || 'dev';

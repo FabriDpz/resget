@@ -155,9 +155,66 @@ await test('deploy: i soli avvisi consentono compilazione e pubblicazione', () =
   } finally { cleanup(); }
 });
 
+const profili = () => ({
+  version: 1, hash: 'abcdef0123456789', active: ['big'],
+  items: { big: { id: 'big', name: 'SPLIT BIG', kind: 'vendita', family: 'big', builtIn: true, params: { prezzoMax: 300000 },
+    paramsHash: '1111111111111111', ads: { esiti: [['Selezionato', ''], ['Escluso', 'Zona esclusa']] },
+    counts: { totale: 2, selezionati: 1 } },
+  colline: { id: 'colline', name: 'Colline', kind: 'colli', family: null, builtIn: true, params: {}, paramsHash: '2222222222222222',
+    published: true, ads: null, counts: { totale: 3, selezionati: 1, quasi: 1 } },
+  },
+});
+const fixtureProfili = () => {
+  const d = fixture();
+  const second = { ...d.global.ads[0], id: '2', url: 'https://example.test/2' };
+  d.portals[0].ads.push(structuredClone(second)); d.global.ads.push(second); d.global.totaleLordo = 2;
+  d.profiles = profili(); d.profiles.active = ['big', 'colline'];
+  return d;
+};
+
+await test('profiles: payload valido e profili additivi tollerati assenti', () => {
+  assert.deepEqual(validateSiteData(fixtureProfili()).errors, []);
+  assert.deepEqual(validateSiteData(fixture()).errors, []);
+  const d = fixtureProfili(); d.profiles = null;
+  assert.deepEqual(validateSiteData(d).errors, []);
+});
+
+await test('profiles: incoerenze su esiti, counts, active e items sono bloccanti', () => {
+  for (const [mutate, expected] of [
+    [(d) => { d.profiles.version = 2; }, /profiles\.version/],
+    [(d) => { d.profiles.hash = ''; }, /profiles\.hash/],
+    [(d) => { d.profiles.active = ['big', 'fantasma']; }, /profilo attivo fantasma/],
+    [(d) => { d.profiles.active = 'big'; }, /profiles\.active/],
+    [(d) => { d.profiles.items.big.ads.esiti.pop(); }, /profiles\.items\.big\.ads\.esiti/],
+    [(d) => { d.profiles.items.big.ads.esiti[0] = 'Selezionato'; }, /profiles\.items\.big\.ads\.esiti\[0\]/],
+    [(d) => { d.profiles.items.big.ads.esiti[1] = ['Escluso']; }, /profiles\.items\.big\.ads\.esiti\[1\]/],
+    [(d) => { d.profiles.items.big.counts.selezionati = 2; }, /profiles\.items\.big\.counts\.selezionati/],
+    [(d) => { d.profiles.items.big.id = 'altro'; }, /profiles\.items\.big\.id/],
+    [(d) => { d.profiles.items.big.kind = 'x'; }, /profiles\.items\.big\.kind/],
+  ]) {
+    const d = fixtureProfili(); mutate(d);
+    const errors = validateSiteData(d).errors;
+    assert.ok(errors.some((m) => expected.test(m)), `${String(mutate)} → ${errors.join(' | ')}`);
+  }
+});
+
+await test('CLI --profile: exit 0 se pubblicato, exit 1 se assente, usage su id non valido', () => {
+  const { dir, cleanup } = sandbox();
+  try {
+    const file = path.join(dir, 'data.js'), cli = path.join(ROOT, 'validate-site.mjs');
+    fs.writeFileSync(file, encode(fixtureProfili()));
+    assert.equal(run(cli, [file, '--profile', 'big'], dir).status, 0);
+    assert.equal(run(cli, [file, '--profile=colline'], dir).status, 0);
+    const missing = run(cli, [file, '--profile', 'mic'], dir);
+    assert.equal(missing.status, 1); assert.match(output(missing), /non pubblicato/);
+    const bad = run(cli, [file, '--profile', 'BAD ID'], dir);
+    assert.equal(bad.status, 1); assert.match(output(bad), /Uso:/);
+  } finally { cleanup(); }
+});
+
 await test('run-all: anche il fallimento della build/validazione finale produce exit 1', async () => {
   const src = fs.readFileSync(path.join(ROOT, 'run-all.mjs'), 'utf8');
-  const start = src.indexOf("  let valid = await runScript('validate-site.mjs');");
+  const start = src.indexOf("  let valid = await runScript('validate-site.mjs', PROFILE_ARGS);");
   const end = src.indexOf('  process.exit(valid ? 0 : 1);', start) + '  process.exit(valid ? 0 : 1);'.length;
   assert.ok(start > 0 && end > start);
   for (const [results, expectedCalls] of [[[true, false], 2], [[true, true, false], 3]]) {
@@ -165,7 +222,8 @@ await test('run-all: anche il fallimento della build/validazione finale produce 
     await vm.runInNewContext(`(async () => { ${src.slice(start, end)} })()`, {
       runScript: async (name) => { calls.push(name); return results.shift(); }, log: () => {}, settings: {},
       hasFlag: () => false, runVisionPhase: async () => {}, runDecisionPhase: async () => {},
-      runDedupAiPhase: async () => {}, runAffinaPhase: async () => {}, process: { exit: (n) => { exit = n; } },
+      runDedupAiPhase: async () => {}, runAffinaPhase: async () => {}, PROFILE_ARGS: [],
+      process: { exit: (n) => { exit = n; } },
     });
     assert.equal(exit, 1); assert.equal(calls.length, expectedCalls);
   }

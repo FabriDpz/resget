@@ -1,4 +1,4 @@
-import { latestOutputFile } from './output-files.mjs';
+import { latestOutputFile, listProfileOutputFiles } from './output-files.mjs';
 // ---------------------------------------------------------------------------
 // Raccolta dei candidati alla revisione degli scarti durante un run (D56).
 //
@@ -48,8 +48,13 @@ export function idPortaleDaDir(dir) {
 
 // Ultimo file per MTIME (non per nome): due run nello stesso giorno possono
 // avere stamp fuori ordine rispetto alla fine reale (incidente 08/12).
-export function ultimoFile(dirOutput, re) {
-  try { return latestOutputFile(dirOutput, re); } catch { return null; }
+// Con `profileId` si leggono solo i file del profilo (archivio unico, D64).
+export function ultimoFile(dirOutput, re, profileId = null) {
+  try {
+    return profileId
+      ? listProfileOutputFiles(dirOutput, profileId, re)[0]?.path ?? null
+      : latestOutputFile(dirOutput, re);
+  } catch { return null; }
 }
 
 export const RE_ANNUNCI = /^annunci-.*\.json$/;
@@ -134,7 +139,7 @@ function leggiJson(file) {
 //   → { candidati, conteggi }
 // Dedup per chiave: la prima voce vince (annunci prima, scarti tecnici poi).
 export function candidatiRevisioneRun({
-  root, portali = [], stamp = '', uscitaCerta = null, log = null,
+  root, portali = [], stamp = '', uscitaCerta = null, log = null, profileId = null,
 } = {}) {
   // `stamp` ha forma 2026-12-11-05-42: i primi 10 caratteri sono già YYYY-MM-DD.
   const data = dataCorta(String(stamp || '').slice(0, 10), '');
@@ -155,7 +160,7 @@ export function candidatiRevisioneRun({
     const id = idPortaleDaDir(dir);
     const out = path.join(String(root), dir, 'output');
 
-    const fileAds = r?.json && String(r.json).trim() ? String(r.json) : ultimoFile(out, RE_ANNUNCI);
+    const fileAds = r?.json && String(r.json).trim() ? String(r.json) : ultimoFile(out, RE_ANNUNCI, profileId);
     const ads = fileAds ? leggiJson(fileAds) : null;
     if (Array.isArray(ads)) {
       conteggi.fileLetti++;
@@ -173,7 +178,7 @@ export function candidatiRevisioneRun({
       log(`Revisione: JSON annunci non leggibile per ${dir}, salto la fonte annunci.`);
     }
 
-    const fileScarti = ultimoFile(out, RE_SCARTI);
+    const fileScarti = ultimoFile(out, RE_SCARTI, profileId);
     const scarti = fileScarti ? leggiJson(fileScarti) : null;
     if (Array.isArray(scarti) && scarti.length) {
       conteggi.fileLetti++;

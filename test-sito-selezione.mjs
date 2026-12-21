@@ -30,15 +30,20 @@ const cookies = (login.headers.getSetCookie?.() || []).map((raw) => {
 // ripristino integrale alla fine (upsert delle voci salvate).
 const cookieHdr0 = cookies.map((c) => `${c.name}=${c.value}`).join('; ');
 const marksSnapshot = (await (await fetch(`${BASE}/api/marks`, { headers: { Cookie: cookieHdr0 } })).json()).registri || {};
-for (const kind of ['scarto', 'preferito', 'visitato']) {
-  const keys = Object.keys(marksSnapshot[kind] || {});
-  if (keys.length) {
-    await fetch(`${BASE}/api/marks`, {
+// deleteMark accetta al massimo 50 chiavi per scrittura: si inviano a blocchi.
+const delMarks = async (kind, keys) => {
+  for (let i = 0; i < keys.length; i += 50) {
+    const res = await fetch(`${BASE}/api/marks`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Cookie: cookieHdr0 },
-      body: JSON.stringify({ op: 'delete', kind, keys }),
+      body: JSON.stringify({ op: 'delete', kind, keys: keys.slice(i, i + 50) }),
     });
+    if (!res.ok) console.error(`delete ${kind} fallito: ${res.status} ${await res.text()}`);
   }
+};
+for (const kind of ['scarto', 'preferito', 'visitato']) {
+  const keys = Object.keys(marksSnapshot[kind] || {});
+  if (keys.length) await delMarks(kind, keys);
 }
 const ripristinaSnapshot = async () => {
   for (const kind of ['scarto', 'preferito', 'visitato']) {
@@ -615,6 +620,7 @@ const vistaEsclusi = await page.evaluate(() => {
   const head = Array.from(document.querySelectorAll('#tbl thead th')).map((th) => th.dataset.key || '');
   return {
     righe: righe.length,
+    pagina: document.querySelector('#table-pagination span')?.textContent || '',
     badge: Number(document.querySelector('#portal-nav [data-view="esclusi"] .n')?.textContent || ''),
     selezionati: celle.filter((c) => c.includes('Selezionato')).length,
     motivo: head.includes('motivoAuto'),
@@ -622,7 +628,9 @@ const vistaEsclusi = await page.evaluate(() => {
     hash: location.hash,
   };
 });
-t('vista Esclusi auto: badge e righe coincidono', vistaEsclusi.righe > 0 && vistaEsclusi.righe === vistaEsclusi.badge, JSON.stringify(vistaEsclusi));
+// D64: il DOM è paginato a 100 righe, il badge conta l'intero risultato.
+const righeEsclusi = Number((vistaEsclusi.pagina.match(/di (\d+)$/) || [0, 0])[1]) || vistaEsclusi.righe;
+t('vista Esclusi auto: badge e righe coincidono', vistaEsclusi.righe > 0 && righeEsclusi === vistaEsclusi.badge, JSON.stringify(vistaEsclusi));
 t('vista Esclusi auto: nessuna riga con esito «Selezionato»', vistaEsclusi.selezionati === 0, `selezionati=${vistaEsclusi.selezionati}`);
 t('vista Esclusi auto: hash condivisibile', vistaEsclusi.hash === '#/global/esclusi', vistaEsclusi.hash);
 t('vista Esclusi auto: colonna «Perché è escluso» con badge motivo', vistaEsclusi.motivo && vistaEsclusi.conMotivo > 0, JSON.stringify(vistaEsclusi));
@@ -644,10 +652,11 @@ if (codice) {
   await page.waitForTimeout(400);
   const filtrato = await page.evaluate(() => ({
     righe: document.querySelectorAll('#tbl tbody tr.row').length,
+    tot: Number((document.querySelector('#count').textContent.match(/^(\d+) annunci/) || [0, 0])[1]),
     count: document.querySelector('#count').textContent,
     hash: location.hash,
   }));
-  t('filtro Motivo: restringe le righe e finisce nell\'hash', filtrato.righe > 0 && filtrato.righe < vistaEsclusi.righe && filtrato.hash.includes('extra=' + codice), JSON.stringify(filtrato));
+  t('filtro Motivo: restringe le righe e finisce nell\'hash', filtrato.righe > 0 && filtrato.tot > 0 && filtrato.tot < vistaEsclusi.badge && filtrato.hash.includes('extra=' + codice), JSON.stringify(filtrato));
   await page.evaluate(() => { document.querySelector('#f-extra').value = ''; });
   await page.evaluate(() => { location.hash = '#/global/esclusi'; });
   await page.waitForTimeout(300);
@@ -689,9 +698,7 @@ t('nessun errore JS a runtime', errors.length === 0, errors.slice(0, 4).join(' |
 const regFin = await (await fetch(`${BASE}/api/marks`, { headers: { Cookie: cookieHdr } })).json();
 for (const kind of ['scarto', 'preferito', 'visitato']) {
   const keys = Object.keys(regFin.registri?.[kind] || {});
-  if (keys.length) {
-    await fetch(`${BASE}/api/marks`, { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookieHdr }, body: JSON.stringify({ op: 'delete', kind, keys }) });
-  }
+  if (keys.length) await delMarks(kind, keys);
 }
 await ripristinaSnapshot();
 await browser.close();

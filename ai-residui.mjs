@@ -17,6 +17,7 @@ import { applyProfiles } from './core/filters.mjs';
 import { aiBatch, frasiPertinenti } from './core/ai.mjs';
 import { loadAiConfig, listOllamaModels, AI_MODELS, DEEPSEEK_MODELS } from './core/ai-config.mjs';
 import { loadRegistro, flushRegistro } from './core/registri.mjs';
+import { listProfileOutputFiles } from './core/output-files.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -25,6 +26,7 @@ const MODEL = getOpt('--model', null);
 const PROVIDER = getOpt('--provider', null);
 const DRY = args.includes('--dry-run');
 const ONLY_ID = getOpt('--id', null);
+const PROFILE = getOpt('--profile', null);
 const MAX = Number(getOpt('--max', '40'));
 
 if (args.includes('--list-models')) {
@@ -49,10 +51,7 @@ function latestJson(dir) {
   if (!fs.existsSync(out)) return null;
   // Ultimo per mtime, non per nome: due run nello stesso giorno possono avere
   // stamp fuori ordine rispetto alla fine reale (stesso incidente di run-all.mjs).
-  const files = fs.readdirSync(out).filter((f) => /^annunci-.*\.json$/i.test(f))
-    .map((f) => ({ f, m: fs.statSync(path.join(out, f)).mtimeMs }))
-    .sort((a, b) => a.m - b.m);
-  return files.length ? path.join(out, files[files.length - 1].f) : null;
+  return listProfileOutputFiles(out, PROFILE)[0]?.path ?? null;
 }
 
 const DIRS = fs.readdirSync(__dirname).filter((d) => {

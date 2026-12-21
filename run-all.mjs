@@ -1,4 +1,3 @@
-import { latestPortalOutput } from './core/output-files.mjs';
 // Runner centralizzato: lancia gli scraper dei portali in parallelo (grado 8,
 // headed di default) e alla fine rigenera + valida il sito globale.
 //
@@ -26,7 +25,9 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawn } from 'node:child_process';
 import { inCooldown, inQuarantine, loadHealth, recordBlock } from './core/health.mjs';
-import { HEARTBEAT_FILE, readHeartbeat } from './core/heartbeat.mjs';
+import { heartbeatFileName, readHeartbeat } from './core/heartbeat.mjs';
+import { latestPortalOutput, latestProfilePortalOutput } from './core/output-files.mjs';
+import { fileBelongsToProfile, parseOutputName } from './core/profile-files.mjs';
 import {
   WATCHDOG_CHECK_INTERVAL_MS, decideWorkerAction, readLogTail, filesDopo,
   buildPostMortem, writePostMortem, systemMemoryMB, terminateChild,
@@ -70,6 +71,8 @@ const RESUME = hasFlag('--resume');
 const SITE_ONLY = hasFlag('--site-only');
 const ONLY = getOpt('--only', '').split(',').map((s) => s.trim()).filter(Boolean);
 const EXCLUDE = getOpt('--exclude', '').split(',').map((s) => s.trim()).filter(Boolean);
+// D64: --profile <id> esegue la raccolta per un profilo di selezione.
+const PROFILE = getOpt('--profile', '') || null;
 // Flag inoltrati agli scraper dei portali.
 const PASSTHROUGH = ['--headless', '--no-verify', '--no-geocode', '--no-poi', '--refresh-poi', '--retry-failed', '--redetail', '--force', '--no-marks-skip'];
 const PASS_OPTS = ['--max-ads', '--max-km', '--min-poi', '--marks-env'];
@@ -98,14 +101,27 @@ if (hasFlag('--help') || hasFlag('-h')) {
   --vision-provider ollama|--vision-max-minutes N   budget della fase vision
   --no-decision        salta le fasi decision-model e dedup-AI a fine run
   --no-affina          salta l'auto-affinamento dei filtri dai motivi di scarto (D41)
-  --dedup-ai-max N     budget coppie della fase dedup-AI (default 20)`);
+  --dedup-ai-max N     budget coppie della fase dedup-AI (default 20)
+  --profile <id>       esegue la raccolta per un profilo di selezione (D64)`);
   process.exit(0);
 }
 
 // Ultimo JSON per mtime (non per nome): due run nello stesso giorno possono
 // avere stamp fuori ordine rispetto alla fine reale (incidente 08/12: un run
 // parziale più recente nel nome sovrascriveva il conteggio di quello completo).
-const latestJson = (portal) => latestPortalOutput(ROOT, portal);
+// D64: archivio unico, con --profile si legge solo l'archivio del profilo.
+const latestJson = (portal) => (PROFILE
+  ? latestProfilePortalOutput(ROOT, portal, PROFILE)
+  : latestPortalOutput(ROOT, portal));
+
+// File di un tipo nell'archivio del portale, filtrati sul profilo attivo.
+const outputFiles = (dir, kind) => {
+  let names = [];
+  try { names = fs.readdirSync(dir); } catch { return []; }
+  return names
+    .filter((f) => parseOutputName(f)?.kind === kind && fileBelongsToProfile(f, PROFILE))
+    .sort();
+};
 
 // Resume forzato dal watchdog per il respawn: riparte dal JSON parziale del
 // tentativo interrotto invece di rifare la listing da zero.
@@ -113,6 +129,7 @@ const RESUME_FILE_OVERRIDE = new Map();
 
 function portalArgs(portal) {
   const args = [path.join(ROOT, portal, 'scrape.mjs')];
+  if (PROFILE) args.push('--profile', PROFILE);
   for (const f of PASSTHROUGH) if (hasFlag(f)) args.push(f);
   for (const o of PASS_OPTS) if (argv.includes(o)) args.push(o, getOpt(o, ''));
   const resumeFile = RESUME_FILE_OVERRIDE.get(portal) || (RESUME ? latestJson(portal) : null);
@@ -140,7 +157,7 @@ function runPortal(portal, logDir, opts = {}) {
     const logFile = path.join(logDir, `${portal.replace(/[^\w.-]/g, '_')}${suffix}.log`);
     const out = fs.createWriteStream(logFile, { flags: 'a' });
     const started = Date.now();
-    const hbFile = path.join(ROOT, portal, 'output', HEARTBEAT_FILE);
+    const hbFile = path.join(ROOT, portal, 'output', heartbeatFileName(PROFILE));
     log(`▶ ${portal}${tentativo > 0 ? ` (respawn #${tentativo})` : ''} (log: ${path.relative(ROOT, logFile)})`);
     const args = portalArgs(portal);
     const child = spawn(process.execPath, args, { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -210,7 +227,7 @@ function runPortal(portal, logDir, opts = {}) {
       let summary = null;
       try {
         const dir = path.join(ROOT, portal, 'output');
-        const sFiles = fs.readdirSync(dir).filter((f) => /^run-summary-.*\.json$/.test(f)).sort();
+        const sFiles = outputFiles(dir, 'run-summary');
         if (sFiles.length) {
           const s = JSON.parse(fs.readFileSync(path.join(dir, sFiles[sFiles.length - 1]), 'utf8'));
           // ignora summary di run precedenti (questo run è partito dopo)
@@ -327,6 +344,8 @@ async function runVisionPhase(settings) {
   // Budget da Admin (settings, D38) con override CLI; 0 = default storico.
   const minutes = getOpt('--vision-max-minutes', String(settings.visionMaxMinutes || (chosen === 'ollama' ? 480 : chosen === 'chatgpt' ? 180 : 120)));
   const extra = settings.visionMaxAds > 0 ? ['--max-ads', String(settings.visionMaxAds)] : [];
+  // D64: la vision segue il profilo del run (archivio unico, suffisso nel nome).
+  if (PROFILE) extra.push('--profile', PROFILE);
   log(`Fase vision ${chosen} (budget ${minutes} min${settings.visionMaxAds > 0 ? `, max ${settings.visionMaxAds} annunci da Admin` : ''})…`);
   const ok = await runScript('vision-run.mjs', ['--max-minutes', minutes, '--provider', chosen, ...extra]);
   if (ok) {
@@ -344,6 +363,7 @@ async function runDecisionPhase(settings) {
   if (hasFlag('--no-decision')) { log('Fase decision saltata (--no-decision).'); return; }
   const minutes = getOpt('--decision-max-minutes', '60');
   const extra = settings.decisionMaxAds > 0 ? ['--max-ads', String(settings.decisionMaxAds)] : [];
+  if (PROFILE) extra.push('--profile', PROFILE);
   log(`Fase decision-model (budget ${minutes} min${settings.decisionMaxAds > 0 ? `, max ${settings.decisionMaxAds} annunci da Admin` : ''})…`);
   const ok = await runScript('decision-pilot.mjs', ['--max-minutes', minutes, ...extra]);
   log(ok ? '✔ Fase decision completata.' : '⚠ Fase decision non riuscita (auth? `bl auth status --config token-plan`). Il resto del radar resta valido.');
@@ -357,7 +377,7 @@ async function runDedupAiPhase() {
   if (hasFlag('--no-decision')) { log('Fase dedup-AI saltata (--no-decision).'); return; }
   const max = getOpt('--dedup-ai-max', '20');
   log(`Fase dedup-AI (max ${max} coppie)…`);
-  const ok = await runScript('dedup-ai.mjs', ['--max', max]);
+  const ok = await runScript('dedup-ai.mjs', ['--max', max, ...(PROFILE ? ['--profile', PROFILE] : [])]);
   log(ok ? '✔ Fase dedup-AI completata.' : '⚠ Fase dedup-AI non riuscita (auth/trasporto?). Il resto del radar resta valido.');
 }
 
@@ -468,7 +488,7 @@ async function main() {
       }
     }
     const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
-    const logDir = path.join(ROOT, 'logs', `run-${stamp}`);
+    const logDir = path.join(ROOT, 'logs', `run-${stamp}${PROFILE ? `-${PROFILE}` : ''}`);
     fs.mkdirSync(logDir, { recursive: true });
     runStartedAt = Date.now();
     log(`Run globale: ${targets.length} portali, parallelismo ${PARALLEL}, headed${hasFlag('--headless') ? ' NO (headless)' : ''}${RESUME ? ', resume' : ''}`);
@@ -507,7 +527,7 @@ async function main() {
         const dir = path.join(ROOT, r.portal, 'output');
         let coda = [];
         try {
-          const ff = fs.readdirSync(dir).filter((f) => /^falliti-.*\.json$/.test(f)).sort();
+          const ff = outputFiles(dir, 'falliti');
           if (ff.length) coda = JSON.parse(fs.readFileSync(path.join(dir, ff[ff.length - 1]), 'utf8'));
         } catch { continue; }
         const riprovabili = coda.filter((c) => !c.abbandonato && (Number(c.tentativi) || 2) < retryMax);
@@ -516,6 +536,7 @@ async function main() {
         log(`↻ ${r.portal}: retry falliti (${riprovabili.length} card, tetto ${retryMax} tentativi)…`);
         const rr = await new Promise((resolve) => {
           const args = [path.join(ROOT, r.portal, 'scrape.mjs'), '--retry-failed'];
+          if (PROFILE) args.push('--profile', PROFILE);
           if (resume) args.push('--resume', resume);
           if (hasFlag('--headless')) args.push('--headless');
           const out = fs.createWriteStream(path.join(logDir, `${r.portal.replace(/[^\w.-]/g, '_')}.retry.log`), { flags: 'a' });
@@ -529,7 +550,7 @@ async function main() {
         });
         let dopo = [];
         try {
-          const ff = fs.readdirSync(dir).filter((f) => /^falliti-.*\.json$/.test(f)).sort();
+          const ff = outputFiles(dir, 'falliti');
           if (ff.length) dopo = JSON.parse(fs.readFileSync(path.join(dir, ff[ff.length - 1]), 'utf8'));
         } catch { /* coda non rileggibile */ }
         const idsDopo = new Set(dopo.map((c) => c.id));
@@ -539,7 +560,7 @@ async function main() {
         retryInfo.push({ portal: r.portal, riprovati: riprovabili.length, recuperati, inCoda: dopo.length, abbandonati, exit: rr });
         // Il summary del portale va riallineato alla coda post-retry.
         try {
-          const sf = fs.readdirSync(dir).filter((f) => /^run-summary-.*\.json$/.test(f)).sort();
+          const sf = outputFiles(dir, 'run-summary');
           if (sf.length) {
             const p = path.join(dir, sf[sf.length - 1]);
             const s = JSON.parse(fs.readFileSync(p, 'utf8'));
@@ -599,6 +620,7 @@ async function main() {
         runAt: new Date().toISOString(),
         parallel: PARALLEL,
         resume: RESUME,
+        ...(PROFILE ? { profileId: PROFILE } : {}),
         maxAds: { richiesti: maxAdsRichiesti, effettivi: maxAdsEffettivi, tettoD4: TETTO_D4, deroga: maxAdsEffettivi > TETTO_D4 },
         totals,
         portals: results.map((r) => ({
@@ -634,7 +656,10 @@ async function main() {
   await uploadReportD1(reportFile, settings, 'pre-build');
 
   log('Rigenero il sito globale…');
-  const built = await runScript('build-site.mjs');
+  // D65: build e validazione ricevono il profilo del run (serve al ricalcolo
+  // della sezione mirata e al controllo `--profile` di validate-site).
+  const PROFILE_ARGS = PROFILE ? ['--profile', PROFILE] : [];
+  const built = await runScript('build-site.mjs', PROFILE_ARGS);
   if (!built) { log('build-site fallito.'); process.exit(1); }
 
   // E4: il ledger viene aggiornato da build-site (che gira DOPO la prima
@@ -673,7 +698,7 @@ async function main() {
     try {
       const stampRun = path.basename(path.dirname(reportFile)).replace(/^run-/, '');
       const { candidati, conteggi } = candidatiRevisioneRun({
-        root: ROOT, portali: results, stamp: stampRun, uscitaCerta: uscitaCertaVendita, log,
+        root: ROOT, portali: results, stamp: stampRun, uscitaCerta: uscitaCertaVendita, log, profileId: PROFILE,
       });
       if (settings.revisioneAttiva === false) {
         log(`Revisione scarti disattivata (settings revisioneAttiva=false): ${candidati.length} candidati non campionati.`);
@@ -729,7 +754,7 @@ async function main() {
     } catch { /* report non aggiornabile: gli snapshot sono già fatti */ }
   }
 
-  let valid = await runScript('validate-site.mjs');
+  let valid = await runScript('validate-site.mjs', PROFILE_ARGS);
   log(valid ? '✔ Fase radar completata: site/index.html aggiornato e validato.' : '⚠ Sito generato ma validazione con errori.');
 
   // Fasi successive al radar, solo se la raccolta è andata a buon fine:
@@ -741,8 +766,8 @@ async function main() {
     await runAffinaPhase(settings);
     if (!hasFlag('--no-vision') || !hasFlag('--no-decision') || !hasFlag('--no-affina')) {
       log('Rigenero il sito con gli esiti vision/decision/regole imparate…');
-      const rebuilt = await runScript('build-site.mjs');
-      valid = rebuilt && await runScript('validate-site.mjs');
+      const rebuilt = await runScript('build-site.mjs', PROFILE_ARGS);
+      valid = rebuilt && await runScript('validate-site.mjs', PROFILE_ARGS);
       if (!valid) log('Build o validazione finale fallita: run non valido.');
     }
   }

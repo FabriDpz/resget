@@ -243,6 +243,43 @@ try {
     const out = await purgeMedia({ rootDir: path.join(root, 'inesistente'), log: () => {} });
     assert.deepEqual(out, { rimossi: 0, bytesLiberati: 0, orfani: 0 });
   });
+
+  // --- (i) archivio condiviso tra profili: streak per profilo e purge mirata ---
+
+  await okAsync('media per profilo: missingRuns separato per profilo, purge mirata', async () => {
+    mockFetch(() => respond(jpgBytes, 'image/jpeg'));
+    const adm = { portale: 'pmedia', id: 'ann-p', foto: U1, fotoLista: [U1, U2] };
+    const dir = mediaPaths(root, 'pmedia', 'ann-p').dir;
+
+    const e1 = await ensureMedia(adm, { ...opts, profileId: 'mic' });
+    assert.equal(e1.falliti, 0);
+    assert.ok(loadManifest(dir).profiles.mic, 'etichetta profilo scritta nel manifest');
+
+    // 'big' vede solo U1: U2 risulta mancante per il suo profilo al primo passaggio
+    const e2 = await ensureMedia({ ...adm, fotoLista: [U1] }, { ...opts, profileId: 'big' });
+    assert.equal(e2.falliti, 0);
+    let man = loadManifest(dir);
+    assert.equal(man.files[U2].missingProfile, 'big');
+    assert.equal(man.files[U2].missingRuns, 1);
+    assert.ok(man.profiles.big);
+
+    // 'mic' che rivede U2 resetta lo streak
+    await ensureMedia(adm, { ...opts, profileId: 'mic' });
+    man = loadManifest(dir);
+    assert.equal(man.files[U2].missingRuns, 0);
+
+    // Tre passaggi di 'big' senza U2 portano lo streak alla soglia di purge
+    for (let i = 0; i < 3; i++) await ensureMedia({ ...adm, fotoLista: [U1] }, { ...opts, profileId: 'big' });
+    assert.equal(loadManifest(dir).files[U2].missingRuns, 3);
+
+    // La purge mirata di 'big' cancella solo U2, non U1
+    const out = await purgeMedia({
+      rootDir: root, referencedUrls: new Set([U1]), profileId: 'big', log: () => {},
+    });
+    assert.equal(out.rimossi, 1);
+    assert.equal(fs.existsSync(path.join(dir, mediaFileName(U2))), false);
+    assert.ok(fs.existsSync(path.join(dir, mediaFileName(U1))));
+  });
 } finally {
   global.fetch = realFetch;
   fs.rmSync(root, { recursive: true, force: true });

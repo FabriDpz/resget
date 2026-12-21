@@ -12,8 +12,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launchPortal, humanPause, sleep, rand, log, BlockedError, dismissCookies, setPace } from './human.mjs';
-import { applyProfiles } from './filters.mjs';
-import { valuta } from './valutatore.mjs';
+import { applyFilters } from './filters.mjs';
+import { valuta, fattiRichiesti } from './valutatore.mjs';
+import { POLICY_VERSION } from './criteri.mjs';
+import { setActiveProfile } from './profile-context.mjs';
+import { toApplyProfile, defaultProfile, isProfileId } from './profiles.mjs';
+import { getProfileRow } from './profiles-db.mjs';
+import { profileOutputName, fileBelongsToProfile } from './profile-files.mjs';
 import { MIN_POI_RANK } from './poi-config.mjs';
 import { applyColli } from './colli-filters.mjs';
 import { enrichColliAds } from './enrich-colli.mjs';
@@ -48,10 +53,10 @@ import { getPortalSearchFilters } from './portal-search-config.mjs';
 export const TETTO_D4 = 200;
 export const MAX_ADS_DEROGA = 600;
 
-export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)) {
+export async function runPortal(adapterOrFactory, moduleUrl, argv = process.argv.slice(2)) {
   const dir = path.dirname(fileURLToPath(moduleUrl));
+  const ROOT = path.join(dir, '..');
   const PROFILE_DIR = path.join(dir, 'profile');
-  const OUTPUT_DIR = path.join(dir, 'output');
 
   const hasFlag = (f) => argv.includes(f);
   const getOpt = (name, def) => {
@@ -79,12 +84,17 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
   --no-marks-skip      non saltare i dettagli già scartati/visitati (D38)
   --marks-env prod|dev ambiente dei marks (default RADAR_ENV, ovvero prod:
                        l'ambiente dove operi dal sito)
+  --profile <id>       esegue per un profilo di selezione (D64): parametri del
+                       profilo per filtri di raccolta e selezione, file in
+                       output/ con suffisso -<id> (archivio unico)
+  --no-minimize        lascia visibile la finestra del browser (debug; di
+                       default i run di profilo sono headed minimizzati)
   --max-km N --min-poi N              soglie dei filtri`);
     return;
   }
   // Flag sconosciuti: avviso (non blocco, per compatibilità con flag futuri).
-  const KNOWN_FLAGS = new Set(['--headless', '--reapply-filters', '--verify-origins', '--no-verify', '--retry-failed', '--redetail', '--force', '--no-geocode', '--no-poi', '--refresh-poi', '--no-marks-skip']);
-  const KNOWN_OPTS = new Set(['--max-ads', '--resume', '--max-km', '--min-poi', '--marks-env']);
+  const KNOWN_FLAGS = new Set(['--headless', '--reapply-filters', '--verify-origins', '--no-verify', '--retry-failed', '--redetail', '--force', '--no-geocode', '--no-poi', '--refresh-poi', '--no-marks-skip', '--no-minimize']);
+  const KNOWN_OPTS = new Set(['--max-ads', '--resume', '--max-km', '--min-poi', '--marks-env', '--profile']);
   for (let ai = 0; ai < argv.length; ai++) {
     const a = argv[ai];
     if (!a.startsWith('--')) continue;
@@ -93,6 +103,7 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
     log(`⚠ Flag sconosciuto: ${a} (ignorato; --help per l'uso)`);
   }
   const HEADLESS = hasFlag('--headless');
+  const NO_MINIMIZE = hasFlag('--no-minimize');
   // Tetto annunci per run: default TETTO_D4 = volume personale (D4). Un valore più
   // alto è una DEROGA esplicita a D4 e va dichiarata nel log del run.
   const maxAdsRaw = parseInt(getOpt('--max-ads', String(TETTO_D4)), 10);
@@ -121,7 +132,48 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
   const NO_GEOCODE = hasFlag('--no-geocode');
   const NO_POI = hasFlag('--no-poi');
   const REFRESH_POI = hasFlag('--refresh-poi');
-  const POI_CACHE = path.join(dir, '..', 'core', 'poi-cache.json');
+  const POI_CACHE = path.join(ROOT, 'core', 'poi-cache.json');
+
+  // D64 — profilo di selezione attivo (--profile <id> o RADAR_PROFILE_ID).
+  // Solo se richiesto: si legge da D1 (prod, stessa fonte del sito) e, se D1
+  // non risponde o il profilo è uno dei 4 di base, si usa il default congelato.
+  // Il contesto va impostato PRIMA di caricare l'adapter: gli adapter leggono
+  // getPortalSearchFilters() a import-time (filtri di raccolta del profilo).
+  const PROFILE_REQ = getOpt('--profile', process.env.RADAR_PROFILE_ID || null);
+  let profilo = null;
+  if (PROFILE_REQ) {
+    if (!isProfileId(PROFILE_REQ)) {
+      log(`[profilo] id non valido: ${PROFILE_REQ} (atteso [a-z][a-z0-9-]{1,31}). Esco.`);
+      process.exitCode = 1;
+      return;
+    }
+    let daD1 = null;
+    let erroreD1 = null;
+    try {
+      daD1 = await getProfileRow(d1Client(settingsEnv()), PROFILE_REQ, { includeDeleted: false });
+    } catch (e) {
+      erroreD1 = String(e?.message || e).slice(0, 160);
+    }
+    profilo = daD1 || defaultProfile(PROFILE_REQ);
+    if (!profilo) {
+      log(`[profilo] "${PROFILE_REQ}" non trovato in D1${erroreD1 ? ` (D1: ${erroreD1})` : ''} e non è un profilo di base. Esco.`);
+      process.exitCode = 1;
+      return;
+    }
+    setActiveProfile(profilo);
+    log(`[profilo ${profilo.id}] ${profilo.name} (${profilo.kind}${profilo.builtIn ? ', base' : ''}) — parametri da ${daD1 ? 'D1' : 'default'}${erroreD1 ? ` (D1 non raggiungibile: ${erroreD1})` : ''}`);
+  }
+  const adapter = typeof adapterOrFactory === 'function' ? await adapterOrFactory() : adapterOrFactory;
+  // D64: archivio UNICO (<portale>/output); il profilo è il suffisso del nome
+  // file (core/profile-files.mjs), non una cartella.
+  const OUTPUT_DIR = path.join(dir, 'output');
+  const PID = profilo ? profilo.id : null;
+  // Override espliciti da CLI vincono sui parametri del profilo (stessi nomi
+  // storici --max-km/--min-poi/--max-ads).
+  const effectiveMaxKm = Number.isFinite(maxKm) && (argv.includes('--max-km') || !profilo)
+    ? maxKm : (profilo?.params?.maxKm ?? maxKm);
+  const effectiveMinPoi = Number.isFinite(minPoi) && (argv.includes('--min-poi') || !profilo)
+    ? minPoi : (profilo?.params?.minPoi ?? minPoi);
 
   // Profilo "colli" (D15): l'adapter dichiara `profile: 'colli'` e il runner usa
   // i criteri/geocoding del fronte collinare invece dei filtri BIG/SMA storici.
@@ -129,6 +181,17 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
   // Dichiarato PRIMA del ponte marks: NO_MARKS_SKIP lo legge (fix TDZ 13/12:
   // la const stava più sotto e OGNI scrape.mjs moriva di ReferenceError).
   const COLLI = adapter.profile === 'colli';
+  const colliParams = COLLI && profilo
+    ? {
+      minPoi: effectiveMinPoi,
+      prezzoMax: profilo.params?.prezzoMax,
+      prezzoTarget: profilo.params?.prezzoTarget,
+      mqMin: profilo.params?.mqMin,
+      quotaMin: profilo.params?.quotaMin,
+      climaDeltaMin: profilo.params?.climaDeltaMin,
+      comuni: profilo.params?.comuni,
+    }
+    : null;
 
   // Ponte marks → raccolta (D38): UNA lettura a inizio run dei registri
   // azioni dell'ambiente servito dal sito (default RADAR_ENV = prod). Fail-open:
@@ -162,14 +225,37 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
       const dalTesto = bedroomsFromText(`${ad.titolo || ''} ${ad.descrizione || ''}`, null);
       if (dalTesto != null && ad.camere !== dalTesto) ad.camere = dalTesto;
     }
-    if (COLLI) Object.assign(ad, applyColli(ad, { minPoi: MIN_POI_COLLI }));
-    else {
+    if (COLLI) {
+      Object.assign(ad, applyColli(ad, colliParams || { minPoi: MIN_POI_COLLI }));
+    } else if (profilo && profilo.kind === 'vendita' && toApplyProfile(profilo)) {
+      // D64 — profilo vendita singolo: UN applyFilters col profilo del run.
+      // L'esito viene replicato sui tre campi storici (esito/esitoSma/esitoMic)
+      // così i consumatori che ne leggono uno qualsiasi (selezione, listing
+      // checks, chat, build) restano coerenti senza modifiche.
+      const p = toApplyProfile(profilo);
+      const r = applyFilters(ad, p, {
+        maxKm: effectiveMaxKm, minPoi: effectiveMinPoi, regoleImparate,
+      });
+      delete ad.motivazioneFiltro; // campo transitorio di applyFilters
+      Object.assign(ad, {
+        convertibile: r.convertibile, centroVicino: r.centroVicino, distanzaKm: r.distanzaKm,
+        esito: r.esito, motivazione: r.motivazione, reasonCodes: r.reasonCodes,
+        esitoSma: r.esito, motivazioneSma: r.motivazione, reasonCodesSma: r.reasonCodes,
+        esitoMic: r.esito, motivazioneMic: r.motivazione, reasonCodesMic: r.reasonCodes,
+      });
+      const stadio = ad.poi ? 'enrich' : 'dettaglio';
+      ad.valutazione = {
+        policyVersion: POLICY_VERSION, stadio,
+        fattiRichiesti: fattiRichiesti(ad, stadio, { affitto: Boolean(detectAffitto(ad)) }),
+        profilo: profilo.id,
+      };
+    } else {
       // Un solo valutatore (core/valutatore.mjs → applyFilters): gli esiti
       // storici restano gli stessi campi, in più reasonCodes per profilo e
       // fattiRichiesti per stadio. La build usa la stessa funzione sui dati
       // cached: raccolta e rebuild condividono la policy, niente soglie locali.
       const stadio = ad.poi ? 'enrich' : 'dettaglio';
-      const v = valuta(ad, { stadio, maxKm, minPoi, regoleImparate });
+      const v = valuta(ad, { stadio, maxKm: effectiveMaxKm, minPoi: effectiveMinPoi, regoleImparate });
       delete ad.motivazioneFiltro; // campo transitorio di applyFilters (parity con applyProfiles)
       Object.assign(ad, {
         convertibile: v.convertibile, centroVicino: v.centroVicino, distanzaKm: v.distanzaKm,
@@ -217,7 +303,7 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
     if (!RESUME_FILE) throw new Error('--verify-origins richiede --resume <json>');
     const prev = JSON.parse(fs.readFileSync(RESUME_FILE, 'utf8'));
     for (const ad of prev) if (!ad.portale) ad.portale = adapter.id;
-    const { context, page } = await launchPortal(PROFILE_DIR, { headless: HEADLESS });
+    const { context, page } = await launchPortal(PROFILE_DIR, { headless: HEADLESS, minimized: !NO_MINIMIZE });
     try {
       await dismissCookies(page);
       await verifyOrigins(prev, page, { log });
@@ -250,8 +336,10 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
 
   // Lock per-portale (08/12): due scraper dello stesso portale scriverebbero
   // entrambi annunci-<stamp>.json e il profilo persistente è condiviso.
+  // D64: il lock porta il suffisso del profilo — due profili sullo stesso
+  // portale restano possibili, due run dello STESSO profilo no.
   // Exit 4 = già in esecuzione (distinto da 3 = cooldown/blocco).
-  const lock = acquireRunLock(OUTPUT_DIR, { log });
+  const lock = acquireRunLock(OUTPUT_DIR, { log, profileId: PID });
   if (!lock.ok) {
     log(`[${adapter.id}] GIÀ IN ESECUZIONE (pid ${lock.holder.pid}, da ${lock.holder.startedAt}). Esco senza toccare nulla (exit 4).`);
     process.exitCode = 4;
@@ -259,9 +347,9 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
   }
 
   const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
-  const jsonPath = path.join(OUTPUT_DIR, `annunci-${stamp}.json`);
-  const failedPath = path.join(OUTPUT_DIR, `falliti-${stamp}.json`);
-  const summaryPath = path.join(OUTPUT_DIR, `run-summary-${stamp}.json`);
+  const jsonPath = path.join(OUTPUT_DIR, profileOutputName('annunci', stamp, PID));
+  const failedPath = path.join(OUTPUT_DIR, profileOutputName('falliti', stamp, PID));
+  const summaryPath = path.join(OUTPUT_DIR, profileOutputName('run-summary', stamp, PID));
   const failed = [];
   const scarti = [];
   let blocked = null;
@@ -292,7 +380,7 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
     id: adapter.id, startedAt: new Date(startedAt).toISOString(), fase: faseRun,
     ads: ads.length, failed: failed.length, scartati: scarti.length,
     blocked: blocked || null,
-  }), { log });
+  }), { log, profileId: PID });
   // Cambio di fase tracciato: scrive subito il battito (non aspetta il tick).
   const fase = (nome) => { faseRun = nome; heartbeat.beat(); };
   process.once('exit', () => { try { heartbeat.stop(); } catch { /* best effort */ } });
@@ -304,8 +392,10 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
   // è più corta, vince il vecchio. urlOrigine/verificaOrigine viaggiano insieme.
   const prevById = new Map();
   if (!RESUME_FILE && fs.existsSync(OUTPUT_DIR)) {
+    // Archivio unico: il carry-over legge solo i file dell'archivio del
+    // profilo (propri suffissati e, per i profili di base, i legacy).
     const prevFiles = fs.readdirSync(OUTPUT_DIR)
-      .filter((f) => /^annunci-\d.*\.json$/i.test(f))
+      .filter((f) => /^annunci-\d.*\.json$/i.test(f) && fileBelongsToProfile(f, PID))
       .map((f) => ({ f, m: fs.statSync(path.join(OUTPUT_DIR, f)).mtimeMs }))
       .sort((a, b) => a.m - b.m);
     const last = prevFiles[prevFiles.length - 1];
@@ -329,7 +419,7 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
     }
   };
 
-  const { context, page } = await launchPortal(PROFILE_DIR, { headless: HEADLESS });
+  const { context, page } = await launchPortal(PROFILE_DIR, { headless: HEADLESS, minimized: !NO_MINIMIZE });
   let browserClosed = false;
   context.on('close', () => { browserClosed = true; });
   page.on('close', () => { browserClosed = true; });
@@ -467,7 +557,9 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
     log(`[${adapter.id}] Redetail completato: ${ok}/${daRivedere} aggiornati → ${jsonPath}`);
     try { await context.close(); } catch { /* già chiuso */ }
     const summary = {
-      id: adapter.id, startedAt: new Date(startedAt).toISOString(),
+      id: adapter.id,
+      ...(profilo ? { profileId: profilo.id } : {}),
+      startedAt: new Date(startedAt).toISOString(),
       durationMin: +((Date.now() - startedAt) / 60000).toFixed(1),
       ads: ads.length, newAds: 0, redetail: ok, failed: 0, scartati: 0,
       blocked, json: path.basename(jsonPath),
@@ -483,7 +575,8 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
   // perdere gli annunci già raccolti (con --resume vengono caricati sopra).
   let retryCards = null;
   if (RETRY_FAILED) {
-    const files = fs.readdirSync(OUTPUT_DIR).filter((f) => /^falliti-.*\.json$/.test(f)).sort();
+    const files = fs.readdirSync(OUTPUT_DIR)
+      .filter((f) => /^falliti-.*\.json$/.test(f) && fileBelongsToProfile(f, PID)).sort();
     const lastFailed = files.length ? path.join(OUTPUT_DIR, files[files.length - 1]) : null;
     const tutte = lastFailed ? JSON.parse(fs.readFileSync(lastFailed, 'utf8')) : [];
     // D40: tetto tentativi (settings, default 3). Le card abbandonate non si
@@ -694,11 +787,11 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
     // escludono nulla.
     if (COLLI) {
       try {
-        await applyClimaAds(ads, { log });
+        await applyClimaAds(ads, { log, deltaMin: colliParams?.climaDeltaMin });
         for (const ad of ads) profileAd(ad);
       } catch (e) { log(`[clima] valutazione parziale: ${e.message}`); }
       try {
-        await applyQuotaAds(ads, { log });
+        await applyQuotaAds(ads, { log, quotaMin: colliParams?.quotaMin });
         for (const ad of ads) profileAd(ad);
       } catch (e) { log(`[quota] valutazione parziale: ${e.message}`); }
     }
@@ -739,9 +832,14 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
         quarantenaAttiva: marksSettings?.quarantenaAttiva !== false && !resaZeroLegittima,
       });
       if (ads.length === 0) log(`[${adapter.id}] ⚠ resa zero (0 annunci)${resaZeroLegittima ? ' — listing vuota legittima per questo adapter, nessuna quarantena' : ''}`);
-      log(COLLI
-        ? `[${adapter.id}] Completato: ${ads.length} annunci (${selColli} COLLI, ${quasiColli} quasi idonei) → ${jsonPath}`
-        : `[${adapter.id}] Completato: ${ads.length} annunci (${sel} BIG, ${selSma} SMA) → ${jsonPath}`);
+      if (COLLI) {
+      log(`[${adapter.id}] Completato: ${ads.length} annunci (${selColli} COLLI, ${quasiColli} quasi idonei) → ${jsonPath}`);
+    } else if (profilo) {
+      const selezionati = ads.filter((a) => a.esito === 'Selezionato').length;
+      log(`[${adapter.id}] Completato: ${ads.length} annunci (${selezionati} selezionati per il profilo ${profilo.id}) → ${jsonPath}`);
+    } else {
+      log(`[${adapter.id}] Completato: ${ads.length} annunci (${sel} BIG, ${selSma} SMA) → ${jsonPath}`);
+    }
     }
   } finally {
     try { await context.close(); } catch { /* già chiuso */ }
@@ -750,17 +848,18 @@ export async function runPortal(adapter, moduleUrl, argv = process.argv.slice(2)
     try {
       fs.writeFileSync(failedPath, JSON.stringify(failed, null, 2));
       if (failed.length) log(`[${adapter.id}] ${failed.length} annunci in coda falliti → ${path.basename(failedPath)} (riprova: --retry-failed --resume <json>)`);
-      const scartiPath = path.join(OUTPUT_DIR, `scarti-${stamp}.json`);
+      const scartiPath = path.join(OUTPUT_DIR, profileOutputName('scarti', stamp, PID));
       fs.writeFileSync(scartiPath, JSON.stringify(scarti, null, 2));
       if (scarti.length) log(`[${adapter.id}] ${scarti.length} scarti motivati dell'adapter → ${path.basename(scartiPath)}`);
       const summary = {
         id: adapter.id,
+        ...(profilo ? { profileId: profilo.id } : {}),
         startedAt: new Date(startedAt).toISOString(),
         durationMin: +((Date.now() - startedAt) / 60000).toFixed(1),
         ads: ads.length,
         newAds: ads.length - adsAtStart,
         big: ads.filter((a) => a.esito === 'Selezionato').length,
-        sma: ads.filter((a) => a.esito !== 'Selezionato' && a.esitoSma === 'Selezionato').length,
+        sma: profilo ? 0 : ads.filter((a) => a.esito !== 'Selezionato' && a.esitoSma === 'Selezionato').length,
         ...(COLLI ? {
           colli: ads.filter((a) => a.esitoColli === 'Selezionato').length,
           colliQuasi: ads.filter((a) => a.esitoColli === 'Quasi idoneo').length,

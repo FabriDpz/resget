@@ -18,6 +18,7 @@ import { detectAffitto } from './core/filters.mjs';
 import { aiVisionJson, visionCacheKey, loadCacheD1, saveCacheD1 } from './core/ai.mjs';
 import { loadAiConfig, VISION_MODELS } from './core/ai-config.mjs';
 import { loadRegistro, flushRegistro } from './core/registri.mjs';
+import { listProfileOutputFiles } from './core/output-files.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -26,14 +27,14 @@ const PROVIDER = getOpt('--provider', 'chatgpt');
 const MODEL = getOpt('--model', PROVIDER === 'ollama' ? VISION_MODELS[0] : 'default');
 const DRY = args.includes('--dry-run');
 const ONLY_ID = getOpt('--id', null);
+const PROFILE = getOpt('--profile', null);
 const MAX = Number(getOpt('--max', '30')) || 30;
 const MIN_CONF = 0.6; // soglia fissa, come da brief (ai-lead-privati usa cfg.minConfidence)
 
 function latestJson(dir) {
   const out = path.join(__dirname, dir, 'output');
   if (!fs.existsSync(out)) return null;
-  const files = fs.readdirSync(out).filter((f) => /^annunci-.*\.json$/i.test(f)).sort();
-  return files.length ? path.join(out, files[files.length - 1]) : null;
+  return listProfileOutputFiles(out, PROFILE)[0]?.path ?? null;
 }
 
 const DIRS = fs.readdirSync(__dirname).filter((d) => {

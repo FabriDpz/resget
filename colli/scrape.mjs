@@ -4,5 +4,6 @@
 // NON è incluso in run-all.mjs: il radar storico resta indipendente
 // (`npm run radar`). Questo fronte si lancia con `npm run radar:colli`.
 import { runPortal } from '../core/runner.mjs';
-import adapter from './adapter.mjs';
-runPortal(adapter, import.meta.url, process.argv.slice(2));
+// D64: l'adapter si carica DOPO setActiveProfile (filtri di raccolta del profilo).
+const loadAdapter = () => import('./adapter.mjs').then((m) => m.default);
+runPortal(loadAdapter, import.meta.url, process.argv.slice(2));

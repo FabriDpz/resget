@@ -10,7 +10,12 @@ export function writeCatalogAssets(dir, data) {
   fs.writeFileSync(path.join(dir, `${base}.json`), packed);
   fs.writeFileSync(path.join(dir, `${base}.js`), `window.RADAR_DATA = (${unpackCatalog.toString()})(${packed});\n`);
   fs.writeFileSync(path.join(dir, 'catalog-manifest.json'), JSON.stringify({
-    asset: `/${base}.json`, generatedAt: data.generatedAt, datiOk: Array.isArray(data.global?.ads),
+    asset: `/${base}.json`,
+    generatedAt: data.generatedAt,
+    datiOk: Array.isArray(data.global?.ads),
+    // D65: hash dei profili pubblicati (null se il payload non li porta) —
+    // il Worker lo confronta con i paramsHash salvati per il badge "da applicare".
+    profilesHash: typeof data.profiles?.hash === 'string' ? data.profiles.hash : null,
   }));
   const index = path.join(dir, 'index.html');
   if (fs.existsSync(index)) {

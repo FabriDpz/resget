@@ -99,8 +99,24 @@ export async function riferimentoClima(log = () => {}) {
 // Valuta il criterio climatico per un annuncio. Ritorna:
 //   { ok: bool|null, deltaMax, deltaMin, mediaMax, mediaMin, elev, motivazione }
 // ok = null → non valutabile (fail-open, non esclude).
-export async function climaAd(ad, { log = () => {}, force = false } = {}) {
-  if (!force && ad.clima && ad.clima.calcolatoIl) return ad.clima;
+export async function climaAd(ad, { log = () => {}, force = false, deltaMin = CLIMA_DELTA_MIN } = {}) {
+  const soglia = Number.isFinite(Number(deltaMin)) ? Number(deltaMin) : CLIMA_DELTA_MIN;
+  // Un timbro climato già presente è riusabile solo se ha lo stesso deltaMax:
+  // altrimenti il verdetto va ricalcolato (lo spareggio cache rimane sul delta
+  // numerico, non su booleani dipendenti da una soglia diversa).
+  if (!force && ad.clima && ad.clima.calcolatoIl && ad.clima.deltaMax != null) {
+    const d = Number(ad.clima.deltaMax);
+    if (Number.isFinite(d)) {
+      const ok = d >= soglia;
+      return {
+        ...ad.clima,
+        ok,
+        motivazione: ok
+          ? `luglio ${Number(ad.clima.mediaMax).toFixed(1)} °C, ${d.toFixed(1)} °C sotto Savena (≥${soglia})`
+          : `luglio ${Number(ad.clima.mediaMax).toFixed(1)} °C, solo ${d.toFixed(1)} °C sotto Savena (<${soglia})`,
+      };
+    }
+  }
   const lat = Number(ad.lat), lon = Number(ad.lon);
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
     return { ok: null, motivazione: 'coordinate non disponibili' };
@@ -122,21 +138,22 @@ export async function climaAd(ad, { log = () => {}, force = false } = {}) {
     await sleep(1200); // ritmo 1 req/s sull'API pubblica
   }
   const deltaMax = +(rif.mediaMax - cella.mediaMax).toFixed(2);
-  const deltaMin = Number.isFinite(rif.mediaMin) && Number.isFinite(cella.mediaMin) ? +(rif.mediaMin - cella.mediaMin).toFixed(2) : null;
-  const ok = deltaMax >= CLIMA_DELTA_MIN;
+  const deltaEstivo = Number.isFinite(rif.mediaMin) && Number.isFinite(cella.mediaMin) ? +(rif.mediaMin - cella.mediaMin).toFixed(2) : null;
+  const ok = deltaMax >= soglia;
   return {
-    ok, deltaMax, deltaMin,
+    ok, deltaMax, deltaMin: deltaEstivo,
     mediaMax: cella.mediaMax, mediaMin: cella.mediaMin, elev: cella.elev,
     motivazione: ok
-      ? `luglio ${cella.mediaMax.toFixed(1)} °C, ${deltaMax.toFixed(1)} °C sotto Savena (≥${CLIMA_DELTA_MIN})`
-      : `luglio ${cella.mediaMax.toFixed(1)} °C, solo ${deltaMax.toFixed(1)} °C sotto Savena (<${CLIMA_DELTA_MIN})`,
+      ? `luglio ${cella.mediaMax.toFixed(1)} °C, ${deltaMax.toFixed(1)} °C sotto Savena (≥${soglia})`
+      : `luglio ${cella.mediaMax.toFixed(1)} °C, solo ${deltaMax.toFixed(1)} °C sotto Savena (<${soglia})`,
   };
 }
 
 // Timbra ad.clima su tutti gli annunci del fronte (chiamata dal runner dopo il
 // geocoding, prima della profilatura: applyColli legge ad.clima in modo
 // sincrono). Ritorna il conteggio { valutati, sotto, nonValutabili }.
-export async function applyClimaAds(ads, { log = () => {} } = {}) {
+export async function applyClimaAds(ads, { log = () => {}, deltaMin = CLIMA_DELTA_MIN } = {}) {
+  const soglia = Number.isFinite(Number(deltaMin)) ? Number(deltaMin) : CLIMA_DELTA_MIN;
   const conCoords = ads.filter((a) => Number.isFinite(Number(a.lat)) && Number.isFinite(Number(a.lon)));
   if (!conCoords.length) return { valutati: 0, sotto: 0, nonValutabili: ads.length };
   const rif = await riferimentoClima(log);
@@ -148,12 +165,12 @@ export async function applyClimaAds(ads, { log = () => {} } = {}) {
   let valutati = 0, sotto = 0, nonValutabili = 0;
   const celleViste = new Set();
   for (const a of ads) {
-    a.clima = await climaAd(a, { log });
+    a.clima = await climaAd(a, { log, deltaMin: soglia });
     if (a.clima.ok === null) nonValutabili++;
     else { valutati++; if (a.clima.ok) sotto++; }
     if (Number.isFinite(Number(a.lat))) celleViste.add(cellKey(Number(a.lat), Number(a.lon)));
   }
-  log(`[clima] ${valutati}/${ads.length} annunci valutati (${sotto} con ≥${CLIMA_DELTA_MIN} °C in meno di Savena a luglio), ${nonValutabili} non valutabili, ${celleViste.size} celle`);
+  log(`[clima] ${valutati}/${ads.length} annunci valutati (${sotto} con ≥${soglia} °C in meno di Savena a luglio), ${nonValutabili} non valutabili, ${celleViste.size} celle`);
   return { valutati, sotto, nonValutabili };
 }
 

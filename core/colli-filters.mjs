@@ -101,6 +101,19 @@ function criterioStato(ad) {
 
 export function applyColli(ad, opts = {}) {
   const minPoi = opts.minPoi ?? MIN_POI_COLLI;
+  // D64: i parametri del profilo Colli (se presenti) sostituiscono i default
+  // di colli-config; senza profilo il comportamento resta identico (stringhe
+  // e soglie storiche invariate).
+  const prezzoMax = opts.prezzoMax ?? PREZZO_MAX;
+  const prezzoTarget = opts.prezzoTarget ?? PREZZO_TARGET;
+  const mqMin = opts.mqMin ?? MQ_MIN;
+  const quotaMin = opts.quotaMin ?? QUOTA_MIN;
+  const climaDeltaMin = opts.climaDeltaMin ?? CLIMA_DELTA_MIN;
+  // Filtro comuni: array/Set di slug (o nomi) → Set di slug ammessi.
+  // Assente o vuoto = tutti i comuni del fronte Colli.
+  const comuniAmmessi = opts.comuni && (Array.isArray(opts.comuni) || opts.comuni instanceof Set)
+    ? new Set([...opts.comuni].map((c) => String(c).trim().toLowerCase()))
+    : null;
   const out = { hard: [], soft: [], manca: [] };
   const add = (label, tipo, ok, evidenza = '') => {
     (tipo === 'hard' ? out.hard : out.soft).push({ label, tipo, ok, evidenza });
@@ -109,12 +122,15 @@ export function applyColli(ad, opts = {}) {
 
   // --- Hard: comune ammesso (gate geografico del fronte) ---
   const com = comuneColli(ad.comune) || comuneColli(ad.zona);
-  add('Comune nel fronte Colli', 'hard', Boolean(com), com ? `${com.name} (${com.provincia})` : `comune: ${ad.comune || 'n/d'}`);
+  const comOk = Boolean(com) && (!comuniAmmessi
+    || comuniAmmessi.has(String(com.slug || '').toLowerCase())
+    || comuniAmmessi.has(String(com.name || '').toLowerCase()));
+  add('Comune nel fronte Colli', 'hard', comOk, com ? `${com.name} (${com.provincia})` : `comune: ${ad.comune || 'n/d'}`);
 
   // --- Hard: prezzo entro il tetto ---
   const prezzo = Number(ad.prezzo);
-  const prezzoOk = Number.isFinite(prezzo) && prezzo > 0 && prezzo <= PREZZO_MAX;
-  add(`Prezzo ≤ ${PREZZO_MAX.toLocaleString('it-IT')} €`, 'hard', prezzoOk,
+  const prezzoOk = Number.isFinite(prezzo) && prezzo > 0 && prezzo <= prezzoMax;
+  add(`Prezzo ≤ ${prezzoMax.toLocaleString('it-IT')} €`, 'hard', prezzoOk,
     Number.isFinite(prezzo) ? `${prezzo.toLocaleString('it-IT')} €` : 'prezzo assente');
 
   // --- Hard: 2 camere ---
@@ -163,18 +179,23 @@ export function applyColli(ad, opts = {}) {
   // --- Hard: mq minimi (se dichiarati; fail-open se assenti) ---
   // Number(null) = 0: un campo ASSENTE non è "0 mq" (violazione inventata).
   const mq = ad.superficieMq == null || ad.superficieMq === '' ? NaN : Number(ad.superficieMq);
-  const mqOk = !Number.isFinite(mq) || mq >= MQ_MIN;
-  add(`Superficie ≥ ${MQ_MIN} mq (se nota)`, 'hard', mqOk, Number.isFinite(mq) ? `${mq} mq` : 'mq non dichiarati');
+  const mqOk = !Number.isFinite(mq) || mq >= mqMin;
+  add(`Superficie ≥ ${mqMin} mq (se nota)`, 'hard', mqOk, Number.isFinite(mq) ? `${mq} mq` : 'mq non dichiarati');
 
   // --- Hard: clima di luglio ≥ 5 °C sotto il quartiere Savena ---
   // Valutato da core/clima-colli.mjs (ERA5-Land) sulle coordinate dell'immobile
   // e timbrato in ad.clima PRIMA della profilatura. ok === null → non
   // valutabile (coordinate assenti o Open-Meteo irraggiungibile): non esclude
   // l'annuncio dalla vista, ma non può entrare nei "Selezionato".
+  // Con una soglia diversa dal default il verdetto si ricalcola dal deltaMax.
   const clima = ad.clima || null;
-  const climaOk = clima ? clima.ok : null;
+  const climaOk = clima
+    ? (Number.isFinite(Number(clima.deltaMax))
+      ? Number(clima.deltaMax) >= Number(climaDeltaMin)
+      : clima.ok)
+    : null;
   out.hard.push({
-    label: `Clima: luglio ≥ ${CLIMA_DELTA_MIN} °C sotto Savena`,
+    label: `Clima: luglio ≥ ${climaDeltaMin} °C sotto Savena`,
     tipo: 'hard',
     ok: climaOk === true,
     na: climaOk === null || climaOk === undefined,
@@ -182,7 +203,7 @@ export function applyColli(ad, opts = {}) {
       ? clima.motivazione
       : (clima ? clima.motivazione : 'criterio non calcolato (serve il geocoding)'),
   });
-  if (climaOk !== true) out.manca.push(`clima luglio (-${CLIMA_DELTA_MIN} °C vs Savena)`);
+  if (climaOk !== true) out.manca.push(`clima luglio (-${climaDeltaMin} °C vs Savena)`);
 
   // --- Hard: quota ≥ 600 m s.l.m. (D24) ---
   // Valutato da core/quota-colli.mjs (OpenTopoData srtm30m, fallback
@@ -190,9 +211,11 @@ export function applyColli(ad, opts = {}) {
   // PRIMA della profilatura. Stesso contratto fail-open del clima:
   // ok === null → non valutabile, non esclude ma impedisce 'Selezionato'.
   const quota = ad.quota || null;
-  const quotaOk = quota ? quota.ok : null;
+  const quotaOk = quota
+    ? (Number.isFinite(Number(quota.elev)) ? Number(quota.elev) >= Number(quotaMin) : quota.ok)
+    : null;
   out.hard.push({
-    label: `Quota ≥ ${QUOTA_MIN} m s.l.m.`,
+    label: `Quota ≥ ${quotaMin} m s.l.m.`,
     tipo: 'hard',
     ok: quotaOk === true,
     na: quotaOk === null || quotaOk === undefined,
@@ -200,7 +223,7 @@ export function applyColli(ad, opts = {}) {
       ? quota.motivazione
       : (quota ? quota.motivazione : 'criterio non calcolato (serve il geocoding)'),
   });
-  if (quotaOk !== true) out.manca.push(`quota ≥ ${QUOTA_MIN} m`);
+  if (quotaOk !== true) out.manca.push(`quota ≥ ${quotaMin} m`);
 
   const hardTot = out.hard.length;
   const hardOk = out.hard.filter((c) => c.ok).length;
@@ -232,8 +255,8 @@ export function applyColli(ad, opts = {}) {
     mTrek ? t.slice(Math.max(0, mTrek.index - 50), mTrek.index + 70).replace(/\s+/g, ' ').trim() : '');
   if (mTrek) score += BONUS.trekking.punti;
 
-  const sottoTarget = Number.isFinite(prezzo) && prezzo > 0 && prezzo <= PREZZO_TARGET;
-  add(`Prezzo ≤ ${PREZZO_TARGET.toLocaleString('it-IT')} € (target)`, 'soft', sottoTarget,
+  const sottoTarget = Number.isFinite(prezzo) && prezzo > 0 && prezzo <= prezzoTarget;
+  add(`Prezzo ≤ ${prezzoTarget.toLocaleString('it-IT')} € (target)`, 'soft', sottoTarget,
     Number.isFinite(prezzo) ? `${prezzo.toLocaleString('it-IT')} €` : 'prezzo assente');
   if (sottoTarget) score += BONUS.prezzoSottoTarget.punti;
 

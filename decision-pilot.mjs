@@ -1,4 +1,4 @@
-import { latestPortalOutput } from './core/output-files.mjs';
+import { latestPortalOutput, latestProfilePortalOutput } from './core/output-files.mjs';
 // ---------------------------------------------------------------------------
 // DECISION-MODEL (FASE STRUTTURALE DEL RADAR) — ranking additivo degli annunci
 // con il modello decisionale Alibaba (`decision-model`, Qwen Domain Model
@@ -47,7 +47,11 @@ function queueFlush() {
   return run;
 }
 
-const latestJson = (portal) => latestPortalOutput(__dirname, portal);
+// D64: --profile <id> legge l'archivio del profilo (archivio unico, suffisso).
+const PROFILE_ID = getOpt('--profile', process.env.RADAR_PROFILE_ID || null);
+const latestJson = (portal) => (PROFILE_ID
+  ? latestProfilePortalOutput(__dirname, portal, PROFILE_ID)
+  : latestPortalOutput(__dirname, portal));
 
 // Annunci dell'ultimo run per portale, con esiti/flip/vision come nel build.
 // immobiliare.it è standalone (niente adapter.mjs): incluso per nome.

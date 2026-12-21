@@ -21,6 +21,10 @@ import path from 'node:path';
 
 export const HEARTBEAT_FILE = '.run.heartbeat.json';
 export const HEARTBEAT_INTERVAL_MS = 15000;
+
+// Battito del run di profilo (D64): l'archivio è unico, il profilo va nel nome.
+export const heartbeatFileName = (profileId = null) =>
+  (profileId ? `.run.heartbeat-${profileId}.json` : HEARTBEAT_FILE);
 // Un run può stare minuti su un solo dettaglio pesante (foto, geocode), ma non
 // un'ora senza mai aggiornare la fase. Oltre questa età il worker è "appeso".
 export const STALL_MAX_AGE_MS = 20 * 60 * 1000;
@@ -69,8 +73,8 @@ export function isStalled(hb, { maxAgeMs = STALL_MAX_AGE_MS, nowMs = Date.now() 
 // Avvia il battito periodico. `getSnapshot()` è richiamato a ogni tick (deve
 // essere economico e non lanciare: un errore è ignorato, il battito continua).
 // Ritorna { beat(snapshot), stop() }. `beat` scrive subito (cambio di fase).
-export function startHeartbeat(outputDir, getSnapshot = () => ({}), { intervalMs = HEARTBEAT_INTERVAL_MS, log = () => {} } = {}) {
-  const file = path.join(outputDir, HEARTBEAT_FILE);
+export function startHeartbeat(outputDir, getSnapshot = () => ({}), { intervalMs = HEARTBEAT_INTERVAL_MS, log = () => {}, profileId = null } = {}) {
+  const file = path.join(outputDir, heartbeatFileName(profileId));
   let timer = null;
   const beat = (override) => {
     try {

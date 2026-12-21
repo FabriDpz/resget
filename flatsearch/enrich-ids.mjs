@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launchPortal, dismissCookies, gotoResilient, humanPause, log, sleep, rand, BlockedError } from '../core/human.mjs';
+import { listProfileOutputFiles } from '../core/output-files.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
@@ -18,10 +19,8 @@ const hasFlag = (f) => argv.includes(f);
 const getOpt = (f, def) => { const i = argv.indexOf(f); return i >= 0 && argv[i + 1] ? argv[i + 1] : def; };
 
 const outDir = path.join(HERE, 'output');
-const latest = () => {
-  const f = fs.readdirSync(outDir).filter((x) => x.startsWith('annunci-') && x.endsWith('.json')).sort();
-  return f.length ? path.join(outDir, f[f.length - 1]) : null;
-};
+const PROFILE = getOpt('--profile', null);
+const latest = () => listProfileOutputFiles(outDir, PROFILE)[0]?.path ?? null;
 const FILE = getOpt('--resume', null) || latest();
 if (!FILE || !fs.existsSync(FILE)) throw new Error('Nessun JSON annunci: usa --resume <json>');
 

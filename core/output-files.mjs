@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileBelongsToProfile, parseOutputName } from './profile-files.mjs';
 
 // Newest first; equal mtimes use the filename, independently of directory order.
 export function listOutputFiles(dir, pattern = /^annunci-.*\.json$/i) {
@@ -19,14 +20,29 @@ export function listOutputFiles(dir, pattern = /^annunci-.*\.json$/i) {
   return files.sort((a, b) => b.mtimeMs - a.mtimeMs || (a.name < b.name ? 1 : a.name > b.name ? -1 : 0));
 }
 
+// File di output del profilo: suffissati col suo id +, per i profili di base,
+// i legacy senza suffisso (archivio unico: nessuna cartella per profilo).
+export function listProfileOutputFiles(dir, profileId, pattern = /^annunci-.*\.json$/i) {
+  const all = listOutputFiles(dir, pattern);
+  if (!profileId) return all;
+  return all.filter((f) => fileBelongsToProfile(f.name, profileId));
+}
+
 export const latestOutputFile = (dir, pattern) => listOutputFiles(dir, pattern)[0]?.path ?? null;
 export const latestPortalOutput = (root, portal) => latestOutputFile(path.join(root, portal, 'output'));
-export function latestCompletePortalOutput(root, portal, { log = () => {} } = {}) {
+export const latestProfilePortalOutput = (root, portal, profileId) =>
+  listProfileOutputFiles(path.join(root, portal, 'output'), profileId)[0]?.path ?? null;
+
+export function latestCompletePortalOutput(root, portal, { log = () => {}, profileId = null } = {}) {
   const dir = path.join(root, portal, 'output');
-  for (const file of listOutputFiles(dir)) {
-    const stamp = /^annunci-(.+)\.json$/i.exec(file.name)?.[1];
+  for (const file of listProfileOutputFiles(dir, profileId)) {
+    const parsed = parseOutputName(file.name);
+    const stamp = parsed?.stamp;
     if (!stamp) continue;
-    const summaryPath = path.join(dir, `run-summary-${stamp}.json`);
+    const summaryPath = path.join(
+      dir,
+      parsed.profileId ? `run-summary-${stamp}-${parsed.profileId}.json` : `run-summary-${stamp}.json`,
+    );
     if (!fs.existsSync(summaryPath)) return file.path;
 
     let summary;

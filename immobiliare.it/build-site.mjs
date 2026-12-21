@@ -9,6 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { listProfileOutputFiles } from '../core/output-files.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const OUTPUT_DIR = path.join(__dirname, 'output');
@@ -19,12 +20,13 @@ const getOpt = (name, def) => {
   return i >= 0 && args[i + 1] ? args[i + 1] : def;
 };
 const RESUME = getOpt('--resume', null);
+const PROFILE = getOpt('--profile', null);
 const OUT_DIR = path.resolve(getOpt('--out', path.join(__dirname, 'site')));
 
 function latestJson() {
-  const files = fs.readdirSync(OUTPUT_DIR).filter((f) => /^annunci-.*\.json$/i.test(f)).sort();
-  if (!files.length) throw new Error(`Nessun annunci-*.json in ${OUTPUT_DIR}`);
-  return path.join(OUTPUT_DIR, files[files.length - 1]);
+  const files = listProfileOutputFiles(OUTPUT_DIR, PROFILE);
+  if (!files.length) throw new Error(`Nessun annunci-*.json${PROFILE ? ` per il profilo ${PROFILE}` : ''} in ${OUTPUT_DIR}`);
+  return files[0].path;
 }
 
 const jsonPath = RESUME ? path.resolve(RESUME) : latestJson();

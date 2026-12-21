@@ -961,3 +961,52 @@ button, a, summary, select, input, label { touch-action: manipulation; }
 .table-pagination button { padding:8px 12px; cursor:pointer; }
 .table-pagination button:disabled { opacity:.45; cursor:default; }
 .table-pagination span { font-size: .9rem; color:var(--muted); }
+
+/* ---- Profili di selezione (D65): area profilo + maschera parametri ---- */
+.profile-portal { border-left: 3px solid var(--accent); }
+.portal-meta .badge { margin-left: 2px; }
+.prof-card h3 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.prof-form { display: flex; flex-direction: column; gap: 12px; margin-top: 10px; }
+.prof-form-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 10px 14px; align-items: end;
+}
+.prof-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.prof-field-chk { grid-column: span 2; flex-direction: row; align-items: center; gap: 8px; flex-wrap: wrap; }
+.prof-label { font: 600 calc(12px * var(--fs, 1))/1.2 "Segoe UI", system-ui, sans-serif; color: var(--muted); }
+.prof-field input[type="number"] {
+  width: 100%; box-sizing: border-box; padding: 7px 9px;
+  border: 1px solid var(--line); border-radius: 8px;
+  background: var(--panel); color: var(--ink);
+  font: 500 calc(13px * var(--fs, 1))/1.2 "Segoe UI", system-ui, sans-serif;
+}
+.prof-field input[type="number"]:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.prof-unit { font-size: calc(11.5px * var(--fs, 1)); color: var(--muted); white-space: nowrap; }
+.prof-comuni { grid-column: 1 / -1; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 0; }
+.prof-comuni legend { padding: 0 6px; font: 600 calc(12px * var(--fs, 1))/1.2 "Segoe UI", system-ui, sans-serif; color: var(--muted); }
+.prof-comuni {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 4px 10px;
+}
+.prof-comune { display: flex; align-items: center; gap: 6px; font-size: calc(12.5px * var(--fs, 1)); min-width: 0; }
+.prof-comune input { accent-color: var(--accent); flex: 0 0 auto; }
+.prof-badge { display: inline-block; margin: 6px 0; }
+.prof-cmd { align-items: center; flex-wrap: wrap; }
+.prof-cmd code { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; }
+.prof-cmd-danger code { border-left: 3px solid var(--rosso); }
+.prof-run { margin: 10px 0 0; font-size: calc(12.5px * var(--fs, 1)); }
+.prof-run b { font-weight: 700; }
+.prof-run code { user-select: all; }
+@media (max-width: 620px) {
+  .prof-form-grid { grid-template-columns: minmax(0, 1fr); }
+  .prof-field-chk { grid-column: auto; }
+  .prof-comuni { grid-template-columns: minmax(0, 1fr); }
+  .prof-cmd button { width: 100%; }
+}
+
+/* Admin › Profili: audit richiudibile e riga purge */
+.adm-audit { margin-top: 12px; }
+.adm-audit summary { cursor: pointer; font: 600 calc(12.5px * var(--fs, 1))/1.3 "Segoe UI", system-ui, sans-serif; color: var(--muted); }
+.adm-audit[open] summary { margin-bottom: 8px; }
+.adm-prof-purge td { background: var(--detail-bg); padding-top: 4px; padding-bottom: 8px; }
+.adm-prof-purge code { user-select: all; }
+#adm-prof-form:not(:empty) { margin-top: 14px; }

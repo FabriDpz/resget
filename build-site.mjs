@@ -1,4 +1,4 @@
-import { latestCompletePortalOutput, listOutputFiles, observationTime } from './core/output-files.mjs';
+import { latestCompletePortalOutput, listProfileOutputFiles, latestProfilePortalOutput, observationTime } from './core/output-files.mjs';
 // ---------------------------------------------------------------------------
 // Generatore del sito statico UNIFICATO multi-portale (punto sintetico GLOBAL).
 // Uso: node build-site.mjs [--out <dir>] [--no-ledger]
@@ -19,7 +19,12 @@ import { sanitizeZona, zonaFromDescrizione, bedroomsFromText } from './core/sche
 import { fillTelefono } from './core/phone.mjs';
 import { analyzeFlip } from './core/flip.mjs';
 import { detectNonResidential, applyProfiles, detectAuction, detectAffitto, leadAffittoPrivato } from './core/filters.mjs';
-import { valuta } from './core/valutatore.mjs';
+import { valuta, valutaProfilo } from './core/valutatore.mjs';
+import { loadActiveProfilesSafe } from './core/profiles-db.mjs';
+import { buildProfilesPayload } from './core/profiles-payload.mjs';
+import { isProfileId } from './core/profiles.mjs';
+import { d1Client } from './core/d1-api.mjs';
+import { settingsEnv } from './core/settings.mjs';
 import { loadLearnedRules } from './core/filters-learned-load.mjs';
 import { MIN_POI_RANK } from './core/poi-config.mjs';
 // detectAuction: anche il backfill telefono salta le aste (il numero nel testo
@@ -39,6 +44,7 @@ import {
 // D38: registri macchina e ledger su D1 dev (RADAR_REGISTRY_ENV). La forma
 // dei dati è identica ai vecchi JSON: i consumatori qui sotto non cambiano.
 import { loadRegistri } from './core/registri.mjs';
+import { kvStore } from './core/registry-store.mjs';
 import { loadLedgerD1, saveLedgerD1 } from './core/ledger-store.mjs';
 import { buildLifullHistoryIndex, recoverHistoricalText } from './core/lifull-history.mjs';
 
@@ -52,11 +58,64 @@ const OUT_DIR = path.resolve(getOpt('--out', path.join(__dirname, 'site')));
 // Soglie geografiche: stessi default del runner (requisiti §2).
 const MAX_KM = parseFloat(getOpt('--max-km', '3'));
 const MIN_POI = parseFloat(getOpt('--min-poi', String(MIN_POI_RANK)));
+// Flag passati a mano sulla riga di comando: solo allora vincono sul parametro
+// del profilo (core/valutatore.mjs, valutaProfilo).
+const KM_OPT_CLI = args.includes('--max-km');
+const POI_OPT_CLI = args.includes('--min-poi');
 // Ledger temporale unificato: memoria tra run (firstSeen, prezzi, sparizioni).
 // --no-ledger: build effimera (test/preview) senza leggere né scrivere memoria.
 const NO_LEDGER = args.includes('--no-ledger');
 const LEDGER_FILE = path.join(__dirname, 'ledger.json');
 const ledger = NO_LEDGER ? null : await loadLedgerD1('ledger', LEDGER_FILE);
+
+// D65 — profili di selezione: senza --profile la build pubblica TUTTI i profili
+// attivi (i 4 base + eventuali custom da Admin); con --profile <id> pubblica
+// solo quel profilo (ricalcolo/raccolta mirata, run-profile.mjs). Il profilo è
+// un'astrazione: archivio unico per portale, il profilo viaggia nel suffisso
+// del nome file (`annunci-<stamp>-<id>.json`) e nei parametri della build.
+const PROFILE = getOpt('--profile', '') || null;
+if (PROFILE && args.includes('--profile') && !isProfileId(PROFILE)) {
+  console.error(`[profili] id non valido: "${PROFILE}" (slug: a-z, 0-9 e trattino, 2-32 caratteri).`);
+  process.exit(1);
+}
+const profileState = await loadActiveProfilesSafe(d1Client(settingsEnv()));
+const profilesActive = profileState.profiles.filter((p) => p.valid !== false);
+// Ultimo esito per profilo (`profile_runs`, D1 dev): fail-open, serve solo al
+// sito per mostrare stato/data dell'ultimo run accanto al profilo.
+async function loadProfileRunsSafe() {
+  try {
+    const store = kvStore(d1Client('dev'), 'profile_runs');
+    const data = await store.load();
+    return data && typeof data === 'object' && !Array.isArray(data) ? data : {};
+  } catch { return {}; }
+}
+const profileRuns = await loadProfileRunsSafe();
+// La sorgente della sezione Colli è UN profilo (payload.colli è singolo):
+// senza --profile è il primo profilo colli attivo (di base `colline`); con
+// --profile <colli> diventa quello indicato. `--profile` non restringe gli
+// annunci: l'archivio è unico e tutte le aree del sito restano pubblicate.
+let colliProfile = profilesActive.find((p) => p.kind === 'colli') || null;
+if (PROFILE) {
+  const selected = profilesActive.find((p) => p.id === PROFILE);
+  if (!selected) {
+    const known = profilesActive.map((p) => p.id).join(', ') || 'nessuno';
+    console.error(`[profili] "${PROFILE}" non esiste o è eliminato (attivi: ${known}).`);
+    process.exit(1);
+  }
+  if (selected.kind === 'colli') colliProfile = selected;
+  console.log(`[profili] build mirata su ${selected.id} («${selected.name}», ${selected.kind})`);
+}
+console.log(`[profili] ${profilesActive.length} attivi da ${profileState.source}: ${profilesActive.map((p) => p.id).join(', ')}${colliProfile ? ` — sezione colli: ${colliProfile.id}` : ''}`);
+const sellProfiles = profilesActive.filter((p) => p.kind === 'vendita');
+// Mappa esiti per annuncio (chiave `portale:id`) → `{ [profileId]: [esito, motivazione] }`:
+// resta fuori dagli annunci pubblicati (costa meno del 1% del catalogo).
+const esitiPerProfilo = new Map();
+const esitiOf = (ad) => {
+  const key = `${ad.portale}:${ad.id}`;
+  let row = esitiPerProfilo.get(key);
+  if (!row) { row = {}; esitiPerProfilo.set(key, row); }
+  return row;
+};
 
 // Registri macchina da D1 (D38). Fail-closed: D1 irraggiungibile → la build
 // si ferma con messaggio chiaro (mai dati parziali spacciati per completi).
@@ -146,7 +205,10 @@ const DEFERRED = [
   { id: 'invimit', name: 'Invimit', motivo: 'Vetrina aste RAN/confronto competitivo (schede PDF): sezione Aste dedicata.' },
 ];
 
-const latestJson = (portal) => latestCompletePortalOutput(__dirname, portal, { log: console.warn });
+// Con --profile si legge l'ultimo output COMPLETO di quel profilo (suffisso
+// `-<id>`; per i 4 base valgono anche i legacy senza suffisso). Senza flag
+// resta il comportamento storico: l'ultimo output completo del portale.
+const latestJson = (portal) => latestCompletePortalOutput(__dirname, portal, { log: console.warn, profileId: PROFILE });
 
 // Indice storico Lifull per il recupero testo delle card cieche mitula/trovit
 // (gemello informato sparito dal feed: Roveri→CSP, Musiano→locato 2030).
@@ -228,6 +290,19 @@ for (const p of ACTIVE) {
     if (next.esito !== a.esito || next.esitoSma !== a.esitoSma) changed++;
     Object.assign(a, next);
     a.valutazione = { policyVersion: v.policyVersion, stadio: v.stadio, fattiRichiesti: v.fattiRichiesti };
+    // D65 — esiti di TUTTI i profili vendita attivi (i 4 base + custom): un
+    // applyFilters per profilo, parametri dal profilo (valutaProfilo). I campi
+    // storici esito/esitoSma/esitoMic restano sopra per i consumatori vecchi.
+    const row = esitiOf(a);
+    for (const prof of sellProfiles) {
+      // I parametri geografici del profilo vincono sui flag CLI solo se
+      // passati esplicitamente (--max-km/--min-poi): altrimenti decide il profilo.
+      const opts = { regoleImparate };
+      if (KM_OPT_CLI) opts.maxKm = MAX_KM;
+      if (POI_OPT_CLI) opts.minPoi = MIN_POI;
+      const r = valutaProfilo(a, prof, opts);
+      row[prof.id] = [r.esito, r.motivazione];
+    }
     // Lead privati da affitto (regola utente 23/11): esclusi da BIG/SMA ma
     // contattabili manualmente se il privato fosse interessato a vendere.
     // Il "privato" è caso per caso: registro verifiche manuali > flag adapter.
@@ -363,15 +438,24 @@ if (ledger) {
 // applyColli) e lo pubblica in payload.colli. Se la cartella non esiste o non
 // ha run, la chiave resta null e il sito mostra solo l'avviso informativo.
 // ---------------------------------------------------------------------------
-function buildColli() {
-  let f = latestJson('colli');
+function buildColli(profilo) {
+  // D65: il fronte colli è un profilo (di base `colline`) — archivio unico,
+  // il profilo va nel suffisso del nome (i legacy senza suffisso restano validi).
+  const COLLI_PROFILE = profilo?.id || 'colline';
+  const P = profilo?.params || {};
+  const prezzoMax = P.prezzoMax ?? PREZZO_MAX;
+  const prezzoTarget = P.prezzoTarget ?? PREZZO_TARGET;
+  const quotaMin = P.quotaMin ?? QUOTA_MIN;
+  const climaDeltaMin = P.climaDeltaMin ?? CLIMA_DELTA_MIN;
+  const comuniCount = Array.isArray(P.comuni) && P.comuni.length ? P.comuni.length : COMUNI_COLLI.length;
+  let f = latestProfilePortalOutput(__dirname, 'colli', COLLI_PROFILE);
   // Run bloccato (403/anti-bot): il runner scrive annunci-*.json vuoto.
   // Il sito non deve perdere i dati dell'ultimo run riuscito: si risale
   // all'ultimo file non vuoto e si segnala il blocco.
   let blockedNote = null;
   const outDir = path.join(__dirname, 'colli', 'output');
   if (f && JSON.parse(fs.readFileSync(f, 'utf8')).length === 0 && fs.existsSync(outDir)) {
-    const summaries = fs.readdirSync(outDir).filter((x) => /^run-summary-.*\.json$/.test(x));
+    const summaries = listProfileOutputFiles(outDir, COLLI_PROFILE, /^run-summary-.*\.json$/i).map((x) => x.name);
     const latestSum = summaries.map((x) => ({ x, m: fs.statSync(path.join(outDir, x)).mtimeMs }))
       .sort((a, b) => b.m - a.m)[0];
     if (latestSum) {
@@ -380,7 +464,7 @@ function buildColli() {
         if (s.blocked) blockedNote = { at: s.startedAt, reason: s.blocked };
       } catch { /* summary illeggibile: niente nota */ }
     }
-    const nonVuoti = listOutputFiles(outDir).filter(({ path: file }) => {
+    const nonVuoti = listProfileOutputFiles(outDir, COLLI_PROFILE).filter(({ path: file }) => {
       try { return JSON.parse(fs.readFileSync(file, 'utf8')).length > 0; } catch { return false; }
     });
     if (nonVuoti.length) {
@@ -396,17 +480,25 @@ function buildColli() {
         mediaMax: +c.riferimento.mediaMax.toFixed(1),
         mediaMin: c.riferimento.mediaMin != null ? +c.riferimento.mediaMin.toFixed(1) : null,
         elev: c.riferimento.elev,
-        deltaMin: CLIMA_DELTA_MIN,
+        deltaMin: climaDeltaMin,
         anni: `${CLIMA_ANNO_INIZIO}-${CLIMA_ANNO_FINE}`,
       } : null;
     } catch { return null; }
   })();
   if (!f) {
     console.warn('[colli] nessun output: sezione vuota (esegui node colli/scrape.mjs)');
-    return { ads: [], totale: 0, selezionati: 0, quasi: 0, esclusi: 0, source: null, riferimentoClima: clima, comuni: COMUNI_COLLI.length, quotaMin: QUOTA_MIN, prezzoMax: PREZZO_MAX, prezzoTarget: PREZZO_TARGET };
+    return { ads: [], totale: 0, selezionati: 0, quasi: 0, esclusi: 0, source: null, riferimentoClima: clima, comuni: comuniCount, quotaMin, prezzoMax, prezzoTarget };
   }
   const raw = JSON.parse(fs.readFileSync(f, 'utf8'));
-  const ads = raw.map((a) => ({ ...a, portale: a.portale || 'colli' }));
+  // D65 — riprofilatura CORRENTE: il file su disco è già profilato col profilo
+  // del run (core/runner), ma i parametri Colli possono essere cambiati dal
+  // sito dopo la raccolta: si riapplica applyColli coi parametri del profilo
+  // pubblicato (stessa funzione del runner: una sola fonte di verità).
+  const ads = raw.map((a) => {
+    const ad = { ...a, portale: a.portale || 'colli' };
+    const r = valutaProfilo(ad, profilo, { regoleImparate });
+    return Object.assign(ad, { esitoColli: r.esito, motivazioneColli: r.motivazione, colli: r.colli });
+  });
   const sel = ads.filter((a) => a.esitoColli === 'Selezionato');
   const quasi = ads.filter((a) => a.esitoColli === 'Quasi idoneo')
     .sort((a, b) => (b.colli?.quasiRank ?? 0) - (a.colli?.quasiRank ?? 0));
@@ -420,14 +512,14 @@ function buildColli() {
     source: path.basename(f),
     observedAt: observationTime(raw),
     riferimentoClima: clima,
-    comuni: COMUNI_COLLI.length,
-    quotaMin: QUOTA_MIN,
-    prezzoMax: PREZZO_MAX,
-    prezzoTarget: PREZZO_TARGET,
+    comuni: comuniCount,
+    quotaMin,
+    prezzoMax,
+    prezzoTarget,
     ultimoBlocco: blockedNote,
   };
 }
-const colli = buildColli();
+const colli = colliProfile ? buildColli(colliProfile) : null;
 
 const payload = {
   generatedAt: new Date().toISOString(),
@@ -435,6 +527,18 @@ const payload = {
   portals,
   // Fronte collinare/appenninico: sezione separata, fuori da global e ledger.
   colli,
+  // D65 — profili di selezione: esiti per profilo in posizione parallela a
+  // global.ads (forma compatta [esito, motivazione]); i colli restano nella
+  // sezione dedicata, qui solo i loro conteggi.
+  profiles: buildProfilesPayload({
+    profiles: profilesActive,
+    ads: globalAds,
+    esiti: esitiPerProfilo,
+    colliProfileId: colliProfile?.id || null,
+    colliCounts: colli ? { totale: colli.totale, selezionati: colli.selezionati, quasi: colli.quasi } : null,
+  }),
+  // Ultimo run per profilo (id → record): additivo, tollerato assente.
+  profileRuns,
   global: { ads: globalAds, totaleLordo: allAds.length, duplicatiRimossi: removed, multiPortale: multi },
   // Lead privati da affitto: sezione dedicata (contatto manuale off-market).
   leadAffitti: leadAds,
@@ -475,6 +579,8 @@ fs.copyFileSync(path.join(__dirname, 'core', 'motivi-scarto-core.js'), path.join
 // D48: gemello UMD del motore di dedup per il check duplicati nel browser.
 fs.copyFileSync(path.join(__dirname, 'core', 'dup-core.js'), path.join(OUT_DIR, 'dup-core.js'));
 fs.copyFileSync(path.join(__dirname, 'core', 'scarti-identita.js'), path.join(OUT_DIR, 'scarti-identita.js'));
+// D65: codici motivo derivati dalla motivazione (gemello UMD di reason-codes.mjs).
+fs.copyFileSync(path.join(__dirname, 'core', 'reason-codes-core.js'), path.join(OUT_DIR, 'reason-codes-core.js'));
 
 // Catalog filenames and asset versions depend on content, preserving the cache
 // for unchanged UI assets when only the property data changes.

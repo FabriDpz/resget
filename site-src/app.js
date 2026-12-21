@@ -137,7 +137,7 @@
     return;
   }
 
-  const state = { portal: 'global', view: 'dashboard', sortKey: null, sortDir: 1, expanded: null, chatFilter: null, chatRank: null, extra: '', mostraScarti: false, selected: new Set() };
+  const state = { portal: 'global', view: 'dashboard', profile: '', sortKey: null, sortDir: 1, expanded: null, chatFilter: null, chatRank: null, extra: '', mostraScarti: false, selected: new Set() };
 
   // Cache di derivazione: un render chiama rows() decine di volte (contatori
   // sidebar, righe, KPI, selezioni). Le liste operative si calcolano una volta
@@ -167,7 +167,7 @@
     if (f.chiavi === undefined) f.chiavi = SC.chiaviAd(a);
     return f.chiavi;
   };
-  const derivKey = (nome) => `${nome}\u0001${state.portal}\u0001${state.view}\u0001${state.mostraScarti ? 1 : 0}`;
+  const derivKey = (nome) => `${nome}\u0001${state.portal}\u0001${state.profile}\u0001${state.view}\u0001${state.mostraScarti ? 1 : 0}`;
 
   // ------------------------------------------------------------- scarti manuali
   // Pulsante 🗑 per nascondere annunci già valutati (es. posizione reale fuori
@@ -181,6 +181,96 @@
   // Assente => la funzione si spegne da sola: il sito resta usabile anche se
   // il file non è stato copiato dal build.
   const DUP = window.RADAR_DUP;
+  // Codici stabili dei motivi (gemello UMD di core/reason-codes.mjs) e
+  // profili di selezione pubblicati nel payload (D65). Assenti => il sito
+  // resta usabile con i soli profili storici BIG/SMA/MIC.
+  const RC = window.RADAR_REASON_CODES;
+  const PF = D.profiles || null;
+  // ---- profili di selezione (D65) ----
+  // Un profilo è un'astrazione: stessi annunci (`global.ads`), per profilo
+  // solo la coppia [esito, motivazione] in posizione parallela. `state.profile`
+  // = id del profilo dell'area corrente ('' = viste storiche GLOBAL).
+  // Ultimo stato letto da /api/profiles (solo hash per profilo, per il badge).
+  const PROFS = { apiHash: {}, list: null, source: '', loaded: false, busy: false };
+  const profIds = () => (Array.isArray(PF?.active) ? PF.active : []);
+  const profItem = (id = state.profile) => (PF && id ? (PF.items?.[id] || null) : null);
+  const profVendita = () => profIds().map(profItem).filter((p) => p && p.kind === 'vendita' && p.ads);
+  const profColli = () => profIds().map(profItem).find((p) => p && p.kind === 'colli' && p.published) || null;
+  const profName = (id) => (PF?.items?.[id]?.name || id || '');
+  // Indice annuncio → posizione nel pool del profilo (una mappa per pool): la
+  // coppia esito sta in `items[id].ads.esiti[i]`. I profili vendita valutano
+  // `global.ads`, il profilo colli gli annunci del fronte Colli. Annuncio
+  // assente (duplicato fuso) o profilo senza esiti → null, il chiamante ricade
+  // sui campi storici.
+  const profPool = (id = state.profile) => (profItem(id)?.kind === 'colli' ? (D.colli?.ads || []) : (D.global?.ads || []));
+  const profIdxCache = new Map();
+  const profIdx = (id = state.profile) => {
+    const key = profItem(id)?.kind === 'colli' ? 'colli' : 'global';
+    if (profIdxCache.has(key)) return profIdxCache.get(key);
+    const m = new Map();
+    const ads = profPool(id);
+    for (let i = 0; i < ads.length; i += 1) m.set(`${ads[i].portale}:${ads[i].id}`, i);
+    profIdxCache.set(key, m);
+    return m;
+  };
+  const profPair = (a, id = state.profile) => {
+    const p = profItem(id);
+    if (!p) return null;
+    if (p.kind === 'colli') {
+      // Il profilo colli pubblicato È la sorgente di D.colli (build-site
+      // riapplica valutaProfilo): esito e motivazione stanno sull'annuncio.
+      if (a?.esitoColli) return [a.esitoColli, a.motivazioneColli || ''];
+      return null;
+    }
+    if (!p.ads) return null;
+    const i = profIdx(id).get(`${a?.portale}:${a?.id}`);
+    if (i == null) return null;
+    const e = p.ads.esiti?.[i];
+    return Array.isArray(e) ? e : null;
+  };
+  const profEsito = (a, id = state.profile) => profPair(a, id)?.[0] ?? null;
+  const profMotiv = (a, id = state.profile) => profPair(a, id)?.[1] || '';
+  // Motivo leggibile di un annuncio nel profilo: [esito, motivazione].
+  const profMotivoDi = (a, id = state.profile) => {
+    const es = profEsito(a, id);
+    return es ? { esito: es, motivazione: profMotiv(a, id) } : null;
+  };
+  const profCodes = (a, id = state.profile) => {
+    const m = profMotiv(a, id);
+    return m && RC ? RC.reasonCodes(m) : [];
+  };
+  const profIncompleta = (a, id = state.profile) => profiloIncompleteDi(profEsito(a, id), profMotiv(a, id));
+  // Badge «parametri modificati — da applicare»: hash salvato ≠ pubblicato.
+  const profPending = (id = state.profile) => {
+    const p = profItem(id);
+    const saved = PROFS.apiHash[id];
+    return Boolean(p && saved && saved !== p.paramsHash);
+  };
+  // Parametri salvati scaricati da /api/profiles (sorgente della maschera:
+  // include profili non ancora pubblicati e le modifiche non ancora in build).
+  const profSaved = (id = state.profile) => (PROFS.list || []).find((x) => x.id === id) || null;
+  // Profili pubblicati con parametri più recenti di quelli in build: il badge
+  // «parametri modificati — da applicare» è mostrato sul gruppo in sidebar e
+  // nella maschera. Confronto per singolo profilo (publishedHash è aggregato).
+  const profParams = (id = state.profile) => { const s = profSaved(id); return (s && s.params) || profItem(id)?.params || null; };
+  // Carica i profili salvati dall'API (solo hash + parametri; fail-open: il
+  // sito resta usabile anche offline o con server solo statico).
+  async function loadProfs() {
+    if (PROFS.loaded || PROFS.busy) return PROFS.list || [];
+    PROFS.busy = true;
+    try {
+      const res = await apiFetch('/api/profiles');
+      if (res.ok && Array.isArray(res.body?.profiles)) {
+        PROFS.list = res.body.profiles;
+        PROFS.source = res.body.source || '';
+        PROFS.apiHash = {};
+        for (const p of PROFS.list) if (p && p.id && p.paramsHash) PROFS.apiHash[p.id] = p.paramsHash;
+        PROFS.loaded = true;
+      }
+    } catch { /* rete assente: maschera sui parametri del payload */ }
+    finally { PROFS.busy = false; }
+    return PROFS.list || [];
+  }
   const MOTIVO_MAX = 2000;
   // Il motivo lungo resta nel registro e nel title: in tabella si legge il
   // primo tratto (righe leggibili, nessuna cella alta 2000 caratteri).
@@ -1707,10 +1797,14 @@
     || (String(codice).startsWith('non-mappata:') ? 'Altro (non classificato)' : String(codice));
   // Opzioni del filtro «Motivo»: i codici presenti nelle righe della vista,
   // ordinati per frequenza (il più frequente è il primo che interessa).
-  function motiviAutoOptions() {
+  // `rows`/`codesOf` permettono di riusarle per l'area di un profilo (esiti
+  // paralleli in PF.items[id]): i chiamanti storici restano invariati.
+  function motiviAutoOptions(rows = null, codesOf = null) {
+    const lista = rows || VIEWS.esclusi.rows();
+    const codici = codesOf || ((a) => a.reasonCodes || []);
     const conta = new Map();
-    for (const a of VIEWS.esclusi.rows()) {
-      for (const c of (a.reasonCodes || [])) conta.set(c, (conta.get(c) || 0) + 1);
+    for (const a of lista) {
+      for (const c of (codici(a) || [])) conta.set(c, (conta.get(c) || 0) + 1);
     }
     return [...conta.entries()].sort((x, y) => y[1] - x[1]).map(([c]) => c);
   }
@@ -1735,19 +1829,22 @@
     /^Camere da letto: \? \(/,
   ];
   const datoMancante = (pezzo) => MOTIVI_DATO_MANCANTE.some((r) => r.test(pezzo));
-  const profiloIncompleto = (a, esitoKey, motivKey) => {
-    if (a[esitoKey] === 'Selezionato') return false;
-    const pezzi = String(a[motivKey] || '').split('; ').map((x) => x.trim())
+  // Dati espliciti (esito/motivazione) → predicato D61; variante usata anche
+  // dagli esiti paralleli dei profili.
+  const profiloIncompleteDi = (esito, motivazione) => {
+    if (esito === 'Selezionato') return false;
+    const pezzi = String(motivazione || '').split('; ').map((x) => x.trim())
       .filter((x) => x && x !== 'Tutti i criteri soddisfatti');
     return pezzi.length > 0 && pezzi.every(datoMancante);
   };
+  const profiloIncompleto = (a, esitoKey, motivKey) => profiloIncompleteDi(a[esitoKey], a[motivKey]);
   const selezioneIncompleta = (a) => profiloIncompleto(a, 'esito', 'motivazione')
     || profiloIncompleto(a, 'esitoSma', 'motivazioneSma')
     || profiloIncompleto(a, 'esitoMic', 'motivazioneMic');
-  function motivoAutoCell(a) {
-    const codici = a.reasonCodes || [];
-    const cats = codici.map((c) => `<span class="badge info" title="${esc(c)}">${esc(motivoAutoLabel(c))}</span>`).join(' ');
-    const testo = String(a.motivazione || '').trim();
+  function motivoAutoCell(a, esito, motiv, codici) {
+    const cs = codici || a.reasonCodes || [];
+    const cats = cs.map((c) => `<span class="badge info" title="${esc(c)}">${esc(motivoAutoLabel(c))}</span>`).join(' ');
+    const testo = String(motiv !== undefined ? motiv : (a.motivazione || '')).trim();
     const breve = testo.length > MOTIVO_TRONCA ? `${testo.slice(0, MOTIVO_TRONCA)}…` : testo;
     return `${cats ? `<div class="motivo-cats">${cats}</div>` : ''}${breve ? `<span class="motivo-testo" title="${esc(testo)}">${esc(breve)}</span>` : (cats ? '' : '—')}`;
   }
@@ -2963,6 +3060,60 @@
         col('flip', 'FLIP', (a) => a.flip?.candidato ? badge(num(a.flip.roi, 1) + '%', a.flip.semaforo) : '—', (a) => a.flip?.candidato ? a.flip.roi : null, true),
       ],
     },
+    // ---- viste dell'area profilo (D65): stessi annunci del pool GLOBAL, esito
+    // e motivazione letti dall'esito parallelo del profilo attivo (PF.items).
+    // Un profilo colli non ha esiti paralleli: la sua area riusa il fronte D15.
+    profSel: {
+      profiled: true,
+      rows: () => targetAds().filter((a) => profEsito(a) === 'Selezionato'),
+      sortKey: 'pmq', sortDir: 1,
+      cols: () => [
+        col('esito', 'Esito', (a) => badge(profEsito(a) || '—', profEsito(a)), (a) => profEsito(a) || ''),
+        ...(isGlobal() ? [fonteCol()] : []),
+        ...(dupCol() ? [dupCol()] : []),
+        ...baseCols(),
+        col('rankPoi', 'Rank POI', (a) => profEsito(a) === 'Selezionato' ? num(a.poi?.rank) : '', (a) => a.poi?.rank, true),
+      ],
+    },
+    profEsclusi: {
+      profiled: true,
+      rows: () => targetAds().filter((a) => profEsito(a) !== 'Selezionato'),
+      sortKey: 'pmq', sortDir: 1,
+      extra: {
+        label: 'Motivo',
+        multi: (a, codice) => (codice === EXTRA_INCOMPLETA
+          ? profIncompleta(a)
+          : profCodes(a).includes(codice)),
+        get options() { return [EXTRA_INCOMPLETA, ...motiviAutoOptions(VIEWS.profEsclusi.rows(), profCodes)]; },
+        optionLabel: (c) => (c === EXTRA_INCOMPLETA ? 'Selezione incompleta (dati mancanti)' : motivoAutoLabel(c)),
+      },
+      cols: () => [
+        col('esito', 'Esito', (a) => badge(profEsito(a) || '—', profEsito(a)), (a) => profEsito(a) || ''),
+        col('motivoAuto', 'Perché è escluso', (a) => motivoAutoCell(a, profEsito(a), profMotiv(a), profCodes(a)), (a) => profCodes(a)[0] || ''),
+        ...(isGlobal() ? [fonteCol()] : []),
+        ...baseCols(),
+      ],
+    },
+    profTutti: {
+      profiled: true,
+      rows: () => targetAds(),
+      sortKey: 'pmq', sortDir: 1,
+      extra: { label: 'Esito', get: (a) => profEsito(a) || '', options: ['Selezionato', 'Escluso'] },
+      cols: () => [
+        col('esito', 'Esito', (a) => badge(profEsito(a) || '—', profEsito(a)), (a) => profEsito(a) || ''),
+        col('motivoAuto', 'Motivo', (a) => (profEsito(a) === 'Selezionato' ? '—' : motivoAutoCell(a, profEsito(a), profMotiv(a), profCodes(a))), (a) => profCodes(a)[0] || ''),
+        ...(isGlobal() ? [fonteCol()] : []),
+        ...baseCols(),
+        col('flip', 'FLIP', (a) => a.flip?.candidato ? badge(num(a.flip.roi, 1) + '%', a.flip.semaforo) : '—', (a) => a.flip?.candidato ? a.flip.roi : null, true),
+      ],
+    },
+    // Area del profilo Colli: il fronte D15 ha già le sue tre viste (l'area del
+    // profilo colli pubblicato È quel fronte); il profilo aggiunge la maschera
+    // dei parametri (`profInfo`). Gli esclusi colli non sono pubblicati.
+    // `profInfo`: vista senza tabella (maschera parametri, resa da
+    // renderProfInfo). Esiste in VIEWS per il routing (`profiled: true`).
+    profInfo: { profiled: true, rows: () => [] },
+
     scarti: {
       rows: () => (D.global?.ads || []).filter(isScartato),
       sortKey: 'scartoData', sortDir: -1,
@@ -3262,7 +3413,7 @@
     ];
   }
   const isColliView = () => String(state.view).startsWith('colli');
-  const VIEW_LABELS = { dashboard: 'Dashboard', mappa: 'Mappa', selezionati: 'Selezionati', oggi: 'Oggi prima', novita: 'Novità', big: 'BIG', sma: 'SMA', mic: 'MIC', lead: 'Lead privati', affitto: 'Affitti → acquisto', tutti: 'Tutti', multi: 'Multi-portale', esclusi: 'Esclusi auto', preferiti: 'Preferiti', pipeline: 'Pipeline', scarti: 'Scarti', valutazioni: 'Valutazioni', admin: 'Admin', colliSel: 'Selezionati', colliQuasi: 'Quasi idonei', colliTutti: 'Tutti' };
+  const VIEW_LABELS = { dashboard: 'Dashboard', mappa: 'Mappa', selezionati: 'Selezionati', oggi: 'Oggi prima', novita: 'Novità', big: 'BIG', sma: 'SMA', mic: 'MIC', lead: 'Lead privati', affitto: 'Affitti → acquisto', tutti: 'Tutti', multi: 'Multi-portale', esclusi: 'Esclusi auto', preferiti: 'Preferiti', pipeline: 'Pipeline', scarti: 'Scarti', valutazioni: 'Valutazioni', admin: 'Admin', colliSel: 'Selezionati', colliQuasi: 'Quasi idonei', colliTutti: 'Tutti', profSel: 'Selezionati', profEsclusi: 'Esclusi auto', profTutti: 'Tutti', profInfo: 'Parametri' };
   // A9: il titolo della topbar usa l'etichetta breve della sidebar (niente
   // doppioni), e i criteri della vista finiscono nel tooltip del titolo.
   const VIEW_HINTS = {
@@ -3286,6 +3437,10 @@
     colliSel: 'Tutti i criteri hard soddisfatti',
     colliQuasi: 'Ordinati per criteri soddisfatti',
     colliTutti: 'Selezionati + quasi idonei',
+    profSel: 'Annunci presi da questo profilo (esito del valutatore con i suoi parametri)',
+    profEsclusi: 'Annunci del pool scartati da questo profilo: colonna «Perché è escluso» con il motivo, filtro Motivo per aggregare (con «Selezione incompleta», D61)',
+    profTutti: 'Tutti gli annunci del pool con esito e motivo del profilo',
+    profInfo: 'Parametri di selezione e raccolta del profilo: salva, poi ricalcola o avvia il download dal comando locale',
   };
   const viewLabel = (viewId) => VIEW_LABELS[viewId] || String(viewId);
   const viewHint = (viewId) => VIEW_HINTS[viewId] || '';
@@ -3293,17 +3448,20 @@
   function setViewTitle(viewId, { globalPrefix = true } = {}) {
     const el = $('#view-title');
     if (!el) return;
-    const prefix = !globalPrefix ? '' : (state.portal === 'colli' ? '' : isGlobal() ? 'GLOBAL · ' : portalName(state.portal) + ' · ');
+    const prof = state.profile ? profName(state.profile) : '';
+    const prefix = !globalPrefix ? '' : prof
+      ? `GLOBAL · ${prof} · `
+      : (state.portal === 'colli' ? '' : isGlobal() ? 'GLOBAL · ' : portalName(state.portal) + ' · ');
     el.textContent = prefix + viewLabel(viewId);
     el.title = viewHint(viewId) || '';
   }
 
   // ------------------------------------------------------------- sidebar
   const navBackendPending = new Set();
-  function navButton(portalId, viewId, label, count) {
-    const active = state.portal === portalId && state.view === viewId;
+  function navButton(portalId, viewId, label, count, profile = '') {
+    const active = state.portal === portalId && state.view === viewId && (state.profile || '') === (profile || '');
     const busy = navBackendPending.has(portalId + ':' + viewId);
-    return `<button class="nav-item${active ? ' active' : ''}${busy ? ' is-busy' : ''}"${busy ? ' disabled aria-busy="true"' : ''} data-portal="${portalId}" data-view="${viewId}">${label}${count != null && count !== '' ? `<span class="n">${count}</span>` : ''}</button>`;
+    return `<button class="nav-item${active ? ' active' : ''}${busy ? ' is-busy' : ''}"${busy ? ' disabled aria-busy="true"' : ''} data-portal="${portalId}" data-profile="${esc(profile || '')}" data-view="${viewId}">${label}${count != null && count !== '' ? `<span class="n">${count}</span>` : ''}</button>`;
   }
   // C2: sottotitolo di sezione nella sidebar (non interattivo, senza listener).
   function navSec(label) {
@@ -3349,8 +3507,9 @@
     if (!b || !nav.contains(b)) return;
     // La selezione vive tra le viste dello stesso fronte (D34): SMA + MIC si
     // sommano in un unico invio/CSV. ✕ della toolbar o cambio fronte la azzerano.
-    if (state.portal !== b.dataset.portal) clearSelection();
+    if (state.portal !== b.dataset.portal || (state.profile || '') !== (b.dataset.profile || '')) clearSelection();
     state.portal = b.dataset.portal;
+    state.profile = b.dataset.profile || '';
     state.view = b.dataset.view;
     state.sortKey = null; state.expanded = null;
     state.chatFilter = null; state.chatRank = null;
@@ -3361,7 +3520,7 @@
     $('#q').value = '';
     closeNav();
     const backendView = ['admin', 'valutazioni'].includes(state.view);
-    const navKey = state.portal + ':' + state.view;
+    const navKey = state.portal + ':' + (state.profile ? state.profile + ':' : '') + state.view;
     if (backendView) navBackendPending.add(navKey);
     const pending = render();
     if (backendView) Promise.resolve(pending).catch(() => {
@@ -3369,7 +3528,8 @@
     }).finally(() => {
       navBackendPending.delete(navKey);
       document.querySelectorAll('#portal-nav .nav-item').forEach((button) => {
-        if (button.dataset.portal + ':' + button.dataset.view !== navKey) return;
+        const key = button.dataset.portal + ':' + (button.dataset.profile ? button.dataset.profile + ':' : '') + button.dataset.view;
+        if (key !== navKey) return;
         button.disabled = false; setButtonProgress(button, false);
       });
     });
@@ -3398,10 +3558,10 @@
   }
   function renderNav() {
     const nav = $('#portal-nav');
-    // Cambio vista/portale: le scelte manuali della vista precedente decadono
-    // (il nodo della nuova vista si forza aperto); i re-render della stessa
-    // vista — filtri, ricerca — rispettano invece lo stato manuale corrente.
-    const navKey = `${state.portal}/${state.view}`;
+    // Cambio vista/portale/profilo: le scelte manuali della vista precedente
+    // decadono (il nodo della nuova vista si forza aperto); i re-render della
+    // stessa vista — filtri, ricerca — rispettano invece lo stato manuale corrente.
+    const navKey = `${state.portal}/${state.profile ? state.profile + '/' : ''}${state.view}`;
     if (navKey !== lastNavKey) {
       navOpen = {}; saveNavOpen(); lastNavKey = navKey;
       try { localStorage.setItem(NAV_VIEW_LS, navKey); } catch { /* storage negato */ }
@@ -3447,8 +3607,41 @@
     globalBody += navSec('Sistema');
     // Valutazioni: i lotti inviati all'agente (D1 lato Cloudflare, fuori da data.js).
     globalBody += navButton('global', 'valutazioni', '📤 ' + VIEW_LABELS.valutazioni, '');
-    const globalActive = state.portal === 'global';
+    const globalActive = state.portal === 'global' && !state.profile;
     html += navGroup('global', 'global-portal', '🌐 GLOBAL', 'dedup', globalBody, { activeHere: globalActive });
+
+    // AREE PROFILO (D65): un gruppo per ogni profilo vendita pubblicato. Il
+    // profilo è un'astrazione: gli annunci sono lo stesso pool GLOBAL, qui si
+    // leggono gli esiti paralleli del profilo (`PF.items[id].ads.esiti`).
+    const savedProfile = state.profile;
+    const savedPortal = state.portal;
+    for (const prof of profVendita()) {
+      const pid = prof.id;
+      state.portal = 'global';
+      state.profile = pid;
+      const pc = {
+        profSel: VIEWS.profSel.rows().length,
+        profEsclusi: VIEWS.profEsclusi.rows().length,
+        profTutti: VIEWS.profTutti.rows().length,
+      };
+      state.profile = savedProfile;
+      state.portal = savedPortal;
+      const run = D.profileRuns?.[pid];
+      const meta = [];
+      meta.push(`<div class="portal-meta">${prof.ads?.esiti?.length ?? prof.counts?.totale ?? 0} annunci valutati · ${prof.counts?.selezionati ?? 0} selezionati</div>`);
+      if (profPending(pid)) meta.push('<div class="portal-meta">⚠ <span class="badge giallo">parametri modificati — da applicare</span></div>');
+      if (run) {
+        meta.push(`<div class="portal-meta" title="${esc(run.log || '')}">Ultimo run: ${esc(profRunStatusLabel(run.status))} · ${esc(profFmtDate(run.finishedAt || run.startedAt))}${run.annunci != null ? ` · ${esc(run.annunci)} annunci` : ''}</div>`);
+      }
+      let body = '';
+      body += navButton('global', 'profSel', '✅ ' + VIEW_LABELS.profSel, pc.profSel, pid);
+      body += navButton('global', 'profEsclusi', '⛔ ' + VIEW_LABELS.profEsclusi, pc.profEsclusi, pid);
+      body += navButton('global', 'profTutti', VIEW_LABELS.profTutti, pc.profTutti, pid);
+      body += navButton('global', 'profInfo', '⚙️ ' + VIEW_LABELS.profInfo, '', pid);
+      html += navGroup(`prof:${pid}`, 'profile-portal', `🏷 ${esc(prof.name)}`, esc(pid), body, {
+        activeHere: state.profile === pid, metaHtml: meta.join(''),
+      });
+    }
 
     // FRONTE COLLI (D15): gruppo di navigazione SEPARATO. Usa portal 'colli'
     // e le viste colliSel/colliQuasi/colliTutti, che leggono solo D.colli.
@@ -3464,7 +3657,14 @@
       const sottotitolo = D.colli?.totale
         ? `${D.colli.totale} annunci · ${D.colli.comuni || 28} comuni`
         : 'nessun run';
+      const cp = profColli();
+      const cid = cp?.id || '';
+      const cpar = (cid && profParams(cid)) || {};
+      const cRun = cid ? D.profileRuns?.[cid] : null;
       let colliMeta = portalFreshnessHtml(D.colli);
+      if (cid && profPending(cid)) colliMeta += '<div class="portal-meta">⚠ <span class="badge giallo">parametri modificati — da applicare</span></div>';
+      if (cRun) colliMeta += `<div class="portal-meta" title="${esc(cRun.log || '')}">Ultimo run: ${esc(profRunStatusLabel(cRun.status))} · ${esc(profFmtDate(cRun.finishedAt || cRun.startedAt))}</div>`;
+      if (!cp) colliMeta += '<div class="portal-meta">Profilo colli non ancora pubblicato (vedi Admin › Profili)</div>';
       if (D.colli?.ultimoBlocco) {
         const b = D.colli.ultimoBlocco;
         const quando = b.at ? new Date(b.at).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
@@ -3474,10 +3674,10 @@
         colliMeta += `<div class="portal-meta" title="Criterio hard: a luglio almeno ${num(rif.deltaMin)} °C in meno del quartiere Savena (media delle massime ${esc(rif.anni)}, ERA5-Land sulle coordinate dell'immobile)">🌡 Savena luglio: ${num(rif.mediaMax, 1)} °C → serve ≤ ${num(rif.mediaMax - rif.deltaMin, 1)} °C</div>`;
       }
       if (D.colli?.quotaMin != null) {
-        colliMeta += `<div class="portal-meta" title="Criterio hard (D24): quota minima s.l.m. sulle coordinate dell'immobile (OpenTopoData srtm30m)">⛰ Quota minima: ≥ ${num(D.colli.quotaMin)} m s.l.m.</div>`;
+        colliMeta += `<div class="portal-meta" title="Criterio hard (D24): quota minima s.l.m. sulle coordinate dell'immobile (OpenTopoData srtm30m)">⛰ Quota minima: ≥ ${num(cpar.quotaMin ?? D.colli.quotaMin)} m s.l.m.</div>`;
       }
       if (D.colli?.prezzoMax != null) {
-        colliMeta += `<div class="portal-meta" title="Tetto hard del budget (D24: alzato da 30.000 €); target soft invariato">💰 Budget: ≤ ${num(D.colli.prezzoMax)} € (target ${num(D.colli.prezzoTarget)} €)</div>`;
+        colliMeta += `<div class="portal-meta" title="Tetto hard del budget (D24: alzato da 30.000 €); target soft invariato">💰 Budget: ≤ ${num(cpar.prezzoMax ?? D.colli.prezzoMax)} € (target ${num(cpar.prezzoTarget ?? D.colli.prezzoTarget)} €)</div>`;
       }
       let colliBody = '';
       for (const id of ['colliSel', 'colliQuasi', 'colliTutti']) {
@@ -3485,6 +3685,7 @@
       }
       colliBody += navButton('colli', 'preferiti', '★ ' + VIEW_LABELS.preferiti, prefCountFor('colli') || '');
       colliBody += navButton('colli', 'info', 'Criteri e metodo', '');
+      if (cid) colliBody += navButton('colli', 'profInfo', '⚙️ ' + VIEW_LABELS.profInfo, '', cid);
       html += navGroup('colli', 'colli-portal', '⛰️ COLLI BO/MO', esc(sottotitolo), colliBody, { activeHere: state.portal === 'colli', metaHtml: colliMeta });
     }
 
@@ -3743,9 +3944,16 @@
       const v = a.verificaOrigine;
       motiv.push(`⚠️ LINK NON PIÙ ATTIVO sul portale (${esc(v.portale || a.portale)}, verificato il ${esc(String(v.verificatoIl || '').slice(0, 10))}). L'annuncio resta in lista: spesso viene disattivato e riattivato — telefonare al privato o all'agenzia d'origine${a.fonteAggregata ? ' (' + esc(a.fonteAggregata) + ')' : ''}${a.agenzia ? ' ' + esc(a.agenzia) : ''} per verificare l'occasione.`);
     }
-    if (a.esito === 'Escluso' && a.motivazione) motiv.push(`BIG: ${esc(a.motivazione)}`);
-    if (a.esito !== 'Selezionato' && a.esitoSma === 'Escluso' && a.motivazioneSma) motiv.push(`SMA: ${esc(a.motivazioneSma)}`);
-    if (a.esito !== 'Selezionato' && a.esitoSma !== 'Selezionato' && a.esitoMic === 'Escluso' && a.motivazioneMic) motiv.push(`MIC: ${esc(a.motivazioneMic)}`);
+    // Profilo dell'area (D65): esito e motivo del profilo attivo; se l'annuncio
+    // non è nel payload del profilo (duplicato fuso) si ricade sui campi storici.
+    const pa = profMotivoDi(a);
+    if (pa && (pa.esito !== 'Selezionato' || pa.motivazione)) {
+      motiv.push(`${esc(profName(state.profile))}: ${esc(pa.esito)}${pa.motivazione ? ' — ' + esc(pa.motivazione) : ''}`);
+    } else if (!pa) {
+      if (a.esito === 'Escluso' && a.motivazione) motiv.push(`BIG: ${esc(a.motivazione)}`);
+      if (a.esito !== 'Selezionato' && a.esitoSma === 'Escluso' && a.motivazioneSma) motiv.push(`SMA: ${esc(a.motivazioneSma)}`);
+      if (a.esito !== 'Selezionato' && a.esitoSma !== 'Selezionato' && a.esitoMic === 'Escluso' && a.motivazioneMic) motiv.push(`MIC: ${esc(a.motivazioneMic)}`);
+    }
     if (a.notaPlanimetria) motiv.push(`Planimetria: ${esc(a.notaPlanimetria)}`);
     if (a.altreCaratteristiche) motiv.push(`Altre caratteristiche: ${esc(a.altreCaratteristiche)}`);
     if (a.dettaglioSuperficie) motiv.push(`Dettaglio superficie: ${esc(a.dettaglioSuperficie)}`);
@@ -4305,6 +4513,7 @@
             // Le righe-card «Migliori FLIP» puntano a «Tutti» (D50): la vista FLIP non
             // esiste più, l'annuncio si apre nel dettaglio grazie a data-id.
             state.view = viewEl.dataset.view;
+            state.profile = '';
             state.sortKey = null;
             state.chatFilter = null; state.chatRank = null;
             state.expanded = viewEl.dataset.id || null;
@@ -4316,6 +4525,7 @@
           const portalEl = ev.target.closest('[data-portal]');
           if (portalEl && dash.contains(portalEl)) {
             state.portal = portalEl.dataset.portal;
+            state.profile = '';
             state.view = 'dashboard';
             state.sortKey = null; state.expanded = null;
             render();
@@ -4436,12 +4646,23 @@
       if (state.chatRank) p.set('cr', [...state.chatRank.keys()].join(','));
     }
     const qs = p.toString();
-    return `#/${encodeURIComponent(state.portal)}/${encodeURIComponent(state.view)}${qs ? '?' + qs : ''}`;
+    const base = `#/${encodeURIComponent(state.portal)}/${encodeURIComponent(state.view)}`;
+    if (state.profile) {
+      // L'area profilo porta l'id in query: `?p=<id>`. Le viste prof* senza
+      // `p` non sono valide; l'hash storico resta `#/<portale>/<vista>?…`.
+      const merged = new URLSearchParams(qs);
+      merged.set('p', state.profile);
+      return `${base}?${merged.toString()}`;
+    }
+    return `${base}${qs ? '?' + qs : ''}`;
   }
 
   // Viste ammesse per il fronte Colli: solo le sue (mai big/sma/lead/mappa),
   // così la sezione resta separata anche via URL condivisibile.
-  const COLLI_VIEWS = new Set(['colliSel', 'colliQuasi', 'colliTutti', 'preferiti', 'info']);
+  const COLLI_VIEWS = new Set(['colliSel', 'colliQuasi', 'colliTutti', 'preferiti', 'info', 'profInfo']);
+  // Viste che esistono solo dentro l'area di un profilo vendita (richiedono `p`).
+  const PROFILE_VIEWS = new Set(['profSel', 'profEsclusi', 'profTutti', 'profInfo']);
+  const mainKeyOf = () => `${state.portal}/${state.profile ? state.profile + '/' : ''}${state.view}`;
   function knownPortal(id) {
     return id === 'global' || id === 'aste' || id === 'differiti' || id === 'colli' || (D.portals || []).some((x) => x.id === id);
   }
@@ -4460,17 +4681,26 @@
     // Stessa politica: il link legacy apre «Tutti», dove la colonna FLIP vive.
     const legacyFlip = view === 'flip';
     if (legacyFlip) view = 'tutti';
-    const infoOnly = portal === 'aste' || portal === 'differiti';
-    const viewOk = infoOnly ? view === 'info'
-      : portal === 'colli' ? COLLI_VIEWS.has(view)
-        : (view in VIEWS);
-    if (!viewOk) return false;
     const p = new URLSearchParams(m[3] || '');
+    // Profilo dell'area (D65): ammesso solo se pubblicato nel payload. colli
+    // porta il profilo `kind: 'colli'` (il fronte storico è la sua area).
+    const profParam = p.get('p') || '';
+    const profOk = (id) => Boolean(id && PF?.items?.[id]
+      && (PF.items[id].kind === 'vendita' ? PF.items[id].ads : PF.items[id].published));
+    const prof = profParam && profOk(profParam) ? profParam : '';
+    const infoOnly = portal === 'aste' || portal === 'differiti';
+    const isColliProfView = portal === 'colli' && (view === 'profInfo' || view.startsWith('colliProf'));
+    const viewOk = infoOnly ? view === 'info'
+      : portal === 'colli' ? (COLLI_VIEWS.has(view) && (!isColliProfView || Boolean(prof)))
+        : PROFILE_VIEWS.has(view) ? Boolean(prof)
+          : (view in VIEWS);
+    if (!viewOk) return false;
     // Come dalla sidebar (D34): la selezione sopravvive al cambio vista nello
     // stesso fronte; un link condiviso su altro fronte riparte vuoto.
     if (state.portal !== portal) clearSelection();
     state.portal = portal;
     state.view = view;
+    state.profile = VIEWS[view]?.profiled ? prof : '';
     state.sortKey = null; state.sortDir = 1;
     state.expanded = null; state.chatFilter = null; state.chatRank = null;
     state.extra = p.get('extra') || '';
@@ -4497,15 +4727,15 @@
       pendingSelects = null;
     } finally { applyingHash = false; pendingSelects = null; }
     lastHash = location.hash;
-    lastMainKey = `${state.portal}/${state.view}`;
+    lastMainKey = mainKeyOf();
     return true;
   }
 
   function syncHash() {
     if (applyingHash) return;
     const hash = stateToHash();
-    if (hash === location.hash) { lastMainKey = `${state.portal}/${state.view}`; lastHash = hash; return; }
-    const mainKey = `${state.portal}/${state.view}`;
+    if (hash === location.hash) { lastMainKey = mainKeyOf(); lastHash = hash; return; }
+    const mainKey = mainKeyOf();
     const write = () => {
       try {
         if (lastMainKey !== null && mainKey !== lastMainKey) history.pushState(null, '', hash);
@@ -4526,14 +4756,14 @@
     if (!applyHash(location.hash)) {
       // Hash sconosciuto (preferito vecchio con portale/vista rimossi): dashboard.
       if (location.hash) {
-        state.portal = 'global'; state.view = 'dashboard';
+        state.portal = 'global'; state.view = 'dashboard'; state.profile = '';
         state.sortKey = null; state.expanded = null;
         state.chatFilter = null; state.chatRank = null; state.extra = '';
         $('#q').value = ''; $('#f-zona').value = ''; $('#f-stato').value = '';
         applyingHash = true;
         try { render(); } finally { applyingHash = false; }
         lastHash = location.hash;
-        lastMainKey = `${state.portal}/${state.view}`;
+        lastMainKey = mainKeyOf();
       } else {
         // Hash vuoto (back fino all'ingresso senza hash): ripristina la vista
         // corrente e riscrivi l'hash, così la history resta coerente.
@@ -4541,7 +4771,7 @@
         try { render(); } finally { applyingHash = false; }
         try { history.replaceState(null, '', stateToHash()); } catch { /* file:// */ }
         lastHash = location.hash;
-        lastMainKey = `${state.portal}/${state.view}`;
+        lastMainKey = mainKeyOf();
       }
     }
   }
@@ -4558,7 +4788,7 @@
     return { page: index, pages, rows: rows.slice(index * size, (index + 1) * size) };
   }
   function tableWindow(rows) {
-    const key = JSON.stringify([state.portal, state.view, state.sortKey, state.sortDir,
+    const key = JSON.stringify([state.portal, state.profile, state.view, state.sortKey, state.sortDir,
       $('#q').value, $('#f-zona').value, $('#f-stato').value, state.extra, state.mostraScarti, state.chatFilter, state.chatRank]);
     if (key !== tablePageKey) { tablePage = 0; tablePageKey = key; }
     if (state.expanded != null) {
@@ -4613,6 +4843,11 @@
       renderPipeToolbar();
       if (state.view === 'valutazioni') return renderValutazioni();
       if (state.view === 'admin') return renderAdmin();
+      // Area profilo (D65): la maschera parametri ha un contenitore proprio.
+      const profSec = ensureProfSection();
+      profSec.classList.toggle('hidden', state.view !== 'profInfo');
+      if (state.view !== 'profInfo') profSec.dataset.profReady = '';
+      if (state.view === 'profInfo') return renderProfInfo();
     const infoSec = $('#info-section');
     if (state.view === 'info') { renderInfo(); return; }
     if (infoSec) infoSec.classList.add('hidden');
@@ -4697,7 +4932,11 @@
       state.view === 'selezionati' ? ' · 🤝 BIG + SMA + MIC' :
       isPreferitiView() ? ' · ★ preferiti' :
       state.view === 'oggi' ? ' · 🎯 coda per urgenza' :
-      state.view === 'pipeline' ? ' · 📋 trattative' : '';
+      state.view === 'pipeline' ? ' · 📋 trattative' :
+      state.view === 'profSel' ? ` · ✅ profilo ${profName(state.profile)}` :
+      state.view === 'profEsclusi' ? ` · ⛔ profilo ${profName(state.profile)}` :
+      state.view === 'profTutti' ? ` · 🗂 profilo ${profName(state.profile)}` :
+      state.view === 'profInfo' ? ' · ⚙️ parametri del profilo' : '';
     $('#count').textContent = `${rows.length} annunci${rows.length !== ads.length ? ` (filtrati da ${ads.length})` : ''}${chatNote}${scartiNote}${visitatiNote}${shortViewNote}`;
     const longViewNote =
       state.view === 'lead' ? '💬 Affitti da privato in scope BIG/SMA: verificare CASO PER CASO chi pubblica (badge Privato), poi contattare MANUALMENTE dal portale per chiedere interesse alla vendita. Il canone non è un prezzo di vendita.' :
@@ -4707,7 +4946,9 @@
       state.view === 'selezionati' ? '🤝 Un unico elenco dei selezionati dei tre profili: ogni annuncio compare una volta sola, col profilo che l\'ha preso (BIG vince su SMA, SMA su MIC — il colore del badge segue i pin della Mappa). Filtro Profilo nel popover Filtri. Sola lettura: per scartare o segnare visitato usa la vista del profilo o il dettaglio.' :
       isPreferitiView() ? '★ Annunci marcati come preferiti: registro sul server, valido su tutti i dispositivi. Clic sulla stella per toglierli.' :
       state.view === 'oggi' ? '🎯 Coda di sola lettura per urgenza: trattative pendenti (visite oggi/scadute, solleciti offerta ≥3gg, contatti da fare ≥7gg), poi riapribili (prezzo sceso ≥10% sotto lo scarto), ribassati oggi, nuovi, selezionati dal supporter. Per agire usa 🗑/🏠 o il dettaglio.' :
-      state.view === 'pipeline' ? '📋 Trattative registrate (selezionato → chiuso). Le fasi si salvano dal dettaglio dell\'annuncio; «fuori radar» = annuncio sparito dai dati, resta solo la pipeline. Filtro Fase «Visitato» per gli immobili già visti (che escono dalle liste operative). 📅 Calendario esporta gli appuntamenti da oggi in poi in .ics.' : '';
+      state.view === 'pipeline' ? '📋 Trattative registrate (selezionato → chiuso). Le fasi si salvano dal dettaglio dell\'annuncio; «fuori radar» = annuncio sparito dai dati, resta solo la pipeline. Filtro Fase «Visitato» per gli immobili già visti (che escono dalle liste operative). 📅 Calendario esporta gli appuntamenti da oggi in poi in .ics.' :
+      state.view === 'profInfo' ? '⚙️ Parametri del profilo di selezione: si salvano sul server (D1) e valgono dal prossimo ricalcolo. «Ricalcola ora» riapplica la selezione agli annunci già raccolti; «Avvia download» rilancia la raccolta per questo profilo (headed, minimizzato).' :
+      (state.view === 'profSel' || state.view === 'profEsclusi' || state.view === 'profTutti') ? `🏷 Vista del profilo «${esc(profName(state.profile))}»: gli stessi annunci del pool GLOBAL, letti con i criteri di questo profilo. ✅ Selezionati, ⛔ Esclusi (col motivo) e 🗂 Tutti. I parametri si cambiano in ⚙️ Parametri.` : '';
     const countHelp = $('#count-help');
     const countHelpBody = $('#count-help-body');
     if (countHelpBody) {
@@ -5500,6 +5741,613 @@
     return sec;
   }
 
+  // ------------------------------------------------------- profili: maschera
+  // Vista `profInfo` (D65): parametri di selezione e raccolta del profilo
+  // dell'area, con Salva (POST /api/profiles, gate admin), i comandi locali da
+  // copiare («Ricalcola ora» / «Avvia download») e l'esito dell'ultimo run.
+  // Il sito non avvia processi: il comando si esegue sulla macchina locale.
+  const PROF_LIMITS = {
+    maxPrice: { min: 1000, max: 5000000 },
+    minAreaSqm: { min: 5, max: 2000 },
+    maxKm: { min: 0.5, max: 60 },
+    minPoi: { min: 0, max: 200 },
+    rooms: { min: 0, max: 10 },
+    minLocali: { min: 1, max: 10 },
+    minSuperficie: { min: 5, max: 2000 },
+    prezzoTarget: { min: 1000, max: 5000000 },
+    mqMin: { min: 5, max: 2000 },
+    quotaMin: { min: 0, max: 2000 },
+    climaDeltaMin: { min: 0, max: 20 },
+  };
+  // Comuni del fronte Colli (slug canonici di core/colli-config.mjs): il
+  // browser non importa i moduli Node, quindi l'elenco è replicato qui nella
+  // stessa forma (slug + nome) usata dalla maschera. I test verificano che
+  // coincida con core/profiles-defaults.mjs.
+  const PROF_COMUNI = [
+    ['sasso-marconi', 'Sasso Marconi'], ['zola-predosa', 'Zola Predosa'],
+    ['casalecchio-di-reno', 'Casalecchio di Reno'], ['monte-san-pietro', 'Monte San Pietro'],
+    ['valsamoggia', 'Valsamoggia'], ['pianoro', 'Pianoro'], ['monzuno', 'Monzuno'],
+    ['marzabotto', 'Marzabotto'], ['ozzano-dell-emilia', "Ozzano dell'Emilia"],
+    ['monterenzio', 'Monterenzio'], ['loiano', 'Loiano'], ['monghidoro', 'Monghidoro'],
+    ['san-benedetto-val-di-sambro', 'San Benedetto Val di Sambro'],
+    ['castiglione-dei-pepoli', 'Castiglione dei Pepoli'], ['vergato', 'Vergato'],
+    ['castel-di-casio', 'Castel di Casio'],
+    ['castelnuovo-rangone', 'Castelnuovo Rangone'], ['castelvetro-di-modena', 'Castelvetro di Modena'],
+    ['spilamberto', 'Spilamberto'], ['vignola', 'Vignola'],
+    ['marano-sul-panaro', 'Marano sul Panaro'], ['guiglia', 'Guiglia'], ['zocca', 'Zocca'],
+    ['montese', 'Montese'], ['serramazzoni', 'Serramazzoni'],
+    ['pavullo-nel-frignano', 'Pavullo nel Frignano'], ['lama-mocogno', 'Lama Mocogno'],
+    ['polinago', 'Polinago'],
+  ];
+
+  // Campi della maschera parametri (condivisi tra area profilo e Admin).
+  // `familySelect` è il selettore della famiglia di regole camere/monolocale
+  // per i profili vendita creati da Admin (nei profili esistenti è fisso).
+  function profFieldsHtml(kind, p, { familySelect = false } = {}) {
+    const col = (p.collect && typeof p.collect === 'object') ? p.collect : {};
+    const field = (name, label, value, { min, max, step = 1, unit = '', hint = '' } = {}) =>
+      `<label class="prof-field"><span class="prof-label">${esc(label)}</span>`
+      + `<input type="number" data-prof="${esc(name)}" value="${value == null ? '' : esc(value)}"${min != null ? ` min="${min}"` : ''}${max != null ? ` max="${max}"` : ''} step="${step}"${hint ? ` title="${esc(hint)}"` : ''}>`
+      + (unit ? `<span class="prof-unit">${esc(unit)}</span>` : '') + '</label>';
+    const L = PROF_LIMITS;
+    const collectFields = field('collect.maxPrice', 'Raccolta: prezzo massimo', col.maxPrice, { ...L.maxPrice, unit: '€', hint: 'Filtro di raccolta: non può essere più stretto del prezzo massimo di selezione.' })
+      + field('collect.minAreaSqm', 'Raccolta: superficie minima', col.minAreaSqm, { ...L.minAreaSqm, unit: 'm²', hint: 'Filtro di raccolta: non può essere più stretto della superficie minima di selezione.' });
+    const fam = ['big', 'sma', 'mic'].includes(p.family) ? p.family : 'big';
+    const familyField = familySelect
+      ? `<label class="prof-field"><span class="prof-label">Famiglia (regole camere)</span><select data-prof="family">`
+        + ['big', 'sma', 'mic'].map((f) => `<option value="${f}"${f === fam ? ' selected' : ''}>${f.toUpperCase()}</option>`).join('')
+        + '</select></label>'
+      : `<input type="hidden" data-prof="family" value="${esc(fam)}">`;
+    if (kind !== 'colli') {
+      return field('maxPrezzo', 'Prezzo massimo', p.maxPrezzo, { ...L.maxPrice, unit: '€' })
+        + field('minCamere', 'Camere minime', p.minCamere ?? 0, { ...L.rooms })
+        + field('maxCamere', 'Camere massime (vuoto = nessun limite)', p.maxCamere, { ...L.rooms })
+        + field('minLocali', 'Locali minimi', p.minLocali ?? 1, { ...L.minLocali })
+        + field('minSuperficie', 'Superficie minima', p.minSuperficie, { ...L.minSuperficie, unit: 'm²' })
+        + field('maxKm', 'Distanza massima dal centro', p.maxKm ?? 3, { ...L.maxKm, step: 0.5, unit: 'km' })
+        + field('minPoi', 'POI minimi (rank)', p.minPoi ?? 25, { ...L.minPoi })
+        + `<label class="prof-field prof-field-chk"><span class="prof-label">Bilocali convertibili</span>`
+        + `<input type="checkbox" data-prof="bilocaliRule"${p.bilocaliRule ? ' checked' : ''}> <span class="prof-unit">ammessi se convertibili</span></label>`
+        + collectFields + familyField;
+    }
+    const sel = new Set(Array.isArray(p.comuni) ? p.comuni : []);
+    return field('prezzoMax', 'Prezzo massimo', p.prezzoMax, { ...L.maxPrice, unit: '€' })
+      + field('prezzoTarget', 'Prezzo target', p.prezzoTarget, { ...L.prezzoTarget, unit: '€' })
+      + field('mqMin', 'Superficie minima', p.mqMin, { ...L.mqMin, unit: 'm²' })
+      + field('minPoi', 'POI minimi (rank)', p.minPoi ?? 15, { ...L.minPoi })
+      + field('quotaMin', 'Quota minima', p.quotaMin ?? 600, { ...L.quotaMin, unit: 'm s.l.m.' })
+      + field('climaDeltaMin', 'Δ clima minimo (luglio)', p.climaDeltaMin ?? 5, { ...L.climaDeltaMin, step: 0.5, unit: '°C' })
+      + collectFields
+      + `<fieldset class="prof-comuni"><legend>Comuni</legend>`
+      + PROF_COMUNI.map(([slug, name]) => `<label class="prof-comune"><input type="checkbox" data-prof-comune="${esc(slug)}"${sel.has(slug) ? ' checked' : ''}> ${esc(name)}</label>`).join('')
+      + '</fieldset>';
+  }
+
+  function ensureProfSection() {
+    let sec = $('#prof-section');
+    if (!sec) {
+      sec = document.createElement('section');
+      sec.id = 'prof-section';
+      sec.className = 'hidden';
+      const wrap = $('#table-wrap');
+      if (wrap && wrap.parentNode) wrap.parentNode.insertBefore(sec, wrap);
+      else document.querySelector('.main').appendChild(sec);
+    }
+    return sec;
+  }
+
+  const profFmtDate = (iso) => {
+    if (!iso) return '—';
+    const d = new Date(iso);
+    return Number.isFinite(d.getTime())
+      ? d.toLocaleString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+      : String(iso);
+  };
+  const profRunStatusLabel = (st) => ({
+    ok: '✔ completato', blocked: '⛔ bloccato/cooldown', busy: '🔒 lock occupato',
+    error: '✖ errore', purged: '🗑 eliminato (purge)',
+  }[st] || st || '—');
+
+  async function profCopyCmd(cmd, btn) {
+    const done = (ok) => {
+      if (!btn) return;
+      const prev = btn.dataset.label || btn.textContent;
+      btn.dataset.label = prev;
+      btn.textContent = ok ? '✔ Copiato' : '⚠ Copia a mano';
+      setTimeout(() => { if (btn.textContent === '✔ Copiato' || btn.textContent === '⚠ Copia a mano') btn.textContent = prev; }, 2000);
+    };
+    try {
+      await navigator.clipboard.writeText(cmd);
+      done(true);
+    } catch {
+      const code = btn.closest('.prof-cmd')?.querySelector('code');
+      if (code && window.getSelection) {
+        const range = document.createRange();
+        range.selectNodeContents(code);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+      }
+      done(false);
+    }
+  }
+
+  // Numeri dalla maschera: vuoto → null (campi opzionali come maxCamere).
+  const profNumVal = (el) => {
+    if (!el) return null;
+    const raw = String(el.value ?? '').trim();
+    if (raw === '') return null;
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : NaN;
+  };
+
+  function renderProfInfo() {
+    const sec = ensureProfSection();
+    const id = state.profile;
+    const pub = profItem(id);
+    if (!id || !pub) {
+      sec.innerHTML = '<div class="card adm-card"><h3>Profilo non disponibile</h3><p class="motiv">Il profilo richiesto non è pubblicato nel payload: scegli un\'area dalla sidebar.</p></div>';
+      return;
+    }
+    $('#dashboard').classList.add('hidden');
+    $('#table-wrap').classList.add('hidden');
+    document.querySelector('.controls').classList.add('hidden');
+    document.body.classList.remove('map-mode');
+    destroySelMap();
+    const mv = $('#mapview'); if (mv) mv.classList.add('hidden');
+    const infoSec = $('#info-section'); if (infoSec) infoSec.classList.add('hidden');
+    const crmSec = $('#crm-section'); if (crmSec) crmSec.classList.add('hidden');
+    setViewTitle('profInfo');
+    $('#count').textContent = '';
+    const chHelp = $('#count-help'); if (chHelp) chHelp.classList.add('hidden');
+    sec.classList.remove('hidden');
+    // Un reload di render() (sync registri, azioni) non deve perdere i valori
+    // digitati nella maschera: si ricostruisce solo se cambia il profilo o se
+    // il dataset è stato azzerato uscendo dalla vista.
+    const readyKey = `${id}:${pub.paramsHash}`;
+    if (sec.dataset.profReady === readyKey) return;
+    sec.dataset.profReady = readyKey;
+    const p = profParams(id) || pub.params || {};
+    const kind = pub.kind;
+    const colli = kind === 'colli';
+    const fields = profFieldsHtml(kind, p);
+    const cmdRecalc = `npm run profile:recalc -- --id ${id}`;
+    const cmdRun = `npm run profile -- --id ${id}`;
+    const cmdPurge = `npm run profile:purge -- --id ${id}`;
+    const run = (D.profileRuns && D.profileRuns[id]) || null;
+    const pending = profPending(id);
+    const runHtml = run
+      ? `<p class="prof-run"><b>Ultimo run</b>: ${esc(run.mode === 'recalc' ? 'ricalcolo' : 'download')} · ${esc(profRunStatusLabel(run.status))}`
+        + ` · ${esc(profFmtDate(run.finishedAt || run.startedAt))}`
+        + (run.durataSec != null ? ` · ${esc(run.durataSec)} s` : '')
+        + (run.annunci != null ? ` · ${esc(run.annunci)} annunci` : '')
+        + (run.nuovi != null ? ` · ${esc(run.nuovi)} nuovi` : '')
+        + (run.falliti != null ? ` · ${esc(run.falliti)} falliti` : '')
+        + (run.bloccati != null ? ` · ${esc(run.bloccati)} bloccati` : '')
+        + (run.fileRimossi != null ? ` · ${esc(run.fileRimossi)} file rimossi` : '')
+        + (run.mediaRimossi != null ? ` · ${esc(run.mediaRimossi)} media rimossi` : '')
+        + (run.log ? `<br><span class="motiv">Log: <code>${esc(run.log)}</code></span>` : '')
+        + '</p>'
+      : '<p class="prof-run motiv">Nessun run registrato per questo profilo: il primo «Ricalcola ora» o «Avvia download» da locale lo registra qui.</p>';
+    const pubInfo = pub.published === false && colli
+      ? '<p class="motiv">⚠ Questo profilo colli non è quello pubblicato nel payload: la raccolta e la build riempiono la sezione Colli del profilo colli attivo (uno solo alla volta).</p>'
+      : '';
+    sec.innerHTML = `
+      <div class="card adm-card prof-card">
+        <div class="crm-head-inline">
+          <h3 style="margin:0">${esc(pub.name)} <span class="soon">${colli ? 'colli' : 'vendita · ' + esc(p.family || pub.family || '')}</span></h3>
+          <button type="button" class="crm-ghost" id="prof-reload">↻ Ricarica parametri</button>
+        </div>
+        <p class="motiv">Parametri del profilo <code>${esc(id)}</code>: la <b>selezione</b> decide esito e motivo degli annunci, la <b>raccolta</b> allarga la ricerca del portale (non può essere più stretta della selezione). Le modifiche valgono al ricalcolo o al run successivo.</p>
+        ${pending ? '<p class="badge giallo prof-badge">parametri modificati — da applicare</p>' : ''}
+        ${pubInfo}
+        <form id="prof-form" class="prof-form" autocomplete="off" onsubmit="return false">
+          <div class="prof-form-grid">${fields}</div>
+          <div class="crm-actions">
+            <button type="button" class="crm-primary" id="prof-save">💾 Salva parametri</button>
+            <span class="motiv" id="prof-msg"></span>
+          </div>
+        </form>
+        <p class="motiv">${pending ? 'Dopo il salvataggio i parametri pubblicati (in build) sono ancora i precedenti: serve un ricalcolo locale.' : 'I parametri salvati coincidono con quelli pubblicati in build.'}</p>
+      </div>
+      <div class="card adm-card prof-card">
+        <h3>⚡ Ricalcola e avvia</h3>
+        <p class="motiv">Il sito non avvia processi sulla macchina locale: copia il comando e incollalo nel terminale in <code>${esc(D.source || 'C:\\dev\\resget')}</code>. L'esito del run compare qui e nel log.</p>
+        <p class="adm-cmd prof-cmd"><code>${esc(cmdRecalc)}</code>
+          <button type="button" class="crm-ghost prof-copy" data-copy="${esc(cmdRecalc)}">📋 Copia</button>
+          <button type="button" class="crm-ghost prof-copy crm-primary" data-copy="${esc(cmdRecalc)}" data-act="recalc">🔄 Ricalcola ora</button></p>
+        <p class="adm-cmd prof-cmd"><code>${esc(cmdRun)}</code>
+          <button type="button" class="crm-ghost prof-copy" data-copy="${esc(cmdRun)}">📋 Copia</button>
+          <button type="button" class="crm-ghost prof-copy crm-primary" data-copy="${esc(cmdRun)}" data-act="run">▶ Avvia download</button></p>
+        <p class="adm-cmd prof-cmd prof-cmd-danger"><code>${esc(cmdPurge)}</code>
+          <button type="button" class="crm-ghost prof-copy" data-copy="${esc(cmdPurge)}">📋 Copia</button></p>
+        <p class="motiv">«Ricalcola ora» ripubblica il solo profilo (build + validazione, nessuna raccolta). «Avvia download» raccoglie col browser headed minimizzato e applica i filtri di raccolta del profilo. Il purge rimuove file e media del profilo eliminato.</p>
+        ${runHtml}
+      </div>`;
+    bindProfForm();
+  }
+
+  function bindProfForm() {
+    const sec = ensureProfSection();
+    const id = state.profile;
+    const pub = profItem(id);
+    if (!pub) return;
+    sec.querySelector('#prof-reload')?.addEventListener('click', async (ev) => {
+      ev.preventDefault();
+      PROFS.loaded = false; PROFS.list = null;
+      await loadProfs();
+      sec.dataset.profReady = '';
+      render();
+    });
+    // Ricarica dei parametri salvati all'ingresso nella vista (una volta per
+    // vista, fail-open): il payload porta i parametri pubblicati, l'API quelli
+    // appena salvati (badge «da applicare» e form aggiornato).
+    if (!PROFS.loaded && !PROFS.busy) {
+      loadProfs().then((list) => {
+        if (!list.length || state.view !== 'profInfo' || state.profile !== id) return;
+        const cur = profSaved(id);
+        if (!cur || cur.paramsHash === pub.paramsHash) return;
+        sec.dataset.profReady = '';
+        render();
+      });
+    }
+    sec.querySelectorAll('.prof-copy').forEach((btn) => {
+      btn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        profCopyCmd(btn.dataset.copy || '', btn);
+      });
+    });
+    const saveBtn = sec.querySelector('#prof-save');
+    if (saveBtn) saveBtn.addEventListener('click', () => withButtonBusy(saveBtn, () => profSaveParams(saveBtn)).catch(() => openAdsToast('Salvataggio non riuscito. Riprova.', 8000)));
+  }
+
+  // Legge la maschera e valida lato client (stessi intervalli/regole di
+  // core/profiles.mjs; il server resta l'arbitro con messaggi propri).
+  function profFormValues(kind) {
+    const sec = ensureProfSection();
+    return profFormValuesIn(sec, kind);
+  }
+
+  // Lettura e validazione dei campi dentro `root` (sezione area profilo o
+  // #admin-section): `pubFamily` è il family di riserva quando il campo
+  // `family` manca (maschera storica).
+  function profFormValuesIn(root, kind, pubFamily = 'big') {
+    const errors = [];
+    const val = (name) => root.querySelector(`[data-prof="${name}"]`);
+    const int = (name, label, { min, max }, optional = false) => {
+      const v = profNumVal(val(name));
+      if (v === null) {
+        if (optional) return null;
+        errors.push(`${label}: obbligatorio`);
+        return null;
+      }
+      if (!Number.isFinite(v)) { errors.push(`${label}: numero non valido`); return null; }
+      if (min != null && (v < min || v > max)) { errors.push(`${label}: fuori intervallo (${min}–${max})`); return null; }
+      return v;
+    };
+    const L = PROF_LIMITS;
+    let params;
+    if (kind !== 'colli') {
+      params = {
+        family: val('family')?.value || pubFamily,
+        maxPrezzo: int('maxPrezzo', 'maxPrezzo', L.maxPrice),
+        minCamere: int('minCamere', 'minCamere', L.rooms),
+        maxCamere: int('maxCamere', 'maxCamere', L.rooms, true),
+        minLocali: int('minLocali', 'minLocali', L.minLocali),
+        minSuperficie: int('minSuperficie', 'minSuperficie', L.minSuperficie),
+        bilocaliRule: Boolean(val('bilocaliRule')?.checked),
+        maxKm: int('maxKm', 'maxKm', L.maxKm),
+        minPoi: int('minPoi', 'minPoi', L.minPoi),
+        collect: {
+          maxPrice: int('collect.maxPrice', 'collect.maxPrice', L.maxPrice),
+          minAreaSqm: int('collect.minAreaSqm', 'collect.minAreaSqm', L.minAreaSqm),
+        },
+      };
+      if (params.maxCamere != null && params.minCamere != null && params.maxCamere < params.minCamere) errors.push('maxCamere < minCamere');
+      if (!errors.length && params.collect.maxPrice != null && params.maxPrezzo != null && params.collect.maxPrice < params.maxPrezzo) {
+        errors.push(`collect.maxPrice (${params.collect.maxPrice}) < maxPrezzo (${params.maxPrezzo}): la raccolta non può essere più stretta della selezione`);
+      }
+      if (!errors.length && params.collect.minAreaSqm != null && params.minSuperficie != null && params.collect.minAreaSqm > params.minSuperficie) {
+        errors.push(`collect.minAreaSqm (${params.collect.minAreaSqm}) > minSuperficie (${params.minSuperficie}): la raccolta non può essere più stretta della selezione`);
+      }
+    } else {
+      params = {
+        prezzoMax: int('prezzoMax', 'prezzoMax', L.maxPrice),
+        prezzoTarget: int('prezzoTarget', 'prezzoTarget', L.prezzoTarget),
+        mqMin: int('mqMin', 'mqMin', L.mqMin),
+        minPoi: int('minPoi', 'minPoi', L.minPoi),
+        quotaMin: int('quotaMin', 'quotaMin', L.quotaMin),
+        climaDeltaMin: int('climaDeltaMin', 'climaDeltaMin', L.climaDeltaMin),
+        comuni: [...root.querySelectorAll('[data-prof-comune]')].filter((c) => c.checked).map((c) => c.dataset.profComune),
+        collect: {
+          maxPrice: int('collect.maxPrice', 'collect.maxPrice', L.maxPrice),
+          minAreaSqm: int('collect.minAreaSqm', 'collect.minAreaSqm', L.minAreaSqm),
+        },
+      };
+      if (!params.comuni.length) errors.push('comuni: almeno un comune');
+      if (!errors.length && params.collect.maxPrice != null && params.prezzoMax != null && params.collect.maxPrice < params.prezzoMax) {
+        errors.push(`collect.maxPrice (${params.collect.maxPrice}) < prezzoMax (${params.prezzoMax}): la raccolta non può essere più stretta della selezione`);
+      }
+      if (!errors.length && params.collect.minAreaSqm != null && params.mqMin != null && params.collect.minAreaSqm > params.mqMin) {
+        errors.push(`collect.minAreaSqm (${params.collect.minAreaSqm}) > mqMin (${params.mqMin}): la raccolta non può essere più stretta della selezione`);
+      }
+    }
+    return { ok: errors.length === 0, errors, params };
+  }
+  const pubFamily = () => profItem(state.profile)?.params?.family || profItem(state.profile)?.family || 'big';
+
+  async function profSaveParams(btn) {
+    const sec = ensureProfSection();
+    const msg = sec.querySelector('#prof-msg');
+    const id = state.profile;
+    const pub = profItem(id);
+    if (!id || !pub) return;
+    const v = profFormValuesIn(sec, pub.kind, pubFamily());
+    if (!v.ok) {
+      if (msg) msg.textContent = '⚠ ' + v.errors.join(' · ');
+      return;
+    }
+    if (location.protocol === 'file:') {
+      if (msg) msg.textContent = '⚠ Salvataggio non disponibile offline: serve il sito servito dal Worker.';
+      return;
+    }
+    if (msg) msg.textContent = 'Salvataggio…';
+    const res = await apiFetch('/api/profiles', { method: 'POST', body: JSON.stringify({ op: 'save', id, params: v.params }) });
+    if (!res.ok) {
+      const err = res.status === 403
+        ? (res.body?.error || 'Accesso admin richiesto: ricarica la pagina e scegli l\'operatore abilitato.')
+        : (res.body?.error || `Errore HTTP ${res.status}.`);
+      if (msg) msg.textContent = '⚠ ' + err;
+      return;
+    }
+    const prof = res.body?.profile;
+    if (prof) {
+      PROFS.list = (PROFS.list || []).filter((x) => x.id !== id).concat([prof]);
+      if (prof.paramsHash) PROFS.apiHash[id] = prof.paramsHash;
+    }
+    if (msg) msg.textContent = `✔ Salvato${res.body?.changed === false ? ' (nessuna modifica)' : ''}${res.operatore ? ' da ' + res.operatore : ''}. ${profPending(id) ? 'Parametri modificati: esegui «Ricalcola ora» per pubblicarli.' : ''}`;
+    // Il badge pendente dipende dall'hash salvato: la maschera si ridisegna,
+    // così il badge e la nota sotto il form riflettono lo stato nuovo.
+    sec.dataset.profReady = '';
+    render();
+    const m2 = ensureProfSection().querySelector('#prof-msg');
+    if (m2 && msg) m2.textContent = msg.textContent;
+  }
+
+  // ------------------------------------------------------ profili: Admin
+  // Creazione / modifica nome / eliminazione (soft delete) / restore dei
+  // profili di base. Tutte le mutazioni passano da POST /api/profiles col gate
+  // admin del Worker; l'audit si legge con GET ?includeDeleted=1&audit=1.
+  const ADM_PROF = { list: null, audit: null, draft: null };
+
+  async function loadAdmProfiles(force) {
+    const box = $('#adm-profiles');
+    if (!box) return;
+    if (force) box.innerHTML = '<p class="motiv">Caricamento…</p>';
+    const res = await apiFetch('/api/profiles?includeDeleted=1');
+    if (state.view !== 'admin') return;
+    if (!res.ok) {
+      const b = $('#adm-profiles');
+      if (b) b.innerHTML = `<p class="motiv">${esc(res.status === 404 ? 'Profili non disponibili: serve il Worker (npm run dev).' : (res.body?.error || `Errore HTTP ${res.status}.`))}</p>`;
+      return;
+    }
+    ADM_PROF.list = Array.isArray(res.body?.profiles) ? res.body.profiles : [];
+    renderAdmProfiles();
+  }
+
+  function renderAdmProfiles() {
+    const box = $('#adm-profiles');
+    if (!box) return;
+    const list = ADM_PROF.list || [];
+    const published = PF?.items || {};
+    if (!list.length) {
+      box.innerHTML = '<p class="motiv">Nessun profilo: crea il primo con «Nuovo profilo» o ripristina i profili di base.</p>';
+      return;
+    }
+    let html = `<div class="table-scroll"><table class="adm-table"><thead><tr>
+      <th>Profilo</th><th>Id</th><th>Tipo</th><th>Stato</th><th>Base</th><th>Selezionati</th><th>Ultimo run</th><th>Modificato</th><th>Azioni</th>
+      </tr></thead><tbody>`;
+    for (const p of list) {
+      const live = published[p.id] || null;
+      const isDeleted = p.status === 'deleted';
+      const pend = !isDeleted && PROFS.apiHash[p.id] && live && PROFS.apiHash[p.id] !== live.paramsHash;
+      const run = D.profileRuns?.[p.id];
+      const count = p.kind === 'colli'
+        ? (p.published ? (live?.counts?.selezionati ?? '—') : '—')
+        : (live ? (live.counts?.selezionati ?? '—') : '—');
+      const az = [];
+      if (!isDeleted) {
+        az.push(`<button type="button" class="crm-ghost" data-ap-act="open" data-ap-id="${esc(p.id)}">✎ Apri</button>`);
+        az.push(`<button type="button" class="crm-ghost" data-ap-act="delete" data-ap-id="${esc(p.id)}">🗑 Elimina</button>`);
+      } else {
+        az.push(`<span class="motiv">eliminato</span>`);
+      }
+      html += `<tr>
+        <td><b>${esc(p.name)}</b>${pend ? ' <span class="badge giallo" title="Hash salvato diverso da quello pubblicato in build">da applicare</span>' : ''}${!p.valid ? ' <span class="badge rosso" title="' + esc((p.errors || []).join('; ')) + '">non valido</span>' : ''}${isDeleted ? `<div class="motiv">dal ${esc(profFmtDate(p.deletedAt))}</div>` : ''}</td>
+        <td><code>${esc(p.id)}</code></td>
+        <td>${esc(p.kind || '')}</td>
+        <td>${isDeleted ? badge('eliminato', 'rosso') : live ? badge('pubblicato', 'verde') : badge('non in build', 'giallo')}</td>
+        <td>${p.builtIn ? '★' : '—'}</td>
+        <td>${esc(String(count))}</td>
+        <td>${run ? `${esc(profRunStatusLabel(run.status))} <span class="motiv">${esc(profFmtDate(run.finishedAt || run.startedAt))}</span>` : '<span class="motiv">—</span>'}</td>
+        <td><span class="motiv">${esc(p.updatedAt ? profFmtDate(p.updatedAt) : '—')}</span></td>
+        <td>${az.join(' ')}</td></tr>`;
+      if (isDeleted) {
+        const cmd = `npm run profile:purge -- --id ${p.id}`;
+        html += `<tr class="adm-prof-purge"><td colspan="9"><span class="motiv">Purge locale (file e media):</span> <code>${esc(cmd)}</code>
+          <button type="button" class="crm-ghost prof-copy" data-copy="${esc(cmd)}">📋 Copia</button></td></tr>`;
+      }
+    }
+    html += '</tbody></table></div>';
+    html += `<div id="adm-prof-form"></div><p class="motiv" id="adm-prof-msg"></p>`;
+    box.innerHTML = html;
+    box.querySelectorAll('[data-ap-act="delete"]').forEach((b) => b.addEventListener('click', () => admProfileDelete(b.dataset.apId)));
+    box.querySelectorAll('[data-ap-act="open"]').forEach((b) => b.addEventListener('click', () => admProfileOpen(b.dataset.apId)));
+    box.querySelectorAll('.prof-copy').forEach((b) => b.addEventListener('click', () => profCopyCmd(b.dataset.copy || '', b)));
+    if (ADM_PROF.draft) renderAdmProfForm();
+  }
+
+  // Form di creazione (draft con id vuoto) o modifica (id esistente): apre la
+  // stessa maschera dell'area profilo dentro la card Admin.
+  function admProfileOpen(id) {
+    const p = (ADM_PROF.list || []).find((x) => x.id === id);
+    if (!p) return;
+    ADM_PROF.draft = { mode: 'edit', id: p.id, name: p.name, kind: p.kind, params: p.params || {} };
+    renderAdmProfForm();
+  }
+
+  function admProfileNew() {
+    ADM_PROF.draft = {
+      mode: 'create', id: '', name: '', kind: 'vendita',
+      params: { family: 'big', maxPrezzo: 170000, minCamere: 2, maxCamere: null, minLocali: 2, minSuperficie: 45, bilocaliRule: true, maxKm: 3, minPoi: 25, collect: { maxPrice: 170000, minAreaSqm: 20 } },
+    };
+    renderAdmProfForm();
+  }
+
+  function renderAdmProfForm() {
+    const host = $('#adm-prof-form');
+    const d = ADM_PROF.draft;
+    if (!host || !d) return;
+    const creating = d.mode === 'create';
+    const kinds = [['vendita', 'Vendita'], ['colli', 'Colli']];
+    host.innerHTML = `<div class="card adm-card prof-card" id="adm-prof-card">
+      <h3>${creating ? '＋ Nuovo profilo' : '✎ Modifica profilo'} <span class="soon">${esc(d.id || 'nuovo')}</span></h3>
+      <div class="prof-form-grid" style="margin-bottom:10px">
+        <label class="prof-field"><span class="prof-label">Nome</span>
+          <input type="text" data-ap-field="name" maxlength="60" value="${esc(d.name || '')}" placeholder="Es. Split Borghi"></label>
+        ${creating ? `<label class="prof-field"><span class="prof-label">Tipo</span>
+          <select data-ap-field="kind">${kinds.map(([v, l]) => `<option value="${v}"${d.kind === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`
+        : `<label class="prof-field"><span class="prof-label">Tipo</span><input type="text" value="${esc(d.kind)}" disabled></label>`}
+        ${creating ? `<label class="prof-field"><span class="prof-label">Id (opzionale)</span>
+          <input type="text" data-ap-field="id" value="" placeholder="generato dal nome" maxlength="32"></label>` : ''}
+      </div>
+      <div class="prof-form-grid" id="adm-prof-fields">${profFieldsHtml(d.kind, d.params, { familySelect: true })}</div>
+      <div class="crm-actions">
+        <button type="button" class="crm-primary" id="adm-prof-save">💾 ${creating ? 'Crea profilo' : 'Salva'}</button>
+        <button type="button" class="crm-ghost" id="adm-prof-cancel">Annulla</button>
+        <span class="motiv" id="adm-prof-form-msg"></span>
+      </div>
+      ${creating ? '<p class="motiv">Il profilo nuovo non è in build finché non esegui <code>npm run profile:recalc -- --id &lt;id&gt;</code> dopo la creazione. Lo scrape del profilo usa i filtri di raccolta qui sopra.</p>' : ''}
+    </div>`;
+    const f = $('#adm-prof-card');
+    f.querySelector('#adm-prof-cancel')?.addEventListener('click', () => { ADM_PROF.draft = null; host.innerHTML = ''; });
+    // Cambio tipo in creazione: i campi cambiano schema (vendita/colli).
+    f.querySelector('[data-ap-field="kind"]')?.addEventListener('change', (ev) => {
+      d.kind = ev.target.value;
+      f.querySelector('#adm-prof-fields').innerHTML = profFieldsHtml(d.kind, d.params, { familySelect: true });
+    });
+    f.querySelector('#adm-prof-save')?.addEventListener('click', (ev) => {
+      const btn = ev.currentTarget;
+      withButtonBusy(btn, () => admProfileSave(btn)).catch(() => openAdsToast('Salvataggio non riuscito. Riprova.', 8000));
+    });
+  }
+
+  async function admProfileSave(btn) {
+    const d = ADM_PROF.draft;
+    const host = $('#adm-prof-card');
+    const msg = host?.querySelector('#adm-prof-form-msg') || $('#adm-prof-msg');
+    if (!d || !host) return;
+    const name = String(host.querySelector('[data-ap-field="name"]')?.value || '').trim();
+    if (!name) { if (msg) msg.textContent = '⚠ nome obbligatorio'; return; }
+    const v = profFormValuesIn(host, d.kind, d.params?.family || 'big');
+    if (!v.ok) { if (msg) msg.textContent = '⚠ ' + v.errors.join(' · '); return; }
+    const creating = d.mode === 'create';
+    const body = creating
+      ? { op: 'create', name, kind: d.kind, params: v.params, ...(host.querySelector('[data-ap-field="id"]')?.value.trim() ? { id: host.querySelector('[data-ap-field="id"]').value.trim() } : {}) }
+      : { op: 'save', id: d.id, name, params: v.params };
+    if (msg) msg.textContent = 'Salvataggio…';
+    const res = await apiFetch('/api/profiles', { method: 'POST', body: JSON.stringify(body) });
+    if (!res.ok) {
+      const err = res.status === 403
+        ? (res.body?.error || 'Accesso admin richiesto: ricarica la pagina e scegli l\'operatore abilitato.')
+        : (res.body?.error || `Errore HTTP ${res.status}.`);
+      if (msg) msg.textContent = '⚠ ' + err;
+      return;
+    }
+    ADM_PROF.draft = null;
+    await loadAdmProfiles(true);
+    const m = $('#adm-prof-msg');
+    if (m) m.textContent = creating
+      ? `✔ Profilo «${name}» creato (${res.body?.profile?.id || ''}). Esegui «Ricalcola ora» per pubblicarlo.`
+      : `✔ Profilo «${name}» salvato${res.body?.changed === false ? ' (nessuna modifica)' : ''}. Le modifiche valgono al prossimo ricalcolo.`;
+    PROFS.loaded = false; PROFS.list = null;
+    loadProfs();
+  }
+
+  async function admProfileDelete(id) {
+    const p = (ADM_PROF.list || []).find((x) => x.id === id);
+    if (!p) return;
+    const live = PF?.items?.[id];
+    const n = live?.counts?.totale;
+    const cmd = `npm run profile:purge -- --id ${id}`;
+    const ok = await confermaStato({
+      titolo: '🗑 Elimina profilo',
+      testo: `<b>${esc(p.name)}</b> (<code>${esc(id)}</code>) viene eliminato dal sito${n != null ? ` con i suoi ${esc(String(n))} annunci valutati` : ''}. Annunci e media locali del profilo (file con suffisso <code>-${esc(id)}</code>) si rimuovono con <code>${esc(cmd)}</code>. Azione tracciata in audit.`,
+      scelte: [{ id: 'ok', label: 'Elimina profilo', classe: 'crm-primary', icona: '🗑' }],
+    });
+    if (!ok) return;
+    const res = await apiFetch('/api/profiles', { method: 'POST', body: JSON.stringify({ op: 'delete', id }) });
+    if (!res.ok) {
+      const m = $('#adm-prof-msg');
+      if (m) m.textContent = '⚠ ' + (res.body?.error || `Errore HTTP ${res.status}.`);
+      return;
+    }
+    await loadAdmProfiles(true);
+    const m = $('#adm-prof-msg');
+    if (m) m.textContent = `✔ Profilo ${id} eliminato. Purge locale: ${cmd}`;
+    PROFS.loaded = false; PROFS.list = null;
+    loadProfs();
+  }
+
+  async function admProfilesRestore() {
+    const ok = await confermaStato({
+      titolo: '↩ Ristabilisci profili di base',
+      testo: 'I 4 profili di base (Split BIG, Split SMA, Split MIC, Colline BO/MO) tornano ai parametri di default e, se eliminati, rinati attivi. I profili custom restano invariati.',
+      scelte: [{ id: 'ok', label: 'Ristabilisci', classe: 'crm-primary', icona: '↩' }],
+    });
+    if (!ok) return;
+    const res = await apiFetch('/api/profiles', { method: 'POST', body: JSON.stringify({ op: 'restore-defaults' }) });
+    if (!res.ok) {
+      const m = $('#adm-prof-msg');
+      if (m) m.textContent = '⚠ ' + (res.body?.error || `Errore HTTP ${res.status}.`);
+      return;
+    }
+    await loadAdmProfiles(true);
+    const m = $('#adm-prof-msg');
+    if (m) m.textContent = `✔ Ripristinati: ${(res.body?.restored || []).join(', ') || 'nessuna modifica'}. Serve un ricalcolo per pubblicarli.`;
+    PROFS.loaded = false; PROFS.list = null;
+    loadProfs();
+  }
+
+  // Audit dei profili: caricato alla prima apertura del <details>.
+  document.addEventListener('toggle', (ev) => {
+    const el = ev.target;
+    if (!el || el.tagName !== 'DETAILS' || !el.classList.contains('adm-audit') || !el.open) return;
+    const box = el.querySelector('#adm-prof-audit');
+    if (!box || box.dataset.loaded === '1') return;
+    box.dataset.loaded = '1';
+    loadAdmProfileAudit().catch(() => { box.dataset.loaded = ''; });
+  }, true);
+
+  async function loadAdmProfileAudit() {
+    const box = $('#adm-prof-audit');
+    if (!box) return;
+    const res = await apiFetch('/api/profiles?includeDeleted=1&audit=1');
+    if (state.view !== 'admin') return;
+    if (!res.ok || !Array.isArray(res.body?.audit)) {
+      box.innerHTML = `<p class="motiv">${esc(res.status === 404 ? 'Audit non disponibile (serve il Worker).' : (res.body?.error || `Errore HTTP ${res.status}.`))}</p>`;
+      return;
+    }
+    const rows = res.body.audit;
+    if (!rows.length) { box.innerHTML = '<p class="motiv">Nessuna modifica registrata.</p>'; return; }
+    const actLabel = { create: 'creato', save: 'salvato', delete: 'eliminato', restore: 'ripristinato', 'restore-defaults': 'ripristinato ai default' };
+    box.innerHTML = `<div class="table-scroll"><table class="adm-table"><thead><tr>
+      <th>Quando</th><th>Profilo</th><th>Azione</th><th>Operatore</th></tr></thead><tbody>`
+      + rows.map((r) => `<tr><td>${esc(profFmtDate(r.at))}</td><td><code>${esc(r.profileId)}</code></td>
+        <td>${esc(actLabel[r.action] || r.action)}</td><td>${esc(r.actor || '—')}</td></tr>`).join('')
+      + '</tbody></table></div>';
+  }
+
   function renderAdmin() {
     $('#dashboard').classList.add('hidden');
     $('#table-wrap').classList.add('hidden');
@@ -5545,7 +6393,17 @@
       <div class="card adm-card"><div class="crm-head-inline"><h3 style="margin:0">🧠 Regole imparate (D41)</h3>
         <button type="button" class="crm-ghost" id="adm-fl-refresh">↻ Aggiorna</button></div>
         <p class="motiv">Esclusioni aggiuntive imparate dai tuoi motivi di scarto: il ciclo le attiva solo se non toccano nessun selezionato (non-regressione zero). Le regole in quarantena si attivano a mano; la revoca ha effetto dal run/build successivo.</p>
-        <div id="adm-filters-learned"><p class="motiv">Caricamento…</p></div></div>`;
+        <div id="adm-filters-learned"><p class="motiv">Caricamento…</p></div></div>
+      <div class="card adm-card"><div class="crm-head-inline"><h3 style="margin:0">🏷 Profili di selezione (D65)</h3>
+        <button type="button" class="crm-ghost" id="adm-prof-refresh">↻ Aggiorna</button></div>
+        <p class="motiv">Creazione ed eliminazione dei profili (solo Admin). Un profilo è un'astrazione: nessun file dedicato, archivio unico per portale con suffisso <code>-&lt;id&gt;</code>. Elimina = soft delete: annunci e media locali si rimuovono col comando di purge mostrato nella riga.</p>
+        <div class="crm-actions">
+          <button type="button" class="crm-primary" id="adm-prof-new">＋ Nuovo profilo</button>
+          <button type="button" class="crm-ghost" id="adm-prof-restore">↩ Ristabilisci profili di base</button>
+        </div>
+        <div id="adm-profiles"><p class="motiv">Caricamento…</p></div>
+        <details class="adm-audit"><summary>Audit profili (ultime 100 modifiche)</summary>
+          <div id="adm-prof-audit"><p class="motiv">Apri per caricare l'audit.</p></div></details></div>`;
     bindBackendClick($('#adm-cru-refresh'), () => loadAdmCruscotto(true));
     bindBackendClick($('#adm-snapshot'), admSnapshot);
     bindBackendClick($('#adm-bundle'), admBundle);
@@ -5553,6 +6411,9 @@
     $('#adm-copy-cmd')?.addEventListener('click', admCopyCmd);
     bindBackendClick($('#adm-sync-refresh'), () => loadAdmSync());
     bindBackendClick($('#adm-fl-refresh'), () => loadAdmFiltersLearned(true));
+    bindBackendClick($('#adm-prof-refresh'), () => loadAdmProfiles(true));
+    bindBackendClick($('#adm-prof-new'), admProfileNew);
+    bindBackendClick($('#adm-prof-restore'), admProfilesRestore);
     // D53: prima si chiede al server CHI è l'operatore e se l'admin è ammesso.
     // Un operatore non abilitato vede il motivo e nessun bottone (che darebbe
     // comunque 403), invece di una sezione piena di errori.
@@ -5587,7 +6448,7 @@
       const pending = [];
       if (ADM.cruscotto) renderAdmCruscotto(); else pending.push(loadAdmCruscotto());
       if (ADM.settings) renderAdmSettings(); else pending.push(loadAdmSettings());
-      pending.push(loadAdmSync(), loadAdmFiltersLearned());
+      pending.push(loadAdmSync(), loadAdmFiltersLearned(), loadAdmProfiles());
       return Promise.all(pending);
     })().finally(() => { admAccessPromise = null; });
     return admAccessPromise;
@@ -6062,6 +6923,7 @@
   const mapExit = $('#map-exit');
   if (mapExit) mapExit.addEventListener('click', () => {
     state.view = 'dashboard';
+    state.profile = '';
     state.expanded = null;
     render();
   });
@@ -6161,6 +7023,7 @@
     // Esc in vista Mappa: esce dall'overlay (A6 — sostituisce ← Dashboard).
     if (document.body.classList.contains('map-mode')) {
       state.view = 'dashboard';
+      state.profile = '';
       state.expanded = null;
       render();
       return;
@@ -6241,6 +7104,7 @@
     const a = (D.global?.ads || []).find((x) => String(x.id) === String(id));
     if (!a) return;
     state.portal = 'global';
+    state.profile = '';
     state.view = 'tutti';
     state.chatFilter = null; state.chatRank = null;
     state.sortKey = null;
@@ -6264,6 +7128,7 @@
     }
     if (res.action === 'filter' && res.filtro) {
       state.portal = 'global';
+      state.profile = '';
       state.view = 'tutti';
       state.sortKey = null;
       state.expanded = null;
@@ -6273,6 +7138,7 @@
       render();
     } else if (res.action === 'rank' && res.rows?.length) {
       state.portal = 'global';
+      state.profile = '';
       state.view = 'tutti';
       state.expanded = null;
       state.sortKey = null;
@@ -6541,7 +7407,7 @@
   if (!applyHash(location.hash)) {
     render();
     lastHash = location.hash;
-    lastMainKey = `${state.portal}/${state.view}`;
+    lastMainKey = mainKeyOf();
   }
   // Registri azioni da D1 (D33): appena arrivano (ed eventuale migrazione dai
   // vecchi localStorage) si ri-renderizza con lo stato autorevole del server.

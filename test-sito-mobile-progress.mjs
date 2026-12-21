@@ -12,7 +12,7 @@ const server = http.createServer((req, res) => {
   const asset = new URL(req.url, 'http://localhost').pathname;
   if (asset.startsWith('/api/')) { res.writeHead(500).end('API must be intercepted by the test.'); return; }
   const name = asset === '/' ? 'index.html' : asset.slice(1);
-  const file = path.resolve(root, name === 'scarti-identita.js' ? 'core' : ['app.js', 'style.css'].includes(name) ? 'site-src' : 'site', name);
+  const file = path.resolve(root, ['scarti-identita.js', 'reason-codes-core.js'].includes(name) ? 'core' : ['app.js', 'style.css'].includes(name) ? 'site-src' : 'site', name);
   if (!file.startsWith(root + path.sep) || !fs.existsSync(file)) { res.writeHead(404).end(); return; }
   res.setHeader('Content-Type', name.endsWith('.js') ? 'text/javascript' : name.endsWith('.css') ? 'text/css' : 'text/html');
   res.end(fs.readFileSync(file));

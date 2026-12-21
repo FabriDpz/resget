@@ -38,7 +38,7 @@ try {
       }
       if (url.pathname === '/data.js') return route.fulfill({ contentType: 'text/javascript', body: 'window.RADAR_DATA=' + JSON.stringify(fixture) + ';' });
       const name = url.pathname === '/' ? 'index.html' : path.basename(url.pathname);
-      const dir = ['scarti-core.js', 'motivi-scarto-core.js', 'dup-core.js', 'scarti-identita.js'].includes(name) ? 'core' : 'site-src';
+      const dir = ['scarti-core.js', 'motivi-scarto-core.js', 'dup-core.js', 'scarti-identita.js', 'reason-codes-core.js'].includes(name) ? 'core' : 'site-src';
       const file = path.join(import.meta.dirname, dir, name);
       if (!fs.existsSync(file)) return route.fulfill({ status: 404, body: '' });
       return route.fulfill({ path: file, contentType: name.endsWith('.js') ? 'text/javascript' : name.endsWith('.css') ? 'text/css' : 'text/html' });

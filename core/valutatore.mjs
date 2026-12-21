@@ -21,6 +21,8 @@
 // ---------------------------------------------------------------------------
 
 import { applyFilters, PROFILES, detectAffitto } from './filters.mjs';
+import { applyColli } from './colli-filters.mjs';
+import { toApplyProfile } from './profiles.mjs';
 import { reasonCodes } from './reason-codes.mjs';
 import { POLICY_VERSION } from './criteri.mjs';
 
@@ -31,7 +33,7 @@ const STADI = ['card', 'dettaglio', 'enrich', 'build'];
 // MANCA sull'annuncio, non ciò che lo stadio teoricamente produce.
 // Il ramo lead affitto non ha vincolo di prezzo vendita (canone ≠ prezzo):
 // per gli affitti il prezzo mancante non è un fatto in attesa (regola 23/11).
-function fattiRichiesti(ad, stadio, { affitto = false } = {}) {
+export function fattiRichiesti(ad, stadio, { affitto = false } = {}) {
   const idx = STADI.indexOf(stadio);
   const out = [];
   const descLen = String(ad.descrizione || '').replace(/\s+/g, ' ').trim().length;
@@ -68,6 +70,47 @@ export function esclusioniCerteCard(ad) {
   // residenziale è certa già in card (il testo può solo aggiungere prove).
   if (/ufficio|studio|negozio|capannon|laboratorio|magazzino|deposito|commerciale/i.test(ad.tipologia || '')) motivi.push('non-residenziale');
   return motivi;
+}
+
+// valutaProfilo(ad, profilo, opts) → esito di UN profilo di selezione
+// (core/profiles.mjs). Unico punto in cui i parametri del profilo entrano nel
+// valutatore: nessuna soglia duplicata qui. `maxKm`/`minPoi` passati dal
+// chiamante (flag CLI) vincono sul parametro del profilo; assenti = parametro.
+// Puro: nessuna I/O. Non modifica la policy (POLICY_VERSION) né i criteri.
+export function valutaProfilo(ad, profilo, { maxKm, minPoi, regoleImparate = null } = {}) {
+  const apply = toApplyProfile(profilo);
+  if (!apply) throw new Error(`tipo profilo sconosciuto: ${profilo?.kind}`);
+  const p = profilo.params || {};
+  if (profilo.kind === 'colli') {
+    const r = applyColli(ad, apply);
+    return {
+      profilo: profilo.id,
+      kind: 'colli',
+      esito: r.esitoColli,
+      motivazione: r.motivazioneColli,
+      colli: r.colli,
+    };
+  }
+  const r = applyFilters(ad, apply, {
+    maxKm: maxKm ?? p.maxKm,
+    minPoi: minPoi ?? p.minPoi,
+    regoleImparate,
+  });
+  // applyFilters scrive ad.motivazioneFiltro (ramo bilocali): campo transitorio
+  // del singolo profilo, va rimosso come fa applyProfiles per non sporcare l'ad.
+  const motivoBilocali = ad.motivazioneFiltro;
+  delete ad.motivazioneFiltro;
+  return {
+    profilo: profilo.id,
+    kind: 'vendita',
+    esito: r.esito,
+    motivazione: r.motivazione,
+    reasonCodes: r.reasonCodes ?? reasonCodes(r.motivazione),
+    convertibile: r.convertibile,
+    centroVicino: r.centroVicino,
+    distanzaKm: r.distanzaKm,
+    ...(motivoBilocali ? { motivoBilocali } : {}),
+  };
 }
 
 // valuta(fatti, { stadio, maxKm, minPoi, minBedrooms }) → esiti per profilo.
