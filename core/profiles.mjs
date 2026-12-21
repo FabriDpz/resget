@@ -16,6 +16,7 @@ import {
   DEFAULT_PROFILES_BY_ID,
   PROFILE_KINDS,
   VENDITA_FAMILIES,
+  VENDITA_COMUNI,
 } from './profiles-defaults.mjs';
 
 export { DEFAULT_PROFILES, DEFAULT_PROFILES_BY_ID, PROFILE_KINDS, VENDITA_FAMILIES };
@@ -25,6 +26,7 @@ export const PROFILE_NAME_MAX = 60;
 // Limiti "di sanità": impediscono numeri assurdi (o vuoti) da admin, senza
 // fissare le soglie di business (quelle le decide il Product Owner dal sito).
 export const LIMITS = Object.freeze({
+  minPrice: { min: 0, max: 5_000_000 },
   maxPrice: { min: 1000, max: 5_000_000 },
   minAreaSqm: { min: 5, max: 2000 },
   maxKm: { min: 0.5, max: 60 },
@@ -38,6 +40,8 @@ export const LIMITS = Object.freeze({
   quotaMin: { min: 0, max: 2000 },
   climaDeltaMin: { min: 0, max: 20 },
 });
+
+export const PROPERTY_CONDITIONS = ['default', 'any', 'Da ristrutturare', 'Buono / Abitabile', 'Ottimo / Ristrutturato', 'Nuovo / In costruzione'];
 
 const isObj = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 const toInt = (v, fallback = null) => {
@@ -95,12 +99,28 @@ export function validateProfileParams(kind, raw) {
     return { ok: false, errors: [`kind non valido: ${kind}`], params: null };
   }
   if (!isObj(raw)) return { ok: false, errors: ['params mancante o non oggetto'], params: null };
+  const common = {
+    prezzoMin: toInt(raw.prezzoMin, 0),
+    camereEsatte: toInt(raw.camereEsatte),
+    condizione: raw.condizione ?? 'default',
+  };
+  checkRange(errors, 'prezzoMin', common.prezzoMin, LIMITS.minPrice);
+  checkRange(errors, 'camereEsatte', common.camereEsatte, LIMITS.rooms, { optional: true });
+  if (!PROPERTY_CONDITIONS.includes(common.condizione)) errors.push('condizione non valida');
 
   if (kind === 'vendita') {
     const family = VENDITA_FAMILIES.includes(raw.family) ? raw.family : 'big';
     if (!VENDITA_FAMILIES.includes(raw.family)) errors.push(`family non valida: ${raw.family}`);
 
     const params = {
+      ...common,
+      comuni: Array.isArray(raw.comuni) ? [...new Set(raw.comuni.map(c => String(c).trim().toLowerCase()))] : [...VENDITA_COMUNI],
+      escludiSeminterrati: raw.escludiSeminterrati !== false,
+      escludiPianiAltiSenzaAscensore: raw.escludiPianiAltiSenzaAscensore !== false,
+      escludiLocati: raw.escludiLocati !== false,
+      escludiAste: raw.escludiAste !== false,
+      escludiNudaProprieta: raw.escludiNudaProprieta !== false,
+      escludiQuoteParziali: raw.escludiQuoteParziali !== false,
       family,
       maxPrezzo: toInt(raw.maxPrezzo),
       minCamere: toInt(raw.minCamere, 0),
@@ -115,6 +135,8 @@ export function validateProfileParams(kind, raw) {
         minAreaSqm: toInt(isObj(raw.collect) ? raw.collect.minAreaSqm : undefined),
       },
     };
+    if (!params.comuni.length || params.comuni.some(c => !VENDITA_COMUNI.includes(c))) errors.push('comuni: selezionare almeno un comune valido');
+    if (params.prezzoMin > params.maxPrezzo) errors.push('Prezzo minimo superiore al massimo');
 
     checkRange(errors, 'maxPrezzo', params.maxPrezzo, LIMITS.maxPrice);
     checkRange(errors, 'minCamere', params.minCamere, LIMITS.rooms);
@@ -148,6 +170,13 @@ export function validateProfileParams(kind, raw) {
   if (!comuni.length) errors.push('comuni: almeno un comune');
 
   const params = {
+    ...common,
+    minCamere: toInt(raw.minCamere, 2),
+    minBagni: toInt(raw.minBagni, 1),
+    cucinaRichiesta: raw.cucinaRichiesta !== false,
+    ingressoIndipendente: raw.ingressoIndipendente !== false,
+    ortoRichiesto: raw.ortoRichiesto !== false,
+    camperRichiesto: raw.camperRichiesto !== false,
     prezzoMax: toInt(raw.prezzoMax),
     prezzoTarget: toInt(raw.prezzoTarget),
     mqMin: toInt(raw.mqMin),
@@ -160,6 +189,9 @@ export function validateProfileParams(kind, raw) {
       minAreaSqm: toInt(isObj(raw.collect) ? raw.collect.minAreaSqm : undefined),
     },
   };
+  checkRange(errors, 'minCamere', params.minCamere, LIMITS.rooms);
+  checkRange(errors, 'minBagni', params.minBagni, LIMITS.rooms);
+  if (params.prezzoMin > params.prezzoMax) errors.push('Prezzo minimo superiore al massimo');
 
   checkRange(errors, 'prezzoMax', params.prezzoMax, LIMITS.maxPrice);
   checkRange(errors, 'prezzoTarget', params.prezzoTarget, LIMITS.prezzoTarget);
@@ -275,6 +307,16 @@ export function toApplyProfile(profile) {
   if (profile?.kind === 'vendita') {
     const family = VENDITA_FAMILIES.includes(p.family) ? p.family : 'big';
     return {
+      prezzoMin: p.prezzoMin,
+      camereEsatte: p.camereEsatte,
+      condizione: p.condizione,
+      comuni: p.comuni,
+      escludiSeminterrati: p.escludiSeminterrati,
+      escludiPianiAltiSenzaAscensore: p.escludiPianiAltiSenzaAscensore,
+      escludiLocati: p.escludiLocati,
+      escludiAste: p.escludiAste,
+      escludiNudaProprieta: p.escludiNudaProprieta,
+      escludiQuoteParziali: p.escludiQuoteParziali,
       label: family.toUpperCase(),
       maxPrezzo: p.maxPrezzo,
       minCamere: p.minCamere,
@@ -289,6 +331,15 @@ export function toApplyProfile(profile) {
   }
   if (profile?.kind === 'colli') {
     return {
+      prezzoMin: p.prezzoMin,
+      camereEsatte: p.camereEsatte,
+      condizione: p.condizione,
+      minCamere: p.minCamere,
+      minBagni: p.minBagni,
+      cucinaRichiesta: p.cucinaRichiesta,
+      ingressoIndipendente: p.ingressoIndipendente,
+      ortoRichiesto: p.ortoRichiesto,
+      camperRichiesto: p.camperRichiesto,
       label: 'COLLI',
       prezzoMax: p.prezzoMax,
       prezzoTarget: p.prezzoTarget,

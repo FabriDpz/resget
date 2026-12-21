@@ -48,6 +48,13 @@ export async function onRequest(context) {
       : loginPageResponse('Sito non configurato: secret CHAT_PASSWORD mancante.', 503);
   }
 
+  if (url.pathname === '/__logout' && request.method === 'POST') {
+    const headers = new Headers({ Location: '/', 'Cache-Control': 'no-store' });
+    headers.append('Set-Cookie', clearSiteCookie(request));
+    headers.append('Set-Cookie', clearAdminCookie(request));
+    return new Response(null, { status: 303, headers });
+  }
+
   if (url.pathname === '/__login' && request.method === 'POST') {
     let pw = '';
     let next = '';

@@ -11,6 +11,7 @@
 # ---------------------------------------------------------------------------
 
 name = "radar-flip-dev"
+account_id = "fe112f8917fa917595f44152d2fb6059"
 pages_build_output_dir = "dist-cf"
 compatibility_date = "2026-11-01"
 

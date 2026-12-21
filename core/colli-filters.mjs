@@ -105,6 +105,7 @@ export function applyColli(ad, opts = {}) {
   // di colli-config; senza profilo il comportamento resta identico (stringhe
   // e soglie storiche invariate).
   const prezzoMax = opts.prezzoMax ?? PREZZO_MAX;
+  const prezzoMin = opts.prezzoMin ?? 0;
   const prezzoTarget = opts.prezzoTarget ?? PREZZO_TARGET;
   const mqMin = opts.mqMin ?? MQ_MIN;
   const quotaMin = opts.quotaMin ?? QUOTA_MIN;
@@ -132,37 +133,48 @@ export function applyColli(ad, opts = {}) {
   const prezzoOk = Number.isFinite(prezzo) && prezzo > 0 && prezzo <= prezzoMax;
   add(`Prezzo ≤ ${prezzoMax.toLocaleString('it-IT')} €`, 'hard', prezzoOk,
     Number.isFinite(prezzo) ? `${prezzo.toLocaleString('it-IT')} €` : 'prezzo assente');
+  if (prezzoMin > 0) add(`Prezzo ≥ ${prezzoMin.toLocaleString('it-IT')} €`, 'hard', prezzo >= prezzoMin);
 
   // --- Hard: 2 camere ---
   const cam = camereEff(ad);
-  add('2 camere', 'hard', cam !== null && cam >= 2, cam === null ? 'camere non dichiarate' : `${cam} camere`);
+  const minCamere = opts.minCamere ?? 2;
+  if (opts.camereEsatte != null) {
+    add(`${opts.camereEsatte} camere esatte`, 'hard', cam === opts.camereEsatte, cam === null ? 'camere non dichiarate' : `${cam} camere`);
+  } else if (minCamere > 0) {
+    add(`${minCamere} camere`, 'hard', cam !== null && cam >= minCamere, cam === null ? 'camere non dichiarate' : `${cam} camere`);
+  }
 
   // --- Hard: 1 bagno ---
   const bag = bagniEff(ad);
-  add('1 bagno', 'hard', bag !== null && bag >= 1, bag === null ? 'bagni non dichiarati' : `${bag} bagni`);
+  const minBagni = opts.minBagni ?? 1;
+  if (minBagni > 0) add(minBagni === 1 ? '1 bagno' : `${minBagni} bagni`, 'hard', bag !== null && bag >= minBagni, bag === null ? 'bagni non dichiarati' : `${bag} bagni`);
 
   // --- Hard: cucina ---
   const cuc = criterioCucina(ad);
-  add('Cucina', 'hard', cuc.ok, cuc.evidenza);
+  if (opts.cucinaRichiesta !== false) add('Cucina', 'hard', cuc.ok, cuc.evidenza);
 
   // --- Hard: ingresso indipendente ---
   const t = testo(ad);
   const mInd = t.match(RE_INGRESSO_INDIPENDENTE);
-  add('Ingresso indipendente', 'hard', Boolean(mInd),
+  if (opts.ingressoIndipendente !== false) add('Ingresso indipendente', 'hard', Boolean(mInd),
     mInd ? t.slice(Math.max(0, mInd.index - 50), mInd.index + 70).replace(/\s+/g, ' ').trim() : '');
 
   // --- Hard: orto / terreno ---
   const mOrto = t.match(RE_ORTO);
-  add('Orto / terreno', 'hard', Boolean(mOrto),
+  if (opts.ortoRichiesto !== false) add('Orto / terreno', 'hard', Boolean(mOrto),
     mOrto ? t.slice(Math.max(0, mOrto.index - 50), mOrto.index + 70).replace(/\s+/g, ' ').trim() : '');
 
   // --- Hard: posto camper ≥ 6,7 m ---
   const camper = criterioCamper(ad);
-  add('Posto camper ≥ 6,7 m', 'hard', camper.ok, camper.evidenza);
+  if (opts.camperRichiesto !== false) add('Posto camper ≥ 6,7 m', 'hard', camper.ok, camper.evidenza);
 
   // --- Hard: stato almeno discreto ---
   const stato = criterioStato(ad);
-  add('Stato ≥ discreto (no ruderi)', 'hard', stato.ok, stato.evidenza);
+  if (!opts.condizione || opts.condizione === 'default') {
+    add('Stato ≥ discreto (no ruderi)', 'hard', stato.ok, stato.evidenza);
+  } else if (opts.condizione !== 'any') {
+    add(`Condizione: ${opts.condizione}`, 'hard', ad.stato === opts.condizione, ad.stato || 'non dichiarata');
+  }
 
   // --- Hard: non affitto/asta/nuda proprietà/locato/quota/trattativa ---
   const blocco = detectAffitto(ad) ? 'affitto'

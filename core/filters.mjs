@@ -479,7 +479,8 @@ export function applyFilters(ad, profile, { maxKm = 3, minPoi = MIN_POI_RANK, ig
   // Store vuoto/assente = comportamento identico a prima (fail-open).
   for (const r of learnedReasons(ad, regoleImparate)) reasons.push(r);
   const comune = String(ad.comune || '').trim().toLowerCase();
-  if (comune && !ALLOWED_COMUNI.includes(comune)) reasons.push(`Comune non ammesso: ${ad.comune}`);
+  const comuniAmmessi = profile.comuni ?? ALLOWED_COMUNI;
+  if (comune && !comuniAmmessi.includes(comune)) reasons.push(`Comune non ammesso: ${ad.comune}`);
   // Provincia estera/extra-BO dichiarata nel titolo "(RG)", "(FE)"…: gli
   // aggregatori geocodificano l'omonimo nel comune target (flatsearch
   // 73bd8777: "Santa Croce Camerina (RG)" listato Bologna con geo bolognese).
@@ -538,17 +539,19 @@ export function applyFilters(ad, profile, { maxKm = 3, minPoi = MIN_POI_RANK, ig
     if (near.km > maxKm && inAreaDesignata(ad.lat, ad.lon) !== true) {
       reasons.push(`Troppo distante dal centro abitato: ${distanzaKm} km da ${near.name} (max ${maxKm} km)`);
     }
-  } else if (!comune || ALLOWED_COMUNI.includes(comune)) {
+  } else if (!comune || comuniAmmessi.includes(comune)) {
     reasons.push('Coordinate non disponibili: distanza non verificabile');
   }
   const floorTxt = `${ad.piano} ${ad.pianoSolo}`.toLowerCase();
-  if (/seminterr|sotterr|interrato/.test(floorTxt)) reasons.push('Seminterrato');
-  else {
-    const semiTesto = detectSeminterratoDaTesto(ad);
-    if (semiTesto) reasons.push(semiTesto);
+  if (profile.escludiSeminterrati !== false) {
+    if (/seminterr|sotterr|interrato/.test(floorTxt)) reasons.push('Seminterrato');
+    else {
+      const semiTesto = detectSeminterratoDaTesto(ad);
+      if (semiTesto) reasons.push(semiTesto);
+    }
   }
   const pianoAlto = detectPianoAltoSenzaAscensore(ad);
-  if (pianoAlto) reasons.push(pianoAlto);
+  if (pianoAlto && profile.escludiPianiAltiSenzaAscensore !== false) reasons.push(pianoAlto);
   const noResidenza = detectNoResidenza(ad);
   if (noResidenza) reasons.push(noResidenza);
   const demolizione = detectDemolizione(ad);
@@ -561,17 +564,17 @@ export function applyFilters(ad, profile, { maxKm = 3, minPoi = MIN_POI_RANK, ig
   const ipotetico = detectIpoteticoResidenziale(ad);
   if (ipotetico) reasons.push(ipotetico);
   const naked = detectNudaProprieta(ad);
-  if (naked) reasons.push(naked);
+  if (naked && profile.escludiNudaProprieta !== false) reasons.push(naked);
   // Locato/a reddito (analisi 09/12): contratto in essere = disponibilità non
   // garantita, incompatibile col flip. Vale anche per i lead affitto? No:
   // ignoreAffitto è la valutazione "idoneità fisica" del lead, non l'acquisto.
-  if (!ignoreAffitto) {
+  if (!ignoreAffitto && profile.escludiLocati !== false) {
     const locato = detectImmobileLocato(ad);
     if (locato) reasons.push(locato);
   }
   // Quote parziali (1/6, 50%…) e diritti reali di terzi: piena proprietà richiesta.
   const quota = detectQuotaParziale(ad);
-  if (quota) reasons.push(quota);
+  if (quota && profile.escludiQuoteParziali !== false) reasons.push(quota);
   // Abitabilità GIÀ in possesso (regola utente 08/12): negata/da ottenere → fuori.
   const abitabilita = detectAbitabilitaNegata(ad);
   if (abitabilita) reasons.push(abitabilita);
@@ -580,12 +583,14 @@ export function applyFilters(ad, profile, { maxKm = 3, minPoi = MIN_POI_RANK, ig
   const affitto = ignoreAffitto ? '' : detectAffitto(ad);
   if (affitto) reasons.push(affitto);
   const asta = detectAuction(ad);
-  if (asta) reasons.push(asta);
+  if (asta && profile.escludiAste !== false) reasons.push(asta);
   const trattativa = detectTrattativaRiservata(ad);
   if (trattativa) {
     reasons.push(trattativa);
   } else if (ad.prezzo > profile.maxPrezzo) {
     reasons.push(`Prezzo > ${profile.maxPrezzo.toLocaleString('it-IT')} €`);
+  } else if (ad.prezzo < (profile.prezzoMin ?? 0)) {
+    reasons.push(`Prezzo < ${profile.prezzoMin.toLocaleString('it-IT')} €`);
   }
   // Scheda vuota degli aggregatori (trovit "RIF"/"RIF": titolo e descrizione
   // troncati, nessun contenuto reale): niente su cui valutare il flip.
@@ -595,8 +600,12 @@ export function applyFilters(ad, profile, { maxKm = 3, minPoi = MIN_POI_RANK, ig
     reasons.push(`Descrizione assente o troncata ("${String(ad.descrizione || '').trim().slice(0, 20)}"): annuncio non valutabile`);
   }
   if (/demolire|cattivo stato/i.test(ad.stato)) reasons.push(`Stato: ${ad.stato}`);
-  const statoFlip = detectStatoFlipInutile(ad);
-  if (statoFlip) reasons.push(statoFlip);
+  if (!profile.condizione || profile.condizione === 'default') {
+    const statoFlip = detectStatoFlipInutile(ad);
+    if (statoFlip) reasons.push(statoFlip);
+  } else if (profile.condizione !== 'any' && ad.stato !== profile.condizione) {
+    reasons.push(`Condizione richiesta: ${profile.condizione} (rilevata: ${ad.stato || 'non dichiarata'})`);
+  }
   if (ad.poi?.rank != null && ad.poi.rank < minPoi) {
     reasons.push(`Rank POI insufficiente: ${ad.poi.rank}/100 (minimo ${minPoi})`);
   }
@@ -642,7 +651,7 @@ export function applyFilters(ad, profile, { maxKm = 3, minPoi = MIN_POI_RANK, ig
     // MIC È il segmento degli ambienti unici: qui l'open space senza camera
     // separata è un requisito soddisfatto, non un "no" (gli altri criteri
     // MIC — prezzo, mq — restano i giudici).
-    if (profile.label !== 'MIC') reasons.push(cameraNonSeparata);
+    if (profile.camereEsatte != null ? profile.camereEsatte !== 0 : profile.label !== 'MIC') reasons.push(cameraNonSeparata);
   } else {
     delete ad.cameraNonSeparata;
   }
@@ -667,17 +676,17 @@ export function applyFilters(ad, profile, { maxKm = 3, minPoi = MIN_POI_RANK, ig
   const monoDaLocali = camereIgnoto && rooms === 1;
   if (camereIgnoto) {
     if (monoDaLocali) ad.fonteCamere = 'locali portale (monolocale)';
-    if (profile.label === 'SMA' || (profile.label === 'MIC' && !monoDaLocali)) {
+    if (profile.camereEsatte != null ? !(profile.camereEsatte === 0 && monoDaLocali) : profile.label === 'SMA' || (profile.label === 'MIC' && !monoDaLocali)) {
       reasons.push('Camere non documentate: segmento da verificare');
     }
   }
   // SMA: un monolocale (1 locale, nessuna camera documentata) non ha camera
   // separata a prescindere dalla superficie: appartiene al segmento MIC.
-  if (profile.label === 'SMA' && rooms === 1 && bedrooms < 1 && !camereIgnoto) {
+  if (profile.camereEsatte == null && profile.label === 'SMA' && rooms === 1 && bedrooms < 1 && !camereIgnoto) {
     reasons.push('Monolocale: nessuna camera separata (segmento MIC)');
   }
   // MIC: ambiente unico, zero camere separate. Con camere > 0 non è MIC.
-  if (profile.label === 'MIC' && bedrooms > 0) {
+  if (profile.camereEsatte == null && profile.label === 'MIC' && bedrooms > 0) {
     reasons.push(`MIC: ${bedrooms} camere separate presenti, non è un ambiente unico`);
   }
   const mq = ad.superficieMq ?? null;
@@ -689,7 +698,7 @@ export function applyFilters(ad, profile, { maxKm = 3, minPoi = MIN_POI_RANK, ig
   if (rooms > 0 && rooms < profile.minLocali) {
     reasons.push(`Monolocale: minimo ${profile.minLocali} locali`);
   }
-  const bilocaliRule = profile.bilocaliRule && rooms === 2;
+  const bilocaliRule = profile.camereEsatte == null && profile.bilocaliRule && rooms === 2;
   if (bilocaliRule) {
     const convRe = /convertibil|trasformabil|possibilit[àa]\s+(di\s+)?(ricavare|creare|realizzare|terza\s+camera|seconda\s+camera|trilocale)|ricavare\s+(una?\s+)?(seconda|terza|nuova)\s+(camera|stanza)|frazionabil|terzo\s+locale|gi[àa]\s+due\s+camere/i;
     const text = `${ad.descrizione} ${ad.altreCaratteristiche}`;
@@ -709,7 +718,10 @@ export function applyFilters(ad, profile, { maxKm = 3, minPoi = MIN_POI_RANK, ig
       reasons.push('Bilocale non convertibile in trilocale');
     }
   }
-  if (bedrooms < profile.minCamere && !bilocaliRule) {
+  if (profile.camereEsatte != null && bedrooms !== profile.camereEsatte) {
+    reasons.push(`Camere da letto: ${bedrooms} (richieste esattamente ${profile.camereEsatte})`);
+  }
+  if (profile.camereEsatte == null && bedrooms < profile.minCamere && !bilocaliRule) {
     if (planVerified) {
       reasons.push(`Planimetria: ${bedrooms} camera/e da letto reali (dichiarate ${ad.camere ?? '?'}, min ${profile.minCamere})`);
     } else if (cameraNonSeparata) {
@@ -720,7 +732,7 @@ export function applyFilters(ad, profile, { maxKm = 3, minPoi = MIN_POI_RANK, ig
       reasons.push(`Camere da letto: ${ad.camere ?? '?'} (< ${profile.minCamere})`);
     }
   }
-  if (profile.maxCamere != null && bedrooms > profile.maxCamere) {
+  if (profile.camereEsatte == null && profile.maxCamere != null && bedrooms > profile.maxCamere) {
     const src = planVerified
       ? `Planimetria: ${bedrooms} camere da letto reali`
       : `Camere da letto: ${bedrooms}`;

@@ -11,9 +11,8 @@
 // La motivazione sentinella dei selezionati ("Tutti i criteri soddisfatti")
 // diventa stringa vuota: il client sa che esito === 'Selezionato' basta.
 //
-// I profili `colli` non hanno esiti paralleli: la sezione `payload.colli`
-// pubblica un solo profilo colli (`colliProfileId`), gli altri restano in
-// `items` con `published: false` e conteggi a zero.
+// I profili `colli` hanno un pool raccolto per profilo, pubblicato separatamente
+// dagli annunci di vendita. Qui vengono registrati i relativi conteggi.
 // ---------------------------------------------------------------------------
 
 import { profileHash } from './profiles.mjs';
@@ -43,6 +42,7 @@ export function buildProfilesPayload({
   esiti = null,
   colliCounts = null,
   colliProfileId = null,
+  colliByProfile = null,
 } = {}) {
   const esitiOf = (ad) => {
     if (ad?.profileEsiti) return ad.profileEsiti;
@@ -81,14 +81,15 @@ export function buildProfilesPayload({
         },
       };
     } else {
-      const published = p.id === colliProfileId && colliCounts;
+      const counts = colliByProfile?.[p.id] || (p.id === colliProfileId ? colliCounts : null);
+      const published = Boolean(counts);
       const n = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Math.round(Number(v)) : 0);
       items[p.id] = {
         ...base,
         published: Boolean(published),
         ads: null,
         counts: published
-          ? { totale: n(colliCounts.totale), selezionati: n(colliCounts.selezionati), quasi: n(colliCounts.quasi) }
+          ? { totale: n(counts.totale), selezionati: n(counts.selezionati), quasi: n(counts.quasi) }
           : { totale: 0, selezionati: 0, quasi: 0 },
       };
     }

@@ -183,6 +183,7 @@ export async function runPortal(adapterOrFactory, moduleUrl, argv = process.argv
   const COLLI = adapter.profile === 'colli';
   const colliParams = COLLI && profilo
     ? {
+      ...toApplyProfile(profilo),
       minPoi: effectiveMinPoi,
       prezzoMax: profilo.params?.prezzoMax,
       prezzoTarget: profilo.params?.prezzoTarget,

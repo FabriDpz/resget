@@ -3,7 +3,8 @@ import { isScartato, referenzaScarto } from './scarti.mjs';
 // Match only recorded keys/URLs here. Never infer a new human decision.
 export function referenceForMark(data, keys, url = '') {
   const registry = Object.fromEntries(keys.map((k) => [k, { url }]));
-  const ads = [...(data.global?.ads || []), ...(data.colli?.ads || []), ...(data.portals || []).flatMap((p) => p.ads || [])];
+  const colli = data.colliByProfile ? Object.values(data.colliByProfile).flatMap((p) => p.ads || []) : (data.colli?.ads || []);
+  const ads = [...(data.global?.ads || []), ...colli, ...(data.portals || []).flatMap((p) => p.ads || [])];
   const hit = ads.find((ad) => isScartato(ad, registry));
   return hit ? referenzaScarto(hit) : null;
 }

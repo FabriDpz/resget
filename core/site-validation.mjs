@@ -98,6 +98,13 @@ export function validateSiteData(data) {
     if (!object(data.colli)) issue('colli', 'deve essere un oggetto o null');
     else ads(data.colli.ads, 'colli.ads');
   }
+  if (data.colliByProfile != null) {
+    if (!object(data.colliByProfile)) issue('colliByProfile', 'deve essere un oggetto');
+    else for (const [id, result] of Object.entries(data.colliByProfile)) {
+      if (!object(result)) issue(`colliByProfile.${id}`, 'deve essere un oggetto');
+      else ads(result.ads, `colliByProfile.${id}.ads`);
+    }
+  }
   for (const field of ['leadAffitti', 'opportunitaAffitti']) if (data[field] != null) ads(data[field], field);
   if (data.novita != null && !object(data.novita)) issue('novita', 'deve essere un oggetto o null');
   // D65 — profili di selezione: sezione ADDITIVA (tollerata assente, il

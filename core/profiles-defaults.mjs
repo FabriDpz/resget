@@ -16,6 +16,22 @@
 
 export const PROFILE_KINDS = ['vendita', 'colli'];
 export const VENDITA_FAMILIES = ['big', 'sma', 'mic'];
+export const VENDITA_COMUNI = ['bologna', 'pianoro', 'san lazzaro di savena'];
+const COMMON_DEFAULTS = {
+  prezzoMin: 0,
+  camereEsatte: null,
+  condizione: 'default',
+};
+const VENDITA_DEFAULTS = {
+  ...COMMON_DEFAULTS,
+  comuni: Object.freeze([...VENDITA_COMUNI]),
+  escludiSeminterrati: true,
+  escludiPianiAltiSenzaAscensore: true,
+  escludiLocati: true,
+  escludiAste: true,
+  escludiNudaProprieta: true,
+  escludiQuoteParziali: true,
+};
 
 // Comuni del fronte Colli (slug canonici di core/colli-config.mjs): 16 BO + 12 MO.
 export const COMUNI_COLLI_SLUGS = [
@@ -35,6 +51,7 @@ export const DEFAULT_PROFILES = Object.freeze([
     kind: 'vendita',
     builtIn: true,
     params: Object.freeze({
+      ...VENDITA_DEFAULTS,
       family: 'big',
       maxPrezzo: 170000,
       minCamere: 2,
@@ -53,6 +70,7 @@ export const DEFAULT_PROFILES = Object.freeze([
     kind: 'vendita',
     builtIn: true,
     params: Object.freeze({
+      ...VENDITA_DEFAULTS,
       family: 'sma',
       maxPrezzo: 150000,
       minCamere: 1,
@@ -71,6 +89,7 @@ export const DEFAULT_PROFILES = Object.freeze([
     kind: 'vendita',
     builtIn: true,
     params: Object.freeze({
+      ...VENDITA_DEFAULTS,
       family: 'mic',
       maxPrezzo: 130000,
       minCamere: 0,
@@ -89,6 +108,13 @@ export const DEFAULT_PROFILES = Object.freeze([
     kind: 'colli',
     builtIn: true,
     params: Object.freeze({
+      ...COMMON_DEFAULTS,
+      minCamere: 2,
+      minBagni: 1,
+      cucinaRichiesta: true,
+      ingressoIndipendente: true,
+      ortoRichiesto: true,
+      camperRichiesto: true,
       prezzoMax: 40000,
       prezzoTarget: 25000,
       mqMin: 40,

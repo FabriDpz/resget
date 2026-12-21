@@ -187,22 +187,26 @@
   const RC = window.RADAR_REASON_CODES;
   const PF = D.profiles || null;
   // ---- profili di selezione (D65) ----
-  // Un profilo è un'astrazione: stessi annunci (`global.ads`), per profilo
-  // solo la coppia [esito, motivazione] in posizione parallela. `state.profile`
+  // Ogni profilo espone il suo pool, esito e motivazione. `state.profile`
   // = id del profilo dell'area corrente ('' = viste storiche GLOBAL).
   // Ultimo stato letto da /api/profiles (solo hash per profilo, per il badge).
   const PROFS = { apiHash: {}, list: null, source: '', loaded: false, busy: false };
   const profIds = () => (Array.isArray(PF?.active) ? PF.active : []);
   const profItem = (id = state.profile) => (PF && id ? (PF.items?.[id] || null) : null);
-  const profVendita = () => profIds().map(profItem).filter((p) => p && p.kind === 'vendita' && p.ads);
-  const profColli = () => profIds().map(profItem).find((p) => p && p.kind === 'colli' && p.published) || null;
+  const activeProfiles = () => profIds().map(profItem).filter(Boolean);
+  const profPortal = (id = state.profile) => profItem(id)?.kind === 'colli' ? 'colli' : 'global';
+  const profColliResult = (id) => D.colliByProfile?.[id] || (profItem(id)?.published ? D.colli : null);
+  const allColliAds = () => D.colliByProfile
+    ? [...new Map(Object.values(D.colliByProfile).flatMap((r) => r.ads || []).map((a) => [`${a.portale}:${a.id}`, a])).values()]
+    : (D.colli?.ads || []);
+  const allProfileAds = () => [...(D.global?.ads || []), ...allColliAds()];
   const profName = (id) => (PF?.items?.[id]?.name || id || '');
   // Indice annuncio → posizione nel pool del profilo (una mappa per pool): la
   // coppia esito sta in `items[id].ads.esiti[i]`. I profili vendita valutano
   // `global.ads`, il profilo colli gli annunci del fronte Colli. Annuncio
   // assente (duplicato fuso) o profilo senza esiti → null, il chiamante ricade
   // sui campi storici.
-  const profPool = (id = state.profile) => (profItem(id)?.kind === 'colli' ? (D.colli?.ads || []) : (D.global?.ads || []));
+  const profPool = (id = state.profile) => (profPortal(id) === 'colli' ? (profColliResult(id)?.ads || []) : (D.global?.ads || []));
   const profIdxCache = new Map();
   const profIdx = (id = state.profile) => {
     const key = profItem(id)?.kind === 'colli' ? 'colli' : 'global';
@@ -745,16 +749,16 @@
     for (let i = 0; i < keys.length; i += 50) writes.push(marksPush({ op: 'delete', kind: 'scarto', keys: keys.slice(i, i + 50), url: a.url || '' }));
     return Promise.all(writes);
   };
-  const scartiCountFor = (portalId) => (portalId === 'colli' ? (D.colli?.ads || []) : (D.global?.ads || [])).filter(isScartato).length;
+  const scartiCountFor = (portalId) => (portalId === 'colli' ? allColliAds() : allProfileAds()).filter(isScartato).length;
   // Come per i visitati: il registro ha più chiavi per annuncio (id + fonti),
   // quindi badge/testi contano gli annunci realmente presenti nei dati (D36).
-  const scartiCount = () => scartiCountFor('global') + scartiCountFor('colli') || Object.keys(scarti).length;
+  const scartiCount = () => scartiCountFor('global') || Object.keys(scarti).length;
   // Corpus per l'esportazione/affinamento: un annuncio (anche multi-portale) è
   // una voce sola, risolta dalle chiavi di RADAR_SCARTI.
   const motiviScartoCorpus = () => {
     const out = [];
     const usate = new Set();
-    for (const a of (D.global?.ads || [])) {
+    for (const a of allProfileAds()) {
       const voce = voceScarto(a);
       if (!voce) continue;
       for (const k of chiaviDi(a)) usate.add(k);
@@ -1223,10 +1227,10 @@
     return on;
   };
   const toggleVisitato = (a) => segnaVisitato(a, !isVisitato(a));
-  const visitatiCountFor = (portalId) => (portalId === 'colli' ? (D.colli?.ads || []) : (D.global?.ads || [])).filter(isVisitato).length;
+  const visitatiCountFor = (portalId) => (portalId === 'colli' ? allColliAds() : allProfileAds()).filter(isVisitato).length;
   // Totale: il registro ha più chiavi per annuncio (id + fonti + URL), quindi il
   // conteggio utile è quello degli annunci realmente presenti nei dati.
-  const visitatiCount = () => visitatiCountFor('global') + visitatiCountFor('colli') || Object.keys(visitati).length;
+  const visitatiCount = () => visitatiCountFor('global') || Object.keys(visitati).length;
 
   // ------------------------------------------------- accettati 🤝 (D38)
   // Registro SOLA LETTURA creato dal supporter (esito «accetta»
@@ -1258,7 +1262,7 @@
   const selectionCount = () => selectedIds().size;
   // Selezionati ovunque nel pool del fronte corrente (anche fuori vista).
   const selectedAdsAll = () => {
-    const pool = state.portal === 'colli' ? (D.colli?.ads || []) : (D.global?.ads || []);
+    const pool = state.profile ? profPool() : state.portal === 'colli' ? (D.colli?.ads || []) : allProfileAds();
     return pool.filter(isSelected);
   };
   // Righe da esportare: tutte le selezionate del fronte (anche di altre viste,
@@ -1283,9 +1287,14 @@
   });
   const targetAds = () => memoDer(derivKey('target'), () =>
     rawAds().filter((a) => (isScartiView() || inTarget(a)) && !isAffitto(a)));
+  const profileRows = () => profPool().filter((a) => notNascosto(a) && (profPortal() === 'colli' || !isAffitto(a)));
   // Liste operative del flip: oltre al comune, escludono gli stati senza margine.
   const flipAds = () => memoDer(derivKey('flip'), () =>
     targetAds().filter((a) => !statoFlipInutile(a)));
+  // Novità: immobili osservati per la prima volta oggi o nei due giorni
+  // precedenti (tre date di calendario, in UTC come firstSeen nel ledger).
+  const novitaCutoff = () => new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10);
+  const novitaIsNuovo = (a) => Boolean(a.ledger?.firstSeen && a.ledger.firstSeen >= novitaCutoff());
   // Selezionati della vista corrente: BIG per esito, SMA per esitoSma.
   const selBigAds = () => memoDer(derivKey('big'), () =>
     flipAds().filter((a) => a.esito === 'Selezionato'));
@@ -2008,7 +2017,7 @@
     }));
   }
   // Conteggi ★ nella sidebar: ricalcolati senza ri-renderizzare la navigazione.
-  const prefPool = (portalId) => (portalId === 'colli' ? (D.colli?.ads || []) : (D.global?.ads || []));
+  const prefPool = (portalId) => (portalId === 'colli' ? allColliAds() : allProfileAds());
   function prefCountFor(portalId) { return prefPool(portalId).filter(isPreferito).length; }
   function refreshPrefCounts() {
     document.querySelectorAll('#portal-nav [data-view="preferiti"]').forEach((b) => {
@@ -2168,10 +2177,10 @@
   }
 
   function pipelineRows() {
-    const ads = (D.global?.ads || []).filter((a) => vocePipeline(a) || isVisitato(a));
+    const ads = allProfileAds().filter((a) => vocePipeline(a) || isVisitato(a));
     const used = new Set(ads.flatMap(pipelineKeys));
     if (PIPE.loaded) {
-      for (const a of (D.global?.ads || [])) {
+      for (const a of allProfileAds()) {
         const hit = pipeVoce(a);
         if (hit?.chiave) used.add(hit.chiave);
       }
@@ -3060,14 +3069,12 @@
         col('flip', 'FLIP', (a) => a.flip?.candidato ? badge(num(a.flip.roi, 1) + '%', a.flip.semaforo) : '—', (a) => a.flip?.candidato ? a.flip.roi : null, true),
       ],
     },
-    // ---- viste dell'area profilo (D65): stessi annunci del pool GLOBAL, esito
-    // e motivazione letti dall'esito parallelo del profilo attivo (PF.items).
-    // Un profilo colli non ha esiti paralleli: la sua area riusa il fronte D15.
+    // ---- viste comuni dei profili: pool ed esiti del profilo attivo.
     profSel: {
       profiled: true,
-      rows: () => targetAds().filter((a) => profEsito(a) === 'Selezionato'),
-      sortKey: 'pmq', sortDir: 1,
-      cols: () => [
+      rows: () => profileRows().filter((a) => profEsito(a) === 'Selezionato'),
+      get sortKey() { return profPortal() === 'colli' ? 'prezzo' : 'pmq'; }, sortDir: 1,
+      cols: () => profPortal() === 'colli' ? colliCols() : [
         col('esito', 'Esito', (a) => badge(profEsito(a) || '—', profEsito(a)), (a) => profEsito(a) || ''),
         ...(isGlobal() ? [fonteCol()] : []),
         ...(dupCol() ? [dupCol()] : []),
@@ -3075,10 +3082,15 @@
         col('rankPoi', 'Rank POI', (a) => profEsito(a) === 'Selezionato' ? num(a.poi?.rank) : '', (a) => a.poi?.rank, true),
       ],
     },
+    profMappa: {
+      profiled: true,
+      rows: () => VIEWS.profSel.rows(),
+    },
     profEsclusi: {
       profiled: true,
-      rows: () => targetAds().filter((a) => profEsito(a) !== 'Selezionato'),
-      sortKey: 'pmq', sortDir: 1,
+      rows: () => profileRows().filter((a) => profEsito(a) !== 'Selezionato'),
+      get sortKey() { return profPortal() === 'colli' ? 'quasiRank' : 'pmq'; },
+      get sortDir() { return profPortal() === 'colli' ? -1 : 1; },
       extra: {
         label: 'Motivo',
         multi: (a, codice) => (codice === EXTRA_INCOMPLETA
@@ -3087,7 +3099,7 @@
         get options() { return [EXTRA_INCOMPLETA, ...motiviAutoOptions(VIEWS.profEsclusi.rows(), profCodes)]; },
         optionLabel: (c) => (c === EXTRA_INCOMPLETA ? 'Selezione incompleta (dati mancanti)' : motivoAutoLabel(c)),
       },
-      cols: () => [
+      cols: () => profPortal() === 'colli' ? [...colliCols(), col('motivoAuto', 'Perché è escluso', (a) => motivoAutoCell(a, profEsito(a), profMotiv(a), profCodes(a)), (a) => profMotiv(a))] : [
         col('esito', 'Esito', (a) => badge(profEsito(a) || '—', profEsito(a)), (a) => profEsito(a) || ''),
         col('motivoAuto', 'Perché è escluso', (a) => motivoAutoCell(a, profEsito(a), profMotiv(a), profCodes(a)), (a) => profCodes(a)[0] || ''),
         ...(isGlobal() ? [fonteCol()] : []),
@@ -3096,10 +3108,11 @@
     },
     profTutti: {
       profiled: true,
-      rows: () => targetAds(),
-      sortKey: 'pmq', sortDir: 1,
-      extra: { label: 'Esito', get: (a) => profEsito(a) || '', options: ['Selezionato', 'Escluso'] },
-      cols: () => [
+      rows: () => profileRows(),
+      get sortKey() { return profPortal() === 'colli' ? 'quasiRank' : 'pmq'; },
+      get sortDir() { return profPortal() === 'colli' ? -1 : 1; },
+      extra: { label: 'Esito', get: (a) => profEsito(a) || '', get options() { return [...new Set(profileRows().map((a) => profEsito(a)).filter(Boolean))]; } },
+      cols: () => profPortal() === 'colli' ? colliCols() : [
         col('esito', 'Esito', (a) => badge(profEsito(a) || '—', profEsito(a)), (a) => profEsito(a) || ''),
         col('motivoAuto', 'Motivo', (a) => (profEsito(a) === 'Selezionato' ? '—' : motivoAutoCell(a, profEsito(a), profMotiv(a), profCodes(a))), (a) => profCodes(a)[0] || ''),
         ...(isGlobal() ? [fonteCol()] : []),
@@ -3107,15 +3120,12 @@
         col('flip', 'FLIP', (a) => a.flip?.candidato ? badge(num(a.flip.roi, 1) + '%', a.flip.semaforo) : '—', (a) => a.flip?.candidato ? a.flip.roi : null, true),
       ],
     },
-    // Area del profilo Colli: il fronte D15 ha già le sue tre viste (l'area del
-    // profilo colli pubblicato È quel fronte); il profilo aggiunge la maschera
-    // dei parametri (`profInfo`). Gli esclusi colli non sono pubblicati.
     // `profInfo`: vista senza tabella (maschera parametri, resa da
     // renderProfInfo). Esiste in VIEWS per il routing (`profiled: true`).
     profInfo: { profiled: true, rows: () => [] },
 
     scarti: {
-      rows: () => (D.global?.ads || []).filter(isScartato),
+      rows: () => allProfileAds().filter(isScartato),
       sortKey: 'scartoData', sortDir: -1,
       cols: () => [
         col('scartoData', 'Scartato il', (a) => {
@@ -3148,9 +3158,7 @@
     // (le stelle restano comunque cliccabili in ogni vista). Il fronte Colli ha
     // la sua lista separata (portal 'colli'), coerente con la sezione D15.
     preferiti: {
-      rows: () => state.portal === 'colli'
-        ? (D.colli?.ads || []).filter(isPreferito).filter(notNascosto)
-        : (D.global?.ads || []).filter(isPreferito).filter(notNascosto),
+      rows: () => prefPool(state.portal).filter(isPreferito).filter(notNascosto),
       sortKey: 'prefData', sortDir: -1,
       cols: () => state.portal === 'colli'
         ? colliCols()
@@ -3280,11 +3288,11 @@
       ],
     },
     novita: {
-      rows: () => flipAds().filter((a) => a.ledger?.nuovo || a.ledger?.ribassatoOggi),
+      rows: () => flipAds().filter((a) => novitaIsNuovo(a) || a.ledger?.ribassatoOggi),
       sortKey: 'novita', sortDir: 1,
-      extra: { label: 'Novità', get: (a) => a.ledger?.nuovo ? 'Nuovo' : 'Ribassato', options: ['Nuovo', 'Ribassato'] },
+      extra: { label: 'Novità', get: (a) => novitaIsNuovo(a) ? 'Nuovo' : 'Ribassato', options: ['Nuovo', 'Ribassato'] },
       cols: () => [
-        col('novita', 'Novità', (a) => a.ledger?.nuovo ? badge('NUOVO', 'verde') : badge('RIBASSATO', 'giallo'), (a) => a.ledger?.nuovo ? 0 : 1, true),
+        col('novita', 'Novità', (a) => novitaIsNuovo(a) ? badge('NUOVO', 'verde') : badge('RIBASSATO', 'giallo'), (a) => novitaIsNuovo(a) ? 0 : 1, true),
         col('firstSeen', 'Visto dal', (a) => esc(a.ledger?.firstSeen || ''), (a) => a.ledger?.firstSeen),
         col('ggObs', 'Gg osservati', (a) => num(a.ledger?.giorniOsservati), (a) => a.ledger?.giorniOsservati, true),
         col('ribassiObs', 'Ribassi', (a) => a.ledger?.ribassiOsservati ? String(a.ledger.ribassiOsservati) : '—', (a) => a.ledger?.ribassiOsservati, true),
@@ -3413,7 +3421,7 @@
     ];
   }
   const isColliView = () => String(state.view).startsWith('colli');
-  const VIEW_LABELS = { dashboard: 'Dashboard', mappa: 'Mappa', selezionati: 'Selezionati', oggi: 'Oggi prima', novita: 'Novità', big: 'BIG', sma: 'SMA', mic: 'MIC', lead: 'Lead privati', affitto: 'Affitti → acquisto', tutti: 'Tutti', multi: 'Multi-portale', esclusi: 'Esclusi auto', preferiti: 'Preferiti', pipeline: 'Pipeline', scarti: 'Scarti', valutazioni: 'Valutazioni', admin: 'Admin', colliSel: 'Selezionati', colliQuasi: 'Quasi idonei', colliTutti: 'Tutti', profSel: 'Selezionati', profEsclusi: 'Esclusi auto', profTutti: 'Tutti', profInfo: 'Parametri' };
+  const VIEW_LABELS = { dashboard: 'Dashboard', mappa: 'Mappa', selezionati: 'Selezionati', oggi: 'Oggi prima', novita: 'Novità', big: 'BIG', sma: 'SMA', mic: 'MIC', lead: 'Lead privati', affitto: 'Affitti → acquisto', tutti: 'Tutti', multi: 'Multi-portale', esclusi: 'Esclusi auto', preferiti: 'Preferiti', pipeline: 'Pipeline', scarti: 'Scarti', valutazioni: 'Valutazioni', admin: 'Admin', colliSel: 'Selezionati', colliQuasi: 'Quasi idonei', colliTutti: 'Tutti', profMappa: 'Mappa', profSel: 'Selezionati', profEsclusi: 'Esclusi auto', profTutti: 'Tutti', profInfo: 'Parametri' };
   // A9: il titolo della topbar usa l'etichetta breve della sidebar (niente
   // doppioni), e i criteri della vista finiscono nel tooltip del titolo.
   const VIEW_HINTS = {
@@ -3438,6 +3446,7 @@
     colliQuasi: 'Ordinati per criteri soddisfatti',
     colliTutti: 'Selezionati + quasi idonei',
     profSel: 'Annunci presi da questo profilo (esito del valutatore con i suoi parametri)',
+    profMappa: 'Annunci selezionati da questo profilo, sulla mappa',
     profEsclusi: 'Annunci del pool scartati da questo profilo: colonna «Perché è escluso» con il motivo, filtro Motivo per aggregare (con «Selezione incompleta», D61)',
     profTutti: 'Tutti gli annunci del pool con esito e motivo del profilo',
     profInfo: 'Parametri di selezione e raccolta del profilo: salva, poi ricalcola o avvia il download dal comando locale',
@@ -3450,7 +3459,7 @@
     if (!el) return;
     const prof = state.profile ? profName(state.profile) : '';
     const prefix = !globalPrefix ? '' : prof
-      ? `GLOBAL · ${prof} · `
+      ? `${prof} · `
       : (state.portal === 'colli' ? '' : isGlobal() ? 'GLOBAL · ' : portalName(state.portal) + ' · ');
     el.textContent = prefix + viewLabel(viewId);
     el.title = viewHint(viewId) || '';
@@ -3572,122 +3581,72 @@
     const g = D.global || { ads: [] };
     const saved = state.portal; state.portal = 'global';
     const gc = { mappa: VIEWS.mappa.rows().length, selezionati: VIEWS.selezionati.rows().length, big: VIEWS.big.rows().length, sma: VIEWS.sma.rows().length, mic: VIEWS.mic.rows().length, lead: VIEWS.lead.rows().length, affitto: VIEWS.affitto.rows().length, tutti: VIEWS.tutti.rows().length, esclusi: VIEWS.esclusi.rows().length, multi: VIEWS.multi.rows().length, oggi: VIEWS.oggi.rows().length };
+    const novitaCount = VIEWS.novita.rows().length;
     state.portal = saved;
-    const novitaCount = D.novita ? (D.novita.nuovi + D.novita.ribassati.length) : null;
     // C2: GLOBAL è l'unico fronte con ~18 voci; le raggruppo per famiglia con
     // sottotitoli non interattivi (nessun listener e nessun selettore nuovo:
     // i test continuano a cercare `.nav-item[data-view]`).
     // C1: le viste global-only (multi, valutazioni, pipeline) vivono SOLO qui —
     // nei gruppi portale non sono mai duplicate. Admin ha una voce propria
     // della sidebar, emessa dopo il fronte Colli (vedi sotto).
+    // AREE PROFILO (D65): sottogruppi collocati subito sotto Novità.
+    const profileGroupsHtml = () => {
+      const savedProfile = state.profile;
+      const savedPortal = state.portal;
+      let out = '';
+      for (const prof of activeProfiles()) {
+        const pid = prof.id;
+        const portal = profPortal(pid);
+        state.portal = portal;
+        state.profile = pid;
+        const pc = {
+          profMappa: VIEWS.profMappa.rows().length,
+          profSel: VIEWS.profSel.rows().length,
+          profEsclusi: VIEWS.profEsclusi.rows().length,
+          profTutti: VIEWS.profTutti.rows().length,
+        };
+        const activeHere = savedPortal === portal && savedProfile === pid;
+        state.profile = savedProfile;
+        state.portal = savedPortal;
+        const run = D.profileRuns?.[pid];
+        const meta = [`<div class="portal-meta">${prof.ads?.esiti?.length ?? prof.counts?.totale ?? 0} annunci valutati · ${prof.counts?.selezionati ?? 0} selezionati</div>`];
+        if (prof.published === false) meta.push('<div class="portal-meta">Risultati non ancora pubblicati</div>');
+        const result = prof.kind === 'colli' ? profColliResult(pid) : null;
+        if (result) meta.push(portalFreshnessHtml(result));
+        if (profPending(pid)) meta.push('<div class="portal-meta">⚠ <span class="badge giallo">parametri modificati — da applicare</span></div>');
+        if (run) meta.push(`<div class="portal-meta" title="${esc(run.log || '')}">Ultimo run: ${esc(profRunStatusLabel(run.status))} · ${esc(profFmtDate(run.finishedAt || run.startedAt))}${run.annunci != null ? ` · ${esc(run.annunci)} annunci` : ''}</div>`);
+        let body = '';
+        body += navButton(portal, 'profMappa', '🗺 Mappa', pc.profMappa, pid);
+        body += navButton(portal, 'profSel', '✅ ' + VIEW_LABELS.profSel, pc.profSel, pid);
+        body += navButton(portal, 'profEsclusi', '⛔ ' + VIEW_LABELS.profEsclusi, pc.profEsclusi, pid);
+        body += navButton(portal, 'profTutti', VIEW_LABELS.profTutti, pc.profTutti, pid);
+        body += navButton(portal, 'profInfo', '⚙️ ' + VIEW_LABELS.profInfo, '', pid);
+        out += navGroup(`prof:${pid}`, 'profile-portal', `🏷 ${esc(prof.name)}`, num(prof.counts?.selezionati ?? 0), body, { activeHere, metaHtml: meta.join('') });
+      }
+      return out;
+    };
+
     let globalBody = '';
-    for (const [sec, ids] of [
-      ['Operatività', ['dashboard', 'oggi', 'novita', 'mappa']],
-      ['Selezione', ['selezionati', 'big', 'sma', 'mic', 'esclusi', 'tutti', 'multi']],
-      ['Contatti manuali', ['lead', 'affitto']],
-    ]) {
-      globalBody += navSec(sec);
-      for (const id of ids) {
-        const count = id === 'dashboard' ? '' : id === 'novita' ? (novitaCount ?? '') : gc[id];
-        globalBody += navButton('global', id, VIEW_LABELS[id], count);
-      }
-    }
-    // Memoria: registri locali e trattative. Scarti sempre presente (anche a 0)
-    // per ritrovare gli annunci nascosti.
-    globalBody += navSec('Memoria');
+    globalBody += navSec('Operatività');
+    globalBody += navButton('global', 'dashboard', VIEW_LABELS.dashboard, '');
+    globalBody += navButton('global', 'oggi', VIEW_LABELS.oggi, gc.oggi);
     globalBody += navButton('global', 'preferiti', '★ ' + VIEW_LABELS.preferiti, prefCountFor('global') || '');
-    // Pipeline: badge = righe della vista, inclusi visitati e trattative fuori radar.
-    // «Visitato» non ha più una voce propria: è una fase della pipeline, si
-    // filtra con il selettore Fase dentro la vista (unificazione 2026-11).
+    globalBody += navButton('global', 'novita', VIEW_LABELS.novita, novitaCount ?? '');
+    globalBody += navSec('Profili');
+    globalBody += profileGroupsHtml();
+    // Pipeline apre la sezione Contatti manuali; Multi-portale segue Scarti.
+    globalBody += navSec('Memoria');
     globalBody += navButton('global', 'pipeline', '📋 ' + VIEW_LABELS.pipeline, pipelineRows().length || '');
-    // Badge = righe della vista Scarti (che elenca il pool GLOBAL), non chiavi di registro.
+    globalBody += navSec('Contatti manuali');
+    globalBody += navButton('global', 'lead', VIEW_LABELS.lead, gc.lead);
+    globalBody += navButton('global', 'affitto', VIEW_LABELS.affitto, gc.affitto);
     globalBody += navButton('global', 'scarti', '🗑 ' + VIEW_LABELS.scarti, scartiCountFor('global') || '');
-    // Sistema: cruscotto e invii all'agente. Admin è una voce a sé della
-    // sidebar, fuori da GLOBAL (emessa dopo il fronte Colli).
+    globalBody += navSec('Cross-portale');
+    globalBody += navButton('global', 'multi', VIEW_LABELS.multi, gc.multi);
     globalBody += navSec('Sistema');
-    // Valutazioni: i lotti inviati all'agente (D1 lato Cloudflare, fuori da data.js).
     globalBody += navButton('global', 'valutazioni', '📤 ' + VIEW_LABELS.valutazioni, '');
-    const globalActive = state.portal === 'global' && !state.profile;
+    const globalActive = state.portal === 'global' || state.portal === 'colli';
     html += navGroup('global', 'global-portal', '🌐 GLOBAL', 'dedup', globalBody, { activeHere: globalActive });
-
-    // AREE PROFILO (D65): un gruppo per ogni profilo vendita pubblicato. Il
-    // profilo è un'astrazione: gli annunci sono lo stesso pool GLOBAL, qui si
-    // leggono gli esiti paralleli del profilo (`PF.items[id].ads.esiti`).
-    const savedProfile = state.profile;
-    const savedPortal = state.portal;
-    for (const prof of profVendita()) {
-      const pid = prof.id;
-      state.portal = 'global';
-      state.profile = pid;
-      const pc = {
-        profSel: VIEWS.profSel.rows().length,
-        profEsclusi: VIEWS.profEsclusi.rows().length,
-        profTutti: VIEWS.profTutti.rows().length,
-      };
-      state.profile = savedProfile;
-      state.portal = savedPortal;
-      const run = D.profileRuns?.[pid];
-      const meta = [];
-      meta.push(`<div class="portal-meta">${prof.ads?.esiti?.length ?? prof.counts?.totale ?? 0} annunci valutati · ${prof.counts?.selezionati ?? 0} selezionati</div>`);
-      if (profPending(pid)) meta.push('<div class="portal-meta">⚠ <span class="badge giallo">parametri modificati — da applicare</span></div>');
-      if (run) {
-        meta.push(`<div class="portal-meta" title="${esc(run.log || '')}">Ultimo run: ${esc(profRunStatusLabel(run.status))} · ${esc(profFmtDate(run.finishedAt || run.startedAt))}${run.annunci != null ? ` · ${esc(run.annunci)} annunci` : ''}</div>`);
-      }
-      let body = '';
-      body += navButton('global', 'profSel', '✅ ' + VIEW_LABELS.profSel, pc.profSel, pid);
-      body += navButton('global', 'profEsclusi', '⛔ ' + VIEW_LABELS.profEsclusi, pc.profEsclusi, pid);
-      body += navButton('global', 'profTutti', VIEW_LABELS.profTutti, pc.profTutti, pid);
-      body += navButton('global', 'profInfo', '⚙️ ' + VIEW_LABELS.profInfo, '', pid);
-      html += navGroup(`prof:${pid}`, 'profile-portal', `🏷 ${esc(prof.name)}`, esc(pid), body, {
-        activeHere: state.profile === pid, metaHtml: meta.join(''),
-      });
-    }
-
-    // FRONTE COLLI (D15): gruppo di navigazione SEPARATO. Usa portal 'colli'
-    // e le viste colliSel/colliQuasi/colliTutti, che leggono solo D.colli.
-    // Nessuna vista storica (BIG/SMA/lead/affitto/mappa) è esposta qui, così
-    // il fronte non può contaminare né essere contaminato dal radar Bologna.
-    {
-      const cc = {
-        colliSel: VIEWS.colliSel.rows().length,
-        colliQuasi: VIEWS.colliQuasi.rows().length,
-        colliTutti: VIEWS.colliTutti.rows().length,
-      };
-      const rif = D.colli?.riferimentoClima;
-      const sottotitolo = D.colli?.totale
-        ? `${D.colli.totale} annunci · ${D.colli.comuni || 28} comuni`
-        : 'nessun run';
-      const cp = profColli();
-      const cid = cp?.id || '';
-      const cpar = (cid && profParams(cid)) || {};
-      const cRun = cid ? D.profileRuns?.[cid] : null;
-      let colliMeta = portalFreshnessHtml(D.colli);
-      if (cid && profPending(cid)) colliMeta += '<div class="portal-meta">⚠ <span class="badge giallo">parametri modificati — da applicare</span></div>';
-      if (cRun) colliMeta += `<div class="portal-meta" title="${esc(cRun.log || '')}">Ultimo run: ${esc(profRunStatusLabel(cRun.status))} · ${esc(profFmtDate(cRun.finishedAt || cRun.startedAt))}</div>`;
-      if (!cp) colliMeta += '<div class="portal-meta">Profilo colli non ancora pubblicato (vedi Admin › Profili)</div>';
-      if (D.colli?.ultimoBlocco) {
-        const b = D.colli.ultimoBlocco;
-        const quando = b.at ? new Date(b.at).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
-        colliMeta += `<div class="portal-meta" style="color:#b45309" title="${esc(b.reason || '')}">⚠️ Ultima raccolta bloccata (${esc(quando)}): dati dell'ultimo run riuscito</div>`;
-      }
-      if (rif) {
-        colliMeta += `<div class="portal-meta" title="Criterio hard: a luglio almeno ${num(rif.deltaMin)} °C in meno del quartiere Savena (media delle massime ${esc(rif.anni)}, ERA5-Land sulle coordinate dell'immobile)">🌡 Savena luglio: ${num(rif.mediaMax, 1)} °C → serve ≤ ${num(rif.mediaMax - rif.deltaMin, 1)} °C</div>`;
-      }
-      if (D.colli?.quotaMin != null) {
-        colliMeta += `<div class="portal-meta" title="Criterio hard (D24): quota minima s.l.m. sulle coordinate dell'immobile (OpenTopoData srtm30m)">⛰ Quota minima: ≥ ${num(cpar.quotaMin ?? D.colli.quotaMin)} m s.l.m.</div>`;
-      }
-      if (D.colli?.prezzoMax != null) {
-        colliMeta += `<div class="portal-meta" title="Tetto hard del budget (D24: alzato da 30.000 €); target soft invariato">💰 Budget: ≤ ${num(cpar.prezzoMax ?? D.colli.prezzoMax)} € (target ${num(cpar.prezzoTarget ?? D.colli.prezzoTarget)} €)</div>`;
-      }
-      let colliBody = '';
-      for (const id of ['colliSel', 'colliQuasi', 'colliTutti']) {
-        colliBody += navButton('colli', id, VIEW_LABELS[id], cc[id]);
-      }
-      colliBody += navButton('colli', 'preferiti', '★ ' + VIEW_LABELS.preferiti, prefCountFor('colli') || '');
-      colliBody += navButton('colli', 'info', 'Criteri e metodo', '');
-      if (cid) colliBody += navButton('colli', 'profInfo', '⚙️ ' + VIEW_LABELS.profInfo, '', cid);
-      html += navGroup('colli', 'colli-portal', '⛰️ COLLI BO/MO', esc(sottotitolo), colliBody, { activeHere: state.portal === 'colli', metaHtml: colliMeta });
-    }
 
     // Admin (D38/D39): cruscotto run, backup D1, stato sync e impostazioni
     // globali. Voce propria della sidebar (fuori da GLOBAL), subito dopo il
@@ -3698,7 +3657,7 @@
     for (const p of D.portals) {
       if (!p.active) continue;
       const sv = state.portal; state.portal = p.id;
-      const c = { mappa: VIEWS.mappa.rows().length, selezionati: VIEWS.selezionati.rows().length, big: VIEWS.big.rows().length, sma: VIEWS.sma.rows().length, mic: VIEWS.mic.rows().length, lead: VIEWS.lead.rows().length, affitto: VIEWS.affitto.rows().length, tutti: VIEWS.tutti.rows().length, esclusi: VIEWS.esclusi.rows().length, oggi: VIEWS.oggi.rows().length };
+      const c = { novita: VIEWS.novita.rows().length, mappa: VIEWS.mappa.rows().length, selezionati: VIEWS.selezionati.rows().length, big: VIEWS.big.rows().length, sma: VIEWS.sma.rows().length, mic: VIEWS.mic.rows().length, lead: VIEWS.lead.rows().length, affitto: VIEWS.affitto.rows().length, tutti: VIEWS.tutti.rows().length, esclusi: VIEWS.esclusi.rows().length, oggi: VIEWS.oggi.rows().length };
       state.portal = sv;
       // C1: nei portali le viste di analisi (BIG/SMA/MIC) compaiono solo
       // se hanno dati; le global-only (multi, valutazioni, pipeline) e Admin
@@ -3707,11 +3666,11 @@
       const on = (id) => (state.portal === p.id && state.view === id);
       const keep = (id, n) => n || on(id);
       let body = '';
-      for (const id of ['dashboard', 'mappa', 'oggi', 'novita',
+      for (const id of ['dashboard', 'oggi', 'novita',
         ...(keep('selezionati', c.selezionati) ? ['selezionati'] : []),
-        ...(keep('big', c.big) ? ['big'] : []), ...(keep('sma', c.sma) ? ['sma'] : []), ...(keep('mic', c.mic) ? ['mic'] : []), ...(keep('esclusi', c.esclusi) ? ['esclusi'] : []),
+        ...(keep('esclusi', c.esclusi) ? ['esclusi'] : []),
         ...(keep('lead', c.lead) ? ['lead'] : []), ...(keep('affitto', c.affitto) ? ['affitto'] : []), 'tutti']) {
-        const count = id === 'dashboard' ? '' : id === 'novita' ? VIEWS.novita.rows().length : c[id];
+        const count = id === 'dashboard' ? '' : c[id];
         body += navButton(p.id, id, VIEW_LABELS[id], count);
       }
       html += navGroup(`p:${p.id}`, '', esc(p.name), '', body, { activeHere: state.portal === p.id, metaHtml: portalFreshnessHtml(p) });
@@ -4078,9 +4037,9 @@
     isFinite(a.lat) && isFinite(a.lon) && Math.abs(a.lat) <= 90 && Math.abs(a.lon) <= 180;
   // Più annunci possono condividere coordinate identiche (arrotondate dal
   // portale): un solo marker per punto, dettaglio del gruppo nella barra destra.
-  function mapGroups(selBig, selSma, selMic = []) {
+  function mapGroups(selBig, selSma, selMic = [], firstLabel = 'BIG') {
     const groups = new Map();
-    for (const [list, cat] of [[selBig, 'BIG'], [selSma, 'SMA'], [selMic, 'MIC']]) {
+    for (const [list, cat] of [[selBig, firstLabel], [selSma, 'SMA'], [selMic, 'MIC']]) {
       for (const a of list) {
         if (!hasCoord(a)) continue;
         const key = `${a.lat},${a.lon}`;
@@ -4225,7 +4184,7 @@
     const a = g.items[0].a;  // dati comuni: zona, descrizione, link del gruppo
     const desc = String(a.descrizione || '').trim();
     const descHtml = desc
-      ? `<div class="tip-sect">Descrizione</div><div class="tip-desc">${esc(desc.length > 420 ? desc.slice(0, 420).trimEnd() + '…' : desc)}</div>`
+      ? `<div class="tip-sect">Descrizione</div><div class="tip-desc">${esc(desc)}</div>`
       : '';
     return `<div class="flip-tip-in">
       <div class="tip-head"><strong>${esc(subzona(a.zona) || a.comune || a.titolo || a.id)}</strong>${g.items.length > 1 ? ` <span class="badge info">${g.items.length} annunci</span>` : ''}</div>
@@ -4286,7 +4245,7 @@
         // Nessun bindPopup: al click il dettaglio va nella barra destra.
         // offset 0: il bordo inferiore del tooltip tocca il bordo superiore
         // del pin (niente gap tra i due).
-        marker.bindTooltip(mapTooltipHtml(g), { direction: 'top', interactive: true, sticky: false, opacity: 1, className: 'flip-tip', offset: [0, -size / 2] });
+        marker.bindTooltip(mapTooltipHtml(g), { direction: 'auto', interactive: true, sticky: false, opacity: 1, className: 'flip-tip', offset: [0, -size / 2] });
         // Chiusura ritardata del tooltip hover. Leaflet 1.9.4 registra
         // `mouseout → closeTooltip` IMMEDIATO sul marker (Tooltip.js,
         // _initTooltipInteractions): il "ponte" aggiungeva solo un secondo
@@ -4360,7 +4319,7 @@
       // Contenitore appena visibile: ricalcola le dimensioni al frame dopo.
             requestAnimationFrame(() => { if (selMap) { selMap.invalidateSize(); } });
       // Resize: un solo listener, rimosso in destroySelMap().
-      mapResizeHandler = () => { if (state.view === 'mappa' && selMap) { updateMapTop(); selMap.invalidateSize(); } };
+      mapResizeHandler = () => { if ((state.view === 'mappa' || state.view === 'profMappa') && selMap) { updateMapTop(); selMap.invalidateSize(); } };
       window.addEventListener('resize', mapResizeHandler);
     }).catch(() => {
       if (token !== mapToken) return;
@@ -4377,16 +4336,27 @@
 
     // Vista Mappa: overlay full screen + barra dettaglio a destra.
   function renderMapView() {
-    const groups = mapGroups(selBigAds(), selSmaAds(), selMicAds());
+    const profileMap = state.view === 'profMappa';
+    const profileName = profileMap ? profName(state.profile) : '';
+    const profileAds = profileMap ? VIEWS.profMappa.rows() : [];
+    const groups = profileMap
+      ? mapGroups(profileAds, [], [], profileName)
+      : mapGroups(selBigAds(), selSmaAds(), selMicAds());
     mapGroupsCache = groups;
     const nBig = groups.reduce((n, g) => n + g.items.filter((it) => it.cat === 'BIG').length, 0);
     const nSma = groups.reduce((n, g) => n + g.items.filter((it) => it.cat === 'SMA').length, 0);
     const nMic = groups.reduce((n, g) => n + g.items.filter((it) => it.cat === 'MIC').length, 0);
-    const senzaCoord = (selBigAds().length + selSmaAds().length + selMicAds().length) - (nBig + nSma + nMic);
+    const senzaCoord = profileMap
+      ? profileAds.length - groups.reduce((n, g) => n + g.items.length, 0)
+      : (selBigAds().length + selSmaAds().length + selMicAds().length) - (nBig + nSma + nMic);
     const counts = $('#mapview-counts');
-    if (counts) counts.innerHTML = `${nBig} BIG · ${nSma} SMA · ${nMic} MIC${senzaCoord > 0 ? `<span class="mapview-note"> · ${senzaCoord} senza coordinate</span>` : ''}`;
+    if (counts) counts.innerHTML = profileMap
+      ? `${esc(profileName)}: ${profileAds.length} selezionati${senzaCoord > 0 ? `<span class="mapview-note"> · ${senzaCoord} senza coordinate</span>` : ''}`
+      : `${nBig} BIG · ${nSma} SMA · ${nMic} MIC${senzaCoord > 0 ? `<span class="mapview-note"> · ${senzaCoord} senza coordinate</span>` : ''}`;
     // Firma dei gruppi: se identica la mappa esistente resta (nessun rimontaggio).
-    const sig = groups.map((g) => `${g.lat},${g.lon}:${g.items.map((it) => it.a.id).join('|')}`).join(';');
+    const legend = document.querySelector('.mapview-legend');
+    if (legend) legend.style.display = profileMap ? 'none' : '';
+    const sig = `${state.profile}:` + groups.map((g) => `${g.lat},${g.lon}:${g.items.map((it) => it.a.id).join('|')}`).join(';');
     const el = $('#mapview-canvas');
     if (el && selMap && mapSignature === sig && el.isConnected) {
       mapHighlight(mapGroupById(groups, state.expanded));
@@ -4661,7 +4631,7 @@
   // così la sezione resta separata anche via URL condivisibile.
   const COLLI_VIEWS = new Set(['colliSel', 'colliQuasi', 'colliTutti', 'preferiti', 'info', 'profInfo']);
   // Viste che esistono solo dentro l'area di un profilo vendita (richiedono `p`).
-  const PROFILE_VIEWS = new Set(['profSel', 'profEsclusi', 'profTutti', 'profInfo']);
+  const PROFILE_VIEWS = new Set(['profMappa', 'profSel', 'profEsclusi', 'profTutti', 'profInfo']);
   const mainKeyOf = () => `${state.portal}/${state.profile ? state.profile + '/' : ''}${state.view}`;
   function knownPortal(id) {
     return id === 'global' || id === 'aste' || id === 'differiti' || id === 'colli' || (D.portals || []).some((x) => x.id === id);
@@ -4685,19 +4655,16 @@
     // Profilo dell'area (D65): ammesso solo se pubblicato nel payload. colli
     // porta il profilo `kind: 'colli'` (il fronte storico è la sua area).
     const profParam = p.get('p') || '';
-    const profOk = (id) => Boolean(id && PF?.items?.[id]
-      && (PF.items[id].kind === 'vendita' ? PF.items[id].ads : PF.items[id].published));
+    const profOk = (id) => Boolean(id && profIds().includes(id) && profItem(id));
     const prof = profParam && profOk(profParam) ? profParam : '';
     const infoOnly = portal === 'aste' || portal === 'differiti';
-    const isColliProfView = portal === 'colli' && (view === 'profInfo' || view.startsWith('colliProf'));
     const viewOk = infoOnly ? view === 'info'
-      : portal === 'colli' ? (COLLI_VIEWS.has(view) && (!isColliProfView || Boolean(prof)))
-        : PROFILE_VIEWS.has(view) ? Boolean(prof)
-          : (view in VIEWS);
+      : PROFILE_VIEWS.has(view) ? Boolean(prof) && portal === profPortal(prof)
+        : portal === 'colli' ? COLLI_VIEWS.has(view) : (view in VIEWS);
     if (!viewOk) return false;
     // Come dalla sidebar (D34): la selezione sopravvive al cambio vista nello
     // stesso fronte; un link condiviso su altro fronte riparte vuoto.
-    if (state.portal !== portal) clearSelection();
+    if (state.portal !== portal || state.profile !== (VIEWS[view]?.profiled ? prof : '')) clearSelection();
     state.portal = portal;
     state.view = view;
     state.profile = VIEWS[view]?.profiled ? prof : '';
@@ -4852,7 +4819,7 @@
     if (state.view === 'info') { renderInfo(); return; }
     if (infoSec) infoSec.classList.add('hidden');
     const v = VIEWS[state.view];
-    const isMap = state.view === 'mappa';
+    const isMap = state.view === 'mappa' || state.view === 'profMappa';
     const isDash = state.view === 'dashboard';
     setViewTitle(state.view);
     // Vista Mappa: overlay a tutto schermo, la pagina sotto non scorre.
@@ -4948,7 +4915,7 @@
       state.view === 'oggi' ? '🎯 Coda di sola lettura per urgenza: trattative pendenti (visite oggi/scadute, solleciti offerta ≥3gg, contatti da fare ≥7gg), poi riapribili (prezzo sceso ≥10% sotto lo scarto), ribassati oggi, nuovi, selezionati dal supporter. Per agire usa 🗑/🏠 o il dettaglio.' :
       state.view === 'pipeline' ? '📋 Trattative registrate (selezionato → chiuso). Le fasi si salvano dal dettaglio dell\'annuncio; «fuori radar» = annuncio sparito dai dati, resta solo la pipeline. Filtro Fase «Visitato» per gli immobili già visti (che escono dalle liste operative). 📅 Calendario esporta gli appuntamenti da oggi in poi in .ics.' :
       state.view === 'profInfo' ? '⚙️ Parametri del profilo di selezione: si salvano sul server (D1) e valgono dal prossimo ricalcolo. «Ricalcola ora» riapplica la selezione agli annunci già raccolti; «Avvia download» rilancia la raccolta per questo profilo (headed, minimizzato).' :
-      (state.view === 'profSel' || state.view === 'profEsclusi' || state.view === 'profTutti') ? `🏷 Vista del profilo «${esc(profName(state.profile))}»: gli stessi annunci del pool GLOBAL, letti con i criteri di questo profilo. ✅ Selezionati, ⛔ Esclusi (col motivo) e 🗂 Tutti. I parametri si cambiano in ⚙️ Parametri.` : '';
+      (state.view === 'profSel' || state.view === 'profEsclusi' || state.view === 'profTutti') ? `🏷 Risultati del profilo «${esc(profName(state.profile))}», valutati con i suoi criteri. I parametri si cambiano in ⚙️ Parametri.` : '';
     const countHelp = $('#count-help');
     const countHelpBody = $('#count-help-body');
     if (countHelpBody) {
@@ -5208,7 +5175,7 @@
   function crmItemsFromRows(rows) {
     // Pool completo del fronte: con la selezione multi-vista (D34) una riga
     // selezionata può non essere nella vista corrente (rawAds la filtrerebbe).
-    const pool = state.portal === 'colli' ? (D.colli?.ads || []) : (D.global?.ads || []);
+    const pool = state.profile ? profPool() : state.portal === 'colli' ? allColliAds() : allProfileAds();
     return rows.map((sel) => {
       const a = pool.find((x) => String(x.id) === String(sel.id)) || sel;
       const fonti = Array.isArray(a.fonti) && a.fonti.length
@@ -5645,7 +5612,7 @@
   // (una fonte può non sposare l'id principale: si prova anche per URL).
   const crmAdFor = (it) => {
     const id = String(it.adId ?? '');
-    const pool = [...(D.global?.ads || []), ...(D.colli?.ads || [])];
+    const pool = allProfileAds();
     const perId = pool.find((a) => String(a.id) === id && (!it.portal || !a.portale || a.portale === it.portal))
       || pool.find((a) => String(a.id) === id)
       || pool.find((a) => (a.fonti || []).some((f) => String(f.id) === id));
@@ -5747,6 +5714,7 @@
   // copiare («Ricalcola ora» / «Avvia download») e l'esito dell'ultimo run.
   // Il sito non avvia processi: il comando si esegue sulla macchina locale.
   const PROF_LIMITS = {
+    minPrice: { min: 0, max: 5000000 },
     maxPrice: { min: 1000, max: 5000000 },
     minAreaSqm: { min: 5, max: 2000 },
     maxKm: { min: 0.5, max: 60 },
@@ -5780,47 +5748,56 @@
     ['polinago', 'Polinago'],
   ];
 
-  // Campi della maschera parametri (condivisi tra area profilo e Admin).
-  // `familySelect` è il selettore della famiglia di regole camere/monolocale
-  // per i profili vendita creati da Admin (nei profili esistenti è fisso).
-  function profFieldsHtml(kind, p, { familySelect = false } = {}) {
+  // Campi di business condivisi tra area profilo e Admin.
+  function profFieldsHtml(kind, p) {
     const col = (p.collect && typeof p.collect === 'object') ? p.collect : {};
     const field = (name, label, value, { min, max, step = 1, unit = '', hint = '' } = {}) =>
       `<label class="prof-field"><span class="prof-label">${esc(label)}</span>`
       + `<input type="number" data-prof="${esc(name)}" value="${value == null ? '' : esc(value)}"${min != null ? ` min="${min}"` : ''}${max != null ? ` max="${max}"` : ''} step="${step}"${hint ? ` title="${esc(hint)}"` : ''}>`
       + (unit ? `<span class="prof-unit">${esc(unit)}</span>` : '') + '</label>';
     const L = PROF_LIMITS;
-    const collectFields = field('collect.maxPrice', 'Raccolta: prezzo massimo', col.maxPrice, { ...L.maxPrice, unit: '€', hint: 'Filtro di raccolta: non può essere più stretto del prezzo massimo di selezione.' })
-      + field('collect.minAreaSqm', 'Raccolta: superficie minima', col.minAreaSqm, { ...L.minAreaSqm, unit: 'm²', hint: 'Filtro di raccolta: non può essere più stretto della superficie minima di selezione.' });
+    const collectFields = `<input type="hidden" data-prof="collect.maxPrice" value="${esc(col.maxPrice ?? '')}"><input type="hidden" data-prof="collect.minAreaSqm" value="${esc(col.minAreaSqm ?? '')}">`;
+    const conditions = [['default', kind === 'colli' ? 'Almeno discreto (esclude ruderi)' : 'Adatto alla ristrutturazione (flip)'], ['any', 'Qualsiasi condizione'], ...['Da ristrutturare', 'Buono / Abitabile', 'Ottimo / Ristrutturato', 'Nuovo / In costruzione'].map(s => [s, s])];
+    const priceFields = field('prezzoMin', 'Prezzo minimo', p.prezzoMin ?? 0, { ...L.minPrice, unit: '€' })
+      + (kind === 'colli'
+        ? field('prezzoMax', 'Prezzo massimo', p.prezzoMax, { ...L.maxPrice, unit: '€' })
+        : field('maxPrezzo', 'Prezzo massimo', p.maxPrezzo, { ...L.maxPrice, unit: '€' }));
+    const commonFields = field('camereEsatte', 'Camere da letto esatte (vuoto = usa minimo/massimo)', p.camereEsatte, { ...L.rooms })
+      + `<label class="prof-field"><span class="prof-label">Condizione immobile</span><select data-prof="condizione">${conditions.map(([v, label]) => `<option value="${esc(v)}"${(p.condizione || 'default') === v ? ' selected' : ''}>${esc(label)}</option>`).join('')}</select></label>`;
+    const checkbox = (name, label) => `<label class="prof-comune"><input type="checkbox" data-prof="${name}"${p[name] !== false ? ' checked' : ''}> ${esc(label)}</label>`;
+    const comuniList = kind === 'colli' ? PROF_COMUNI : [['bologna','Bologna'], ['pianoro','Pianoro'], ['san lazzaro di savena','San Lazzaro di Savena']];
+    const sel = new Set(Array.isArray(p.comuni) ? p.comuni : comuniList.map(([slug]) => slug));
+    const comuniFields = `<fieldset class="prof-comuni"><legend>Comuni ammessi</legend>`
+      + comuniList.map(([slug, name]) => `<label class="prof-comune"><input type="checkbox" data-prof-comune="${esc(slug)}"${sel.has(slug) ? ' checked' : ''}> ${esc(name)}</label>`).join('')
+      + '</fieldset>';
     const fam = ['big', 'sma', 'mic'].includes(p.family) ? p.family : 'big';
-    const familyField = familySelect
-      ? `<label class="prof-field"><span class="prof-label">Famiglia (regole camere)</span><select data-prof="family">`
-        + ['big', 'sma', 'mic'].map((f) => `<option value="${f}"${f === fam ? ' selected' : ''}>${f.toUpperCase()}</option>`).join('')
-        + '</select></label>'
-      : `<input type="hidden" data-prof="family" value="${esc(fam)}">`;
+    const familyField = `<input type="hidden" data-prof="family" value="${esc(fam)}">`;
     if (kind !== 'colli') {
-      return field('maxPrezzo', 'Prezzo massimo', p.maxPrezzo, { ...L.maxPrice, unit: '€' })
+      return priceFields
+        + commonFields
         + field('minCamere', 'Camere minime', p.minCamere ?? 0, { ...L.rooms })
         + field('maxCamere', 'Camere massime (vuoto = nessun limite)', p.maxCamere, { ...L.rooms })
         + field('minLocali', 'Locali minimi', p.minLocali ?? 1, { ...L.minLocali })
         + field('minSuperficie', 'Superficie minima', p.minSuperficie, { ...L.minSuperficie, unit: 'm²' })
         + field('maxKm', 'Distanza massima dal centro', p.maxKm ?? 3, { ...L.maxKm, step: 0.5, unit: 'km' })
-        + field('minPoi', 'POI minimi (rank)', p.minPoi ?? 25, { ...L.minPoi })
+        + field('minPoi', 'Punteggio minimo dei servizi di zona', p.minPoi ?? 25, { ...L.minPoi })
         + `<label class="prof-field prof-field-chk"><span class="prof-label">Bilocali convertibili</span>`
         + `<input type="checkbox" data-prof="bilocaliRule"${p.bilocaliRule ? ' checked' : ''}> <span class="prof-unit">ammessi se convertibili</span></label>`
-        + collectFields + familyField;
+        + `<fieldset class="prof-comuni"><legend>Esclusioni</legend>${checkbox('escludiSeminterrati','Seminterrati')}${checkbox('escludiPianiAltiSenzaAscensore','Piani alti senza ascensore')}${checkbox('escludiLocati','Immobili locati')}${checkbox('escludiAste','Aste')}${checkbox('escludiNudaProprieta','Nuda proprietà')}${checkbox('escludiQuoteParziali','Quote parziali')}</fieldset>`
+        + comuniFields + collectFields + familyField;
     }
-    const sel = new Set(Array.isArray(p.comuni) ? p.comuni : []);
-    return field('prezzoMax', 'Prezzo massimo', p.prezzoMax, { ...L.maxPrice, unit: '€' })
+    return priceFields
+      + commonFields
+      + field('minCamere', 'Camere minime (se non esatte)', p.minCamere ?? 2, { ...L.rooms })
+      + field('minBagni', 'Bagni minimi', p.minBagni ?? 1, { ...L.rooms })
       + field('prezzoTarget', 'Prezzo target', p.prezzoTarget, { ...L.prezzoTarget, unit: '€' })
       + field('mqMin', 'Superficie minima', p.mqMin, { ...L.mqMin, unit: 'm²' })
-      + field('minPoi', 'POI minimi (rank)', p.minPoi ?? 15, { ...L.minPoi })
+      + field('minPoi', 'Punteggio servizi di zona (bonus)', p.minPoi ?? 15, { ...L.minPoi })
       + field('quotaMin', 'Quota minima', p.quotaMin ?? 600, { ...L.quotaMin, unit: 'm s.l.m.' })
-      + field('climaDeltaMin', 'Δ clima minimo (luglio)', p.climaDeltaMin ?? 5, { ...L.climaDeltaMin, step: 0.5, unit: '°C' })
+      + field('climaDeltaMin', 'Gradi in meno rispetto a Savena (luglio)', p.climaDeltaMin ?? 5, { ...L.climaDeltaMin, step: 0.5, unit: '°C' })
       + collectFields
-      + `<fieldset class="prof-comuni"><legend>Comuni</legend>`
-      + PROF_COMUNI.map(([slug, name]) => `<label class="prof-comune"><input type="checkbox" data-prof-comune="${esc(slug)}"${sel.has(slug) ? ' checked' : ''}> ${esc(name)}</label>`).join('')
-      + '</fieldset>';
+      + `<fieldset class="prof-comuni"><legend>Requisiti dell'immobile</legend>${checkbox('cucinaRichiesta','Cucina')}${checkbox('ingressoIndipendente','Ingresso indipendente')}${checkbox('ortoRichiesto','Orto o terreno')}${checkbox('camperRichiesto','Spazio camper (almeno 6,7 m)')}</fieldset>`
+      + comuniFields;
   }
 
   function ensureProfSection() {
@@ -5929,8 +5906,8 @@
         + (run.log ? `<br><span class="motiv">Log: <code>${esc(run.log)}</code></span>` : '')
         + '</p>'
       : '<p class="prof-run motiv">Nessun run registrato per questo profilo: il primo «Ricalcola ora» o «Avvia download» da locale lo registra qui.</p>';
-    const pubInfo = pub.published === false && colli
-      ? '<p class="motiv">⚠ Questo profilo colli non è quello pubblicato nel payload: la raccolta e la build riempiono la sezione Colli del profilo colli attivo (uno solo alla volta).</p>'
+    const pubInfo = pub.published === false
+      ? '<p class="motiv">Risultati non ancora pubblicati per questo profilo. Avvia il download o il ricalcolo.</p>'
       : '';
     sec.innerHTML = `
       <div class="card adm-card prof-card">
@@ -6026,10 +6003,23 @@
       return v;
     };
     const L = PROF_LIMITS;
+    const common = {
+      prezzoMin: int('prezzoMin', 'Prezzo minimo', L.minPrice),
+      camereEsatte: int('camereEsatte', 'Camere esatte', L.rooms, true),
+      condizione: val('condizione')?.value || 'default',
+      comuni: [...root.querySelectorAll('[data-prof-comune]')].filter(c => c.checked).map(c => c.dataset.profComune),
+    };
     let params;
     if (kind !== 'colli') {
       params = {
+        ...common,
         family: val('family')?.value || pubFamily,
+        escludiSeminterrati: Boolean(val('escludiSeminterrati')?.checked),
+        escludiPianiAltiSenzaAscensore: Boolean(val('escludiPianiAltiSenzaAscensore')?.checked),
+        escludiLocati: Boolean(val('escludiLocati')?.checked),
+        escludiAste: Boolean(val('escludiAste')?.checked),
+        escludiNudaProprieta: Boolean(val('escludiNudaProprieta')?.checked),
+        escludiQuoteParziali: Boolean(val('escludiQuoteParziali')?.checked),
         maxPrezzo: int('maxPrezzo', 'maxPrezzo', L.maxPrice),
         minCamere: int('minCamere', 'minCamere', L.rooms),
         maxCamere: int('maxCamere', 'maxCamere', L.rooms, true),
@@ -6039,8 +6029,8 @@
         maxKm: int('maxKm', 'maxKm', L.maxKm),
         minPoi: int('minPoi', 'minPoi', L.minPoi),
         collect: {
-          maxPrice: int('collect.maxPrice', 'collect.maxPrice', L.maxPrice),
-          minAreaSqm: int('collect.minAreaSqm', 'collect.minAreaSqm', L.minAreaSqm),
+          maxPrice: Math.max(profNumVal(val('collect.maxPrice')) || 0, profNumVal(val('maxPrezzo')) || 0),
+          minAreaSqm: Math.min(profNumVal(val('collect.minAreaSqm')) || 20, profNumVal(val('minSuperficie')) || 20),
         },
       };
       if (params.maxCamere != null && params.minCamere != null && params.maxCamere < params.minCamere) errors.push('maxCamere < minCamere');
@@ -6052,16 +6042,22 @@
       }
     } else {
       params = {
+        ...common,
+        minCamere: int('minCamere', 'Camere minime', L.rooms),
+        minBagni: int('minBagni', 'Bagni minimi', L.rooms),
+        cucinaRichiesta: Boolean(val('cucinaRichiesta')?.checked),
+        ingressoIndipendente: Boolean(val('ingressoIndipendente')?.checked),
+        ortoRichiesto: Boolean(val('ortoRichiesto')?.checked),
+        camperRichiesto: Boolean(val('camperRichiesto')?.checked),
         prezzoMax: int('prezzoMax', 'prezzoMax', L.maxPrice),
         prezzoTarget: int('prezzoTarget', 'prezzoTarget', L.prezzoTarget),
         mqMin: int('mqMin', 'mqMin', L.mqMin),
         minPoi: int('minPoi', 'minPoi', L.minPoi),
         quotaMin: int('quotaMin', 'quotaMin', L.quotaMin),
         climaDeltaMin: int('climaDeltaMin', 'climaDeltaMin', L.climaDeltaMin),
-        comuni: [...root.querySelectorAll('[data-prof-comune]')].filter((c) => c.checked).map((c) => c.dataset.profComune),
         collect: {
-          maxPrice: int('collect.maxPrice', 'collect.maxPrice', L.maxPrice),
-          minAreaSqm: int('collect.minAreaSqm', 'collect.minAreaSqm', L.minAreaSqm),
+          maxPrice: Math.max(profNumVal(val('collect.maxPrice')) || 0, profNumVal(val('prezzoMax')) || 0),
+          minAreaSqm: Math.min(profNumVal(val('collect.minAreaSqm')) || 40, profNumVal(val('mqMin')) || 40),
         },
       };
       if (!params.comuni.length) errors.push('comuni: almeno un comune');
@@ -6072,6 +6068,8 @@
         errors.push(`collect.minAreaSqm (${params.collect.minAreaSqm}) > mqMin (${params.mqMin}): la raccolta non può essere più stretta della selezione`);
       }
     }
+    if (!params.comuni.length && kind !== 'colli') errors.push('Selezionare almeno un comune');
+    if (params.prezzoMin > (params.maxPrezzo ?? params.prezzoMax)) errors.push('Prezzo minimo superiore al massimo');
     return { ok: errors.length === 0, errors, params };
   }
   const pubFamily = () => profItem(state.profile)?.params?.family || profItem(state.profile)?.family || 'big';
@@ -6118,7 +6116,7 @@
   // Creazione / modifica nome / eliminazione (soft delete) / restore dei
   // profili di base. Tutte le mutazioni passano da POST /api/profiles col gate
   // admin del Worker; l'audit si legge con GET ?includeDeleted=1&audit=1.
-  const ADM_PROF = { list: null, audit: null, draft: null };
+  const ADM_PROF = { list: null, audit: null, draft: null, selectedId: null };
 
   async function loadAdmProfiles(force) {
     const box = $('#adm-profiles');
@@ -6140,60 +6138,43 @@
     if (!box) return;
     const list = ADM_PROF.list || [];
     const published = PF?.items || {};
-    if (!list.length) {
-      box.innerHTML = '<p class="motiv">Nessun profilo: crea il primo con «Nuovo profilo» o ripristina i profili di base.</p>';
-      return;
-    }
-    let html = `<div class="table-scroll"><table class="adm-table"><thead><tr>
-      <th>Profilo</th><th>Id</th><th>Tipo</th><th>Stato</th><th>Base</th><th>Selezionati</th><th>Ultimo run</th><th>Modificato</th><th>Azioni</th>
-      </tr></thead><tbody>`;
-    for (const p of list) {
+    const order = ['big', 'sma', 'mic', 'colline'];
+    const active = list.filter(p => p.status !== 'deleted').sort((a, b) =>
+      (order.includes(a.id) ? order.indexOf(a.id) : order.length) -
+      (order.includes(b.id) ? order.indexOf(b.id) : order.length));
+    if (!active.some(p => p.id === ADM_PROF.selectedId)) ADM_PROF.selectedId = active[0]?.id || null;
+    const creating = ADM_PROF.draft?.mode === 'create';
+    let html = '<div class="adm-profile-tabs" role="group" aria-label="Seleziona un profilo">';
+    for (const p of active) {
       const live = published[p.id] || null;
-      const isDeleted = p.status === 'deleted';
-      const pend = !isDeleted && PROFS.apiHash[p.id] && live && PROFS.apiHash[p.id] !== live.paramsHash;
-      const run = D.profileRuns?.[p.id];
-      const count = p.kind === 'colli'
-        ? (p.published ? (live?.counts?.selezionati ?? '—') : '—')
-        : (live ? (live.counts?.selezionati ?? '—') : '—');
-      const az = [];
-      if (!isDeleted) {
-        az.push(`<button type="button" class="crm-ghost" data-ap-act="open" data-ap-id="${esc(p.id)}">✎ Apri</button>`);
-        az.push(`<button type="button" class="crm-ghost" data-ap-act="delete" data-ap-id="${esc(p.id)}">🗑 Elimina</button>`);
-      } else {
-        az.push(`<span class="motiv">eliminato</span>`);
-      }
-      html += `<tr>
-        <td><b>${esc(p.name)}</b>${pend ? ' <span class="badge giallo" title="Hash salvato diverso da quello pubblicato in build">da applicare</span>' : ''}${!p.valid ? ' <span class="badge rosso" title="' + esc((p.errors || []).join('; ')) + '">non valido</span>' : ''}${isDeleted ? `<div class="motiv">dal ${esc(profFmtDate(p.deletedAt))}</div>` : ''}</td>
-        <td><code>${esc(p.id)}</code></td>
-        <td>${esc(p.kind || '')}</td>
-        <td>${isDeleted ? badge('eliminato', 'rosso') : live ? badge('pubblicato', 'verde') : badge('non in build', 'giallo')}</td>
-        <td>${p.builtIn ? '★' : '—'}</td>
-        <td>${esc(String(count))}</td>
-        <td>${run ? `${esc(profRunStatusLabel(run.status))} <span class="motiv">${esc(profFmtDate(run.finishedAt || run.startedAt))}</span>` : '<span class="motiv">—</span>'}</td>
-        <td><span class="motiv">${esc(p.updatedAt ? profFmtDate(p.updatedAt) : '—')}</span></td>
-        <td>${az.join(' ')}</td></tr>`;
-      if (isDeleted) {
-        const cmd = `npm run profile:purge -- --id ${p.id}`;
-        html += `<tr class="adm-prof-purge"><td colspan="9"><span class="motiv">Purge locale (file e media):</span> <code>${esc(cmd)}</code>
-          <button type="button" class="crm-ghost prof-copy" data-copy="${esc(cmd)}">📋 Copia</button></td></tr>`;
-      }
+      const pend = live && p.paramsHash !== live.paramsHash;
+      const count = live?.counts?.selezionati ?? '—';
+      const selected = !creating && ADM_PROF.selectedId === p.id;
+      html += `<button type="button" class="adm-profile-tab" data-ap-select="${esc(p.id)}" aria-pressed="${selected}">
+        <strong>${esc(p.name)}</strong><span>${esc(String(count))} selezionati${pend ? ' · da ricalcolare' : ''}</span>
+      </button>`;
     }
-    html += '</tbody></table></div>';
+    html += '</div>';
+    if (!active.length) html += '<p class="motiv">Nessun profilo attivo. Crea un profilo oppure ripristina quelli di base.</p>';
     html += `<div id="adm-prof-form"></div><p class="motiv" id="adm-prof-msg"></p>`;
+    const deleted = list.filter(p => p.status === 'deleted');
+    if (deleted.length) html += `<details class="adm-audit"><summary>Profili eliminati (${deleted.length})</summary>${deleted.map(p => {
+      const cmd = `npm run profile:purge -- --id ${p.id}`;
+      return `<p>${esc(p.name)} · eliminato il ${esc(profFmtDate(p.deletedAt))} <button type="button" class="crm-ghost prof-copy" data-copy="${esc(cmd)}">Copia comando di purge</button></p>`;
+    }).join('')}</details>`;
     box.innerHTML = html;
-    box.querySelectorAll('[data-ap-act="delete"]').forEach((b) => b.addEventListener('click', () => admProfileDelete(b.dataset.apId)));
-    box.querySelectorAll('[data-ap-act="open"]').forEach((b) => b.addEventListener('click', () => admProfileOpen(b.dataset.apId)));
+    box.querySelectorAll('[data-ap-select]').forEach(btn => btn.addEventListener('click', () => {
+      if (ADM_PROF.selectedId === btn.dataset.apSelect && !creating) return;
+      ADM_PROF.selectedId = btn.dataset.apSelect;
+      ADM_PROF.draft = null;
+      renderAdmProfiles();
+    }));
     box.querySelectorAll('.prof-copy').forEach((b) => b.addEventListener('click', () => profCopyCmd(b.dataset.copy || '', b)));
+    if (!creating) {
+      const p = active.find(p => p.id === ADM_PROF.selectedId);
+      ADM_PROF.draft = p ? { mode: 'edit', id: p.id, name: p.name, kind: p.kind, params: p.params || {} } : null;
+    }
     if (ADM_PROF.draft) renderAdmProfForm();
-  }
-
-  // Form di creazione (draft con id vuoto) o modifica (id esistente): apre la
-  // stessa maschera dell'area profilo dentro la card Admin.
-  function admProfileOpen(id) {
-    const p = (ADM_PROF.list || []).find((x) => x.id === id);
-    if (!p) return;
-    ADM_PROF.draft = { mode: 'edit', id: p.id, name: p.name, kind: p.kind, params: p.params || {} };
-    renderAdmProfForm();
   }
 
   function admProfileNew() {
@@ -6201,7 +6182,7 @@
       mode: 'create', id: '', name: '', kind: 'vendita',
       params: { family: 'big', maxPrezzo: 170000, minCamere: 2, maxCamere: null, minLocali: 2, minSuperficie: 45, bilocaliRule: true, maxKm: 3, minPoi: 25, collect: { maxPrice: 170000, minAreaSqm: 20 } },
     };
-    renderAdmProfForm();
+    renderAdmProfiles();
   }
 
   function renderAdmProfForm() {
@@ -6210,34 +6191,40 @@
     if (!host || !d) return;
     const creating = d.mode === 'create';
     const kinds = [['vendita', 'Vendita'], ['colli', 'Colli']];
-    host.innerHTML = `<div class="card adm-card prof-card" id="adm-prof-card">
-      <h3>${creating ? '＋ Nuovo profilo' : '✎ Modifica profilo'} <span class="soon">${esc(d.id || 'nuovo')}</span></h3>
+    host.innerHTML = `<form class="card adm-card prof-card" id="adm-prof-card" autocomplete="off">
+      <h3>${creating ? 'Nuovo profilo' : 'Parametri di ricerca · ' + esc(d.name)}</h3>
       <div class="prof-form-grid" style="margin-bottom:10px">
         <label class="prof-field"><span class="prof-label">Nome</span>
-          <input type="text" data-ap-field="name" maxlength="60" value="${esc(d.name || '')}" placeholder="Es. Split Borghi"></label>
+          <input type="text" data-ap-field="name" maxlength="60" value="${esc(d.name || '')}" placeholder="Es. Split Borghi" required></label>
         ${creating ? `<label class="prof-field"><span class="prof-label">Tipo</span>
           <select data-ap-field="kind">${kinds.map(([v, l]) => `<option value="${v}"${d.kind === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`
         : `<label class="prof-field"><span class="prof-label">Tipo</span><input type="text" value="${esc(d.kind)}" disabled></label>`}
         ${creating ? `<label class="prof-field"><span class="prof-label">Id (opzionale)</span>
           <input type="text" data-ap-field="id" value="" placeholder="generato dal nome" maxlength="32"></label>` : ''}
       </div>
-      <div class="prof-form-grid" id="adm-prof-fields">${profFieldsHtml(d.kind, d.params, { familySelect: true })}</div>
+      <div class="prof-form-grid" id="adm-prof-fields">${profFieldsHtml(d.kind, d.params)}</div>
       <div class="crm-actions">
-        <button type="button" class="crm-primary" id="adm-prof-save">💾 ${creating ? 'Crea profilo' : 'Salva'}</button>
-        <button type="button" class="crm-ghost" id="adm-prof-cancel">Annulla</button>
-        <span class="motiv" id="adm-prof-form-msg"></span>
+        <button type="submit" class="crm-primary" id="adm-prof-save">💾 ${creating ? 'Crea profilo' : 'Salva parametri'}</button>
+        <button type="button" class="crm-ghost" id="adm-prof-cancel">${creating ? 'Annulla' : 'Annulla modifiche'}</button>
+        ${creating ? '' : '<button type="button" class="crm-ghost" id="adm-prof-delete">Elimina profilo</button>'}
+        <span class="motiv" id="adm-prof-form-msg" aria-live="polite"></span>
       </div>
       ${creating ? '<p class="motiv">Il profilo nuovo non è in build finché non esegui <code>npm run profile:recalc -- --id &lt;id&gt;</code> dopo la creazione. Lo scrape del profilo usa i filtri di raccolta qui sopra.</p>' : ''}
-    </div>`;
+    </form>`;
     const f = $('#adm-prof-card');
-    f.querySelector('#adm-prof-cancel')?.addEventListener('click', () => { ADM_PROF.draft = null; host.innerHTML = ''; });
+    f.querySelector('#adm-prof-cancel')?.addEventListener('click', () => { ADM_PROF.draft = null; renderAdmProfiles(); });
+    f.querySelector('#adm-prof-delete')?.addEventListener('click', () => admProfileDelete(d.id));
     // Cambio tipo in creazione: i campi cambiano schema (vendita/colli).
     f.querySelector('[data-ap-field="kind"]')?.addEventListener('change', (ev) => {
       d.kind = ev.target.value;
-      f.querySelector('#adm-prof-fields').innerHTML = profFieldsHtml(d.kind, d.params, { familySelect: true });
+      d.params = d.kind === 'colli'
+        ? { prezzoMax: 40000, prezzoTarget: 25000, mqMin: 40, minPoi: 15, quotaMin: 600, climaDeltaMin: 5, collect: { maxPrice: 40000, minAreaSqm: 40 } }
+        : { family: 'big', maxPrezzo: 170000, minCamere: 2, maxCamere: null, minLocali: 2, minSuperficie: 45, bilocaliRule: true, maxKm: 3, minPoi: 25, collect: { maxPrice: 170000, minAreaSqm: 20 } };
+      f.querySelector('#adm-prof-fields').innerHTML = profFieldsHtml(d.kind, d.params);
     });
-    f.querySelector('#adm-prof-save')?.addEventListener('click', (ev) => {
-      const btn = ev.currentTarget;
+    f.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      const btn = f.querySelector('#adm-prof-save');
       withButtonBusy(btn, () => admProfileSave(btn)).catch(() => openAdsToast('Salvataggio non riuscito. Riprova.', 8000));
     });
   }
@@ -6264,6 +6251,7 @@
       if (msg) msg.textContent = '⚠ ' + err;
       return;
     }
+    ADM_PROF.selectedId = res.body?.profile?.id || d.id;
     ADM_PROF.draft = null;
     await loadAdmProfiles(true);
     const m = $('#adm-prof-msg');
@@ -6396,7 +6384,7 @@
         <div id="adm-filters-learned"><p class="motiv">Caricamento…</p></div></div>
       <div class="card adm-card"><div class="crm-head-inline"><h3 style="margin:0">🏷 Profili di selezione (D65)</h3>
         <button type="button" class="crm-ghost" id="adm-prof-refresh">↻ Aggiorna</button></div>
-        <p class="motiv">Creazione ed eliminazione dei profili (solo Admin). Un profilo è un'astrazione: nessun file dedicato, archivio unico per portale con suffisso <code>-&lt;id&gt;</code>. Elimina = soft delete: annunci e media locali si rimuovono col comando di purge mostrato nella riga.</p>
+        <p class="motiv">Seleziona un profilo, modifica i criteri di ricerca nel form e salva i parametri. I risultati si aggiornano al prossimo ricalcolo.</p>
         <div class="crm-actions">
           <button type="button" class="crm-primary" id="adm-prof-new">＋ Nuovo profilo</button>
           <button type="button" class="crm-ghost" id="adm-prof-restore">↩ Ristabilisci profili di base</button>
@@ -6735,6 +6723,26 @@
     workerTimeoutMinuti: 'Watchdog: timeout per portale (minuti, 0 = mai)',
     workerRespawnMax: 'Watchdog: re-spawn massimi dopo un timeout',
   };
+  const ADM_SET_HELP = {
+    riaperturaRibassoPct: 'Riapre uno scarto quando il prezzo scende almeno di questa percentuale rispetto al prezzo registrato al momento dello scarto.',
+    visionMaxMinutes: 'Limita in minuti il tempo totale delle analisi AI delle immagini. 0 non aggiunge un limite.',
+    visionMaxAds: 'Limita quanti annunci possono essere analizzati con la vision AI in un run. 0 non aggiunge un limite.',
+    decisionMaxAds: 'Limita quanti annunci possono essere valutati dal modello decisionale in un run. 0 non aggiunge un limite.',
+    portaliDisabilitati: 'Elenco degli ID dei portali da saltare nei run globali. Lascia vuoto per raccoglierli tutti.',
+    snapshotRetention: 'Numero di giorni per cui conservare gli snapshot delle tabelle D1 prima della pulizia.',
+    skipMarcatiAttivo: 'Evita di aprire i dettagli degli annunci già scartati o visitati, riducendo richieste e tempo di raccolta.',
+    resaZeroRunSoglia: 'Quanti run consecutivi senza annunci fanno entrare un portale in quarantena.',
+    quarantenaAttiva: 'Attiva la quarantena automatica dei portali che producono zero annunci per più run consecutivi.',
+    quarantenaOre: 'Per quanto tempo un portale resta escluso dai run dopo l’ingresso in quarantena.',
+    workerTimeoutMinuti: 'Tempo massimo concesso a ciascun portale. 0 disattiva il timeout.',
+    workerRespawnMax: 'Numero massimo di riavvii automatici del worker di un portale dopo un timeout.',
+    retryMaxTentativi: 'Numero massimo di tentativi per scaricare il dettaglio di un annuncio prima di segnalarlo come fallito.',
+    probePreCooldown: 'Prima di riprovare un portale a fine cooldown, controlla il listing per evitare un nuovo tentativo mentre il blocco è ancora attivo.',
+    affinaMaxCalls: 'Numero massimo di chiamate al modello decisionale per affinare automaticamente i filtri in un run.',
+    revisioneAttiva: 'Attiva il campionamento di annunci esclusi automaticamente da mettere in coda per il controllo umano.',
+    revisioneCampioneRun: 'Quanti annunci esclusi aggiungere alla coda di revisione dopo ciascun run.',
+    funnelPersistito: 'Salva i conteggi del funnel tra i run, così lo storico resta disponibile nella dashboard Admin.',
+  };
   // Normalizza per il confronto «chiave cambiata»: array ordinati come stringa.
   const admNorm = (v) => Array.isArray(v) ? JSON.stringify([...v].sort()) : JSON.stringify(v ?? null);
 
@@ -6769,7 +6777,8 @@
         field = `<input type="number" data-adm-set="${esc(k)}" min="0" step="1"${max} value="${esc(v)}">`;
       }
       html += `<div class="adm-set-row"><label>${esc(label)}</label>${field}
-        <span class="motiv">default: ${esc(Array.isArray(def) ? (def.join(', ') || '(nessuno)') : String(def))}</span></div>`;
+        <span class="motiv">default: ${esc(Array.isArray(def) ? (def.join(', ') || '(nessuno)') : String(def))}</span>
+        <span class="motiv adm-set-help">${esc(ADM_SET_HELP[k] || '')}</span></div>`;
     }
     html += `</div><div class="crm-actions"><button type="button" class="crm-primary" id="adm-set-save"${ADM.settingsBusy ? ' disabled' : ''}>💾 Salva impostazioni</button></div>
       <p class="motiv" id="adm-set-msg"></p>`;
@@ -6922,8 +6931,7 @@
   // la mappa. L'uscita vive ora in #map-exit (title-row) + tasto Esc.
   const mapExit = $('#map-exit');
   if (mapExit) mapExit.addEventListener('click', () => {
-    state.view = 'dashboard';
-    state.profile = '';
+    state.view = state.profile ? 'profSel' : 'dashboard';
     state.expanded = null;
     render();
   });
@@ -7004,6 +7012,53 @@
   }
 
   // ------------------------------------------------------------- drawer mobile
+  // Ridimensionamento sidebar desktop, con valore ricordato nel browser.
+  const sidebar = document.querySelector('.sidebar');
+  const sidebarResizer = $('#sidebar-resizer');
+  const SIDEBAR_WIDTH_LS = 'radar-sidebar-width';
+  const setSidebarWidth = (value, save = true) => {
+    if (!sidebar) return;
+    const width = Math.max(180, Math.min(480, Math.round(value)));
+    sidebar.style.setProperty('--sidebar-width', `${width}px`);
+    if (sidebarResizer) sidebarResizer.setAttribute('aria-valuenow', String(width));
+    if (save) { try { localStorage.setItem(SIDEBAR_WIDTH_LS, String(width)); } catch { /* storage negato */ } }
+  };
+  try {
+    const storedWidth = Number(localStorage.getItem(SIDEBAR_WIDTH_LS));
+    if (storedWidth) setSidebarWidth(storedWidth, false);
+  } catch { /* storage negato */ }
+  if (sidebar && sidebarResizer) {
+    let resizingSidebar = false;
+    sidebarResizer.addEventListener('pointerdown', (ev) => {
+      if (window.matchMedia('(max-width: 760px)').matches) return;
+      ev.preventDefault();
+      resizingSidebar = true;
+      document.body.classList.add('sidebar-resizing');
+      setSidebarWidth(ev.clientX, false);
+    });
+    sidebarResizer.addEventListener('pointermove', (ev) => {
+      if (resizingSidebar) setSidebarWidth(ev.clientX, false);
+    });
+    const finishResize = (ev) => {
+      if (!resizingSidebar) return;
+      resizingSidebar = false;
+      setSidebarWidth(ev.clientX);
+      document.body.classList.remove('sidebar-resizing');
+    };
+    window.addEventListener('pointermove', (ev) => {
+      if (resizingSidebar) setSidebarWidth(ev.clientX, false);
+    });
+    window.addEventListener('pointerup', finishResize);
+    window.addEventListener('pointercancel', finishResize);
+    sidebarResizer.addEventListener('keydown', (ev) => {
+      const current = sidebar.getBoundingClientRect().width;
+      if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') {
+        ev.preventDefault();
+        setSidebarWidth(current + (ev.key === 'ArrowRight' ? 10 : -10));
+      } else if (ev.key === 'Home') { ev.preventDefault(); setSidebarWidth(180); }
+      else if (ev.key === 'End') { ev.preventDefault(); setSidebarWidth(480); }
+    });
+  }
   function closeNav() {
     document.body.classList.remove('nav-open');
     const t = $('#nav-toggle');
@@ -7022,8 +7077,7 @@
     if (chat.busy && chat.ctrl) { chat.ctrl.abort(); return; }
     // Esc in vista Mappa: esce dall'overlay (A6 — sostituisce ← Dashboard).
     if (document.body.classList.contains('map-mode')) {
-      state.view = 'dashboard';
-      state.profile = '';
+      state.view = state.profile ? 'profSel' : 'dashboard';
       state.expanded = null;
       render();
       return;

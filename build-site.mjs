@@ -1,4 +1,4 @@
-import { latestCompletePortalOutput, listProfileOutputFiles, latestProfilePortalOutput, observationTime } from './core/output-files.mjs';
+import { latestCompletePortalOutput, observationTime } from './core/output-files.mjs';
 // ---------------------------------------------------------------------------
 // Generatore del sito statico UNIFICATO multi-portale (punto sintetico GLOBAL).
 // Uso: node build-site.mjs [--out <dir>] [--no-ledger]
@@ -33,7 +33,7 @@ import { correggiPrezzoDaTesto, marcaSottoPrezzo, marcaPrezzoSpesaDaTesto } from
 import { loadPhotoHashCache, savePhotoHashCache, hashesForAd, buildPhotoIndex } from './core/photo-hash.mjs';
 import { analyzeAffittiOpportunities } from './core/affitto.mjs';
 // Fronte Colli (D15): solo costanti di presentazione per la sezione separata.
-import { CLIMA_DELTA_MIN, CLIMA_ANNO_INIZIO, CLIMA_ANNO_FINE, COMUNI_COLLI, QUOTA_MIN, PREZZO_MAX, PREZZO_TARGET } from './core/colli-config.mjs';
+import { buildColli } from './core/colli-payload.mjs';
 import { applyVisionRegistry } from './core/vision-apply.mjs';
 import { applyDecisionRegistry } from './core/decision.mjs';
 import { verifiedPairsFromRegistry } from './core/dedup-ai.mjs';
@@ -90,10 +90,8 @@ async function loadProfileRunsSafe() {
   } catch { return {}; }
 }
 const profileRuns = await loadProfileRunsSafe();
-// La sorgente della sezione Colli è UN profilo (payload.colli è singolo):
-// senza --profile è il primo profilo colli attivo (di base `colline`); con
-// --profile <colli> diventa quello indicato. `--profile` non restringe gli
-// annunci: l'archivio è unico e tutte le aree del sito restano pubblicate.
+// Tutti i profili vengono pubblicati. Il campo storico payload.colli usa
+// il primo profilo colli attivo o quello indicato da --profile.
 let colliProfile = profilesActive.find((p) => p.kind === 'colli') || null;
 if (PROFILE) {
   const selected = profilesActive.find((p) => p.id === PROFILE);
@@ -432,94 +430,13 @@ if (ledger) {
 }
 
 // ---------------------------------------------------------------------------
-// FRONTE COLLI (D15): sezione COMPLETAMENTE SEPARATA dal radar storico.
-// Non entra in allAds, non passa dal dedup, non tocca il ledger né i profili
-// BIG/SMA: legge colli/output/annunci-*.json (già profilato dal runner con
-// applyColli) e lo pubblica in payload.colli. Se la cartella non esiste o non
-// ha run, la chiave resta null e il sito mostra solo l'avviso informativo.
+// Risultati dei profili Colli: ogni profilo usa il proprio output di raccolta.
+// Restano fuori dal ledger e dal dedup degli annunci di vendita.
 // ---------------------------------------------------------------------------
-function buildColli(profilo) {
-  // D65: il fronte colli è un profilo (di base `colline`) — archivio unico,
-  // il profilo va nel suffisso del nome (i legacy senza suffisso restano validi).
-  const COLLI_PROFILE = profilo?.id || 'colline';
-  const P = profilo?.params || {};
-  const prezzoMax = P.prezzoMax ?? PREZZO_MAX;
-  const prezzoTarget = P.prezzoTarget ?? PREZZO_TARGET;
-  const quotaMin = P.quotaMin ?? QUOTA_MIN;
-  const climaDeltaMin = P.climaDeltaMin ?? CLIMA_DELTA_MIN;
-  const comuniCount = Array.isArray(P.comuni) && P.comuni.length ? P.comuni.length : COMUNI_COLLI.length;
-  let f = latestProfilePortalOutput(__dirname, 'colli', COLLI_PROFILE);
-  // Run bloccato (403/anti-bot): il runner scrive annunci-*.json vuoto.
-  // Il sito non deve perdere i dati dell'ultimo run riuscito: si risale
-  // all'ultimo file non vuoto e si segnala il blocco.
-  let blockedNote = null;
-  const outDir = path.join(__dirname, 'colli', 'output');
-  if (f && JSON.parse(fs.readFileSync(f, 'utf8')).length === 0 && fs.existsSync(outDir)) {
-    const summaries = listProfileOutputFiles(outDir, COLLI_PROFILE, /^run-summary-.*\.json$/i).map((x) => x.name);
-    const latestSum = summaries.map((x) => ({ x, m: fs.statSync(path.join(outDir, x)).mtimeMs }))
-      .sort((a, b) => b.m - a.m)[0];
-    if (latestSum) {
-      try {
-        const s = JSON.parse(fs.readFileSync(path.join(outDir, latestSum.x), 'utf8'));
-        if (s.blocked) blockedNote = { at: s.startedAt, reason: s.blocked };
-      } catch { /* summary illeggibile: niente nota */ }
-    }
-    const nonVuoti = listProfileOutputFiles(outDir, COLLI_PROFILE).filter(({ path: file }) => {
-      try { return JSON.parse(fs.readFileSync(file, 'utf8')).length > 0; } catch { return false; }
-    });
-    if (nonVuoti.length) {
-      f = nonVuoti[0].path;
-      console.warn(`[colli] ultimo run vuoto/bloccato: mantengo i dati di ${nonVuoti[0].name}`);
-    }
-  }
-  const clima = (() => {
-    try {
-      const c = JSON.parse(fs.readFileSync(path.join(__dirname, 'core', 'clima-cache.json'), 'utf8'));
-      return c.riferimento && Number.isFinite(c.riferimento.mediaMax) ? {
-        nome: c.riferimento.name,
-        mediaMax: +c.riferimento.mediaMax.toFixed(1),
-        mediaMin: c.riferimento.mediaMin != null ? +c.riferimento.mediaMin.toFixed(1) : null,
-        elev: c.riferimento.elev,
-        deltaMin: climaDeltaMin,
-        anni: `${CLIMA_ANNO_INIZIO}-${CLIMA_ANNO_FINE}`,
-      } : null;
-    } catch { return null; }
-  })();
-  if (!f) {
-    console.warn('[colli] nessun output: sezione vuota (esegui node colli/scrape.mjs)');
-    return { ads: [], totale: 0, selezionati: 0, quasi: 0, esclusi: 0, source: null, riferimentoClima: clima, comuni: comuniCount, quotaMin, prezzoMax, prezzoTarget };
-  }
-  const raw = JSON.parse(fs.readFileSync(f, 'utf8'));
-  // D65 — riprofilatura CORRENTE: il file su disco è già profilato col profilo
-  // del run (core/runner), ma i parametri Colli possono essere cambiati dal
-  // sito dopo la raccolta: si riapplica applyColli coi parametri del profilo
-  // pubblicato (stessa funzione del runner: una sola fonte di verità).
-  const ads = raw.map((a) => {
-    const ad = { ...a, portale: a.portale || 'colli' };
-    const r = valutaProfilo(ad, profilo, { regoleImparate });
-    return Object.assign(ad, { esitoColli: r.esito, motivazioneColli: r.motivazione, colli: r.colli });
-  });
-  const sel = ads.filter((a) => a.esitoColli === 'Selezionato');
-  const quasi = ads.filter((a) => a.esitoColli === 'Quasi idoneo')
-    .sort((a, b) => (b.colli?.quasiRank ?? 0) - (a.colli?.quasiRank ?? 0));
-  console.log(`[colli] ${ads.length} annunci → ${sel.length} selezionati, ${quasi.length} quasi idonei (${path.basename(f)})`);
-  return {
-    ads: [...sel, ...quasi],
-    totale: ads.length,
-    selezionati: sel.length,
-    quasi: quasi.length,
-    esclusi: ads.length - sel.length - quasi.length,
-    source: path.basename(f),
-    observedAt: observationTime(raw),
-    riferimentoClima: clima,
-    comuni: comuniCount,
-    quotaMin,
-    prezzoMax,
-    prezzoTarget,
-    ultimoBlocco: blockedNote,
-  };
-}
-const colli = colliProfile ? buildColli(colliProfile) : null;
+const colliByProfile = Object.fromEntries(profilesActive.filter((p) => p.kind === 'colli').map((p) => [p.id, buildColli(__dirname, p)]));
+const colliResult = colliProfile ? colliByProfile[colliProfile.id] : null;
+// Compatibilità con le viste e i consumatori del catalogo storico.
+const colli = colliResult ? { ...colliResult, ads: colliResult.ads.filter((a) => ['Selezionato', 'Quasi idoneo'].includes(a.esitoColli)) } : null;
 
 const payload = {
   generatedAt: new Date().toISOString(),
@@ -527,15 +444,16 @@ const payload = {
   portals,
   // Fronte collinare/appenninico: sezione separata, fuori da global e ledger.
   colli,
-  // D65 — profili di selezione: esiti per profilo in posizione parallela a
-  // global.ads (forma compatta [esito, motivazione]); i colli restano nella
-  // sezione dedicata, qui solo i loro conteggi.
+  colliByProfile,
+  // Profili di selezione: esiti vendita paralleli a global.ads e conteggi
+  // per ogni profilo Colli, i cui risultati sono in colliByProfile.
   profiles: buildProfilesPayload({
     profiles: profilesActive,
     ads: globalAds,
     esiti: esitiPerProfilo,
     colliProfileId: colliProfile?.id || null,
     colliCounts: colli ? { totale: colli.totale, selezionati: colli.selezionati, quasi: colli.quasi } : null,
+    colliByProfile,
   }),
   // Ultimo run per profilo (id → record): additivo, tollerato assente.
   profileRuns,

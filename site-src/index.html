@@ -21,6 +21,7 @@
     <div class="sidebar-footer" title="Margini e punteggi sono stime indicative (parametri in flip-config.mjs), non perizie.">
       <div id="meta"></div>
     </div>
+    <div id="sidebar-resizer" class="sidebar-resizer" role="separator" aria-label="Ridimensiona menu laterale" aria-orientation="vertical" tabindex="0"></div>
   </aside>
   <div id="nav-backdrop" class="nav-backdrop"></div>
   <main class="main">
@@ -55,6 +56,7 @@
         </div>
       </div>
       <div class="topbar-right">
+        <form method="post" action="/__logout"><button type="submit" id="btn-logout" title="Esci e termina la sessione">Esci</button></form>
         <button id="btn-chat" type="button" title="Assistente: cerca e confronta annunci in linguaggio naturale" aria-expanded="false">💬</button>
         <select id="f-tema" title="Tema grafico (dal chiaro allo scuro)" aria-label="Tema grafico"></select>
         <select id="f-font" title="Dimensione del testo (utile su smartphone)" aria-label="Dimensione del testo"></select>
