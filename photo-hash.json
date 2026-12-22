@@ -3726,16 +3726,6 @@
       "2487c707262c991c"
     ]
   },
-  "attico:54467476": {
-    "sig": "https://images-1.casa.it/655x483/listing/0/5a/8b/59/822087847.jpg|https://images-1.casa.it/70x50/listing/0/5a/8b/59/822087847.jpg|https://images-1.casa.it/70x50/listing/0/89/37/43/822087844.jpg",
-    "sha": [
-      "3c5c492cc3eafdb3"
-    ],
-    "d": [
-      "0f4d6d2ded3c2c86",
-      "0f4d494b48c3cb9e"
-    ]
-  },
   "attico:53098011": {
     "sig": "https://images-1.casa.it/655x483/listing/0/b2/c3/5c/767130810.jpg|https://images-1.casa.it/70x50/listing/0/b2/c3/5c/767130810.jpg|https://images-1.casa.it/70x50/listing/0/b6/ae/96/767130811.jpg",
     "sha": [
@@ -12086,22 +12076,6 @@
       "1f3da44cce8ecf8e"
     ]
   },
-  "attico:55393803": {
-    "sig": "https://images-1.casa.it/655x483/listing/0/f8/1e/e8/869325460.jpg|https://images-1.casa.it/70x50/listing/0/f8/1e/e8/869325460.jpg|https://images-1.casa.it/70x50/listing/0/7d/1f/d1/869325495.jpg",
-    "sha": [
-      "b0e8114b51ca2c07",
-      "664b2941209480c0",
-      "06c8b7a2546a4015"
-    ],
-    "d": [
-      "0000400202800420",
-      "fffffdbfbffedffb",
-      "0000000212800000",
-      "ffffffbfb7feffff",
-      "27244c2434000101",
-      "1bdbcddbd3ff7f7f"
-    ]
-  },
   "trovacasa:bo-tc-10695-74637889": {
     "sig": "https://pic.trovacasa.it/image/2075463489/l-c.jpg",
     "sha": [
@@ -12673,22 +12647,6 @@
       "048c96cccc0d2d4e",
       "ebcbe76fa7b93939",
       "282c18091a626363"
-    ]
-  },
-  "attico:55465356": {
-    "sig": "https://images-1.casa.it/655x483/listing/0/52/8b/3d/869486589.jpg|https://images-1.casa.it/70x50/listing/0/52/8b/3d/869486589.jpg|https://images-1.casa.it/70x50/listing/0/e5/73/8e/869486591.jpg",
-    "sha": [
-      "c1d4341f82e9cf87",
-      "6e5f481d079c8688",
-      "ca7892c81ea0462a"
-    ],
-    "d": [
-      "10d207c9e2c6f371",
-      "f7b41f6cb89c3071",
-      "119027c1eac7e3f3",
-      "77f61b7ca81c3830",
-      "658f27364e47036f",
-      "590e1b938d1d3f09"
     ]
   },
   "attico:55430753": {
@@ -14025,16 +13983,6 @@
       "52b25293645ddad6"
     ]
   },
-  "trovacasa:bo-tc-37336-74483538": {
-    "sig": "https://pic.trovacasa.it/image/2063618415/l-c.jpg",
-    "sha": [
-      "19a63b16f076a226"
-    ],
-    "d": [
-      "0d8e2c0c0e9b3585",
-      "4f8ecbcf8f26535e"
-    ]
-  },
   "cavallo:942": {
     "sig": "https://bologna-city.realestatemanage.net/rem/files/29/img/thumbs/1779537301_gemini_generated_image_3xsugm3xsugm3xsu_640x360.jpg",
     "sha": [
@@ -14043,6 +13991,16 @@
     "d": [
       "4c64a4e48cac3a3e",
       "cdd9dad8cecaa383"
+    ]
+  },
+  "trovacasa:bo-tc-37336-74483538": {
+    "sig": "https://pic.trovacasa.it/image/1887450784/l-c.jpg",
+    "sha": [
+      "a544d50dfcd964df"
+    ],
+    "d": [
+      "3e7c6c4cce4e663e",
+      "83c1c9cd8c8d9983"
     ]
   }
 }
