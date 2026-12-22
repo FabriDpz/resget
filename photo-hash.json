@@ -9024,16 +9024,6 @@
       "4f4b5b5f0f9d184b"
     ]
   },
-  "mondore:appartamento-vendita-bologna-massarenti-slds145fbr": {
-    "sig": "https://www.mondore.it/wp-content/uploads/photo-2154_SLDS145FBR-15.jpg",
-    "sha": [
-      "73115740b41ca183"
-    ],
-    "d": [
-      "df5fce4e471b1915",
-      "04058c8d1d276757"
-    ]
-  },
   "millecase:f85306f5-2b52-4f60-b033-02b236cebabe": {
     "sig": "https://uxpqdfkyzotqnxvquayp.supabase.co/storage/v1/object/public/properties/f85306f5-2b52-4f60-b033-02b236cebabe/806ee1c5-c811-4e84-8a31-afdfbfa4c1e7.jpg",
     "sha": [
@@ -11713,16 +11703,6 @@
       "6666cd686474dfdc"
     ]
   },
-  "facebook:L1779451259784784": {
-    "sig": "https://scontent.fblq3-1.fna.fbcdn.net/v/t39.30808-6/936467362_1682999986618255_1328237355469701869_n.jpg?stp=dst-jpg_tt6&cstp=mx1600x900&ctp=s590x590&_nc_cat=104&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=aa7b47&_nc_ohc=9sJWZMaRy1wQ7kNvwHOs_IQ&_nc_oc=Adr18ck1l4OBUEC6UUvhdPoeUFbv3bC4PeAwIep2AqIsMxbrx1gM7Gu-vUxZn5Z2Wnw&_nc_zt=23&_nc_ht=scontent.fblq3-1.fna&_nc_gid=2JSkFz8l2yYDW9amc6ydfg&_nc_ss=7b3a8&oh=00_AQUWrH6SvqLvl0vObnuGGEzrLw2AAqtoUxGaXokSG7SwnA&oe=6B264E0D",
-    "sha": [
-      "13779316b14fa80e"
-    ],
-    "d": [
-      "1dd133b3b79fbf7f",
-      "4774333212060201"
-    ]
-  },
   "subito:671292987": {
     "sig": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/df/dfe8290d-913d-4a6e-bb32-5e3b39df32fd?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/9a/9a260f77-cdf4-40b9-82d4-6e4077e6ca43?rule=large-fixed-card-2x-auto&format=jpg|https://images.sbito.it/api/v1/sbt-ads-images-pro/images/12/1286854f-6421-4cf2-a88c-6ff580772b67?rule=large-fixed-card-2x-auto&format=jpg",
     "sha": [
@@ -13871,16 +13851,6 @@
       "8d1dacad9d9e3c66"
     ]
   },
-  "mondore:appartamento-vendita-bologna-saffi-ospedale-maggiore-boc169frc": {
-    "sig": "https://www.mondore.it/wp-content/uploads/photo-3499_BOC169FRC-9.jpg",
-    "sha": [
-      "931accbdd666fab5"
-    ],
-    "d": [
-      "6ddbca5e3c1e3736",
-      "4924ac85c3871393"
-    ]
-  },
   "abitarebologna:0002693A": {
     "sig": "https://static3.agimonline.com/images/4Zzoy2Nzky0O2M63Mjtp2ZDo15MTk40ODtl3eHQ65anBn2O3Y60MTt33OjE72Y29t5cDox0/m/0/51988.jpg",
     "sha": [
@@ -13993,7 +13963,7 @@
       "cdd9dad8cecaa383"
     ]
   },
-  "trovacasa:bo-tc-37336-74483538": {
+  "trovacasa:bo-tc-37336-74483537": {
     "sig": "https://pic.trovacasa.it/image/1887450784/l-c.jpg",
     "sha": [
       "a544d50dfcd964df"
@@ -14001,6 +13971,16 @@
     "d": [
       "3e7c6c4cce4e663e",
       "83c1c9cd8c8d9983"
+    ]
+  },
+  "trovacasa:bo-tc-37336-74483538": {
+    "sig": "https://pic.trovacasa.it/image/2072247821/l-c.jpg",
+    "sha": [
+      "529f88de7cd29c96"
+    ],
+    "d": [
+      "593d2b6ba7f51747",
+      "65432b291a50171d"
     ]
   }
 }
