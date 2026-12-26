@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   POI_BBOX, POI_CATEGORIES, MIN_POI_RANK, CACHE_TTL_DAYS,
-  rankLabel, categoryScore, buildOverpassQuery,
+  rankLabel, categoryScore, buildOverpassQuery, poiTipo,
 } from './poi-config.mjs';
 import { applyProfiles } from './filters.mjs';
 import { detectNonResidential } from './filters.mjs';
@@ -62,7 +62,7 @@ async function fetchOverpass() {
   throw new Error('Overpass non raggiungibile dopo 4 tentativi.');
 }
 
-function normalizePois(elements) {
+export function normalizePois(elements) {
   const seen = new Set();
   const pois = [];
   for (const el of elements) {
@@ -80,9 +80,29 @@ function normalizePois(elements) {
     ).map((c) => c.key);
     if (!cats.length) continue;
     seen.add(id);
-    pois.push({ id, lat, lon, cats, name: tags.name || tags.operator || tags.brand || null });
+    const { treno, bus } = poiTipo(tags);
+    pois.push({
+      id, lat, lon, cats,
+      name: tags.name || tags.operator || tags.brand || null,
+      treno, bus,
+    });
   }
   return pois;
+}
+
+// Fallback euristico sul nome per le cache POI vecchie (senza flag).
+const RE_NOME_TRENO = /\bstazione\b|\bferrovia\b|\btreno\b|\bFS\b/i;
+const RE_NOME_BUS = /bus|fermata|capolinea/i;
+const RE_NOME_STAZIONE = /stazione/i;
+
+function poiFlags(p) {
+  const nome = p.name || '';
+  const treno = typeof p.treno === 'boolean' ? p.treno : RE_NOME_TRENO.test(nome);
+  // Le fermate bus si chiamano spesso "<Comune> Stazione".
+  const bus = typeof p.bus === 'boolean'
+    ? p.bus
+    : (RE_NOME_BUS.test(nome) || RE_NOME_STAZIONE.test(nome));
+  return { treno, bus };
 }
 
 // Cache valida (TTL + bbox coprente) o null.
@@ -92,10 +112,14 @@ function cacheValida(c) {
   const b = c.bbox;
   const bboxOk = b && b.south <= POI_BBOX.south && b.west <= POI_BBOX.west &&
     b.north >= POI_BBOX.north && b.east >= POI_BBOX.east;
+  // Cache vecchia senza flag treno/bus → stale anche se TTL/bbox ok.
+  if (c.pois.some((p) => typeof p.treno !== 'boolean' || typeof p.bus !== 'boolean')) return null;
   return ageDays <= CACHE_TTL_DAYS && bboxOk ? c : null;
 }
 
-// Carica la cache (TTL + validità bbox) o scarica da Overpass.
+// Carica la cache (TTL + validità bbox + flag treno/bus) o scarica da Overpass.
+// Una cache vecchia senza flag treno/bus è considerata stale e riscaricata
+// anche senza --refresh (vedi cacheValida).
 // E7: cache scaduta → lock cross-processo e rilettura DOPO il lock: se un
 // altro processo ha già riscaricato, si usa la sua cache fresca (niente
 // doppio download da Overpass). Scrittura atomica tmp+rename.
@@ -140,12 +164,23 @@ export function computePoi(ad, pois) {
   if (ad.lat == null || ad.lon == null) return null;
   const byCat = {};
   for (const c of POI_CATEGORIES) byCat[c.key] = null;
+  let treno = null;
+  let bus = null;
   for (const p of pois) {
     const d = distanceM(ad.lat, ad.lon, p.lat, p.lon);
+    const dm = Math.round(d);
     for (const k of p.cats) {
       if (!byCat[k] || d < byCat[k].distanceM) {
-        byCat[k] = { distanceM: Math.round(d), name: p.name, osmId: p.id };
+        byCat[k] = { distanceM: dm, name: p.name, osmId: p.id };
       }
+    }
+    // Stazione treni / fermata bus più vicine (flag POI o fallback euristico).
+    const f = poiFlags(p);
+    if (f.treno && (!treno || dm < treno.distanzaM)) {
+      treno = { distanzaM: dm, nome: p.name ?? null };
+    }
+    if (f.bus && (!bus || dm < bus.distanzaM)) {
+      bus = { distanzaM: dm, nome: p.name ?? null };
     }
   }
   let wSum = 0;
@@ -159,7 +194,10 @@ export function computePoi(ad, pois) {
     categories[c.key] = { distanzaM: near?.distanceM ?? null, nome: near?.name ?? null, punteggio: score };
   }
   const rank = Math.round(scoreSum / wSum);
-  return { rank, etichetta: rankLabel(rank), categories, calcolatoAt: new Date().toISOString() };
+  return {
+    rank, etichetta: rankLabel(rank), categories, treno, bus,
+    calcolatoAt: new Date().toISOString(),
+  };
 }
 
 // ---------------------------------------------------------------- CLI

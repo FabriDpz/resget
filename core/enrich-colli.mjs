@@ -20,7 +20,7 @@ import { indirizzoDaTitolo } from './enrich.mjs';
 import {
   POI_BBOX_COLLI, POI_CACHE_COLLI, comuneColli, loadColliCache,
 } from './colli-config.mjs';
-import { buildOverpassQuery, POI_CATEGORIES } from './poi-config.mjs';
+import { buildOverpassQuery, POI_CATEGORIES, poiTipo } from './poi-config.mjs';
 
 const UA = 'PersonalHousingSearch/1.0 (local research script; contact: local user)';
 
@@ -118,7 +118,7 @@ export async function geocodeColli(ads, { log = () => {} } = {}) {
 }
 
 // Normalizza gli elementi Overpass nello stesso shape di core/poi.mjs
-// ({ id, lat, lon, cats, name }) così computePoi è riusabile senza modifiche.
+// ({ id, lat, lon, cats, name, treno, bus }) così computePoi è riusabile senza modifiche.
 function normalizePoisColli(elements) {
   const seen = new Set();
   const pois = [];
@@ -134,7 +134,12 @@ function normalizePoisColli(elements) {
     ).map((c) => c.key);
     if (!cats.length) continue;
     seen.add(id);
-    pois.push({ id, lat, lon, cats, name: tags.name || tags.operator || tags.brand || null });
+    const { treno, bus } = poiTipo(tags);
+    pois.push({
+      id, lat, lon, cats,
+      name: tags.name || tags.operator || tags.brand || null,
+      treno, bus,
+    });
   }
   return pois;
 }

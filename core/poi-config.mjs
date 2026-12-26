@@ -83,6 +83,18 @@ export const POI_CATEGORIES = [
 
 export const CACHE_TTL_DAYS = 30;
 
+// Flag treno/bus dai tag OSM di un POI. I tram non contano come treni.
+export function poiTipo(tags = {}) {
+  const treno = tags.railway === 'station' || tags.railway === 'halt'
+    || tags.station === 'train'
+    || (tags.public_transport === 'station' && tags.train === 'yes');
+  const bus = tags.highway === 'bus_stop'
+    || tags.amenity === 'bus_station'
+    || ((tags.public_transport === 'platform' || tags.public_transport === 'stop_position') && tags.bus === 'yes')
+    || (tags.public_transport === 'station' && tags.bus === 'yes');
+  return { treno, bus };
+}
+
 export function rankLabel(rank) {
   return RANK_LABELS.find((r) => rank >= r.min).label;
 }

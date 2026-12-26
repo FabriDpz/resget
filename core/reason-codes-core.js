@@ -47,6 +47,8 @@
     [/^Superficie \d+([.,]\d+)? m² </, 'min-superficie'],
     [/^Monolocale: minimo \d+ locali/, 'min-locali'],
     [/^Bilocale non convertibile/, 'bilocale-convertibile'],
+    [/^Mancano \d+ criteri hard/, 'abitazione-hard'],
+    [/^Tutti i criteri verificabili soddisfatti/, 'abitazione-hard'],
     [/^Planimetria: .*camera\/e da letto reali|^Camere da letto reali: 0|^Camere da letto: .*\(verificate dall'AI|^Camere da letto: /, 'camere-min-max'],
     [/camere da letto reali \(.*esattamente|^(Planimetria: )?\d+ camere da letto reali \(|^Camere da letto: \d+ \(/, 'camere-min-max'],
   ];

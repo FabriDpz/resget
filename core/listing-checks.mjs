@@ -23,7 +23,7 @@ export function availabilityRank(ad) {
   return ad.verificaOrigine?.esito === 'vivo' ? 0 : ad.verificaOrigine?.esito === 'morto' ? 2 : 1;
 }
 export function selectedForCheck(ad) {
-  return ['esito', 'esitoSma', 'esitoMic', 'esitoColli'].some((k) => ad[k] === 'Selezionato');
+  return ['esito', 'esitoSma', 'esitoMic', 'esitoColli', 'esitoAbitazione'].some((k) => ad[k] === 'Selezionato');
 }
 export function originsForCheck(ad) {
   const self = normalizeSource(ad.portale) + ':' + ad.id;

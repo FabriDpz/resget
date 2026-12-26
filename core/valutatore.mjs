@@ -22,7 +22,8 @@
 
 import { applyFilters, PROFILES, detectAffitto } from './filters.mjs';
 import { applyColli } from './colli-filters.mjs';
-import { toApplyProfile } from './profiles.mjs';
+import { applyAbitazione } from './abitazione-filters.mjs';
+import { toApplyProfile, ABITAZIONE_FAMILY } from './profiles.mjs';
 import { reasonCodes } from './reason-codes.mjs';
 import { POLICY_VERSION } from './criteri.mjs';
 
@@ -60,12 +61,12 @@ export function fattiRichiesti(ad, stadio, { affitto = false } = {}) {
 // testo completo: una card troncata non prova la scheda vuota. Usabile per
 // saltare dettagli/POI/AI su annunci fuori da OGNI profilo e ramo vendita;
 // il chiamante deve comunque preservare i rami secondari (affitti/colli).
-export function esclusioniCerteCard(ad) {
+export function esclusioniCerteCard(ad, { minSuperficie = PROFILES.mic.minSuperficie, maxPrezzo = PROFILES.big.maxPrezzo } = {}) {
   const motivi = [];
   const mq = ad.superficieMq ?? null;
   const prezzo = ad.prezzo ?? null;
-  if (mq != null && mq < PROFILES.mic.minSuperficie) motivi.push('min-superficie');
-  if (prezzo != null && prezzo > PROFILES.big.maxPrezzo) motivi.push('tetto-prezzo');
+  if (mq != null && mq < minSuperficie) motivi.push('min-superficie');
+  if (prezzo != null && prezzo > maxPrezzo) motivi.push('tetto-prezzo');
   // Tutti i profili richiedono residenza: la tipologia dichiarata non
   // residenziale è certa già in card (il testo può solo aggiungere prove).
   if (/ufficio|studio|negozio|capannon|laboratorio|magazzino|deposito|commerciale/i.test(ad.tipologia || '')) motivi.push('non-residenziale');
@@ -89,6 +90,17 @@ export function valutaProfilo(ad, profilo, { maxKm, minPoi, regoleImparate = nul
       esito: r.esitoColli,
       motivazione: r.motivazioneColli,
       colli: r.colli,
+    };
+  }
+  if (apply.family === ABITAZIONE_FAMILY) {
+    const r = applyAbitazione(ad, apply);
+    return {
+      profilo: profilo.id,
+      kind: 'vendita',
+      esito: r.esitoAbitazione,
+      motivazione: r.motivazioneAbitazione,
+      reasonCodes: reasonCodes(r.motivazioneAbitazione),
+      abitazione: r.abitazione,
     };
   }
   const r = applyFilters(ad, apply, {

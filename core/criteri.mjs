@@ -63,6 +63,7 @@ export const CRITERI = [
   // ---- rami secondari ------------------------------------------------------------
   { id: 'lead-affitto-privato', ambito: 'ramo-lead', decisione: '2026-11-23 (regola utente)', parametro: null, funzione: { file: 'core/filters.mjs', nome: 'leadAffittoPrivato' }, stadio: 'build', politica: 'verifica', test: 'test-qualita-dati.mjs', note: 'privato dichiarato/verificato + idoneità fisica BIG/SMA (ignoreAffitto, tetto ∞); nessuna promozione standard; contatto manuale D4' },
   { id: 'opportunita-affitti', ambito: 'ramo-affitti', decisione: '2026-12-08 (affitti → acquisto)', parametro: { file: 'core/affitto-config.mjs', export: 'AFFITTO_CONFIG' }, funzione: { file: 'core/affitto.mjs', nome: 'analyzeAffittiOpportunities' }, stadio: 'build', politica: 'fail-open', test: 'test-affitto.mjs', note: 'privati E agenzie, nessun vincolo BIG/SMA; ledger-affitti separato' },
+  { id: 'abitazione-hard', ambito: 'abitazione', decisione: '2026-12-26 (profilo ABITAZIONE)', parametro: { file: 'core/profiles-defaults.mjs', export: 'DEFAULT_PROFILES_BY_ID' }, funzione: { file: 'core/abitazione-filters.mjs', nome: 'applyAbitazione' }, stadio: 'enrich', politica: 'verifica', test: 'test-abitazione.mjs', note: 'comune Pianoro, ≤400k, 3 camere finestrate, 2 bagni finestrati, garage+cantina, soggiorno/cucina separati, piano unico, giardino e corte ≥200 mq, stazione/bus ≤500 m; dato non dichiarato = non valutabile (mai esclusione)' },
   { id: 'colli-hard', ambito: 'colli', decisione: 'D15, D23, D24', parametro: { file: 'core/colli-config.mjs', export: 'PREZZO_MAX' }, funzione: { file: 'core/colli-filters.mjs', nome: 'applyColli' }, stadio: 'enrich', politica: 'verifica', test: 'test-colli-filters.mjs', note: 'min 40 m², ≤40k (target 25k), quota ≥600 m E clima luglio ≥5°C sotto Savena; quota/clima ignoti → mai Selezionato, mai esclusione; run bloccato vuoto → ultimo utile (D23)' },
   // ---- economia -------------------------------------------------------------------
   { id: 'flip-margine', ambito: 'flip', decisione: 'D6, 2026-11-24 (5), 2026-12-09 (pool allineato), 2026-12-13 (FLIP STALE rimosso, negoziazione incorporata)', parametro: { file: 'core/flip-config.mjs', export: 'FLIP_CONFIG' }, funzione: { file: 'core/flip.mjs', nome: 'analyzeFlip' }, stadio: 'build', politica: 'fail-closed', test: 'test-flip-pool.mjs', note: 'mediane GLOBAL sui deduplicati; "no" duri condivisi coi profili (ogni nuova esclusione in ENTRAMBI); budget/camere/POI/distanza NON si applicano al flip; i segnali di negoziazione (keyword + giorni dall\'ultimo aggiornamento) abbassano solo l\'offerta massima, mai l\'ordinamento' },
@@ -73,7 +74,7 @@ export const CRITERI = [
 
 // Versione della policy: cambia quando cambiano regole/parametri del catalogo.
 // Serve a distinguere un cambio di policy da un nuovo annuncio nei replay.
-export const POLICY_VERSION = '2026-12-17.1';
+export const POLICY_VERSION = '2026-12-26.1';
 
 export function criterio(id) {
   return CRITERI.find((c) => c.id === id) || null;

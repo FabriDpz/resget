@@ -17,6 +17,9 @@
 export const PROFILE_KINDS = ['vendita', 'colli'];
 export const VENDITA_FAMILIES = ['big', 'sma', 'mic'];
 export const VENDITA_COMUNI = ['bologna', 'pianoro', 'san lazzaro di savena'];
+// Famiglia dedicata al profilo built-in ABITAZIONE (kind vendita, motore proprio).
+export const ABITAZIONE_FAMILY = 'abitazione';
+export const ABITAZIONE_COMUNI = ['pianoro'];
 const COMMON_DEFAULTS = {
   prezzoMin: 0,
   camereEsatte: null,
@@ -123,6 +126,38 @@ export const DEFAULT_PROFILES = Object.freeze([
       climaDeltaMin: 5,
       comuni: Object.freeze([...COMUNI_COLLI_SLUGS]),
       collect: Object.freeze({ maxPrice: 40000, minAreaSqm: 40 }),
+    }),
+  }),
+  Object.freeze({
+    id: 'abitazione',
+    name: 'ABITAZIONE',
+    kind: 'vendita',
+    builtIn: true,
+    params: Object.freeze({
+      ...VENDITA_DEFAULTS,
+      family: ABITAZIONE_FAMILY,
+      comuni: Object.freeze([...ABITAZIONE_COMUNI]),
+      maxPrezzo: 400000,
+      minCamere: 3,
+      maxCamere: null,
+      minBagni: 2,
+      minLocali: 3,
+      minSuperficie: 80,
+      bilocaliRule: false,
+      maxKm: 3,
+      minPoi: 25,
+      stazioneMaxM: 500,
+      busMaxM: 500,
+      giardinoMinMq: 200,
+      corteMinMq: 200,
+      pianoUnico: true,
+      camereFinestrate: true,
+      bagniFinestrati: true,
+      garageRichiesto: true,
+      cantinaRichiesta: true,
+      soggiornoCucinaSeparati: true,
+      terrazzoPanoramicoOpzionale: true,
+      collect: Object.freeze({ maxPrice: 400000, minAreaSqm: 20 }),
     }),
   }),
 ]);

@@ -77,6 +77,8 @@ const CAMPIONE = [
   'Camere da letto: 1 (verificate dall\'AI)',
   'Camere da letto: 3',
   'Camere da letto: 2 (esattamente quanto dichiarato)',
+  'Mancano 3 criteri hard: Garage / posto auto, Cantina',
+  'Tutti i criteri verificabili soddisfatti; non valutabile: Stazione = 500 m',
   'Motivo nuovo mai visto prima',
 ];
 
@@ -95,7 +97,7 @@ both('il campione copre tutti i codici del catalogo', (M) => {
     'ipotetico-residenziale', 'nuda-proprieta', 'locato', 'quota-parziale', 'abitabilita-negata',
     'affitto', 'asta', 'prezzo-nota', 'tetto-prezzo', 'scheda-valutabile', 'stato-flip-inutile',
     'poi-rank', 'camere-precedenza', 'camera-non-separata', 'camere-min-max', 'min-superficie',
-    'min-locali', 'bilocale-convertibile']) {
+    'min-locali', 'bilocale-convertibile', 'abitazione-hard']) {
     assert.ok(ids.has(id), `codice mancante in RADAR_REASON_CODES: ${id}`);
   }
 });

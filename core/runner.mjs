@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { launchPortal, humanPause, sleep, rand, log, BlockedError, dismissCookies, setPace } from './human.mjs';
 import { applyFilters } from './filters.mjs';
 import { valuta, fattiRichiesti } from './valutatore.mjs';
+import { reasonCodes as reasonCodesAbit } from './reason-codes.mjs';
 import { POLICY_VERSION } from './criteri.mjs';
 import { setActiveProfile } from './profile-context.mjs';
 import { toApplyProfile, defaultProfile, isProfileId } from './profiles.mjs';
@@ -21,6 +22,8 @@ import { getProfileRow } from './profiles-db.mjs';
 import { profileOutputName, fileBelongsToProfile } from './profile-files.mjs';
 import { MIN_POI_RANK } from './poi-config.mjs';
 import { applyColli } from './colli-filters.mjs';
+import { applyAbitazione } from './abitazione-filters.mjs';
+import { ABITAZIONE_FAMILY } from './profiles.mjs';
 import { enrichColliAds } from './enrich-colli.mjs';
 import { applyClimaAds } from './clima-colli.mjs';
 import { applyQuotaAds } from './quota-colli.mjs';
@@ -181,6 +184,10 @@ export async function runPortal(adapterOrFactory, moduleUrl, argv = process.argv
   // Dichiarato PRIMA del ponte marks: NO_MARKS_SKIP lo legge (fix TDZ 13/12:
   // la const stava più sotto e OGNI scrape.mjs moriva di ReferenceError).
   const COLLI = adapter.profile === 'colli';
+  // Profilo ABITAZIONE: kind vendita con famiglia dedicata e motore proprio
+  // (core/abitazione-filters.mjs). Stesso archivio/suffisso dei profili.
+  const ABITAZIONE = Boolean(profilo && profilo.kind === 'vendita' && profilo.params?.family === ABITAZIONE_FAMILY);
+  const abitParams = ABITAZIONE ? toApplyProfile(profilo) : null;
   const colliParams = COLLI && profilo
     ? {
       ...toApplyProfile(profilo),
@@ -228,6 +235,22 @@ export async function runPortal(adapterOrFactory, moduleUrl, argv = process.argv
     }
     if (COLLI) {
       Object.assign(ad, applyColli(ad, colliParams || { minPoi: MIN_POI_COLLI }));
+    } else if (ABITAZIONE && abitParams) {
+      const r = applyAbitazione(ad, abitParams);
+      const rc = reasonCodesAbit(r.motivazioneAbitazione);
+      Object.assign(ad, {
+        esito: r.esitoAbitazione, motivazione: r.motivazioneAbitazione, reasonCodes: rc,
+        esitoSma: r.esitoAbitazione, motivazioneSma: r.motivazioneAbitazione, reasonCodesSma: rc,
+        esitoMic: r.esitoAbitazione, motivazioneMic: r.motivazioneAbitazione, reasonCodesMic: rc,
+        esitoAbitazione: r.esitoAbitazione, motivazioneAbitazione: r.motivazioneAbitazione,
+        reasonCodesAbitazione: rc, abitazione: r.abitazione,
+      });
+      const stadio = ad.poi ? 'enrich' : 'dettaglio';
+      ad.valutazione = {
+        policyVersion: POLICY_VERSION, stadio,
+        fattiRichiesti: fattiRichiesti(ad, stadio, { affitto: Boolean(detectAffitto(ad)) }),
+        profilo: profilo.id,
+      };
     } else if (profilo && profilo.kind === 'vendita' && toApplyProfile(profilo)) {
       // D64 — profilo vendita singolo: UN applyFilters col profilo del run.
       // L'esito viene replicato sui tre campi storici (esito/esitoSma/esitoMic)
@@ -836,6 +859,10 @@ export async function runPortal(adapterOrFactory, moduleUrl, argv = process.argv
       if (ads.length === 0) log(`[${adapter.id}] ⚠ resa zero (0 annunci)${resaZeroLegittima ? ' — listing vuota legittima per questo adapter, nessuna quarantena' : ''}`);
       if (COLLI) {
       log(`[${adapter.id}] Completato: ${ads.length} annunci (${selColli} COLLI, ${quasiColli} quasi idonei) → ${jsonPath}`);
+    } else if (ABITAZIONE) {
+      const selAbit = ads.filter((a) => (a.esitoAbitazione ?? a.esito) === 'Selezionato').length;
+      const quasiAbit = ads.filter((a) => (a.esitoAbitazione ?? a.esito) === 'Quasi idoneo').length;
+      log(`[${adapter.id}] Completato: ${ads.length} annunci (${selAbit} ABITAZIONE, ${quasiAbit} quasi idonei per il profilo ${profilo.id}) → ${jsonPath}`);
     } else if (profilo) {
       const selezionati = ads.filter((a) => a.esito === 'Selezionato').length;
       log(`[${adapter.id}] Completato: ${ads.length} annunci (${selezionati} selezionati per il profilo ${profilo.id}) → ${jsonPath}`);
@@ -865,6 +892,10 @@ export async function runPortal(adapterOrFactory, moduleUrl, argv = process.argv
         ...(COLLI ? {
           colli: ads.filter((a) => a.esitoColli === 'Selezionato').length,
           colliQuasi: ads.filter((a) => a.esitoColli === 'Quasi idoneo').length,
+        } : {}),
+        ...(ABITAZIONE ? {
+          abitazione: ads.filter((a) => (a.esitoAbitazione ?? a.esito) === 'Selezionato').length,
+          abitazioneQuasi: ads.filter((a) => (a.esitoAbitazione ?? a.esito) === 'Quasi idoneo').length,
         } : {}),
         resumed: adsAtStart,
         failed: failed.length,

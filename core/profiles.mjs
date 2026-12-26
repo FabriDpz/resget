@@ -17,9 +17,11 @@ import {
   PROFILE_KINDS,
   VENDITA_FAMILIES,
   VENDITA_COMUNI,
+  ABITAZIONE_FAMILY,
+  ABITAZIONE_COMUNI,
 } from './profiles-defaults.mjs';
 
-export { DEFAULT_PROFILES, DEFAULT_PROFILES_BY_ID, PROFILE_KINDS, VENDITA_FAMILIES };
+export { DEFAULT_PROFILES, DEFAULT_PROFILES_BY_ID, PROFILE_KINDS, VENDITA_FAMILIES, ABITAZIONE_FAMILY, ABITAZIONE_COMUNI };
 
 export const PROFILE_ID_RE = /^[a-z][a-z0-9-]{1,31}$/;
 export const PROFILE_NAME_MAX = 60;
@@ -39,6 +41,12 @@ export const LIMITS = Object.freeze({
   mqMin: { min: 5, max: 2000 },
   quotaMin: { min: 0, max: 2000 },
   climaDeltaMin: { min: 0, max: 20 },
+  // ABITAZIONE (famiglia vendita dedicata)
+  minBagni: { min: 0, max: 10 },
+  stazioneMaxM: { min: 50, max: 5000 },
+  busMaxM: { min: 50, max: 5000 },
+  giardinoMinMq: { min: 5, max: 5000 },
+  corteMinMq: { min: 5, max: 5000 },
 });
 
 export const PROPERTY_CONDITIONS = ['default', 'any', 'Da ristrutturare', 'Buono / Abitabile', 'Ottimo / Ristrutturato', 'Nuovo / In costruzione'];
@@ -109,12 +117,13 @@ export function validateProfileParams(kind, raw) {
   if (!PROPERTY_CONDITIONS.includes(common.condizione)) errors.push('condizione non valida');
 
   if (kind === 'vendita') {
-    const family = VENDITA_FAMILIES.includes(raw.family) ? raw.family : 'big';
-    if (!VENDITA_FAMILIES.includes(raw.family)) errors.push(`family non valida: ${raw.family}`);
+    const isAbit = raw.family === ABITAZIONE_FAMILY;
+    const family = isAbit ? ABITAZIONE_FAMILY : (VENDITA_FAMILIES.includes(raw.family) ? raw.family : 'big');
+    if (!isAbit && !VENDITA_FAMILIES.includes(raw.family)) errors.push(`family non valida: ${raw.family}`);
 
     const params = {
       ...common,
-      comuni: Array.isArray(raw.comuni) ? [...new Set(raw.comuni.map(c => String(c).trim().toLowerCase()))] : [...VENDITA_COMUNI],
+      comuni: Array.isArray(raw.comuni) ? [...new Set(raw.comuni.map(c => String(c).trim().toLowerCase()))] : [...(isAbit ? ABITAZIONE_COMUNI : VENDITA_COMUNI)],
       escludiSeminterrati: raw.escludiSeminterrati !== false,
       escludiPianiAltiSenzaAscensore: raw.escludiPianiAltiSenzaAscensore !== false,
       escludiLocati: raw.escludiLocati !== false,
@@ -134,9 +143,35 @@ export function validateProfileParams(kind, raw) {
         maxPrice: toInt(isObj(raw.collect) ? raw.collect.maxPrice : undefined),
         minAreaSqm: toInt(isObj(raw.collect) ? raw.collect.minAreaSqm : undefined),
       },
+      // Campi esclusivi della famiglia ABITAZIONE: solo lì compaiono, per non
+      // alterare l'hash dei profili vendita storici.
+      ...(isAbit ? {
+        minBagni: toInt(raw.minBagni, 2),
+        stazioneMaxM: toInt(raw.stazioneMaxM, 500),
+        busMaxM: toInt(raw.busMaxM, 500),
+        giardinoMinMq: toInt(raw.giardinoMinMq, 200),
+        corteMinMq: toInt(raw.corteMinMq, 200),
+        pianoUnico: raw.pianoUnico !== false,
+        camereFinestrate: raw.camereFinestrate !== false,
+        bagniFinestrati: raw.bagniFinestrati !== false,
+        garageRichiesto: raw.garageRichiesto !== false,
+        cantinaRichiesta: raw.cantinaRichiesta !== false,
+        soggiornoCucinaSeparati: raw.soggiornoCucinaSeparati !== false,
+        terrazzoPanoramicoOpzionale: raw.terrazzoPanoramicoOpzionale !== false,
+      } : {}),
     };
-    if (!params.comuni.length || params.comuni.some(c => !VENDITA_COMUNI.includes(c))) errors.push('comuni: selezionare almeno un comune valido');
+    if (isAbit) {
+      if (!params.comuni.length || params.comuni.some(c => !ABITAZIONE_COMUNI.includes(c))) errors.push('comuni: ABITAZIONE ammette solo Pianoro');
+    } else if (!params.comuni.length || params.comuni.some(c => !VENDITA_COMUNI.includes(c))) errors.push('comuni: selezionare almeno un comune valido');
     if (params.prezzoMin > params.maxPrezzo) errors.push('Prezzo minimo superiore al massimo');
+
+    if (isAbit) {
+      checkRange(errors, 'minBagni', params.minBagni, LIMITS.minBagni);
+      checkRange(errors, 'stazioneMaxM', params.stazioneMaxM, LIMITS.stazioneMaxM);
+      checkRange(errors, 'busMaxM', params.busMaxM, LIMITS.busMaxM);
+      checkRange(errors, 'giardinoMinMq', params.giardinoMinMq, LIMITS.giardinoMinMq);
+      checkRange(errors, 'corteMinMq', params.corteMinMq, LIMITS.corteMinMq);
+    }
 
     checkRange(errors, 'maxPrezzo', params.maxPrezzo, LIMITS.maxPrice);
     checkRange(errors, 'minCamere', params.minCamere, LIMITS.rooms);
@@ -304,6 +339,43 @@ export function defaultProfileRows(nowMs = 1766102400000) {
 // ---------------------------------------------------------------------------
 export function toApplyProfile(profile) {
   const p = profile?.params || {};
+  if (profile?.kind === 'vendita' && p.family === ABITAZIONE_FAMILY) {
+    return {
+      family: ABITAZIONE_FAMILY,
+      prezzoMin: p.prezzoMin,
+      camereEsatte: p.camereEsatte,
+      condizione: p.condizione,
+      comuni: Array.isArray(p.comuni) ? [...p.comuni] : [...ABITAZIONE_COMUNI],
+      escludiSeminterrati: p.escludiSeminterrati,
+      escludiPianiAltiSenzaAscensore: p.escludiPianiAltiSenzaAscensore,
+      escludiLocati: p.escludiLocati,
+      escludiAste: p.escludiAste,
+      escludiNudaProprieta: p.escludiNudaProprieta,
+      escludiQuoteParziali: p.escludiQuoteParziali,
+      label: 'ABITAZIONE',
+      maxPrezzo: p.maxPrezzo,
+      minCamere: p.minCamere,
+      maxCamere: p.maxCamere,
+      minBagni: p.minBagni,
+      minLocali: p.minLocali,
+      minSuperficie: p.minSuperficie,
+      bilocaliRule: false,
+      monolocaleIsCamera: false,
+      maxKm: p.maxKm,
+      minPoi: p.minPoi,
+      stazioneMaxM: p.stazioneMaxM,
+      busMaxM: p.busMaxM,
+      giardinoMinMq: p.giardinoMinMq,
+      corteMinMq: p.corteMinMq,
+      pianoUnico: p.pianoUnico,
+      camereFinestrate: p.camereFinestrate,
+      bagniFinestrati: p.bagniFinestrati,
+      garageRichiesto: p.garageRichiesto,
+      cantinaRichiesta: p.cantinaRichiesta,
+      soggiornoCucinaSeparati: p.soggiornoCucinaSeparati,
+      terrazzoPanoramicoOpzionale: p.terrazzoPanoramicoOpzionale,
+    };
+  }
   if (profile?.kind === 'vendita') {
     const family = VENDITA_FAMILIES.includes(p.family) ? p.family : 'big';
     return {

@@ -5726,6 +5726,12 @@
     mqMin: { min: 5, max: 2000 },
     quotaMin: { min: 0, max: 2000 },
     climaDeltaMin: { min: 0, max: 20 },
+    // ABITAZIONE (famiglia vendita dedicata): stessi intervalli di core/profiles.mjs
+    minBagni: { min: 0, max: 10 },
+    stazioneMaxM: { min: 50, max: 5000 },
+    busMaxM: { min: 50, max: 5000 },
+    giardinoMinMq: { min: 5, max: 5000 },
+    corteMinMq: { min: 5, max: 5000 },
   };
   // Comuni del fronte Colli (slug canonici di core/colli-config.mjs): il
   // browser non importa i moduli Node, quindi l'elenco è replicato qui nella
@@ -5765,13 +5771,41 @@
     const commonFields = field('camereEsatte', 'Camere da letto esatte (vuoto = usa minimo/massimo)', p.camereEsatte, { ...L.rooms })
       + `<label class="prof-field"><span class="prof-label">Condizione immobile</span><select data-prof="condizione">${conditions.map(([v, label]) => `<option value="${esc(v)}"${(p.condizione || 'default') === v ? ' selected' : ''}>${esc(label)}</option>`).join('')}</select></label>`;
     const checkbox = (name, label) => `<label class="prof-comune"><input type="checkbox" data-prof="${name}"${p[name] !== false ? ' checked' : ''}> ${esc(label)}</label>`;
-    const comuniList = kind === 'colli' ? PROF_COMUNI : [['bologna','Bologna'], ['pianoro','Pianoro'], ['san lazzaro di savena','San Lazzaro di Savena']];
+    const isAbit = kind === 'vendita' && p.family === 'abitazione';
+    const comuniList = kind === 'colli' ? PROF_COMUNI
+      : isAbit ? [['pianoro', 'Pianoro']]
+      : [['bologna','Bologna'], ['pianoro','Pianoro'], ['san lazzaro di savena','San Lazzaro di Savena']];
     const sel = new Set(Array.isArray(p.comuni) ? p.comuni : comuniList.map(([slug]) => slug));
     const comuniFields = `<fieldset class="prof-comuni"><legend>Comuni ammessi</legend>`
       + comuniList.map(([slug, name]) => `<label class="prof-comune"><input type="checkbox" data-prof-comune="${esc(slug)}"${sel.has(slug) ? ' checked' : ''}> ${esc(name)}</label>`).join('')
       + '</fieldset>';
-    const fam = ['big', 'sma', 'mic'].includes(p.family) ? p.family : 'big';
+    const fam = isAbit ? 'abitazione' : (['big', 'sma', 'mic'].includes(p.family) ? p.family : 'big');
     const familyField = `<input type="hidden" data-prof="family" value="${esc(fam)}">`;
+    if (isAbit) {
+      // Profilo built-in ABITAZIONE: solo Pianoro, requisiti e distanze proprie.
+      return priceFields
+        + commonFields
+        + field('minCamere', 'Camere minime', p.minCamere ?? 3, { ...L.rooms })
+        + field('maxCamere', 'Camere massime (vuoto = nessun limite)', p.maxCamere, { ...L.rooms })
+        + field('minBagni', 'Bagni minimi', p.minBagni ?? 2, { ...L.minBagni })
+        + field('minLocali', 'Locali minimi', p.minLocali ?? 3, { ...L.minLocali })
+        + field('minSuperficie', 'Superficie minima', p.minSuperficie ?? 80, { ...L.minSuperficie, unit: 'm²' })
+        + `<fieldset class="prof-comuni"><legend>Esclusioni</legend>${checkbox('escludiSeminterrati','Seminterrati')}${checkbox('escludiPianiAltiSenzaAscensore','Piani alti senza ascensore')}${checkbox('escludiLocati','Immobili locati')}${checkbox('escludiAste','Aste')}${checkbox('escludiNudaProprieta','Nuda proprietà')}${checkbox('escludiQuoteParziali','Quote parziali')}</fieldset>`
+        + `<fieldset class="prof-comuni"><legend>Requisiti ABITAZIONE</legend>`
+        + checkbox('pianoUnico', 'Tutta su un piano')
+        + checkbox('camereFinestrate', 'Camere finestrate')
+        + checkbox('bagniFinestrati', 'Bagni finestrati')
+        + checkbox('garageRichiesto', 'Garage richiesto')
+        + checkbox('cantinaRichiesta', 'Cantina richiesta')
+        + checkbox('soggiornoCucinaSeparati', 'Soggiorno e cucina separati')
+        + checkbox('terrazzoPanoramicoOpzionale', 'Terrazzo panoramico (opzionale)')
+        + field('stazioneMaxM', 'Distanza max stazione treni (m)', p.stazioneMaxM ?? 500, { ...L.stazioneMaxM, unit: 'm' })
+        + field('busMaxM', 'Distanza max fermata bus (m)', p.busMaxM ?? 500, { ...L.busMaxM, unit: 'm' })
+        + field('giardinoMinMq', 'Giardino privato min (mq)', p.giardinoMinMq ?? 200, { ...L.giardinoMinMq, unit: 'm²' })
+        + field('corteMinMq', 'Corte camper/auto min (mq)', p.corteMinMq ?? 200, { ...L.corteMinMq, unit: 'm²' })
+        + '</fieldset>'
+        + comuniFields + collectFields + familyField;
+    }
     if (kind !== 'colli') {
       return priceFields
         + commonFields
@@ -6011,28 +6045,64 @@
     };
     let params;
     if (kind !== 'colli') {
-      params = {
-        ...common,
-        family: val('family')?.value || pubFamily,
-        escludiSeminterrati: Boolean(val('escludiSeminterrati')?.checked),
-        escludiPianiAltiSenzaAscensore: Boolean(val('escludiPianiAltiSenzaAscensore')?.checked),
-        escludiLocati: Boolean(val('escludiLocati')?.checked),
-        escludiAste: Boolean(val('escludiAste')?.checked),
-        escludiNudaProprieta: Boolean(val('escludiNudaProprieta')?.checked),
-        escludiQuoteParziali: Boolean(val('escludiQuoteParziali')?.checked),
-        maxPrezzo: int('maxPrezzo', 'maxPrezzo', L.maxPrice),
-        minCamere: int('minCamere', 'minCamere', L.rooms),
-        maxCamere: int('maxCamere', 'maxCamere', L.rooms, true),
-        minLocali: int('minLocali', 'minLocali', L.minLocali),
-        minSuperficie: int('minSuperficie', 'minSuperficie', L.minSuperficie),
-        bilocaliRule: Boolean(val('bilocaliRule')?.checked),
-        maxKm: int('maxKm', 'maxKm', L.maxKm),
-        minPoi: int('minPoi', 'minPoi', L.minPoi),
-        collect: {
-          maxPrice: Math.max(profNumVal(val('collect.maxPrice')) || 0, profNumVal(val('maxPrezzo')) || 0),
-          minAreaSqm: Math.min(profNumVal(val('collect.minAreaSqm')) || 20, profNumVal(val('minSuperficie')) || 20),
-        },
-      };
+      const famVal = val('family')?.value || pubFamily;
+      if (famVal === 'abitazione') {
+        // Profilo ABITAZIONE: contratto params dedicato (niente maxKm/minPoi/bilocaliRule).
+        params = {
+          ...common,
+          family: 'abitazione',
+          escludiSeminterrati: Boolean(val('escludiSeminterrati')?.checked),
+          escludiPianiAltiSenzaAscensore: Boolean(val('escludiPianiAltiSenzaAscensore')?.checked),
+          escludiLocati: Boolean(val('escludiLocati')?.checked),
+          escludiAste: Boolean(val('escludiAste')?.checked),
+          escludiNudaProprieta: Boolean(val('escludiNudaProprieta')?.checked),
+          escludiQuoteParziali: Boolean(val('escludiQuoteParziali')?.checked),
+          maxPrezzo: int('maxPrezzo', 'maxPrezzo', L.maxPrice),
+          minCamere: int('minCamere', 'minCamere', L.rooms),
+          maxCamere: int('maxCamere', 'maxCamere', L.rooms, true),
+          minBagni: int('minBagni', 'minBagni', L.minBagni),
+          minLocali: int('minLocali', 'minLocali', L.minLocali),
+          minSuperficie: int('minSuperficie', 'minSuperficie', L.minSuperficie),
+          stazioneMaxM: int('stazioneMaxM', 'stazioneMaxM', L.stazioneMaxM),
+          busMaxM: int('busMaxM', 'busMaxM', L.busMaxM),
+          giardinoMinMq: int('giardinoMinMq', 'giardinoMinMq', L.giardinoMinMq),
+          corteMinMq: int('corteMinMq', 'corteMinMq', L.corteMinMq),
+          pianoUnico: Boolean(val('pianoUnico')?.checked),
+          camereFinestrate: Boolean(val('camereFinestrate')?.checked),
+          bagniFinestrati: Boolean(val('bagniFinestrati')?.checked),
+          garageRichiesto: Boolean(val('garageRichiesto')?.checked),
+          cantinaRichiesta: Boolean(val('cantinaRichiesta')?.checked),
+          soggiornoCucinaSeparati: Boolean(val('soggiornoCucinaSeparati')?.checked),
+          terrazzoPanoramicoOpzionale: Boolean(val('terrazzoPanoramicoOpzionale')?.checked),
+          collect: {
+            maxPrice: Math.max(profNumVal(val('collect.maxPrice')) || 0, profNumVal(val('maxPrezzo')) || 0),
+            minAreaSqm: Math.min(profNumVal(val('collect.minAreaSqm')) || 20, profNumVal(val('minSuperficie')) || 20),
+          },
+        };
+      } else {
+        params = {
+          ...common,
+          family: famVal,
+          escludiSeminterrati: Boolean(val('escludiSeminterrati')?.checked),
+          escludiPianiAltiSenzaAscensore: Boolean(val('escludiPianiAltiSenzaAscensore')?.checked),
+          escludiLocati: Boolean(val('escludiLocati')?.checked),
+          escludiAste: Boolean(val('escludiAste')?.checked),
+          escludiNudaProprieta: Boolean(val('escludiNudaProprieta')?.checked),
+          escludiQuoteParziali: Boolean(val('escludiQuoteParziali')?.checked),
+          maxPrezzo: int('maxPrezzo', 'maxPrezzo', L.maxPrice),
+          minCamere: int('minCamere', 'minCamere', L.rooms),
+          maxCamere: int('maxCamere', 'maxCamere', L.rooms, true),
+          minLocali: int('minLocali', 'minLocali', L.minLocali),
+          minSuperficie: int('minSuperficie', 'minSuperficie', L.minSuperficie),
+          bilocaliRule: Boolean(val('bilocaliRule')?.checked),
+          maxKm: int('maxKm', 'maxKm', L.maxKm),
+          minPoi: int('minPoi', 'minPoi', L.minPoi),
+          collect: {
+            maxPrice: Math.max(profNumVal(val('collect.maxPrice')) || 0, profNumVal(val('maxPrezzo')) || 0),
+            minAreaSqm: Math.min(profNumVal(val('collect.minAreaSqm')) || 20, profNumVal(val('minSuperficie')) || 20),
+          },
+        };
+      }
       if (params.maxCamere != null && params.minCamere != null && params.maxCamere < params.minCamere) errors.push('maxCamere < minCamere');
       if (!errors.length && params.collect.maxPrice != null && params.maxPrezzo != null && params.collect.maxPrice < params.maxPrezzo) {
         errors.push(`collect.maxPrice (${params.collect.maxPrice}) < maxPrezzo (${params.maxPrezzo}): la raccolta non può essere più stretta della selezione`);
@@ -6138,7 +6208,7 @@
     if (!box) return;
     const list = ADM_PROF.list || [];
     const published = PF?.items || {};
-    const order = ['big', 'sma', 'mic', 'colline'];
+    const order = ['big', 'sma', 'mic', 'colline', 'abitazione'];
     const active = list.filter(p => p.status !== 'deleted').sort((a, b) =>
       (order.includes(a.id) ? order.indexOf(a.id) : order.length) -
       (order.includes(b.id) ? order.indexOf(b.id) : order.length));
@@ -6290,7 +6360,7 @@
   async function admProfilesRestore() {
     const ok = await confermaStato({
       titolo: '↩ Ristabilisci profili di base',
-      testo: 'I 4 profili di base (Split BIG, Split SMA, Split MIC, Colline BO/MO) tornano ai parametri di default e, se eliminati, rinati attivi. I profili custom restano invariati.',
+      testo: 'I 5 profili di base (Split BIG, Split SMA, Split MIC, Colline BO/MO, ABITAZIONE) tornano ai parametri di default e, se eliminati, rinati attivi. I profili custom restano invariati.',
       scelte: [{ id: 'ok', label: 'Ristabilisci', classe: 'crm-primary', icona: '↩' }],
     });
     if (!ok) return;

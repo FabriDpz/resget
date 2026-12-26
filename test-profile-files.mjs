@@ -1,6 +1,6 @@
 // Test del naming dei file di output per profilo (core/profile-files.mjs):
 // archivio unico, profilo come suffisso nel nome; i legacy senza suffisso
-// valgono come base per i 4 profili di base.
+// valgono come base per i profili di base.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { profileOutputName, parseOutputName, isBaseProfileId, fileBelongsToProfile, OUTPUT_KINDS } from './core/profile-files.mjs';
@@ -39,8 +39,8 @@ test('parseOutputName: legacy e nomi estranei non sono di un profilo', () => {
   assert.equal(parseOutputName('annunci-2026-12-14-mic.json').profileId, null);
 });
 
-test('isBaseProfileId: solo i 4 profili di base', () => {
-  for (const id of ['big', 'sma', 'mic', 'colline']) assert.equal(isBaseProfileId(id), true);
+test('isBaseProfileId: solo i profili di base', () => {
+  for (const id of ['big', 'sma', 'mic', 'colline', 'abitazione']) assert.equal(isBaseProfileId(id), true);
   for (const id of ['custom-1', 'bologna', '', null, undefined]) assert.equal(isBaseProfileId(id), false);
 });
 

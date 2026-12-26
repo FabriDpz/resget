@@ -46,7 +46,7 @@ const test = async (name, fn) => {
   }
 };
 
-const MIGRAZIONI = ['0007_registry.sql', '0015_selection_profiles.sql', '0016_profile_audit.sql'];
+const MIGRAZIONI = ['0007_registry.sql', '0015_selection_profiles.sql', '0016_profile_audit.sql', '0017_abitazione_profile.sql'];
 function freshDb() {
   const sqlite = new DatabaseSync(':memory:');
   for (const f of MIGRAZIONI) sqlite.exec(readFileSync(new URL(`./migrations/${f}`, import.meta.url), 'utf8'));
@@ -54,9 +54,9 @@ function freshDb() {
 }
 
 console.log('Coincidenza default ↔ fonti autorevoli');
-await test('profili default: quattro id stabili con kind attesi', () => {
+await test('profili default: cinque id stabili con kind attesi', () => {
   const ids = DEFAULT_PROFILES.map((p) => p.id).join(',');
-  if (ids !== 'big,sma,mic,colline') throw new Error(`id inattesi: ${ids}`);
+  if (ids !== 'big,sma,mic,colline,abitazione') throw new Error(`id inattesi: ${ids}`);
   if (DEFAULT_PROFILES_BY_ID.big.kind !== 'vendita' || DEFAULT_PROFILES_BY_ID.colline.kind !== 'colli') {
     throw new Error('kind di base inatteso');
   }
@@ -166,19 +166,24 @@ await test('LIMITS sanità: soglie coerenti (min < max)', () => {
 });
 
 console.log('D1: migrazioni, CRUD, audit');
-await test('0015 semina i 4 profili di base attivi e built_in', async () => {
+await test('0015+0017 seminano i 5 profili di base attivi e built_in', async () => {
   const { db } = freshDb();
   const rows = await listProfiles(db, { includeDeleted: true });
-  if (rows.length !== 4) throw new Error(`attesi 4 profili, trovati ${rows.length}`);
+  if (rows.length !== 5) throw new Error(`attesi 5 profili, trovati ${rows.length}`);
   if (!rows.every((p) => p.builtIn && p.status === 'active' && p.valid)) throw new Error('righe seed non coerenti');
   const big = await getProfileRow(db, 'big');
   if (big.paramsHash !== profileHash('vendita', DEFAULT_PROFILES_BY_ID.big.params)) throw new Error('hash seed ≠ default');
+  const abit = await getProfileRow(db, 'abitazione');
+  if (abit.paramsHash !== profileHash('vendita', DEFAULT_PROFILES_BY_ID.abitazione.params)) {
+    throw new Error('hash seed ABITAZIONE ≠ default');
+  }
+  if (!abit.valid || abit.params.family !== 'abitazione') throw new Error('seed ABITAZIONE non coerente');
 });
 await test('seedDefaultProfiles è idempotente', async () => {
   const { db } = freshDb();
   const res = await seedDefaultProfiles(db, 1);
   if (res.inserted !== 0) throw new Error('seed ha reinserito righe esistenti: ' + res.inserted);
-  if ((await listProfiles(db, { includeDeleted: true })).length !== 4) throw new Error('conteggio cambiato');
+  if ((await listProfiles(db, { includeDeleted: true })).length !== 5) throw new Error('conteggio cambiato');
 });
 await test('createProfile: id dal nome, params validati, audit con actor', async () => {
   const { db } = freshDb();
@@ -202,7 +207,7 @@ await test('createProfile rifiuta params non validi e non scrive nulla', async (
   let err = null;
   try { await createProfile(db, { name: 'Rotto', kind: 'vendita', params: { ...DEFAULT_PROFILES_BY_ID.big.params, maxPrezzo: 1 } }, 'a', 1); } catch (e) { err = e; }
   if (!err) throw new Error('params fuori range accettati');
-  if ((await listProfiles(db, { includeDeleted: true })).length !== 4) throw new Error('riga creata nonostante errore');
+  if ((await listProfiles(db, { includeDeleted: true })).length !== 5) throw new Error('riga creata nonostante errore');
   if ((await listProfileAudit(db)).length !== 0) throw new Error('audit scritto nonostante errore');
 });
 await test('saveProfile: cambia solo quando diverso, audit solo se changed', async () => {
@@ -245,7 +250,7 @@ await test('restoreDefaultProfiles: ricrea il base eliminato e riporta i paramet
   const res = await restoreDefaultProfiles(db, 'proprietario', 103);
   if (res.restored.sort().join(',') !== 'big,sma') throw new Error('restored inatteso: ' + res.restored);
   const attivi = await listProfiles(db);
-  if (attivi.length !== 5) throw new Error('attesi 4 base + 1 custom, trovati ' + attivi.length);
+  if (attivi.length !== 6) throw new Error('attesi 5 base + 1 custom, trovati ' + attivi.length);
   const big = await getProfileRow(db, 'big');
   if (big.params.maxPrezzo !== 170000) throw new Error('big non riportato al default');
   const sma = await getProfileRow(db, 'sma');
@@ -261,10 +266,10 @@ await test('restoreDefaultProfiles: seconda chiamata senza cambi = restored vuot
 await test('loadActiveProfilesSafe: fallback ai default se la tabella non esiste', async () => {
   const sqlite = new DatabaseSync(':memory:');
   const res = await loadActiveProfilesSafe(dbLike(sqlite));
-  if (res.source !== 'defaults' || res.profiles.length !== 4) throw new Error('fallback errato: ' + JSON.stringify({ source: res.source, n: res.profiles.length }));
+  if (res.source !== 'defaults' || res.profiles.length !== 5) throw new Error('fallback errato: ' + JSON.stringify({ source: res.source, n: res.profiles.length }));
   const { db } = freshDb();
   const res2 = await loadActiveProfilesSafe(db);
-  if (res2.source !== 'd1' || res2.profiles.length !== 4) throw new Error('lettura D1 errata');
+  if (res2.source !== 'd1' || res2.profiles.length !== 5) throw new Error('lettura D1 errata');
 });
 await test('listProfileAudit: ordina dal più recente e tronca before/after', async () => {
   const { db } = freshDb();

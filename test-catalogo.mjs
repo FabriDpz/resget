@@ -163,6 +163,18 @@ console.log('— valutaProfilo(): un profilo per volta, parametri dal profilo (D
   const rc = valutaProfilo({ ...adColli }, colli);
   check('profilo colline: esito + criteri colli', ['Selezionato', 'Quasi idoneo', 'Escluso'].includes(rc.esito) && rc.colli?.criteri?.length > 0);
   check('profilo colline: prezzoMax dal profilo (tetto 40k → 41k escluso)', valutaProfilo({ ...adColli, prezzo: 41000 }, colli).esito === 'Escluso');
+  const abita = defaultProfile('abitazione');
+  const adAbit = {
+    comune: 'Pianoro', prezzo: 350000, superficieMq: 140, locali: 5, camere: 3, bagni: 2,
+    descrizione: 'Casa indipendente su un piano, tre camere finestrate, due bagni finestrati, soggiorno e cucina separati, garage e cantina, ampio giardino 300 mq, corte 250 mq per camper e auto, terrazzo panoramico.',
+    stato: 'Ottimo / Abitabile',
+    poi: { treno: { distanzaM: 300, nome: 'Pianoro' }, bus: { distanzaM: 200, nome: 'Fermata' } },
+  };
+  const ra = valutaProfilo({ ...adAbit }, abita);
+  check('profilo abitazione: esito + criteri abitazione', ['Selezionato', 'Quasi idoneo', 'Escluso'].includes(ra.esito) && ra.abitazione?.criteri?.length > 0);
+  check('profilo abitazione: comune fuori Pianoro escluso', valutaProfilo({ ...adAbit, comune: 'Bologna' }, abita).esito === 'Escluso');
+  check('profilo abitazione: prezzo oltre 400k escluso', valutaProfilo({ ...adAbit, prezzo: 450000 }, abita).esito === 'Escluso');
+  check('profilo abitazione: motivazione mappata', valutaProfilo({ ...adAbit, comune: 'Bologna' }, abita).reasonCodes.includes('abitazione-hard'));
   check('kind sconosciuto: valutaProfilo solleva', (() => { try { valutaProfilo({ ...ad }, { id: 'x', kind: 'boh', params: {} }); return false; } catch { return true; } })());
 }
 
