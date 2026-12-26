@@ -300,6 +300,15 @@ for (const p of ACTIVE) {
       if (POI_OPT_CLI) opts.minPoi = MIN_POI;
       const r = valutaProfilo(a, prof, opts);
       row[prof.id] = [r.esito, r.motivazione];
+      // Dettaglio criteri del profilo ABITAZIONE: senza questo il payload
+      // mostrerebbe i criteri dell'ultimo scrape (stale) invece di quelli
+      // ricalcolati qui con le regole correnti.
+      if (r.abitazione) {
+        a.esitoAbitazione = r.esito;
+        a.motivazioneAbitazione = r.motivazione;
+        a.reasonCodesAbitazione = r.reasonCodes;
+        a.abitazione = r.abitazione;
+      }
     }
     // Lead privati da affitto (regola utente 23/11): esclusi da BIG/SMA ma
     // contattabili manualmente se il privato fosse interessato a vendere.
