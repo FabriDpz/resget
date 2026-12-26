@@ -72,7 +72,14 @@ export function prezziNelTesto(ad) {
     // Spesa citata nel testo ("la spesa al 50%… circa 20.000 € a testa"):
     // non è un prezzo di vendita nemmeno se supera i filtri accessori (09/12).
     const frase = fraseDelMatch(text, m.index, m[0].length);
-    if (SPESA_RE.test(frase)) continue;
+    // Tempocasa: "Prezzo richiesto: € 129.000,00 spese condominiali: €200,00".
+    // La seconda cifra ha una propria etichetta e non qualifica la prima.
+    const prezzoEsplicito = /\bprezzo\s+(?:richiesto|di\s+vendita)\s*[:=-]?\s*$/i.test(before)
+      && /^\s*[,;–-]?\s*spese\s+condominiali\s*:?\s*(?:€|euro\b|\d)/i.test(after);
+    // Nei testi senza punteggiatura "spese condominiali molto basse" è
+    // descrittivo. Mantieni i controlli su eventuali altre spese nella frase.
+    const contesto = frase.replace(/\bspese\s+condominiali\s+(?:molto\s+)?(?:basse|contenute|ridotte)\b(?!\s*(?:[:=]|€|euro\b|\d))/gi, '');
+    if (SPESA_RE.test(contesto) && !prezzoEsplicito) continue;
     // Migliaia: punti SEMPRE; virgola seguita da 3 cifre = migliaia (stile
     // inglese "160,000"), altrimenti decimali ("149.000,00" → ",00").
     let clean = raw.replace(/\./g, '');
@@ -102,6 +109,14 @@ export function correggiPrezzoDaTesto(ad, { isAffitto = false } = {}) {
   delete ad.prezzoDiscordante;
   const candidati = prezziNelTesto(ad);
   if (!candidati.length) return null;
+  // Rilettura di schede che una versione precedente aveva azzerato come spesa.
+  if (ad.prezzo == null && ad.prezzoSpesaDaTesto && candidati.some((c) => c.valore === ad.prezzoOriginale)) {
+    ad.prezzo = ad.prezzoOriginale;
+    delete ad.prezzoSpesaDaTesto;
+    delete ad.prezzoOriginale;
+    if (ad.superficieMq) ad.prezzoMq = `${Math.round(ad.prezzo / ad.superficieMq)} €/m²`;
+    return null;
+  }
   // Se il prezzo del portale compare nel testo, è confermato: niente correzione.
   if (ad.prezzo != null && candidati.some((c) => Math.abs(c.valore - ad.prezzo) / Math.max(c.valore, ad.prezzo) <= 0.02)) return null;
   // Prezzo più citato; a parità il più alto (il prezzo di vendita, non acconti).

@@ -15565,5 +15565,52 @@
       }
     ],
     "fetchedAt": "2026-12-22T12:17:54.301Z"
+  },
+  "porto, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77846923,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 4793724560,
+        "lat": "44.4950693",
+        "lon": "11.3245924",
+        "category": "office",
+        "type": "insurance",
+        "place_rank": 30,
+        "importance": 0.00007805828946359988,
+        "addresstype": "office",
+        "name": "Ag. Generali Italia",
+        "display_name": "Ag. Generali Italia, 36a, Via Andrea Costa, Saragozza, Porto-Saragozza, Bologna, Emilia-Romagna, 40134, Italia",
+        "boundingbox": [
+          "44.4950193",
+          "44.4951193",
+          "11.3245424",
+          "11.3246424"
+        ]
+      },
+      {
+        "place_id": 77988631,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 5137747693,
+        "lat": "44.4977464",
+        "lon": "11.3381071",
+        "category": "shop",
+        "type": "sewing",
+        "place_rank": 30,
+        "importance": 0.00007805828946359988,
+        "addresstype": "shop",
+        "name": "Filati Italia",
+        "display_name": "Filati Italia, 29, Via Guglielmo Marconi, Pioggia, Marconi, Porto-Saragozza, Bologna, Emilia-Romagna, 40122, Italia",
+        "boundingbox": [
+          "44.4976964",
+          "44.4977964",
+          "11.3380571",
+          "11.3381571"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-22T15:16:27.663Z"
   }
 }

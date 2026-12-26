@@ -213,16 +213,6 @@ function runPortal(portal, logDir, opts = {}) {
       out.end();
       const elapsedMs = Date.now() - started;
       const mins = (elapsedMs / 60000).toFixed(1);
-      const json = latestJson(portal);
-      let counts = '';
-      if (json) {
-        try {
-          const ads = JSON.parse(fs.readFileSync(json, 'utf8'));
-          const big = ads.filter((a) => a.esito === 'Selezionato').length;
-          const sma = ads.filter((a) => a.esito !== 'Selezionato' && a.esitoSma === 'Selezionato').length;
-          counts = ` — ${ads.length} annunci, ${big} BIG, ${sma} SMA`;
-        } catch { /* JSON non leggibile */ }
-      }
       // Summary scritto dal runner (miglioria D): bloccato/falliti/nuovi.
       let summary = null;
       try {
@@ -234,6 +224,10 @@ function runPortal(portal, logDir, opts = {}) {
           if (new Date(s.startedAt).getTime() >= started - 5000) summary = s;
         }
       } catch { /* summary assente */ }
+      // Un tentativo a zero annunci può lasciare in archivio solo JSON storici.
+      const counts = Number.isInteger(summary?.ads)
+        ? ` — ${summary.ads} annunci, ${summary.big} BIG, ${summary.sma} SMA`
+        : '';
       const ok = code === 0 && !watchdog && !spawnError.message;
       const blockedRun = code === 3 || (summary && summary.blocked);
       // exit 4 = lock per-portale: un altro scraper dello stesso portale è vivo.
@@ -267,7 +261,9 @@ function runPortal(portal, logDir, opts = {}) {
           ...systemMemoryMB(),
         });
         postmortemFile = writePostMortem(logDir, portal, pm);
-        log(`🩺 ${portal}: post-mortem → ${path.relative(ROOT, postmortemFile)} (fase ${hb && hb.fase ? hb.fase : '?'}, ${hb && hb.ads != null ? hb.ads : '?'} annunci, RSS ${hb && hb.rssMB != null ? `${hb.rssMB} MB` : '?'}${hb && hb.ended ? '' : ', battito NON chiuso → processo terminato brutalmente'})`);
+        // Il worker rimuove il file del battito all'uscita ordinata, anche con exit 1.
+        const stato = hb ? (hb.ended ? 'battito chiuso' : 'battito non chiuso') : 'battito assente';
+        log(`🩺 ${portal}: post-mortem → ${path.relative(ROOT, postmortemFile)} (fase ${hb?.fase ?? '?'}, ${hb?.ads ?? summary?.ads ?? '?'} annunci, RSS ${hb?.rssMB != null ? `${hb.rssMB} MB` : '?'}, ${stato})`);
       }
       resolve({
         portal, ok, code, signal: signal || null, logFile, summary,
@@ -281,6 +277,7 @@ function runPortal(portal, logDir, opts = {}) {
   });
 
   return (async () => {
+    const portalStarted = Date.now();
     let r = await attempt(0);
     // Re-spawn limitato: solo su interruzione del watchdog (timeout/stall) o su
     // uscita anomala NON di blocco. Un respawn riparte con --resume sul JSON
@@ -290,7 +287,10 @@ function runPortal(portal, logDir, opts = {}) {
     const recuperabile = (x) => (x.watchdog || (x.spawnError && !x.busy)) || (!x.ok && !x.blocked && !x.busy && x.code !== 0);
     while (t < respawnMax && !shuttingDown && recuperabile(r)) {
       t++;
-      const resume = latestJson(portal);
+      // Se il worker si ferma prima del primo salvataggio, l'ultimo file
+      // può risalire a un'altra raccolta. --resume esplicito resta in portalArgs.
+      const latest = latestJson(portal);
+      const resume = latest && fs.statSync(latest, { throwIfNoEntry: false })?.mtimeMs >= portalStarted ? latest : null;
       log(`↺ ${portal}: respawn ${t}/${respawnMax}${resume ? ` con --resume ${path.basename(resume)}` : ''}`);
       if (resume && !RESUME && !hasFlag('--retry-failed')) {
         // args è ricalcolato a ogni attempt da portalArgs: inietto il resume.

@@ -622,8 +622,9 @@ export async function runPortal(adapterOrFactory, moduleUrl, argv = process.argv
         // non deve ammazzare il processo perdendo il run. Si salvano gli ads
         // già in memoria (con --resume ci sono annunci pregressi), si registra
         // l'errore nel summary e si esce puliti: il finally scrive summary/coda.
-        collectError = String(e.message).slice(0, 200);
-        log(`ERRORE in raccolta: ${e.message} — salvo i dati parziali (${ads.length} annunci). Usa --resume per completare.`);
+        // Il call log di Playwright può includere intestazioni e cookie di sessione.
+        collectError = String(e.message).split(/\r?\nCall log:/, 1)[0].slice(0, 200);
+        log(`ERRORE in raccolta: ${collectError} — salvo i dati parziali (${ads.length} annunci). Usa --resume per completare.`);
         try { await save(); } catch (e2) { log(`Salvataggio parziale fallito: ${e2.message}`); }
         process.exitCode = 1;
         return;

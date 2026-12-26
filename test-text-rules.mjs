@@ -166,6 +166,24 @@ t('prezzo: correzione persistita di run vecchi viene ricalcolata (rollback)', ()
 });
 
 // --- prezzo card = spesa citata nel testo (Saragozza EK-132368828, 09/12) ---
+t('prezzo-spesa: spese condominiali con importo separato dopo il prezzo richiesto', () => {
+  const ad = { prezzo: 129000, descrizione: 'Prezzo richiesto: € 129.000,00 spese condominiali: €200,00 annuali.' };
+  assert.deepEqual(prezziNelTesto(ad).map((p) => p.valore), [129000]);
+  assert.equal(marcaPrezzoSpesaDaTesto(ad), false);
+  assert.equal(ad.prezzo, 129000);
+  const archiviato = { ...ad, prezzo: null, prezzoOriginale: 129000, prezzoSpesaDaTesto: { valore: 129000 }, superficieMq: 29 };
+  correggiPrezzoDaTesto(archiviato);
+  assert.equal(archiviato.prezzo, 129000);
+  assert.equal(archiviato.prezzoMq, '4448 €/m²');
+  assert.equal(archiviato.prezzoSpesaDaTesto, undefined);
+  assert.equal(archiviato.prezzoOriginale, undefined);
+});
+t('prezzo-spesa: spese descritte senza cifra prima del prezzo di vendita', () => {
+  const ad = { prezzo: 170000, descrizione: 'Riscaldamento autonomo spese condominiali molto basse ottimo investimento euro 170000,00' };
+  assert.equal(marcaPrezzoSpesaDaTesto(ad), false);
+  assert.equal(ad.prezzo, 170000);
+  assert.deepEqual(prezziNelTesto({ descrizione: 'Spese condominiali contenute: euro 12000' }), []);
+});
 t('prezzo-spesa: card 20000 = quota rifacimento solaio → prezzo azzerato', () => {
   const ad = { prezzo: 20000, descrizione: 'Bilocale da ristrutturare. Per il rifacimento del solaio, è stato concordato con la proprietà dell’appartamento soprastante di dividere la spesa al 50%. L’importo previsto è di circa 20.000 € a testa.' };
   assert.equal(marcaPrezzoSpesaDaTesto(ad), true);

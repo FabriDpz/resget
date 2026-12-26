@@ -1,7 +1,7 @@
 // Test D27 (già applicata l'11/12): soglia di raccolta 20 m² su tutti i
 // portali standard, confini inclusivi, eccezione Colli 40, URL/probe/reti
 // client coerenti. OFFLINE: verifica le URL COSTRUITE e le guardie nel
-// sorgente; i token idealista/attico/bakeca restano "da verificare live"
+// sorgente; i token idealista/attico restano "da verificare live"
 // (nessuna prova live successiva nel registro: la verifica è PENDENTE).
 //   node test-d27.mjs
 import fs from 'node:fs';
@@ -113,13 +113,31 @@ console.log('— Token da verificare LIVE (offline: solo URL costruita, verifica
   const cases = [
     ['idealista/adapter.mjs', /dimensione_\$\{MIN_MQ\}/, 'idealista dimensione'],
     ['attico/adapter.mjs', /dimensione-\$\{MIN_MQ\}-qualsiasi-per-0-\$\{MAX_PREZZO\}/, 'attico dimensione'],
-    ['bakeca/adapter.mjs', /mqcaseinvendita\/\$\{MIN_MQ\}-0\/prezzoimmobile\/0-\$\{MAX_PREZZO\}/, 'bakeca 20-0'],
   ];
   for (const [file, re, label] of cases) {
     const s = src(file);
     check(`${label}: URL costruita col token 20 (verifica live PENDENTE, D27)`, re.test(s));
     check(`${label}: nota "verificare live" presente nel sorgente`, /verificat\w* live|non verificato live|verificare al primo run|Da verificare/i.test(s));
   }
+}
+
+{
+  const { default: bakeca } = await import('./bakeca/adapter.mjs');
+  const url = new URL(bakeca.probeChecks.listingUrl);
+  check('Bakeca usa il primo tetto disponibile sopra 170.000 e omette il minimo non supportato',
+    url.pathname === '/annunci/vendita-case/prezzoimmobile/0-190000/');
+  const pagina = {
+    goto: async () => ({ status: () => 200 }),
+    evaluate: async (_fn, n) => {
+      if (n != null) return false;
+      return ['170.001 €\n50 mq', '170.000 €\n19 mq', '170.000 €\n20 mq', 'Trattativa riservata']
+        .map((text, i) => ({ url: 'https://bologna.bakeca.it/dettaglio/vendita-case/casa-123456' + i, text }));
+    },
+    mouse: { wheel: async () => {} },
+  };
+  const cards = await bakeca.collectListings(pagina, { log: () => {}, maxAds: 2, dismissCookies: async () => {} });
+  check('Bakeca applica i limiti inclusivi ed esamina i dati mancanti nel dettaglio',
+    cards.map((c) => c.id).join(',') === '1234562,1234563');
 }
 
 console.log('— Nessun residuo 40/45 di raccolta negli adapter standard —');

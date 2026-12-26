@@ -1,10 +1,6 @@
 // Adattatore bakeca.it — Playwright. Sottodominio città bologna.bakeca.it.
-// Listing: /annunci/vendita-case/mqcaseinvendita/20-0/prezzoimmobile/0-170000/
-//   (20 = minimo MIC, D18; BIG/SMA 45 m² filtrati a valle)
-//   ⚠ D27: il token 20-0 non è verificato live (semantica min-max sì, valore no):
-//   un 404/risultati inattesi si trattano fail-closed (D4), poi probe browser reale.
-//   Filtri NATIVI via slug {campo}/{min}-{max}/ (probe 21/11): il server IGNORA
-//   qualsiasi query string. Paginazione /page/N/ in coda agli slug. 141 vs 519 annunci.
+// Bakeca ignora le soglie assenti dai menu. Arrotonda verso l'esterno
+// per conservare i candidati, poi verifica i limiti esatti sulla card.
 // Dettaglio: JSON-LD Product + DOM "Dettagli" (Prezzo, Inserzionista, Tipo,
 // Metri quadri, Arredato, Classe energetica, Comune, Quartiere) + Pubblicato il.
 
@@ -16,7 +12,13 @@ const { maxPrice: MAX_PREZZO, minAreaSqm: MIN_MQ } = getPortalSearchFilters('bak
 
 const SUB = 'https://bologna.bakeca.it';
 // Bologna + hinterland: il sottodominio bologna copre l'area; filtriamo per comune nel dettaglio.
-const LIST_URL = `${SUB}/annunci/vendita-case/mqcaseinvendita/${MIN_MQ}-0/prezzoimmobile/0-${MAX_PREZZO}/`;
+const prezzi = [50000, 80000, 100000, 130000, 160000, 190000, 220000, 250000, 300000, 350000, 400000, 500000, 750000, 1000000, 1500000, 2000000, 2500000, 3000000];
+const superfici = [40, 50, 60, 70, 80, 90, 100, 150, 300, 500, 750, 1000, 1500, 2000, 5000, 10000];
+const prezzoMax = MAX_PREZZO && prezzi.find((p) => p >= MAX_PREZZO);
+const mqMin = superfici.findLast((mq) => mq <= MIN_MQ);
+const LIST_URL = `${SUB}/annunci/vendita-case/`
+  + (mqMin ? `mqcaseinvendita/${mqMin}-0/` : '')
+  + (prezzoMax ? `prezzoimmobile/0-${prezzoMax}/` : '');
 
 function parseNum(s) { const n = parseInt(String(s).replace(/[^\d]/g, ''), 10); return Number.isFinite(n) ? n : null; }
 function decodeEntities(s) {
@@ -63,21 +65,26 @@ export default {
       await checkBlocked(page, resp);
       const links = await page.evaluate(() =>
         [...document.querySelectorAll('a[href*="/dettaglio/vendita-case/"]')]
-          .map((a) => a.href.split('#')[0].split('?')[0])
-          .filter((h) => /\/dettaglio\/vendita-case\/.+[a-z0-9]{6,}$/.test(h))
+          .map((a) => ({ url: a.href.split('#')[0].split('?')[0], text: a.innerText || '' }))
+          .filter(({ url }) => /\/dettaglio\/vendita-case\/.+[a-z0-9]{6,}$/.test(url))
       );
       let added = 0;
-      for (const h of links) {
+      for (const { url: h, text } of links) {
         const id = h.match(/([a-z0-9]{6,})$/)?.[1];
         if (!id || seen.has(id)) continue;
         seen.add(id);
+        const prezzo = parseNum(text.match(/^\s*([\d.]+)\s*€\s*$/m)?.[1]);
+        const mq = parseNum(text.match(/^\s*([\d.]+)\s*mq\b/im)?.[1]);
+        if ((MAX_PREZZO && prezzo > MAX_PREZZO) || (mq != null && mq < MIN_MQ)) continue;
         cards.push({ id, url: h, area: 'Bologna' });
         added++;
+        if (cards.length >= maxAds) break;
       }
       log(`[bakeca] pag ${pageNum}: +${added} (tot ${cards.length})`);
-      if (added === 0) break;
+      if (!links.length || cards.length >= maxAds) break;
       const hasNext = await page.evaluate((n) =>
-        [...document.querySelectorAll('a[href]')].some((a) => a.href.includes(`/page/${n + 1}/`)), pageNum);
+        [...document.querySelectorAll('a[href]')].some((a) => a.href.includes(`/page/${n + 1}/`))
+          || Number(document.body.innerText.match(/Pagina\s+\d+\s+di\s+(\d+)/i)?.[1]) > n, pageNum);
       if (!hasNext) break;
       pageNum++;
       await sleep(rand(2500, 4500));
@@ -108,7 +115,9 @@ export default {
         const d = raw.startsWith('+39') ? raw.slice(3) : raw;
         if (/^\+?\d+$/.test(raw) && (/^3\d{9,10}$/.test(d) || /^0\d{7,10}$/.test(d))) { telefono = raw; break; }
       }
-      return { ld, telefono, flat: (document.body?.innerText || '').replace(/\s+/g, ' ') };
+      // I suggerimenti in fondo pagina hanno prezzi, titoli e attributi propri.
+      const testo = (document.body?.innerText || '').split(/^\s*Annunci simili\s*$/im, 1)[0];
+      return { ld, telefono, titolo: document.querySelector('h1')?.innerText.trim(), flat: testo.replace(/\s+/g, ' ') };
     });
     const flat = data.flat;
     let prod = null;
@@ -117,8 +126,8 @@ export default {
       if (types.includes('Product') || types.includes('SingleFamilyResidence') || types.includes('Apartment')) prod = b;
     }
     const desc = decodeEntities(prod?.description || '');
-    const titoloM = flat.match(/(?:Torna alla ricerca.*?Case\s+)?((?:Monolocale|Bilocale|Trilocale|Quadrilocale|Appartamento|Attico|Loft|Villa|Villetta|Casa|Terratetto)[^€]{0,80}?)\s+[\d.]+\s*€/i);
-    const prezzoM = flat.match(/Prezzo:\s*([\d.]+)\s*€/) || flat.match(/([\d.]+)\s*€/);
+    const titolo = data.titolo || decodeEntities(prod?.name || '') || 'Immobile in vendita';
+    const prezzoM = flat.match(/Prezzo:\s*([\d.]+)\s*€/i);
     const mqM = flat.match(/Metri quadri[^:]*:\s*([\d.]+)/i) || flat.match(/(\d+)\s*m²/);
     const tipoM = flat.match(/Tipo immobile:\s*([A-Za-zà ]+?)(?=\s+(?:Metri|Arredato|Classe|Comune|Quartiere|Prezzo|Inserzionista))/i);
     const comuneM = flat.match(/Comune\s+([A-Za-zàèéìòù' ]+?)(?=\s+Quartiere|\s+Descrizione|\s+Prezzo|$)/i);
@@ -134,14 +143,14 @@ export default {
     const fotoM = flat.match(/Galleria/) ? (prod?.image || '') : '';
     const isAsta = /asta|tribunale|rge\s*\d|nuda propriet/i.test(flat + ' ' + desc);
 
-    const camere = bedroomsFromText(desc + ' ' + (titoloM ? titoloM[1] : ''));
+    const camere = bedroomsFromText(desc + ' ' + titolo);
     const pubDate = pubM ? pubM[1].split('/').reverse().join('-') : '';
 
     return {
       id: card.id,
       url: card.url,
       area: 'Bologna',
-      titolo: titoloM ? titoloM[1].trim() : 'Immobile in vendita',
+      titolo,
       comune: comuneM ? comuneM[1].trim() : '',
       provincia: 'BO',
       zona: quartiereM ? quartiereM[1].trim() : '',

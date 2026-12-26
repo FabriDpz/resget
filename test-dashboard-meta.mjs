@@ -22,6 +22,7 @@ function context(ads = [], byKey = {}, visited = []) {
   vm.createContext(ctx);
   vm.runInContext(fs.readFileSync(new URL('./core/scarti-core.js', import.meta.url), 'utf8'), ctx);
   ctx.SC = ctx.RADAR_SCARTI;
+  vm.runInContext(src.slice(src.indexOf('const allColliAds ='), src.indexOf('const profName =')), ctx);
   // Stessi helper di cache usati da app.js: chiaviDi/flagsAd sono WeakMap su
   // oggetti, quindi restano locali al contesto VM creato per ogni test.
   vm.runInContext(`

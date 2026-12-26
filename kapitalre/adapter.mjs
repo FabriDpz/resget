@@ -20,6 +20,26 @@ const { maxPrice: MAX_PREZZO, minAreaSqm: MIN_MQ } = getPortalSearchFilters('kap
 
 
 const BASE = 'https://immobiliarekapitalre.it';
+const DETAIL_DOM_TIMEOUT_MS = 15000;
+const DETAIL_EXTRACT_TIMEOUT_MS = 20000;
+
+async function boundedDetailStep(label, promise, timeoutMs, log) {
+  let timer;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`[kapitalre] timeout ${label} dopo ${Math.round(timeoutMs / 1000)}s`)), timeoutMs);
+      }),
+    ]);
+  } catch (error) {
+    log(String(error?.message || error));
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // MIC: min 20 m² (D18); BIG/SMA filtrati a valle (45)
 const WHITELIST = ['San Lazzaro di Savena', 'Pianoro', 'Bologna'];
 const JSF = 'jsf=jet-engine:immobili';
@@ -105,7 +125,8 @@ function parsePrezzoCard(txt) {
   return m ? parseInt((m[1] || m[2]).replace(/\./g, ''), 10) : null;
 }
 function parseMq(txt) {
-  const m = String(txt || '').match(/(\d{1,5})\s*(?:m²|m2|mq|metri quadri)\b/i)
+  // Il simbolo ² non è un carattere di parola: dopo "494 m²" manca il confine \b.
+  const m = String(txt || '').match(/(\d{1,5})\s*(?:m²|m2|mq|metri quadri)(?!\w)/i)
     || String(txt || '').match(/(?:superficie|metri quadri|dimensioni|mq)\D{0,15}(\d{1,5})/i);
   return m ? parseInt(m[1], 10) : null;
 }
@@ -184,12 +205,13 @@ export default {
     return cards;
   },
 
-  async scrapeDetail(page, card, { log, dismissCookies }) {
-    const resp = await gotoResilient(page, card.url, { log, baseWait: 18000 });
-    await dismissCookies(page);
+  async scrapeDetail(page, card, { log }) {
+    const resp = await gotoResilient(page, card.url, { log, tries: 2, baseWait: 10000, timeout: 20000 });
+    // Consenso già gestito sul listing. Qui bastano i dati nel DOM:
+    // cercare di nuovo il banner negli iframe può bloccare la scheda.
     await humanPause(2000, 3500);
-    await checkBlocked(page, resp);
-    const data = await page.evaluate(extractDetail);
+    await boundedDetailStep('controllo blocco pagina', checkBlocked(page, resp), DETAIL_DOM_TIMEOUT_MS, log);
+    const data = await boundedDetailStep('estrazione dettaglio', page.evaluate(extractDetail), DETAIL_EXTRACT_TIMEOUT_MS, log);
     const p = data.pairs;
     const titolo = data.title || 'Immobile in vendita';
     const tipologia = pairVal(p, /tipologia|categoria|tipo/) || '';

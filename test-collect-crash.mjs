@@ -88,7 +88,8 @@ ok('runner crash-safe: collectError presente, throw e rimosso dal catch raccolta
   // includere il campo error solo quando collectError è valorizzato.
   const src = fs.readFileSync('core/runner.mjs', 'utf8');
   assert.ok(src.includes('let collectError = null'), 'variabile collectError dichiarata');
-  assert.ok(src.includes('collectError = String(e.message).slice(0, 200)'), 'errore troncato a 200 char');
+  assert.ok(src.includes(String.raw`collectError = String(e.message).split(/\r?\nCall log:/, 1)[0].slice(0, 200)`), 'errore senza call log Playwright e troncato a 200 char');
+  assert.ok(src.includes('ERRORE in raccolta: ${collectError}'), 'anche il log usa il messaggio ripulito');
   assert.ok(src.includes('...(collectError ? { error: collectError } : {})'), 'campo error nel summary');
   assert.ok(!/recordBlock\(adapter\.id, e\.message\);\s*save\(\);\s*return;\s*\}\s*throw e;/.test(src), 'throw e rimosso');
   // i campi esistenti del summary restano (li usa facebook/scrape.mjs)

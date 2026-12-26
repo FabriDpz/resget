@@ -83,7 +83,9 @@ export default {
           int_property: '118', reg_property: '8', prov_property: '37', com_property: c.code,
           public_price: String(MAX_PREZZO), lower_price: '0', categoria_rem: cat,
         };
-        const r = await page.context().request.post(`${BASE}/ricerca/?do=1`, { form });
+        // Ricerca in sola lettura: un solo ritento su ECONNRESET, senza ripetere
+        // gli altri comuni. Le risposte HTTP restano gestite qui sotto.
+        const r = await page.context().request.post(`${BASE}/ricerca/?do=1`, { form, maxRetries: 1 });
         if (r.status() === 403 || r.status() === 429) throw new BlockedError(`HTTP ${r.status()} sulla ricerca POST (cavallo)`);
         if (!r.ok()) throw new Error(`ricerca POST HTTP ${r.status()}`);
         const html = await r.text();
