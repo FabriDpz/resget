@@ -35824,5 +35824,35 @@
       }
     ],
     "fetchedAt": "2026-12-26T17:53:57.638Z"
+  },
+  "via cignani rif.20, bologna, italia": {
+    "rows": [],
+    "fetchedAt": "2026-12-30T14:21:17.846Z"
+  },
+  "via ferrarese 143, bologna, italia": {
+    "rows": [
+      {
+        "place_id": 77123088,
+        "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+        "osm_type": "node",
+        "osm_id": 1704111873,
+        "lat": "44.5135901",
+        "lon": "11.3531202",
+        "category": "place",
+        "type": "house",
+        "place_rank": 30,
+        "importance": 0.00007805828946359988,
+        "addresstype": "place",
+        "name": "",
+        "display_name": "143, Via Ferrarese, La Zucca, Casaralta, Quartiere Navile, Dozza, Bologna, Emilia-Romagna, 40128, Italia",
+        "boundingbox": [
+          "44.5135401",
+          "44.5136401",
+          "11.3530702",
+          "11.3531702"
+        ]
+      }
+    ],
+    "fetchedAt": "2026-12-30T14:23:21.888Z"
   }
 }

@@ -14969,22 +14969,6 @@
       "3c1d1d99d9d8fba1"
     ]
   },
-  "attico:55522291": {
-    "sig": "https://images-1.casa.it/655x483/listing/0/ca/9b/3a/871961110.jpg|https://images-1.casa.it/70x50/listing/0/ca/9b/3a/871961110.jpg|https://images-1.casa.it/70x50/listing/0/a6/9a/b1/871961123.jpg",
-    "sha": [
-      "a9b9fe40d4d0732f",
-      "2b92627bbccb56fe",
-      "86c9154e1af44591"
-    ],
-    "d": [
-      "8f8c8d8c8d8d8d8d",
-      "0ece4ece4e4e4e4e",
-      "8784858c948c8d8c",
-      "1ede5eced6ce4ece",
-      "f0e7d730329496dc",
-      "f01814f3b3d696c4"
-    ]
-  },
   "attico:55521581": {
     "sig": "https://images-1.casa.it/655x483/listing/0/1e/8c/6a/871902773.jpg|https://images-1.casa.it/70x50/listing/0/1e/8c/6a/871902773.jpg|https://images-1.casa.it/70x50/listing/0/43/18/5a/871902742.jpg",
     "sha": [
@@ -15113,22 +15097,6 @@
       "d8f8f165792dcc8c"
     ]
   },
-  "attico:55497370": {
-    "sig": "https://images-1.casa.it/655x483/listing/0/cc/e7/09/871481813.jpg|https://images-1.casa.it/70x50/listing/0/cc/e7/09/871481813.jpg|https://images-1.casa.it/70x50/listing/0/dc/f9/b8/871481814.jpg",
-    "sha": [
-      "dd3a8bdd3f45e5cd",
-      "684c99822c9fe4f2",
-      "34d7f412bc4554e6"
-    ],
-    "d": [
-      "3535353535353535",
-      "5353535353535353",
-      "32b13631b633b6b1",
-      "b372937392339272",
-      "1a987898b9bb6333",
-      "a7e6e1e662223933"
-    ]
-  },
   "attico:55492971": {
     "sig": "https://images-1.casa.it/655x483/listing/0/e0/ec/65/870700926.jpg|https://images-1.casa.it/70x50/listing/0/e0/ec/65/870700926.jpg|https://images-1.casa.it/70x50/listing/0/3e/bf/7d/870701110.jpg",
     "sha": [
@@ -15159,22 +15127,6 @@
       "1f1b6b6b7359192c",
       "ecc4dcc9cbccc98d",
       "c8dcc46c2ccc6c4e"
-    ]
-  },
-  "attico:55465356": {
-    "sig": "https://images-1.casa.it/655x483/listing/0/14/57/ed/871110469.jpg|https://images-1.casa.it/70x50/listing/0/14/57/ed/871110469.jpg|https://images-1.casa.it/70x50/listing/0/fb/2b/5c/871110471.jpg",
-    "sha": [
-      "efacbb785c5238e6",
-      "73ae99e3a50ba318",
-      "b54223811b8c7d5c"
-    ],
-    "d": [
-      "f6e3f676f7db5525",
-      "903890911024555b",
-      "f2e3f736f769f125",
-      "b03810931069705b",
-      "00aaaa2e66223088",
-      "ffaaaa8b99bbf3ee"
     ]
   },
   "attico:55446433": {
@@ -15239,22 +15191,6 @@
       "3c0a2a3a2e272d0c",
       "e3e3f3f373cc8c75",
       "3838303031ccce51"
-    ]
-  },
-  "attico:55146126": {
-    "sig": "https://images-1.casa.it/655x483/listing/0/66/11/7f/871887255.jpg|https://images-1.casa.it/70x50/listing/0/66/11/7f/871887255.jpg|https://images-1.casa.it/70x50/listing/0/f7/07/26/871887257.jpg",
-    "sha": [
-      "8d5553f743ec2f73",
-      "ba9268f5fbaff016",
-      "69886be6f114823f"
-    ],
-    "d": [
-      "585bda5bdbda5bdb",
-      "e525a42524a42524",
-      "585a5bdb5b9bdbdb",
-      "e5a5252425262424",
-      "f0dce663cfcfb73e",
-      "f0c498390c0c1283"
     ]
   },
   "trovacasa:bo-tc-4505-74675022": {
@@ -16111,16 +16047,6 @@
       "1b5b5edc9f939b19",
       "32340c1497cdcc26",
       "b3d3cfd7164ccc9b"
-    ]
-  },
-  "trovit:trovit-IT-3210001759749448816": {
-    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMzIxMDAwMTc1OTc0OTQxNDU4Mi5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://statics.trovit.com/front/c77e2e06/adform/assets/images/trovit/flags/it.png",
-    "sha": [
-      "c8a8d0afb53958e2"
-    ],
-    "d": [
-      "d4c8c88cc8d8dada",
-      "d4ececceece4a4a4"
     ]
   },
   "remax:31831075-3": {
@@ -18513,6 +18439,378 @@
     "d": [
       "cee6e66268e8e270",
       "8c9898b9e9e8b8f1"
+    ]
+  },
+  "trovit:trovit-IT-3210001759749448816": {
+    "sig": "https://images.trovit.com/v1/eyJrZXkiOiJhcHBhcnRhbWVudG9faW5fdmVuZGl0YV9hX2JvbG9nbmFfYm9fMzIxMDAwMTc1OTc0OTQxNDU4Mi5qcGciLCJicmFuZCI6InRyb3ZpdCIsImNvdW50cnkiOiJJVCIsIndpZHRoIjo2NDAsImhlaWdodCI6NDgwfQ==|https://statics.trovit.com/front/6ccdd73a/adform/assets/images/trovit/flags/it.png",
+    "sha": [
+      "c8a8d0afb53958e2"
+    ],
+    "d": [
+      "d4c8c88cc8d8dada",
+      "d4ececceece4a4a4"
+    ]
+  },
+  "facebook:P10165484135449153": {
+    "sig": "https://scontent.fblq3-2.fna.fbcdn.net/v/t39.30808-6/938667729_122174647731117075_1559795445996616515_n.jpg?stp=dst-jpg_tt6&cstp=mx1170x650&ctp=s590x590&_nc_cat=108&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=aa7b47&_nc_ohc=0nlwJloXkFIQ7kNvwH4WTZ7&_nc_oc=Ado0IkyP_o_35lSW4l3-y2lNKHEw620r06E0H_SWLY1HmrsaH1-HZgs89_sv7XbgIPY&_nc_zt=23&_nc_ht=scontent.fblq3-2.fna&_nc_gid=3eGqchGGOx_OoQjrFYt-mg&_nc_ss=7b3a8&oh=00_AQXrjJ3GkbIGOVuXAAnOxBtA_3wvdseuW0XfLtkfnrdQ1w&oe=6B304FBF",
+    "sha": [
+      "c35dd5de87a016b8"
+    ],
+    "d": [
+      "8c8c8d8fa7a3b3a6",
+      "cece4e0e1a3a329a"
+    ]
+  },
+  "facebook:P10165469818824153": {
+    "sig": "https://scontent.fblq3-2.fna.fbcdn.net/v/t39.30808-6/937546950_30154911084092455_5147488751983881364_n.jpg?stp=dst-jpg_tt6&cstp=mx1586x992&ctp=p843x403&_nc_cat=102&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=aa7b47&_nc_ohc=KVdncZ4hn5QQ7kNvwGBBKn6&_nc_oc=AdqtGBnESUSpKGV6hQhtG3_Etqj2OsLGUC4tD2k2wo6Q2cjbMctMpPZk93L0kdTaGi4&_nc_zt=23&_nc_ht=scontent.fblq3-2.fna&_nc_gid=uGnSmOE95m5r6MNMp1NNkw&_nc_ss=7b3a8&oh=00_AQUysGfAf0SDo3MtqOsCoFSSRHGCvSAzEbOEAc5zxbz3cw&oe=6B304E11",
+    "sha": [
+      "3fcde507071a0c8e"
+    ],
+    "d": [
+      "5a6da7bb039b1f0f",
+      "a5491a223f26070f"
+    ]
+  },
+  "facebook:P10165463815514153": {
+    "sig": "https://scontent.fblq3-1.fna.fbcdn.net/v/t39.30808-6/933226503_30027384500188193_4268110980031274383_n.jpg?stp=dst-jpg_tt6&cstp=mx2016x930&ctp=s590x590&_nc_cat=106&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=aa7b47&_nc_ohc=ncC59lAmqTYQ7kNvwFut1cR&_nc_oc=AdofnLQKKWOEd_KuTkkNJ0DJCjN-lX8Jk_m_K3yfODEd6Qch7FdjS4--LgkAgVchqbA&_nc_zt=23&_nc_ht=scontent.fblq3-1.fna&_nc_gid=d-cRbLbNMRLriMhZEIl61A&_nc_ss=7b3a8&oh=00_AQVZ9NrdxlV5PuqthDimafvknHV15d_iPwA2y8NncIrM6g&oe=6B3066BF",
+    "sha": [
+      "57825e57e1e2464c"
+    ],
+    "d": [
+      "0005161e8e8e4a10",
+      "ff5f97878e8eadf7"
+    ]
+  },
+  "facebook:P10165467681594153": {
+    "sig": "https://scontent.fblq3-2.fna.fbcdn.net/v/t39.30808-6/936488944_30212261851693299_7301997324143964941_n.jpg?stp=dst-jpg_tt6&cstp=mx1536x1024&ctp=s590x590&_nc_cat=110&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=aa7b47&_nc_ohc=C0IJrQt-Y9wQ7kNvwEsBan4&_nc_oc=AdphVfRywFN5eOcqEaAmsJeyf8YnAHnHpAKQ1vE_WO3v1EGe8Km6lZO1CIqFvuZP-RA&_nc_zt=23&_nc_ht=scontent.fblq3-2.fna&_nc_gid=MPWn4llBSWLSq5Gm5GQsLw&_nc_ss=7b3a8&oh=00_AQUMoMydpyIBluZz3q5mpnMy22toNyUwe2G9qSAQNIsGIw&oe=6B306595",
+    "sha": [
+      "a086fcb08dc39ca6"
+    ],
+    "d": [
+      "9826e12d2d3ddef0",
+      "e69b784b4b4384f0"
+    ]
+  },
+  "facebook:P10165448530899153": {
+    "sig": "https://scontent.fblq3-1.fna.fbcdn.net/v/t39.30808-6/937397888_2407616069999739_1130927317409028637_n.jpg?stp=dst-jpg_tt6&cstp=mx1536x2048&ctp=s590x590&_nc_cat=107&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=aa7b47&_nc_ohc=qDd_kylwUcUQ7kNvwHiih0J&_nc_oc=AdpDSuZ4LLxNKgbb8S2yY9V4SC1dZUgncPckWZ5XlVcgNeD_rfABV5UV3nfAl4I-Fm0&_nc_zt=23&_nc_ht=scontent.fblq3-1.fna&_nc_gid=18L5IlfywE0QmIeR_xdk8A&_nc_ss=7b3a8&oh=00_AQU0Nu5up_EELI_cUYKGlmTROLIVAU2Rz0WAmXys0Uxkcg&oe=6B3066C5",
+    "sha": [
+      "962ea6399f16c1d6"
+    ],
+    "d": [
+      "fce12160325b4f26",
+      "c0787bf9b3250d9b"
+    ]
+  },
+  "facebook:L1779451259784784": {
+    "sig": "https://scontent.fblq3-1.fna.fbcdn.net/v/t39.30808-6/936467362_1682999986618255_1328237355469701869_n.jpg?stp=dst-jpg_tt6&cstp=mx1600x900&ctp=s590x590&_nc_cat=104&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=aa7b47&_nc_ohc=CDajkiplj3kQ7kNvwFs4Mwv&_nc_oc=Adrbxzwea6-RMu5bN6-ZyhizVz_p1gyXc9W78KLlR9yhH1Sc4ouZ_azfSpth48CGLKQ&_nc_zt=23&_nc_ht=scontent.fblq3-1.fna&_nc_gid=btd3F4r8DHiTInT_FAvtxQ&_nc_ss=7b3a8&oh=00_AQVeXyZ0vvoPFPYVxhidROqfurIGntEgL69ganUJTnrq1w&oe=6B30698D",
+    "sha": [
+      "13779316b14fa80e"
+    ],
+    "d": [
+      "1dd133b3b79fbf7f",
+      "4774333212060201"
+    ]
+  },
+  "facebook:L1695676571966105": {
+    "sig": "https://scontent.fblq3-2.fna.fbcdn.net/v/t39.30808-6/939708108_122162593395151178_5303025649841833132_n.jpg?stp=dst-jpg_tt6&cstp=mx882x660&ctp=s590x590&_nc_cat=106&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=aa7b47&_nc_ohc=SxaXE_GXL5kQ7kNvwEbzbYs&_nc_oc=Ado55Q_EGW9Vai5e0aDFQq4UthFnNJ2b2gSKaX-g5gwhdbJf-NXjnn7M5op4ynQnu5s&_nc_zt=23&_nc_ht=scontent.fblq3-2.fna&_nc_gid=JVxHBrjwmmNswWf4OH1skg&_nc_ss=7b3a8&oh=00_AQV7GqtkJQCugA3sEHxC7DhBvv6jqaO0LsIM6vjeuFxeLQ&oe=6B304A0C",
+    "sha": [
+      "abbdaf4d3dd0ac1b"
+    ],
+    "d": [
+      "3f06662664607230",
+      "039f999bd9f9b1f3"
+    ]
+  },
+  "facebook:L29352767331039227": {
+    "sig": "https://scontent.fblq3-2.fna.fbcdn.net/v/t39.30808-6/980353990_10247406943935088_8074204999206024894_n.jpg?stp=dst-jpg_tt6&cstp=mx1537x1023&ctp=s590x590&_nc_cat=104&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=aa7b47&_nc_ohc=8SgrXKA0GiYQ7kNvwHSy8oZ&_nc_oc=AdqRTBr_9GLpMsnXq-A7DbMe6162BY8GXfJw5YTgQ3bvpFQ4tJTnekudvmFby2ylk_s&_nc_zt=23&_nc_ht=scontent.fblq3-2.fna&_nc_gid=cXF9oJWOA8EYvv7wSLEzqQ&_nc_ss=7b3a8&oh=00_AQXkmS-FqisgRdUMLKHmwfiiqIZKq0hQotugJ94W1185tA&oe=6B30587E",
+    "sha": [
+      "57136c7496a7a9a1"
+    ],
+    "d": [
+      "876138242424441e",
+      "1e79e3dbdbdbdd87"
+    ]
+  },
+  "attico:55543935": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/f6/d3/10/873163537.jpg|https://images-1.casa.it/70x50/listing/0/f6/d3/10/873163537.jpg|https://images-1.casa.it/70x50/listing/0/7f/04/8b/873163602.jpg",
+    "sha": [
+      "985853912b8cd6a1",
+      "956a18184dd4e258",
+      "4d92f43b4228ce10"
+    ],
+    "d": [
+      "3636763636323337",
+      "9393919393b33313",
+      "3633727736333333",
+      "9333b11193333333",
+      "3f3e5f5f654f0f1b",
+      "03830505590d0f27"
+    ]
+  },
+  "attico:55538296": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/6e/7b/67/872916380.jpg|https://images-1.casa.it/70x50/listing/0/6e/7b/67/872916380.jpg|https://images-1.casa.it/70x50/listing/0/93/54/4d/872916382.jpg",
+    "sha": [
+      "2d8dbe09f84509af",
+      "6fd68204d3e4eabe",
+      "e8400d8df8163db9"
+    ],
+    "d": [
+      "01c5935a7b074566",
+      "7f5c36a5211f5d99",
+      "01e19b1a5e32a552",
+      "7f7826a785b35ab5",
+      "6c6c5d6864e4e2f2",
+      "c9c945e9d9d8b8b0"
+    ]
+  },
+  "attico:55537578": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/fa/54/5b/872888213.jpg|https://images-1.casa.it/70x50/listing/0/fa/54/5b/872888213.jpg|https://images-1.casa.it/70x50/listing/0/31/c0/52/872888185.jpg",
+    "sha": [
+      "99aa9d104748ce42",
+      "c5c089c374780066",
+      "71f7b1af6d9dc067"
+    ],
+    "d": [
+      "070f0f1b134b5fc5",
+      "1f0f0f27372d055c",
+      "06070f1b11494b4e",
+      "9f1f0f27776d2d8d",
+      "8c1b397139393198",
+      "ce276371636373e6"
+    ]
+  },
+  "attico:55535791": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/ff/31/b3/872827795.jpg|https://images-1.casa.it/655x483/listing/0/23/e2/79/872827796.jpg|https://images-1.casa.it/655x483/listing/0/49/a6/25/872827797.jpg",
+    "sha": [
+      "c425e6d1ade7c063",
+      "fb08896d2c775159",
+      "63195c33078858d7"
+    ],
+    "d": [
+      "31f0e8fcf4f47cbc",
+      "73f0e8c0d0d0c1c2",
+      "f9cc766606ccdcb0",
+      "60cc91999fccc4f2",
+      "c1ede8ecf8796968",
+      "7c48e8c8e06169e9"
+    ]
+  },
+  "attico:55530320": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/54/52/69/872588302.jpg|https://images-1.casa.it/70x50/listing/0/54/52/69/872588302.jpg|https://images-1.casa.it/70x50/listing/0/5e/9f/16/872588021.jpg",
+    "sha": [
+      "6edc5aa7ed29a338",
+      "b54223811b8c7d5c",
+      "1d8b6d171225a70e"
+    ],
+    "d": [
+      "00a5ad2c66269989",
+      "ff5a4acb999b666e",
+      "00aaaa2e66223088",
+      "ffaaaa8b99bbf3ee",
+      "50165e665a5a5a5b",
+      "f5978599a5a5a525"
+    ]
+  },
+  "attico:55525080": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/dc/43/c6/872218847.jpg|https://images-1.casa.it/70x50/listing/0/dc/43/c6/872218847.jpg|https://images-1.casa.it/70x50/listing/0/18/d7/b0/872218896.jpg",
+    "sha": [
+      "9fccea4c15d4f205",
+      "a6d6eb8f8d6d6b1d",
+      "2642524898cf25ca"
+    ],
+    "d": [
+      "e286b634acacaea6",
+      "b89e92d3caca8a9a",
+      "e28fb6a2acacaea3",
+      "b80e92bacaca8a3a",
+      "f3f0f8cceccccccc",
+      "30f0e0ccc8cccccc"
+    ]
+  },
+  "attico:55522291": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/c9/5c/2a/872983316.jpg|https://images-1.casa.it/70x50/listing/0/c9/5c/2a/872983316.jpg|https://images-1.casa.it/70x50/listing/0/8c/ed/16/872983318.jpg",
+    "sha": [
+      "d639fcf1b822616a",
+      "770a0e06d110d912",
+      "cf8e67ace0f89f64"
+    ],
+    "d": [
+      "d8da261bfb9615cc",
+      "e4a49b27209657cc",
+      "9898b659fb9b25dc",
+      "e6e6926520265bc4",
+      "333271cc94171507",
+      "33b371ccd617571f"
+    ]
+  },
+  "attico:55500063": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/29/82/bc/872256426.jpg|https://images-1.casa.it/70x50/listing/0/29/82/bc/872256426.jpg|https://images-1.casa.it/70x50/listing/0/bb/05/1c/872256427.jpg",
+    "sha": [
+      "ef6a9fcf9b3ecbef",
+      "263358bb0e6a8e3e",
+      "ff09796729f0e119"
+    ],
+    "d": [
+      "44301834645bd290",
+      "ddf3e7d3d925b4f6",
+      "4420183064d9d292",
+      "ddfbe7f3d964b4b6",
+      "26347a584aa23c7f",
+      "9bd3a1e5adbac301"
+    ]
+  },
+  "attico:55497370": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/2b/66/38/872454834.jpg|https://images-1.casa.it/70x50/listing/0/2b/66/38/872454834.jpg|https://images-1.casa.it/70x50/listing/0/16/b5/b6/872454835.jpg",
+    "sha": [
+      "caf8d054487850f7",
+      "7401ba3fb9c388bb",
+      "7bdcaff155b3cd05"
+    ],
+    "d": [
+      "cfc7a7b3192486e4",
+      "0c1c1a3267db9ed8",
+      "cfc7a7b3b924a2e6",
+      "0c1c1a3262dbba98",
+      "0d0e71313033f1cd",
+      "4f8f7173f333704c"
+    ]
+  },
+  "attico:55494835": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/db/7d/50/872097801.jpg|https://images-1.casa.it/70x50/listing/0/db/7d/50/872097801.jpg|https://images-1.casa.it/70x50/listing/0/45/32/cc/872097804.jpg",
+    "sha": [
+      "a87f7eee0b58caa1",
+      "5f0251430c5799b8",
+      "a0f6064cb831dde1"
+    ],
+    "d": [
+      "2e4d0f8ccc8c0414",
+      "8b4d0fcecccedfd7",
+      "6f4f4f06c6ce0656",
+      "090d0d9f9c8c9f95",
+      "baa4ad6c6f2b3a0d",
+      "a2da4ac9092ba34f"
+    ]
+  },
+  "attico:55465356": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/4c/a7/64/872270561.jpg|https://images-1.casa.it/70x50/listing/0/4c/a7/64/872270561.jpg|https://images-1.casa.it/70x50/listing/0/c4/8c/d8/872270562.jpg",
+    "sha": [
+      "caf8d054487850f7",
+      "7401ba3fb9c388bb",
+      "2dd7c21d5116d89a"
+    ],
+    "d": [
+      "cfc7a7b3192486e4",
+      "0c1c1a3267db9ed8",
+      "cfc7a7b3b924a2e6",
+      "0c1c1a3262dbba98",
+      "90a1a18b1db5930b",
+      "f67a7a2e4752362f"
+    ]
+  },
+  "attico:55367988": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/d8/17/43/872439659.jpg|https://images-1.casa.it/70x50/listing/0/d8/17/43/872439659.jpg|https://images-1.casa.it/70x50/listing/0/37/18/b4/872439660.jpg",
+    "sha": [
+      "9cf4cc093a6267ce",
+      "3e72cf33ac724bb0",
+      "47b0e1cfd20af365"
+    ],
+    "d": [
+      "2f67f3d3131a9bb7",
+      "0b19303437a72612",
+      "0fe7b3db531b9b3e",
+      "0f18322435272683",
+      "4b5a723a266f7b7b",
+      "2da5b1a39b092121"
+    ]
+  },
+  "attico:55366735": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/34/81/87/872607382.jpg|https://images-1.casa.it/70x50/listing/0/34/81/87/872607382.jpg|https://images-1.casa.it/70x50/listing/0/db/a4/e1/872607394.jpg",
+    "sha": [
+      "dd6bb59a8de1efcc",
+      "65d9ed9e816f1b28",
+      "263358bb0e6a8e3e"
+    ],
+    "d": [
+      "153164cc8d0c9d06",
+      "5773d9cc4ecf469f",
+      "113064cc8c0c9d1d",
+      "77f3d9cccecf4647",
+      "4420183064d9d292",
+      "ddfbe7f3d964b4b6"
+    ]
+  },
+  "attico:55252376": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/d4/a0/fc/870164235.jpg|https://images-1.casa.it/70x50/listing/0/d4/a0/fc/870164235.jpg|https://images-1.casa.it/70x50/listing/0/b7/28/1a/870164236.jpg",
+    "sha": [
+      "8ab5c1e0b21f6f22",
+      "6a094b3c74a9bce7",
+      "59f323b33c1313c9"
+    ],
+    "d": [
+      "a79616965248aea5",
+      "1a969796b5ed8a5a",
+      "2727b713b3ad6f66",
+      "1b1b1237324a0999",
+      "0e8484848c277198",
+      "8fdededece1b71e6"
+    ]
+  },
+  "attico:55146126": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/cb/32/2d/872860626.jpg|https://images-1.casa.it/70x50/listing/0/cb/32/2d/872860626.jpg|https://images-1.casa.it/70x50/listing/0/f7/2a/6a/872860628.jpg",
+    "sha": [
+      "274d3bce51b327cc",
+      "2642524898cf25ca",
+      "3ce219aaa1237299"
+    ],
+    "d": [
+      "73f1f8c8e9ccdccd",
+      "3170e0ec68ccc44c",
+      "f3f0f8cceccccccc",
+      "30f0e0ccc8cccccc",
+      "e034763234303038",
+      "f8d391b3d3f3f3e3"
+    ]
+  },
+  "attico:53768660": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/11/81/3c/822646651.jpg|https://images-1.casa.it/70x50/listing/0/11/81/3c/822646651.jpg|https://images-1.casa.it/70x50/listing/0/00/e3/93/822646705.jpg",
+    "sha": [
+      "73f0dfcb48c257ed",
+      "794c6f0b05641546",
+      "aeb65d820fee9438"
+    ],
+    "d": [
+      "125a670f1930339b",
+      "b7a5190f67f33326",
+      "9248672f1938339b",
+      "b6ed190b67e33326",
+      "a66f1b4b6b6b3969",
+      "9a09272d29296369"
+    ]
+  },
+  "attico:55538549": {
+    "sig": "https://images-1.casa.it/655x483/listing/0/82/4c/97/872910542.jpg|https://images-1.casa.it/70x50/listing/0/82/4c/97/872910542.jpg|https://images-1.casa.it/70x50/listing/0/98/d3/9d/872910753.jpg",
+    "sha": [
+      "842a907ded07fd0f",
+      "ea5684766c603b66",
+      "3839e4e3628c1feb"
+    ],
+    "d": [
+      "c074e5e7e7cecfec",
+      "fcd15818188c0cc8",
+      "d454f5e7e3c7cfa1",
+      "d4d55018381c0c7a",
+      "f7cfcedafaf2e2f2",
+      "100c8ca4a0b0b8b0"
+    ]
+  },
+  "toscano:1147613": {
+    "sig": "https://cdn.toscano.it/imm/rsw400_2ed288c5-519d-4b1e-bf8e-b3cc9e48af5d.webp",
+    "sha": [
+      "0851e5759d5bf2ce"
+    ],
+    "d": [
+      "926a670f1931339b",
+      "b6a9190f67733326"
     ]
   }
 }
