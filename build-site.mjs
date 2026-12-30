@@ -292,6 +292,7 @@ for (const p of ACTIVE) {
     // applyFilters per profilo, parametri dal profilo (valutaProfilo). I campi
     // storici esito/esitoSma/esitoMic restano sopra per i consumatori vecchi.
     const row = esitiOf(a);
+    delete a.abitazioneByProfile;
     for (const prof of sellProfiles) {
       // I parametri geografici del profilo vincono sui flag CLI solo se
       // passati esplicitamente (--max-km/--min-poi): altrimenti decide il profilo.
@@ -303,7 +304,12 @@ for (const p of ACTIVE) {
       // Dettaglio criteri del profilo ABITAZIONE: senza questo il payload
       // mostrerebbe i criteri dell'ultimo scrape (stale) invece di quelli
       // ricalcolati qui con le regole correnti.
-      if (r.abitazione) {
+      if (r.abitazione && prof.id !== 'abitazione') {
+        // Le copie personalizzate hanno soglie proprie. Alla tabella servono
+        // solo le verifiche obbligatorie fallite, senza duplicare il punteggio.
+        a.abitazioneByProfile ??= {};
+        a.abitazioneByProfile[prof.id] = r.abitazione.criteri.filter((c) => c.tipo === 'hard' && !c.ok);
+      } else if (r.abitazione) {
         a.esitoAbitazione = r.esito;
         a.motivazioneAbitazione = r.motivazione;
         a.reasonCodesAbitazione = r.reasonCodes;

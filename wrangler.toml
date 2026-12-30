@@ -1,26 +1,32 @@
-# ---------------------------------------------------------------------------
-# Sviluppo in locale (D37) — NON è un secondo ambiente Pages.
-# `wrangler pages dev` non accetta --env: questo file è la copia "dev" del
-# wrangler.toml, usata SOLO da scripts/dev.mjs che lo scambia temporaneamente
-# con wrangler.toml mentre il server gira (ripristino garantito all'uscita).
-# Differenze rispetto alla produzione:
-#   - D1 = radar-crm-dev con remote = true → il localhost legge/scrive SEMPRE
-#     sul D1 remoto di sviluppo, mai su una copia locale (niente disallineamenti)
-#   - nome progetto radar-flip-dev (irrilevante in dev, evita confusione nei log)
-# Secrets: .dev.vars (CHAT_PASSWORD, ADMIN_PASSWORD distinta, AI_API_KEY), come prima.
-# ---------------------------------------------------------------------------
+# Cloudflare Pages — produzione remota del sito radar.
+# Il radar (Playwright) gira SOLO in locale su questa macchina; qui si pubblica
+# il risultato: npm run deploy = build sito + bundle + wrangler pages deploy.
+#
+# Secrets (MAI qui, si impostano una volta con wrangler pages secret put):
+#   AI_API_KEY      → chiave Alibaba token-plan (la stessa di ~/.bailian)
+#   ADMIN_PASSWORD  -> password distinta obbligatoria per Admin
+#   CHAT_PASSWORD   → password della chat online
+# Variabili non segrete: vedi [vars].
 
-name = "radar-flip-dev"
+name = "radar-flip"
 pages_build_output_dir = "dist-cf"
 compatibility_date = "2026-11-01"
+# Account personale dalpozzo.business@gmail.com (NON M.diaco@alimentiamolasalute.org).
+# Pages non accetta account_id qui: lo imposto via env CLOUDFLARE_ACCOUNT_ID
+# negli script (scripts/deploy.mjs). Id pubblico, non un segreto.
 
 [vars]
 AI_PROVIDER = "token-plan"
 AI_MODEL = "qwen3.8-flash"
 CHAT_MAX_CALLS_PER_HOUR = "60"
 
+# CRM di valutazione annunci (D1). Una "request" = un invio a un agente, con
+# gli immobili congelati al momento dell'invio; inviti monouso e sessioni
+# agente vivono nelle stesse tabelle (hash, mai token in chiaro).
+# Creazione del database (una volta):  wrangler d1 create radar-crm
+# Migrazione locale:  npm run crm:migrate:local    Remota: npm run crm:migrate
+# Registri azioni (D33): npm run crm:migrate:marks[:local]  → migrations/0003
 [[d1_databases]]
 binding = "CRM_DB"
-database_name = "radar-crm-dev"
-database_id = "ec919642-0940-4e88-8ff2-8322036c33e7"
-remote = true
+database_name = "radar-crm"
+database_id = "66eb08be-0472-4d48-8944-7bfb32cd88d1"

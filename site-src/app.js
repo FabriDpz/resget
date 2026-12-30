@@ -233,17 +233,52 @@
     return Array.isArray(e) ? e : null;
   };
   const profEsito = (a, id = state.profile) => profPair(a, id)?.[0] ?? null;
-  const profMotiv = (a, id = state.profile) => profPair(a, id)?.[1] || '';
+  const isAbitazione = (id = state.profile) => profItem(id)?.family === 'abitazione';
+  const criteriCasa = (a, id) => id === 'abitazione' ? a.abitazione?.criteri : a.abitazioneByProfile?.[id];
+  const motiviColli = (a) => (a.colli?.criteri || []).filter((c) => c.tipo === 'hard' && !c.ok);
+  function filtriEsclusione(a, id, motivazione) {
+    if (isAbitazione(id)) return motiviCasa(a, id);
+    if (profPortal(id) === 'colli' && a.colli?.criteri) {
+      return motiviColli(a).map((c) => {
+        const dato = c.evidenza || (/^Prezzo ≥/.test(c.label) && eur(a.prezzo));
+        return { testo: c.label + (dato ? ' — ' + dato : ''), incerto: c.na };
+      });
+    }
+    return filtriVendita(motivazione);
+  }
+  const profMotiv = (a, id = state.profile) => {
+    const coppia = profPair(a, id);
+    if (!coppia || coppia[0] === 'Non valutato') return '';
+    if (coppia[0] === 'Selezionato') return coppia[1];
+    return filtriEsclusione(a, id, coppia[1]).map((m) =>
+      m.incerto ? 'Da verificare: ' + m.testo : m.testo).join('\n') || motivoAssente(a, id);
+  };
   // Motivo leggibile di un annuncio nel profilo: [esito, motivazione].
   const profMotivoDi = (a, id = state.profile) => {
     const es = profEsito(a, id);
     return es ? { esito: es, motivazione: profMotiv(a, id) } : null;
   };
   const profCodes = (a, id = state.profile) => {
-    const m = profMotiv(a, id);
+    const coppia = profPair(a, id);
+    if (!coppia || ['Selezionato', 'Non valutato'].includes(coppia[0])) return [];
+    if (isAbitazione(id)) return motiviCasa(a, id).map((m) => m.voce);
+    if (profPortal(id) === 'colli') return motiviColli(a).map((c) => c.label);
+    const m = coppia[1];
     return m && RC ? RC.reasonCodes(m) : [];
   };
-  const profIncompleta = (a, id = state.profile) => profiloIncompleteDi(profEsito(a, id), profMotiv(a, id));
+  const profIncompleta = (a, id = state.profile) => {
+    const coppia = profPair(a, id);
+    if (!coppia || ['Selezionato', 'Non valutato'].includes(coppia[0])) return false;
+    if (profPortal(id) === 'colli') {
+      const motivi = motiviColli(a);
+      return motivi.length > 0 && motivi.every((c) => c.na);
+    }
+    if (isAbitazione(id)) {
+      const motivi = motiviCasa(a, id);
+      return motivi.length > 0 && motivi.every((m) => m.incerto);
+    }
+    return profiloIncompleteDi(...coppia);
+  };
   // Badge «parametri modificati — da applicare»: hash salvato ≠ pubblicato.
   const profPending = (id = state.profile) => {
     const p = profItem(id);
@@ -1806,20 +1841,13 @@
     || (String(codice).startsWith('non-mappata:') ? 'Altro (non classificato)' : String(codice));
   // Opzioni del filtro «Motivo»: i codici presenti nelle righe della vista,
   // ordinati per frequenza (il più frequente è il primo che interessa).
-  // `rows`/`codesOf` permettono di riusarle per l'area di un profilo (esiti
-  // paralleli in PF.items[id]): i chiamanti storici restano invariati.
-  function motiviAutoOptions(rows = null, codesOf = null) {
-    const lista = rows || VIEWS.esclusi.rows();
-    const codici = codesOf || ((a) => a.reasonCodes || []);
+  function motiviAutoOptions(lista, codici) {
     const conta = new Map();
     for (const a of lista) {
       for (const c of (codici(a) || [])) conta.set(c, (conta.get(c) || 0) + 1);
     }
     return [...conta.entries()].sort((x, y) => y[1] - x[1]).map(([c]) => c);
   }
-  // Cella «Perché è escluso»: badge dei codici (il motivo lungo resta nel
-  // testo originale troncato, come nella vista Scarti) con il testo integrale
-  // nel title — le motivazioni composite superano i 300 caratteri.
   // D61 «Selezione incompleta»: annuncio escluso da un profilo SOLO perché
   // manca un dato per decidere (coordinate, camere, prezzo, piano…). Criterio
   // per profilo: basta che BIG, SMA o MIC abbiano tutti i motivi di tipo «dato
@@ -1850,12 +1878,92 @@
   const selezioneIncompleta = (a) => profiloIncompleto(a, 'esito', 'motivazione')
     || profiloIncompleto(a, 'esitoSma', 'motivazioneSma')
     || profiloIncompleto(a, 'esitoMic', 'motivazioneMic');
-  function motivoAutoCell(a, esito, motiv, codici) {
-    const cs = codici || a.reasonCodes || [];
-    const cats = cs.map((c) => `<span class="badge info" title="${esc(c)}">${esc(motivoAutoLabel(c))}</span>`).join(' ');
-    const testo = String(motiv !== undefined ? motiv : (a.motivazione || '')).trim();
-    const breve = testo.length > MOTIVO_TRONCA ? `${testo.slice(0, MOTIVO_TRONCA)}…` : testo;
-    return `${cats ? `<div class="motivo-cats">${cats}</div>` : ''}${breve ? `<span class="motivo-testo" title="${esc(testo)}">${esc(breve)}</span>` : (cats ? '' : '—')}`;
+  // Il riepilogo del profilo si ferma a quattro criteri. La scheda contiene
+  // tutte le verifiche, incluse le soglie applicate e i dati mancanti.
+  function motiviCasa(a, id = state.profile) {
+    const motivi = [];
+    for (const { tipo, ok, label, evidenza, na, dettaglio } of criteriCasa(a, id) || []) {
+      if (tipo !== 'hard' || ok) continue;
+      const dato = String(evidenza || '').trim();
+      const aggiungi = (voce, testo, incerto = na) => motivi.push({ voce, testo, incerto });
+      if (label === 'Comune ammesso') {
+        const comuni = profItem(id)?.params?.comuni || ['Pianoro'];
+        const richiesti = comuni.map((s) => s.charAt(0).toUpperCase() + s.slice(1)).join(', ');
+        const manca = !dato || dato === 'comune assente';
+        aggiungi('Comune', manca ? `Comune (${richiesti})` : `Comune di ${dato} anziché ${richiesti}`, manca);
+      } else if (/^(Camere|Bagni) [≥≤]|^\d+ camere esatte/.test(label)) {
+        const voce = label.startsWith('Bagni') ? 'Bagni' : 'Camere';
+        const requisito = label.replace('≥', 'almeno').replace('≤', 'al massimo');
+        const quantita = requisito.replace(/^(Camere|Bagni) /, '');
+        aggiungi(voce, na ? requisito : `${voce}: ${dato.split(' ')[0]} (richiesta: ${quantita})`);
+      } else if (/^(Stazione|Fermata bus) ≤/.test(label)) {
+        const voce = label.startsWith('Stazione') ? 'Stazione ferroviaria' : 'Fermata bus';
+        const limite = label.split('≤ ')[1];
+        aggiungi(voce, na ? `${voce} entro ${limite}` : `${voce} a ${dato.replace(/^.* a /, '')} (limite ${limite})`);
+      } else if (/^(Giardino|Corte) ≥/.test(label)) {
+        const voce = label.startsWith('Giardino') ? 'Giardino privato' : 'Corte per camper e auto';
+        const soglia = label.match(/≥ [\d.,]+ mq/)?.[0] || '';
+        const incerto = na || !Number.isFinite(dettaglio);
+        aggiungi(voce, incerto ? `${voce} ${soglia}` : `${voce} di ${dettaglio} mq (richiesti ${soglia})`, incerto);
+      } else if (label === 'Cantina' || label === 'Garage / posto auto') {
+        aggiungi(label, label, true);
+      } else if (['Camere finestrate', 'Bagni finestrati', 'Soggiorno e cucina separati', 'Tutta su un piano'].includes(label)) {
+        const estratto = String(dettaglio || '').trim();
+        const ambiguo = (label === 'Camere finestrate' && /bagn/i.test(estratto))
+          || (label === 'Tutta su un piano' && /soppalco|scala interna/i.test(estratto));
+        const testo = estratto ? `${label} — l’annuncio riporta «${estratto}»` : label;
+        aggiungi(label, testo, na || !estratto || ambiguo);
+      }
+    }
+    return motivi;
+  }
+
+  function motivoAssente(a, id) {
+    if (!isAbitazione(id)) return '—';
+    return criteriCasa(a, id) ? 'Nessuna difformità rilevata nei requisiti indicati.' : 'Requisiti da verificare';
+  }
+
+  // Le regole di segmento possono nominare un'altra famiglia o ripetere
+  // il limite sulle camere. Usiamo solo le violazioni del singolo esito.
+  function filtriVendita(motivazione) {
+    const parti = String(motivazione || '').split('; ');
+    const haLimite = parti.some((s) => /\((BIG|SMA|MIC): esattamente \d+\)/.test(s));
+    return parti.filter((s) => s && !(haLimite && /^MIC: \d+ camere separate/.test(s)))
+      .map((s) => ({
+        testo: s.replace(' (segmento MIC)', '').replace(/\((BIG|SMA|MIC): esattamente /, '(massimo '),
+        incerto: datoMancante(s),
+      }));
+  }
+  const motivazioneVendita = (testo) => filtriVendita(testo).map((m) => m.testo).join('\n');
+
+  function listaFiltri(motivi) {
+    const elenco = (voci) => voci.length
+      ? `<ul>${voci.map((m) => `<li>${esc(m.testo)}</li>`).join('')}</ul>` : '';
+    const esclusi = elenco(motivi.filter((m) => !m.incerto));
+    const dubbi = elenco(motivi.filter((m) => m.incerto));
+    return esclusi + (dubbi ? `<strong>Da verificare</strong>${dubbi}` : '');
+  }
+
+  function motivoProfiloCell(a) {
+    const coppia = profPair(a);
+    if (!coppia || coppia[0] === 'Non valutato') return '—';
+    const lista = listaFiltri(filtriEsclusione(a, state.profile, coppia[1]));
+    return `<div class="motivi-profilo">${lista || esc(motivoAssente(a, state.profile))}</div>`;
+  }
+
+  // La vista senza profilo confronta i tre esiti storici, ognuno con
+  // la propria motivazione e con le proprie soglie.
+  const esitiStorici = (a) => [
+    ['BIG', a.motivazione, a.reasonCodes],
+    ['SMA', a.motivazioneSma, a.reasonCodesSma],
+    ['MIC', a.motivazioneMic, a.reasonCodesMic],
+  ];
+  const codiciStorici = (a) => [...new Set(esitiStorici(a).flatMap(([, testo, codici]) =>
+    codici || RC?.reasonCodes(testo) || []))];
+  function motivoAutoCell(a) {
+    return esitiStorici(a).filter(([, testo]) => testo).map(([nome, testo]) =>
+      `<div class="motivi-profilo"><strong>${nome}</strong>${listaFiltri(filtriVendita(testo))}</div>`
+    ).join('') || '—';
   }
 
   // ------------------------------------------------------------- celle di servizio
@@ -3044,15 +3152,15 @@
         // reasonCode ma un predicato per profilo.
         multi: (a, codice) => (codice === EXTRA_INCOMPLETA
           ? selezioneIncompleta(a)
-          : (a.reasonCodes || []).includes(codice)),
-        get options() { return [EXTRA_INCOMPLETA, ...motiviAutoOptions()]; },
+          : codiciStorici(a).includes(codice)),
+        get options() { return [EXTRA_INCOMPLETA, ...motiviAutoOptions(VIEWS.esclusi.rows(), codiciStorici)]; },
         optionLabel: (c) => (c === EXTRA_INCOMPLETA ? 'Selezione incompleta (dati mancanti)' : motivoAutoLabel(c)),
       },
       cols: () => [
         col('esito', 'BIG', (a) => badge(a.esito, a.esito), (a) => a.esito),
         col('esitoSma', 'SMA', (a) => a.esito === 'Selezionato' ? '—' : badge(a.esitoSma, a.esitoSma), (a) => a.esitoSma),
         col('esitoMic', 'MIC', (a) => (a.esito === 'Selezionato' || a.esitoSma === 'Selezionato') ? '—' : badge(a.esitoMic, a.esitoMic), (a) => a.esitoMic),
-        col('motivoAuto', 'Perché è escluso', (a) => motivoAutoCell(a), (a) => (a.reasonCodes || [])[0] || ''),
+        col('motivoAuto', 'Perché è escluso', motivoAutoCell, (a) => codiciStorici(a)[0] || ''),
         ...(isGlobal() ? [fonteCol()] : []),
         ...baseCols(),
       ],
@@ -3088,7 +3196,12 @@
     },
     profEsclusi: {
       profiled: true,
-      rows: () => profileRows().filter((a) => profEsito(a) !== 'Selezionato'),
+      rows: () => {
+        const esclusi = profileRows().filter((a) => profEsito(a) !== 'Selezionato');
+        if (state.profile !== 'abitazione') return esclusi;
+        return esclusi.filter((a) => String(a.comune || '').trim().toLowerCase() === 'pianoro'
+          && Number(a.bagni ?? a.bagniAI) !== 1);
+      },
       get sortKey() { return profPortal() === 'colli' ? 'quasiRank' : 'pmq'; },
       get sortDir() { return profPortal() === 'colli' ? -1 : 1; },
       extra: {
@@ -3099,9 +3212,9 @@
         get options() { return [EXTRA_INCOMPLETA, ...motiviAutoOptions(VIEWS.profEsclusi.rows(), profCodes)]; },
         optionLabel: (c) => (c === EXTRA_INCOMPLETA ? 'Selezione incompleta (dati mancanti)' : motivoAutoLabel(c)),
       },
-      cols: () => profPortal() === 'colli' ? [...colliCols(), col('motivoAuto', 'Perché è escluso', (a) => motivoAutoCell(a, profEsito(a), profMotiv(a), profCodes(a)), (a) => profMotiv(a))] : [
+      cols: () => profPortal() === 'colli' ? [...colliCols(), col('motivoAuto', 'Perché è escluso', motivoProfiloCell, (a) => profMotiv(a))] : [
         col('esito', 'Esito', (a) => badge(profEsito(a) || '—', profEsito(a)), (a) => profEsito(a) || ''),
-        col('motivoAuto', 'Perché è escluso', (a) => motivoAutoCell(a, profEsito(a), profMotiv(a), profCodes(a)), (a) => profCodes(a)[0] || ''),
+        col('motivoAuto', 'Perché è escluso', motivoProfiloCell, (a) => profCodes(a)[0] || ''),
         ...(isGlobal() ? [fonteCol()] : []),
         ...baseCols(),
       ],
@@ -3114,7 +3227,7 @@
       extra: { label: 'Esito', get: (a) => profEsito(a) || '', get options() { return [...new Set(profileRows().map((a) => profEsito(a)).filter(Boolean))]; } },
       cols: () => profPortal() === 'colli' ? colliCols() : [
         col('esito', 'Esito', (a) => badge(profEsito(a) || '—', profEsito(a)), (a) => profEsito(a) || ''),
-        col('motivoAuto', 'Motivo', (a) => (profEsito(a) === 'Selezionato' ? '—' : motivoAutoCell(a, profEsito(a), profMotiv(a), profCodes(a))), (a) => profCodes(a)[0] || ''),
+        col('motivoAuto', 'Motivo', (a) => (profEsito(a) === 'Selezionato' ? '—' : motivoProfiloCell(a)), (a) => profCodes(a)[0] || ''),
         ...(isGlobal() ? [fonteCol()] : []),
         ...baseCols(),
         col('flip', 'FLIP', (a) => a.flip?.candidato ? badge(num(a.flip.roi, 1) + '%', a.flip.semaforo) : '—', (a) => a.flip?.candidato ? a.flip.roi : null, true),
@@ -3903,15 +4016,14 @@
       const v = a.verificaOrigine;
       motiv.push(`⚠️ LINK NON PIÙ ATTIVO sul portale (${esc(v.portale || a.portale)}, verificato il ${esc(String(v.verificatoIl || '').slice(0, 10))}). L'annuncio resta in lista: spesso viene disattivato e riattivato — telefonare al privato o all'agenzia d'origine${a.fonteAggregata ? ' (' + esc(a.fonteAggregata) + ')' : ''}${a.agenzia ? ' ' + esc(a.agenzia) : ''} per verificare l'occasione.`);
     }
-    // Profilo dell'area (D65): esito e motivo del profilo attivo; se l'annuncio
-    // non è nel payload del profilo (duplicato fuso) si ricade sui campi storici.
+    // I campi storici sono pertinenti solo nelle viste senza profilo attivo.
     const pa = profMotivoDi(a);
     if (pa && (pa.esito !== 'Selezionato' || pa.motivazione)) {
       motiv.push(`${esc(profName(state.profile))}: ${esc(pa.esito)}${pa.motivazione ? ' — ' + esc(pa.motivazione) : ''}`);
-    } else if (!pa) {
-      if (a.esito === 'Escluso' && a.motivazione) motiv.push(`BIG: ${esc(a.motivazione)}`);
-      if (a.esito !== 'Selezionato' && a.esitoSma === 'Escluso' && a.motivazioneSma) motiv.push(`SMA: ${esc(a.motivazioneSma)}`);
-      if (a.esito !== 'Selezionato' && a.esitoSma !== 'Selezionato' && a.esitoMic === 'Escluso' && a.motivazioneMic) motiv.push(`MIC: ${esc(a.motivazioneMic)}`);
+    } else if (!state.profile) {
+      if (a.esito === 'Escluso' && a.motivazione) motiv.push(`BIG: ${esc(motivazioneVendita(a.motivazione))}`);
+      if (a.esito !== 'Selezionato' && a.esitoSma === 'Escluso' && a.motivazioneSma) motiv.push(`SMA: ${esc(motivazioneVendita(a.motivazioneSma))}`);
+      if (a.esito !== 'Selezionato' && a.esitoSma !== 'Selezionato' && a.esitoMic === 'Escluso' && a.motivazioneMic) motiv.push(`MIC: ${esc(motivazioneVendita(a.motivazioneMic))}`);
     }
     if (a.notaPlanimetria) motiv.push(`Planimetria: ${esc(a.notaPlanimetria)}`);
     if (a.altreCaratteristiche) motiv.push(`Altre caratteristiche: ${esc(a.altreCaratteristiche)}`);
@@ -4901,7 +5013,7 @@
       state.view === 'oggi' ? ' · 🎯 coda per urgenza' :
       state.view === 'pipeline' ? ' · 📋 trattative' :
       state.view === 'profSel' ? ` · ✅ profilo ${profName(state.profile)}` :
-      state.view === 'profEsclusi' ? ` · ⛔ profilo ${profName(state.profile)}` :
+      state.view === 'profEsclusi' ? ` · ⛔ profilo ${profName(state.profile)}${state.profile === 'abitazione' ? ' · Pianoro · esclusi gli annunci con un solo bagno' : ''}` :
       state.view === 'profTutti' ? ` · 🗂 profilo ${profName(state.profile)}` :
       state.view === 'profInfo' ? ' · ⚙️ parametri del profilo' : '';
     $('#count').textContent = `${rows.length} annunci${rows.length !== ads.length ? ` (filtrati da ${ads.length})` : ''}${chatNote}${scartiNote}${visitatiNote}${shortViewNote}`;

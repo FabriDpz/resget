@@ -46,7 +46,7 @@ const normComune = (s) => String(s || '').trim().toLowerCase()
 // --- Criteri testuali ---
 function critCamereFinestrate(t) {
   const neg = t.match(/\bcamer[ae]\b[^.;]{0,40}\b(?:senza\s+finestr\w*|ciec[ha]|non\s+finestrat\w*)|\bcamer[ae]\s+ciec[ha]\b|\bciec[ha]\b[^.;]{0,20}\bcamer[ae]\b|\bcamer[ae]\b[^.;]{0,30}\bCIE\b/i);
-  if (neg) return { ok: false, na: false, evidenza: ctx(t, neg) };
+  if (neg) return { ok: false, na: false, evidenza: ctx(t, neg), estratto: neg[0] };
   const pos = t.match(/\bfinestrat\w*\b|\bcon\s+finestr[ae]\b|\bcamer[ae]\b[^.;]{0,30}\b(?:luminos\w*|con\s+finestr\w*)/i);
   if (pos) return { ok: true, na: false, evidenza: ctx(t, pos) };
   return { ok: false, na: true, evidenza: 'finestratura camere non dichiarata' };
@@ -54,7 +54,7 @@ function critCamereFinestrate(t) {
 
 function critBagniFinestrati(t) {
   const neg = t.match(/\bbagn\w*[^.;]{0,40}\b(?:senza\s+finestr\w*|ciec[oa]\b|non\s+finestrat\w*)/i);
-  if (neg) return { ok: false, na: false, evidenza: ctx(t, neg) };
+  if (neg) return { ok: false, na: false, evidenza: ctx(t, neg), estratto: neg[0] };
   const pos = t.match(/\bbagn\w*[^.;]{0,40}\b(?:finestrat\w*|finestr\w*)|\bfinestrat\w*[^.;]{0,40}\bbagn\w*/i);
   if (pos) return { ok: true, na: false, evidenza: ctx(t, pos) };
   return { ok: false, na: true, evidenza: 'finestratura bagni non dichiarata' };
@@ -81,7 +81,7 @@ function critCantina(ad, t) {
 
 function critSoggiornoCucina(ad, t) {
   const openSpace = t.match(/open\s*space|cucina\s+a\s+vista|angolo\s+cottura|zona\s+giorno\s+unica|cucina\s+(?:in|nel)\s+soggiorno/i);
-  if (openSpace) return { ok: false, na: false, evidenza: ctx(t, openSpace) };
+  if (openSpace) return { ok: false, na: false, evidenza: ctx(t, openSpace), estratto: openSpace[0] };
   const mSC = t.match(/soggiorno[^.;]{0,25}\bcucina\b/i);
   if (mSC) {
     // "soggiorno e cucina separati" è la dichiarazione positiva, non un open space.
@@ -101,7 +101,7 @@ function critPianoUnico(ad, t) {
     // "edificio di due piani" parla del fabbricato, non dell'unità.
     const intorno = t.slice(Math.max(0, multi.index - 80), multi.index + 80);
     if (!/\b(?:edificio|palazzina|stabile|fabbricato|condominio|complesso)\b/i.test(intorno)) {
-      return { ok: false, na: false, evidenza: ctx(t, multi) };
+      return { ok: false, na: false, evidenza: ctx(t, multi), estratto: multi[0] };
     }
   }
   const mUnico = t.match(/\bpiano\s+unico\b|\bunico\s+piano\b|\bsu\s+un\s+(?:solo\s+)?piano\b|\btutto\s+su\s+un\s+piano\b|\bun\s+solo\s+livello\b/i);
@@ -111,16 +111,21 @@ function critPianoUnico(ad, t) {
   return { ok: false, na: true, evidenza: 'piano unico non deducibile' };
 }
 
+// In "giardino di 150 mq e corte di 100 mq" la misura dopo "corte"
+// ha precedenza su quella del giardino che la precede.
+function misuraEsterno(t, spazio, soglia) {
+  const superficie = String.raw`(\d+(?:[.,]\d+)?)\s*(?:mq|m²|m2|metri)`;
+  const m = t.match(new RegExp(`${superficie}\\s+(?:di\\s+)?${spazio}\\b`, 'i'))
+    || t.match(new RegExp(`${spazio}[^.;]{0,40}?${superficie}`, 'i'))
+    || t.match(new RegExp(`${superficie}[^.;]{0,25}?${spazio}`, 'i'));
+  if (!m) return null;
+  const mq = numero(m[1]);
+  return { ok: mq >= soglia, na: false, mq, evidenza: ctx(t, m) };
+}
+
 function critGiardino(t, soglia) {
-  const re = new RegExp([
-    `giardino[^.;]{0,40}?(\\d+(?:[.,]\\d+)?)\\s*(?:mq|m²|m2|metri)`,
-    `(\\d+(?:[.,]\\d+)?)\\s*(?:mq|m²|m2|metri)[^.;]{0,25}giardino`,
-  ].join('|'), 'i');
-  const m = t.match(re);
-  const mq = m ? numero(m[1] || m[2]) : null;
-  if (mq !== null && Number.isFinite(mq)) {
-    return { ok: mq >= soglia, na: false, mq, evidenza: ctx(t, m) };
-  }
+  const misura = misuraEsterno(t, 'giardino', soglia);
+  if (misura) return misura;
   const forte = t.match(/\b(?:ampio|grande)\s+giardino\b|\bgiardino\s+(?:privato|esclusivo|di\s+propriet[àa])\b/i);
   if (forte) return { ok: true, na: false, mq: null, evidenza: ctx(t, forte) };
   const solo = t.match(/\bgiardino\b/i);
@@ -129,12 +134,8 @@ function critGiardino(t, soglia) {
 }
 
 function critCorte(t, soglia) {
-  const re = /(?:corte|cortile|piazzale)[^.;]{0,40}?(\d+(?:[.,]\d+)?)\s*(?:mq|m²|m2|metri)|(\d+(?:[.,]\d+)?)\s*(?:mq|m²|m2|metri)[^.;]{0,25}(?:corte|cortile|piazzale)/i;
-  const m = t.match(re);
-  const mq = m ? numero(m[1] || m[2]) : null;
-  if (mq !== null && Number.isFinite(mq)) {
-    return { ok: mq >= soglia, na: false, mq, evidenza: ctx(t, m) };
-  }
+  const misura = misuraEsterno(t, '(?:corte|cortile|piazzale)', soglia);
+  if (misura) return misura;
   const camper = /\bcamper\b|\bcaravan\b/i.test(t)
     && /\bcorte\b|\bcortile\b|\bpiazzale\b|\bparcheggio\b/i.test(t);
   if (camper) {
@@ -194,8 +195,10 @@ export function applyAbitazione(ad, opts = {}) {
   const terrazzoOpzionale = opts.terrazzoPanoramicoOpzionale !== false;
 
   const out = { hard: [], soft: [], manca: [] };
-  const add = (label, tipo, ok, evidenza = '', na = false) => {
+  const add = (label, tipo, ok, evidenza = '', na = false, dettaglio = null) => {
     const c = { label, tipo, ok: Boolean(ok), na: Boolean(na), evidenza };
+    // Per le difformità mostra solo la frase o la misura che ha attivato il filtro.
+    if (!ok && dettaglio != null) c.dettaglio = dettaglio;
     (tipo === 'hard' ? out.hard : out.soft).push(c);
     if (tipo === 'hard' && !c.ok) out.manca.push(label);
     return c;
@@ -257,13 +260,13 @@ export function applyAbitazione(ad, opts = {}) {
   // --- 7. Camere finestrate ---
   if (camereFinestrate) {
     const c = critCamereFinestrate(t);
-    add('Camere finestrate', 'hard', c.ok, c.evidenza, c.na);
+    add('Camere finestrate', 'hard', c.ok, c.evidenza, c.na, c.estratto);
   }
 
   // --- 8. Bagni finestrati ---
   if (bagniFinestrati) {
     const c = critBagniFinestrati(t);
-    add('Bagni finestrati', 'hard', c.ok, c.evidenza, c.na);
+    add('Bagni finestrati', 'hard', c.ok, c.evidenza, c.na, c.estratto);
   }
 
   // --- 9. Garage / posto auto ---
@@ -281,22 +284,22 @@ export function applyAbitazione(ad, opts = {}) {
   // --- 11. Soggiorno e cucina separati ---
   if (soggiornoSeparati) {
     const c = critSoggiornoCucina(ad, t);
-    add('Soggiorno e cucina separati', 'hard', c.ok, c.evidenza, c.na);
+    add('Soggiorno e cucina separati', 'hard', c.ok, c.evidenza, c.na, c.estratto);
   }
 
   // --- 12. Tutta su un piano ---
   if (pianoUnico) {
     const c = critPianoUnico(ad, t);
-    add('Tutta su un piano', 'hard', c.ok, c.evidenza, c.na);
+    add('Tutta su un piano', 'hard', c.ok, c.evidenza, c.na, c.estratto);
   }
 
   // --- 13. Giardino ≥ soglia ---
   const giard = critGiardino(t, giardinoMinMq);
-  add(`Giardino ≥ ${giardinoMinMq} mq`, 'hard', giard.ok, giard.evidenza, giard.na);
+  add(`Giardino ≥ ${giardinoMinMq} mq`, 'hard', giard.ok, giard.evidenza, giard.na, giard.mq);
 
   // --- 14. Corte/cortile/piazzale ≥ soglia ---
   const corte = critCorte(t, corteMinMq);
-  add(`Corte ≥ ${corteMinMq} mq per camper e auto`, 'hard', corte.ok, corte.evidenza, corte.na);
+  add(`Corte ≥ ${corteMinMq} mq per camper e auto`, 'hard', corte.ok, corte.evidenza, corte.na, corte.mq);
 
   // --- 15. Stazione treni ---
   const staz = critPoi(ad, 'treno', stazioneMaxM, 'stazione');

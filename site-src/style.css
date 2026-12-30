@@ -587,9 +587,11 @@ body.map-mode #app-modal { z-index: 1305; }
 .tbl-affinamento { width: auto; border: 1px solid var(--line); border-radius: 8px; margin-top: 6px; font-size: calc(12px * var(--fs, 1)); }
 .tbl-affinamento th, .tbl-affinamento td { padding: 4px 10px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
 .tbl-affinamento tr:last-child td { border-bottom: 0; }
-.motivo-cats { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 2px; }
-.motivo-cats .badge { font-size: calc(10px * var(--fs, 1)); padding: 1px 7px; }
-.motivo-testo { color: var(--ink); }
+.motivi-profilo + .motivi-profilo { margin-top: 6px; }
+.motivi-profilo { width: 310px; white-space: normal; overflow-wrap: anywhere; line-height: 1.4; }
+.motivi-profilo ul { margin: 0; padding-inline-start: 17px; list-style: disc; }
+.motivi-profilo li + li { margin-top: 3px; }
+.motivi-profilo ul + strong { display: block; margin-top: 6px; }
 
 /* Mobile: la modale motivo deve stare nei 390px senza tagliare la textarea. */
 @media (max-width: 480px) {

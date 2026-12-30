@@ -116,6 +116,7 @@ test('abitazione: open space / cucina a vista → fail soggiorno e cucina separa
     const c = labelCriterio(r, 'Soggiorno e cucina separati');
     assert.ok(c, 'criterio soggiorno/cucina presente');
     assert.equal(c.ok, false, testo);
+    assert.match(c.dettaglio, /^(open space|cucina a vista)$/i);
     assert.notEqual(r.esitoAbitazione, 'Selezionato');
   }
 });
@@ -216,6 +217,11 @@ test('abitazione: giardino/corte sotto soglia, testo debole e assente', () => {
   let r = conTesto('Giardino di 150 mq e corte di 100 mq.');
   assert.equal(labelCriterio(r, 'Giardino ≥ 200 mq').ok, false);
   assert.equal(labelCriterio(r, 'Corte ≥ 200 mq per camper e auto').ok, false);
+  assert.equal(labelCriterio(r, 'Giardino ≥ 200 mq').dettaglio, 150);
+  assert.equal(labelCriterio(r, 'Corte ≥ 200 mq per camper e auto').dettaglio, 100);
+  r = conTesto('150 mq di giardino e 300 mq di corte.');
+  assert.equal(labelCriterio(r, 'Giardino ≥ 200 mq').dettaglio, 150);
+  assert.equal(labelCriterio(r, 'Corte ≥ 200 mq per camper e auto').ok, true);
 
   // giardino senza mq ma "giardino privato" → ok; solo "giardino" → na
   r = conTesto('Giardino privato. Corte di 250 mq.');

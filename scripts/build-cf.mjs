@@ -44,8 +44,10 @@ fs.mkdirSync(OUT, { recursive: true });
 // Modulo legacy per script locali; il Worker usa il catalogo da env.ASSETS.
 fs.writeFileSync(path.join(ROOT, 'data.mjs'), 'export const RADAR_DATA = ' + JSON.stringify(payload).replace(/</g, '\\u003c') + ';\n');
 
-// Statici per il browser (data.js incluso, come in locale).
+// data.js serve alla build locale e può superare i 25 MiB di Pages.
+// In produzione writeCatalogAssets collega index.html al catalogo compatto.
 for (const f of fs.readdirSync(SITE)) {
+  if (f === 'data.js') continue;
   const src = path.join(SITE, f);
   if (fs.statSync(src).isFile()) fs.copyFileSync(src, path.join(OUT, f));
 }
